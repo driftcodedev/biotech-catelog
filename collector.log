@@ -1,0 +1,609 @@
+ap 53, too few sales (4) 41, mismatch: too cheap 21, reprint? 15, seller < 95% 8, LEAD 6, condition MP 4, seller < 98% 3, PASS 2, ID conflict 2
+2026-12-12 03:04:41 Cards: 218 with 5+ sales behind the anchor, 52 liquid at the collector's defaults, 52 both
+2026-12-12 03:04:41 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 52 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 78 / 52 / 29 / 21)
+2026-12-12 03:04:41 Identity: 117 open listings under 40% of the PriceCharting price, 2179 over 300% (kept out of the statistics); item specifics read on 676 open listings (540 agree, 115 conflict, 21 blank), 16 read this hour; printed totals for 152 sets
+2026-12-12 03:04:42 Conditions: eBay's condition field read on 3898 open listings (3896 name a grade, 0 say something else, 2 carry none); the condition pass made 68 of its 600 looks today, 14474 in its queue; 3620 listings of the last 24 h still n/s
+2026-12-12 03:04:42 Pictures: 12000 cards with a PriceCharting picture on file, 5 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.6 s); 4 Review answers on the site
+2026-12-12 03:04:42 Printing: 85 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 18 printing lookups today
+2026-12-12 03:05:34 Facts: eBay's record on 18423 open listings (1350 disagree with the card on set, rarity or finish; 84 just inherited from their product this hour); 8427 products in the ePID memory, 7597 tied to a card; 170 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 42916 lookups so far, 557 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 03:05:34 Disk: 12.0 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 03:05:34 Unmatched this hour: rejected 73, no card number 32, no set/name agreement 19, printing not in catalog 9, ambiguous set 2, anniversary reprint, not the original 2
+2026-12-12 03:05:34 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 03:05:34 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 03:05:34 Scam screen: 23708 clean, 3883 watch, 2537 suspect among open listings; signals: est 9558, slow 7732, fb0 4664, img 2073, p65 481, top 467, p75 429, p50 332, burst 90, dup 72, qty 2
+2026-12-12 03:05:34 ID check: ok - Pokémon Clefairy 5/102 Holo Rare Base Set 1999 Wizards of the Coast TC -> Clefairy #5 (Pokemon Base Set)
+2026-12-12 03:05:34 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 03:12:11 Pictures: 12000 on file, 6703 pages read since the start, 1 to go, 1,704 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.6 s; history: 44,403 of 44,380 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,704 re-read early for busy graded tables); 19,890 graded sales new today on 1,149 cards (U 17182, PSA 10 812, PSA 9 456, CGC 10 351, PSA 8 172, CGC 9 158), 0 waiting to be written out
+2026-12-12 03:13:10 PriceCharting graded: 7 sales written to pcg/ for the data archive
+2026-12-12 03:14:42 Settled: 108 listings outlived 2 days (stale; 25 keep a full record), 7 lost sight of; kept in the book: 10052 cheapest copies, 1300 suspects
+2026-12-12 03:21:06 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 03:23:08 PriceCharting graded: 32 sales written to pcg/ for the data archive
+2026-12-12 03:25:05 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 03:27:04 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 03:27:45 Auctions: 631 open auctions on known cards among the 800 ending soonest (until 2026-12-12T04:00:01Z)
+2026-12-12 03:39:07 Pictures: 12000 on file, 6706 pages read since the start, 1 to go, 1,707 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.6 s; history: 44,403 of 44,380 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 19,929 graded sales new today on 1,152 cards (U 17213, PSA 10 814, PSA 9 458, CGC 10 351, PSA 8 175, CGC 9 158), 0 waiting to be written out
+2026-12-12 03:40:10 Flags: 2 listings filed (5000 in the archive)
+2026-12-12 03:41:19 PriceCharting graded: 8 sales written to pcg/ for the data archive
+2026-12-12 03:43:04 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 03:45:05 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 03:52:06 PriceCharting graded: 36 sales written to pcg/ for the data archive
+2026-12-12 03:53:00 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 03:54:03 Pictures: 12000 on file, 6710 pages read since the start, 1 to go, 1,711 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.2 s; history: 44,403 of 44,380 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 19,973 graded sales new today on 1,155 cards (U 17242, PSA 10 822, PSA 9 462, CGC 10 351, PSA 8 175, CGC 9 159), 0 waiting to be written out
+2026-12-12 03:57:02 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 04:01:09 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 04:03:23 Scans: the site's match index of 2026-12-12T03:16:44Z read - 246,161 certs, 37,481 names
+2026-12-12 04:04:17 PriceCharting graded: 43 sales written to pcg/ for the data archive
+2026-12-12 04:04:34 Rate limit: 910 of 5000 calls left (buy.browse), resets 2026-12-12T08:00:00.000Z, window 86400 s
+2026-12-12 04:04:36 Graded asks: the site's plan of 2026-12-12T03:16:42Z read - 6,502 cards, 17,608 lines from $40
+2026-12-12 04:05:09 PriceCharting graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,016 graded sales new today on 1,157 cards (U 17276, PSA 10 826, PSA 9 463, CGC 10 352, PSA 8 175, CGC 9 159), 0 waiting to be written out; volume check: 4,418 card-months on 878 cards - the sold listings counted 28,149 against PriceCharting's bars 24,502 (115%); exact on 35%, within 10% on 70%
+2026-12-12 04:05:12 Hour: discovery read 8728 summaries, 372 new, 297 matched, 75 unmatched | re-reads 13 windows / 22 pages, 115 flagged, 30 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 108 outlived 2 days (stale), 7 lost sight of, 134 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 23 publishes | median indexing lag 4.2 min
+2026-12-12 04:05:12 Now: 30033 open, 65880 closed, 6907 cards with data, 6500 listings in 24 h, 2 pass the gate; budget 910 left, 0.96 optional calls/min, 0 tokens; 828 calls today
+2026-12-12 04:05:12 Graded asks: sweep 3 at $55 (3% of the price range), 338 calls, 64,519 listings read, 21,867 read as a card and grade, 10 asks kept so far; 91 calls this hour
+2026-12-12 04:05:14 Waiting: 5663 listings that vanished inside their first 2 days to confirm, 2 windows due for a re-read, 255 book copies due, 496 suspects due a last look; 143 dropped unconfirmed after 3 days; kept past 2 days: 10052 cheapest copies, 1300 suspects
+2026-12-12 04:05:14 Verdicts: no sales yet 2939, not liquid 1006, over max buy 701, mismatch: too high 645, too few sales (1) 346, fewer than 2 photos 336, suspect 171, too few sales (2) 104, too few sales (3) 100, PC gap 48, too few sales (4) 42, mismatch: too cheap 21, reprint? 15, seller < 95% 7, LEAD 6, condition MP 5, seller < 98% 4, PASS 2, ID conflict 2
+2026-12-12 04:05:14 Cards: 218 with 5+ sales behind the anchor, 52 liquid at the collector's defaults, 52 both
+2026-12-12 04:05:14 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 52 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 78 / 52 / 29 / 21)
+2026-12-12 04:05:14 Identity: 118 open listings under 40% of the PriceCharting price, 2170 over 300% (kept out of the statistics); item specifics read on 678 open listings (542 agree, 115 conflict, 21 blank), 8 read this hour; printed totals for 152 sets
+2026-12-12 04:05:14 Conditions: eBay's condition field read on 3872 open listings (3870 name a grade, 0 say something else, 2 carry none); the condition pass made 86 of its 600 looks today, 14446 in its queue; 3533 listings of the last 24 h still n/s
+2026-12-12 04:05:14 Pictures: 12000 cards with a PriceCharting picture on file, 9 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.7 s); 4 Review answers on the site
+2026-12-12 04:05:14 Printing: 85 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 24 printing lookups today
+2026-12-12 04:05:59 Facts: eBay's record on 18304 open listings (1350 disagree with the card on set, rarity or finish; 29 just inherited from their product this hour); 8428 products in the ePID memory, 7598 tied to a card; 170 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 42929 lookups so far, 562 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 04:05:59 Disk: 11.9 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 04:05:59 Unmatched this hour: no card number 30, rejected 23, no set/name agreement 17, printing not in catalog 3, ambiguous set 2
+2026-12-12 04:05:59 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 04:05:59 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 04:05:59 Scam screen: 23613 clean, 3888 watch, 2532 suspect among open listings; signals: est 9560, slow 7681, fb0 4664, img 2065, p65 483, top 469, p75 425, p50 337, burst 90, dup 72, qty 2
+2026-12-12 04:05:59 ID check: ok - Jirachi 8/101 EX Hidden Legends Holo Rare English 2004 70 HP LP -> Jirachi #8 (Pokemon Hidden Legends)
+2026-12-12 04:05:59 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 04:06:31 Pictures: 12000 on file, 6712 pages read since the start, 2 to go, 1,713 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.7 s; history: 44,403 of 44,380 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,016 graded sales new today on 1,157 cards (U 17276, PSA 10 826, PSA 9 463, CGC 10 352, PSA 8 175, CGC 9 159), 0 waiting to be written out
+2026-12-12 04:12:31 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 04:13:30 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 04:15:11 Settled: 90 listings outlived 2 days (stale; 27 keep a full record), 3 lost sight of; kept in the book: 10003 cheapest copies, 1303 suspects
+2026-12-12 04:15:37 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 04:15:41 PriceCharting graded: 27 sales written to pcg/ for the data archive
+2026-12-12 04:18:30 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 04:19:29 Pictures: 12000 on file, 6717 pages read since the start, 1 to go, 1,718 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.3 s; history: 44,403 of 44,380 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,043 graded sales new today on 1,162 cards (U 17296, PSA 10 827, PSA 9 464, CGC 10 353, PSA 8 175, CGC 9 159), 0 waiting to be written out
+2026-12-12 04:24:29 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 04:26:41 PriceCharting graded: 13 sales written to pcg/ for the data archive
+2026-12-12 04:27:28 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 04:36:35 PriceCharting graded: 20 sales written to pcg/ for the data archive
+2026-12-12 04:55:30 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 04:56:26 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 05:00:34 Pictures: 12000 on file, 6721 pages read since the start, 1 to go, 1,722 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,380 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,076 graded sales new today on 1,166 cards (U 17322, PSA 10 829, PSA 9 464, CGC 10 354, PSA 8 177, CGC 9 160), 0 waiting to be written out
+2026-12-12 05:01:37 PriceCharting graded: 2 sales written to pcg/ for the data archive
+2026-12-12 05:05:00 Rate limit: 710 of 5000 calls left (buy.browse), resets 2026-12-12T08:00:00.000Z, window 86400 s
+2026-12-12 05:05:34 PriceCharting graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,078 graded sales new today on 1,167 cards (U 17324, PSA 10 829, PSA 9 464, CGC 10 354, PSA 8 177, CGC 9 160), 0 waiting to be written out; volume check: 4,434 card-months on 887 cards - the sold listings counted 28,411 against PriceCharting's bars 24,728 (115%); exact on 35%, within 10% on 70%
+2026-12-12 05:05:36 Hour: discovery read 8609 summaries, 361 new, 260 matched, 101 unmatched | re-reads 14 windows / 24 pages, 102 flagged, 28 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 90 outlived 2 days (stale), 3 lost sight of, 103 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 22 publishes | median indexing lag 4.2 min
+2026-12-12 05:05:36 Now: 29990 open, 65842 closed, 6901 cards with data, 6326 listings in 24 h, 2 pass the gate; budget 710 left, 0.93 optional calls/min, 1 tokens; 1032 calls today
+2026-12-12 05:05:36 Graded asks: sweep 3 at $60 (4% of the price range), 429 calls, 82,237 listings read, 27,789 read as a card and grade, 22 asks kept so far; 91 calls this hour
+2026-12-12 05:05:38 Waiting: 5647 listings that vanished inside their first 2 days to confirm, 5 windows due for a re-read, 257 book copies due, 511 suspects due a last look; 108 dropped unconfirmed after 3 days; kept past 2 days: 10003 cheapest copies, 1303 suspects
+2026-12-12 05:05:38 Verdicts: no sales yet 2864, not liquid 991, over max buy 689, mismatch: too high 617, too few sales (1) 333, fewer than 2 photos 330, suspect 156, too few sales (2) 101, too few sales (3) 98, PC gap 47, too few sales (4) 37, mismatch: too cheap 23, reprint? 14, seller < 95% 7, seller < 98% 5, condition MP 5, LEAD 5, PASS 2, ID conflict 2
+2026-12-12 05:05:38 Cards: 218 with 5+ sales behind the anchor, 52 liquid at the collector's defaults, 52 both
+2026-12-12 05:05:38 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 52 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 78 / 52 / 29 / 21)
+2026-12-12 05:05:38 Identity: 118 open listings under 40% of the PriceCharting price, 2160 over 300% (kept out of the statistics); item specifics read on 680 open listings (543 agree, 115 conflict, 22 blank), 9 read this hour; printed totals for 152 sets
+2026-12-12 05:05:38 Conditions: eBay's condition field read on 3840 open listings (3838 name a grade, 0 say something else, 2 carry none); the condition pass made 108 of its 600 looks today, 14457 in its queue; 3429 listings of the last 24 h still n/s
+2026-12-12 05:05:38 Pictures: 12000 cards with a PriceCharting picture on file, 11 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.6 s); 4 Review answers on the site
+2026-12-12 05:05:38 Printing: 86 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 29 printing lookups today
+2026-12-12 05:06:25 Facts: eBay's record on 18197 open listings (1332 disagree with the card on set, rarity or finish; 61 just inherited from their product this hour); 8428 products in the ePID memory, 7598 tied to a card; 168 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 42929 lookups so far, 591 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 05:06:25 Disk: 12.1 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 05:06:25 Unmatched this hour: no card number 39, rejected 34, no set/name agreement 22, printing not in catalog 5, ambiguous variant 1
+2026-12-12 05:06:25 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 05:06:25 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 05:06:25 Scam screen: 23558 clean, 3917 watch, 2515 suspect among open listings; signals: est 9552, slow 7640, fb0 4678, img 2064, p65 471, top 468, p75 426, p50 336, burst 79, dup 72, qty 2
+2026-12-12 05:06:25 ID check: ok - Pokemon SM - Unbroken Bonds Marshadow & Machamp GX (Secret) 221/214 -> Marshadow & Machamp GX #221 (Pokemon Unbroken Bonds)
+2026-12-12 05:06:25 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 05:06:56 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 05:10:59 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 05:10:59 Pictures: 12000 on file, 6724 pages read since the start, 1 to go, 1,725 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,380 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,080 graded sales new today on 1,168 cards (U 17326, PSA 10 829, PSA 9 464, CGC 10 354, PSA 8 177, CGC 9 160), 2 waiting to be written out
+2026-12-12 05:12:02 PriceCharting graded: 4 sales written to pcg/ for the data archive
+2026-12-12 05:15:31 Settled: 75 listings outlived 2 days (stale; 16 keep a full record), 4 lost sight of; kept in the book: 9974 cheapest copies, 1291 suspects
+2026-12-12 05:15:57 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 05:17:52 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 05:18:56 Flags: 2 listings filed (5000 in the archive)
+2026-12-12 05:24:01 PriceCharting graded: 4 sales written to pcg/ for the data archive
+2026-12-12 05:36:58 Pictures: 12000 on file, 6726 pages read since the start, 8 to go, 1,727 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.2 s; history: 44,403 of 44,380 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,086 graded sales new today on 1,170 cards (U 17332, PSA 10 829, PSA 9 464, CGC 10 354, PSA 8 177, CGC 9 160), 0 waiting to be written out
+2026-12-12 05:37:56 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 05:38:58 PriceCharting graded: 27 sales written to pcg/ for the data archive
+2026-12-12 05:45:59 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 05:48:54 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 05:48:55 Pictures: 12000 on file, 6742 pages read since the start, 1 to go, 1,743 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,380 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,120 graded sales new today on 1,177 cards (U 17365, PSA 10 829, PSA 9 464, CGC 10 355, PSA 8 177, CGC 9 160), 7 waiting to be written out
+2026-12-12 05:51:59 PriceCharting graded: 7 sales written to pcg/ for the data archive
+2026-12-12 06:05:59 Rate limit: 510 of 5000 calls left (buy.browse), resets 2026-12-12T08:00:00.000Z, window 86400 s
+2026-12-12 06:06:39 PriceCharting graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,120 graded sales new today on 1,177 cards (U 17365, PSA 10 829, PSA 9 464, CGC 10 355, PSA 8 177, CGC 9 160), 0 waiting to be written out; volume check: 4,508 card-months on 906 cards - the sold listings counted 28,913 against PriceCharting's bars 25,150 (115%); exact on 35%, within 10% on 70%
+2026-12-12 06:06:51 Hour: discovery read 8140 summaries, 398 new, 310 matched, 88 unmatched | re-reads 13 windows / 20 pages, 90 flagged, 25 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 75 outlived 2 days (stale), 4 lost sight of, 52 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 25 publishes | median indexing lag 4.2 min
+2026-12-12 06:06:51 Now: 30087 open, 65789 closed, 6904 cards with data, 6302 listings in 24 h, 2 pass the gate; budget 510 left, 0.89 optional calls/min, 1 tokens; 1232 calls today
+2026-12-12 06:06:51 Graded asks: sweep 3 at $65 (5% of the price range), 520 calls, 99,478 listings read, 33,792 read as a card and grade, 34 asks kept so far; 91 calls this hour
+2026-12-12 06:06:54 Waiting: 5655 listings that vanished inside their first 2 days to confirm, 8 windows due for a re-read, 261 book copies due, 516 suspects due a last look; 82 dropped unconfirmed after 3 days; kept past 2 days: 9974 cheapest copies, 1291 suspects
+2026-12-12 06:06:55 Verdicts: no sales yet 2816, not liquid 1000, over max buy 708, mismatch: too high 615, too few sales (1) 336, fewer than 2 photos 324, suspect 152, too few sales (2) 102, too few sales (3) 95, PC gap 46, too few sales (4) 39, mismatch: too cheap 24, reprint? 17, LEAD 7, seller < 95% 7, seller < 98% 5, condition MP 5, PASS 2, ID conflict 2
+2026-12-12 06:06:55 Cards: 218 with 5+ sales behind the anchor, 52 liquid at the collector's defaults, 52 both
+2026-12-12 06:06:55 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 52 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 78 / 52 / 29 / 21)
+2026-12-12 06:06:55 Identity: 121 open listings under 40% of the PriceCharting price, 2176 over 300% (kept out of the statistics); item specifics read on 687 open listings (546 agree, 119 conflict, 22 blank), 12 read this hour; printed totals for 152 sets
+2026-12-12 06:06:55 Conditions: eBay's condition field read on 3829 open listings (3827 name a grade, 0 say something else, 2 carry none); the condition pass made 128 of its 600 looks today, 14556 in its queue; 3477 listings of the last 24 h still n/s
+2026-12-12 06:06:55 Pictures: 12000 cards with a PriceCharting picture on file, 20 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.7 s); 4 Review answers on the site
+2026-12-12 06:06:55 Printing: 86 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 35 printing lookups today
+2026-12-12 06:07:44 Facts: eBay's record on 18290 open listings (1332 disagree with the card on set, rarity or finish; 189 just inherited from their product this hour); 8428 products in the ePID memory, 7598 tied to a card; 169 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 42929 lookups so far, 624 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 06:07:44 Disk: 11.9 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 06:07:44 Unmatched this hour: rejected 49, no card number 26, no set/name agreement 12, printing not in catalog 1
+2026-12-12 06:07:44 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 06:07:44 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 06:07:44 Scam screen: 23618 clean, 3958 watch, 2511 suspect among open listings; signals: est 9555, slow 7627, fb0 4708, img 2059, top 478, p65 469, p75 425, p50 345, burst 79, dup 72, qty 2
+2026-12-12 06:07:44 ID check: conflict - Lugia (XY Fates Collide) Holofoil [PR - 078/124] NM -> Lugia #78 (Pokemon Fates Collide): set Deck Exclusives
+2026-12-12 06:07:44 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 06:11:17 Pictures: 12000 on file, 6743 pages read since the start, 1 to go, 1,744 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.7 s; history: 44,403 of 44,380 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,120 graded sales new today on 1,177 cards (U 17365, PSA 10 829, PSA 9 464, CGC 10 355, PSA 8 177, CGC 9 160), 0 waiting to be written out
+2026-12-12 06:12:22 PriceCharting graded: 3 sales written to pcg/ for the data archive
+2026-12-12 06:15:52 Settled: 99 listings outlived 2 days (stale; 38 keep a full record), 5 lost sight of; kept in the book: 9967 cheapest copies, 1298 suspects
+2026-12-12 06:17:18 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 06:23:30 PriceCharting graded: 6 sales written to pcg/ for the data archive
+2026-12-12 06:26:17 Pictures: 12000 on file, 6747 pages read since the start, 1 to go, 1,748 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.5 s; history: 44,403 of 44,380 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,129 graded sales new today on 1,180 cards (U 17371, PSA 10 829, PSA 9 464, CGC 10 355, PSA 8 177, CGC 9 160), 0 waiting to be written out
+2026-12-12 06:35:23 PriceCharting graded: 1 sales written to pcg/ for the data archive
+2026-12-12 06:41:18 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 06:51:05 Catalog refreshed: pc_catalog_2026-12-12.csv.gz.enc
+2026-12-12 06:51:48 Facts: 1 stored verdicts re-read against the new catalog
+2026-12-12 06:52:16 Flags: 13 listings filed (5000 in the archive)
+2026-12-12 06:52:16 Pictures: 12000 on file, 6748 pages read since the start, 14 to go, 1,749 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,130 graded sales new today on 1,181 cards (U 17372, PSA 10 829, PSA 9 464, CGC 10 355, PSA 8 177, CGC 9 160), 0 waiting to be written out
+2026-12-12 06:52:56 PriceCharting graded: 101 sales written to pcg/ for the data archive
+2026-12-12 06:53:49 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 06:57:47 Flags: 2 listings filed (5000 in the archive)
+2026-12-12 07:02:50 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 07:05:00 PriceCharting graded: 25 sales written to pcg/ for the data archive
+2026-12-12 07:05:48 Pictures: 12000 on file, 6763 pages read since the start, 1 to go, 1,764 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,256 graded sales new today on 1,195 cards (U 17483, PSA 10 836, PSA 9 468, CGC 10 355, PSA 8 179, CGC 9 161), 0 waiting to be written out
+2026-12-12 07:06:20 Rate limit: 320 of 5000 calls left (buy.browse), resets 2026-12-12T08:00:00.000Z, window 86400 s
+2026-12-12 07:06:53 PriceCharting graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,287 graded sales new today on 1,196 cards (U 17512, PSA 10 837, PSA 9 468, CGC 10 355, PSA 8 179, CGC 9 161), 31 waiting to be written out; volume check: 4,620 card-months on 924 cards - the sold listings counted 29,500 against PriceCharting's bars 25,678 (115%); exact on 35%, within 10% on 70%
+2026-12-12 07:06:55 Hour: discovery read 8551 summaries, 242 new, 204 matched, 38 unmatched | re-reads 12 windows / 18 pages, 69 flagged, 34 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 99 outlived 2 days (stale), 5 lost sight of, 26 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 22 publishes | median indexing lag 4.2 min
+2026-12-12 07:06:55 Now: 30082 open, 65756 closed, 6907 cards with data, 6257 listings in 24 h, 2 pass the gate; budget 320 left, 0.9 optional calls/min, 2 tokens; 1423 calls today
+2026-12-12 07:06:55 Graded asks: sweep 3 at $70 (6% of the price range), 611 calls, 117,181 listings read, 39,920 read as a card and grade, 56 asks kept so far; 91 calls this hour
+2026-12-12 07:06:57 Waiting: 5645 listings that vanished inside their first 2 days to confirm, 4 windows due for a re-read, 261 book copies due, 528 suspects due a last look; 79 dropped unconfirmed after 3 days; kept past 2 days: 9967 cheapest copies, 1298 suspects
+2026-12-12 07:06:57 Verdicts: no sales yet 2797, not liquid 992, over max buy 720, mismatch: too high 618, too few sales (1) 331, fewer than 2 photos 312, suspect 143, too few sales (3) 95, too few sales (2) 95, PC gap 46, too few sales (4) 39, mismatch: too cheap 24, reprint? 18, LEAD 7, seller < 95% 7, condition MP 5, seller < 98% 4, PASS 2, ID conflict 2
+2026-12-12 07:06:57 Cards: 218 with 5+ sales behind the anchor, 52 liquid at the collector's defaults, 52 both
+2026-12-12 07:06:57 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 52 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 78 / 52 / 29 / 21)
+2026-12-12 07:06:57 Identity: 127 open listings under 40% of the PriceCharting price, 2186 over 300% (kept out of the statistics); item specifics read on 690 open listings (545 agree, 123 conflict, 22 blank), 9 read this hour; printed totals for 152 sets
+2026-12-12 07:06:57 Conditions: eBay's condition field read on 3826 open listings (3824 name a grade, 0 say something else, 2 carry none); the condition pass made 148 of its 600 looks today, 14541 in its queue; 3461 listings of the last 24 h still n/s
+2026-12-12 07:06:57 Pictures: 12000 cards with a PriceCharting picture on file, 21 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.5 s); 4 Review answers on the site
+2026-12-12 07:06:57 Printing: 85 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 41 printing lookups today
+2026-12-12 07:07:41 Facts: eBay's record on 18353 open listings (1329 disagree with the card on set, rarity or finish; 150 just inherited from their product this hour); 8428 products in the ePID memory, 7598 tied to a card; 167 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 42929 lookups so far, 632 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 07:07:41 Disk: 12.1 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 07:07:41 Unmatched this hour: rejected 20, no card number 10, no set/name agreement 5, printing not in catalog 3
+2026-12-12 07:07:41 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 07:07:41 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 07:07:41 Scam screen: 23610 clean, 3971 watch, 2501 suspect among open listings; signals: est 9554, slow 7626, fb0 4713, img 2056, top 479, p65 469, p75 422, p50 342, burst 74, dup 72, qty 2
+2026-12-12 07:07:41 ID check: conflict - Giratina (What’s Your Favorite Stamp) 045/103 Promo Pokemon Card -> Giratina #45 (Pokemon Delta Reign): rarity Promo (the card is Rare)
+2026-12-12 07:07:41 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 07:11:11 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 07:16:12 PriceCharting graded: 39 sales written to pcg/ for the data archive
+2026-12-12 07:16:47 Settled: 92 listings outlived 2 days (stale; 24 keep a full record), 12 lost sight of; kept in the book: 9986 cheapest copies, 1300 suspects
+2026-12-12 07:24:09 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 07:29:11 Pictures: 12000 on file, 6765 pages read since the start, 1 to go, 1,766 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.5 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,295 graded sales new today on 1,197 cards (U 17520, PSA 10 837, PSA 9 468, CGC 10 355, PSA 8 179, CGC 9 161), 0 waiting to be written out
+2026-12-12 07:29:35 PC sales: last month's bar on file for 44,344 cards (177 KB published)
+2026-12-12 07:32:14 PriceCharting graded: 5 sales written to pcg/ for the data archive
+2026-12-12 07:32:18 Forecast listings: 7,946 available copies past the 24-hour table on 4,426 cards (1400 KB published)
+2026-12-12 07:35:09 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 07:42:09 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 07:48:08 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 07:56:11 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 08:00:41 CL certs: scan-results/cardladder has 194,359 read(s); 5,867 new filed into card-data data/cardladder/cert_pages (194,299 certs on file)
+2026-12-12 08:03:08 Pictures: 12000 on file, 6766 pages read since the start, 1 to go, 1,767 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,300 graded sales new today on 1,198 cards (U 17525, PSA 10 837, PSA 9 468, CGC 10 355, PSA 8 179, CGC 9 161), 0 waiting to be written out
+2026-12-12 08:06:43 Rate limit: 150 of 5000 calls left (buy.browse), resets 2026-12-13T08:00:00.000Z, window 86400 s
+2026-12-12 08:07:16 PriceCharting graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,300 graded sales new today on 1,198 cards (U 17525, PSA 10 837, PSA 9 468, CGC 10 355, PSA 8 179, CGC 9 161), 0 waiting to be written out; volume check: 4,624 card-months on 926 cards - the sold listings counted 29,555 against PriceCharting's bars 25,722 (115%); exact on 35%, within 10% on 70%
+2026-12-12 08:07:18 Hour: discovery read 8431 summaries, 139 new, 106 matched, 33 unmatched | re-reads 17 windows / 27 pages, 87 flagged, 30 repriced | confirmed: 16 sold, 2 ended, 0 gone, 2 still open | book checks: 6 sold, 0 ended/gone, 9 open | kw checks 0 sold / 0 open | 92 outlived 2 days (stale), 12 lost sight of, 29 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 24 publishes | median indexing lag 4.3 min
+2026-12-12 08:07:18 Now: 29928 open, 65702 closed, 6900 cards with data, 6268 listings in 24 h, 2 pass the gate; budget 150 left, 0.0 optional calls/min, 0 tokens; 1592 calls today
+2026-12-12 08:07:18 Graded asks: sweep 3 at $70 (6% of the price range), 619 calls, 118,781 listings read, 40,433 read as a card and grade, 57 asks kept so far; 8 calls this hour
+2026-12-12 08:07:20 Waiting: 5608 listings that vanished inside their first 2 days to confirm, 1 windows due for a re-read, 251 book copies due, 527 suspects due a last look; 100 dropped unconfirmed after 3 days; kept past 2 days: 9986 cheapest copies, 1300 suspects
+2026-12-12 08:07:20 Verdicts: no sales yet 2801, not liquid 997, over max buy 726, mismatch: too high 616, too few sales (1) 327, fewer than 2 photos 309, suspect 143, too few sales (3) 107, too few sales (2) 83, PC gap 46, too few sales (4) 42, mismatch: too cheap 26, reprint? 18, LEAD 7, seller < 95% 7, condition MP 5, seller < 98% 4, PASS 2, ID conflict 2
+2026-12-12 08:07:20 Cards: 218 with 5+ sales behind the anchor, 52 liquid at the collector's defaults, 52 both
+2026-12-12 08:07:20 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 52 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 78 / 52 / 29 / 21)
+2026-12-12 08:07:20 Identity: 130 open listings under 40% of the PriceCharting price, 2164 over 300% (kept out of the statistics); item specifics read on 689 open listings (542 agree, 124 conflict, 23 blank), 7 read this hour; printed totals for 152 sets
+2026-12-12 08:07:20 Conditions: eBay's condition field read on 3825 open listings (3823 name a grade, 0 say something else, 2 carry none); the condition pass made 172 of its 600 looks today, 14475 in its queue; 3468 listings of the last 24 h still n/s
+2026-12-12 08:07:20 Pictures: 12000 cards with a PriceCharting picture on file, 2 pages read this hour, 8 cards whose page had none, 1 still to read (one page every 2 s, last read HTTP 200 in 0.4 s); 4 Review answers on the site
+2026-12-12 08:07:20 Printing: 86 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 46 printing lookups today
+2026-12-12 08:08:06 Facts: eBay's record on 18304 open listings (1321 disagree with the card on set, rarity or finish; 3 just inherited from their product this hour); 8428 products in the ePID memory, 7598 tied to a card; 167 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 42953 lookups so far, 608 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 08:08:06 Disk: 12.0 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 08:08:06 Unmatched this hour: no card number 16, rejected 10, no set/name agreement 5, ambiguous variant 1, printing not in catalog 1
+2026-12-12 08:08:06 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 08:08:06 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 08:08:06 Scam screen: 23476 clean, 3963 watch, 2489 suspect among open listings; signals: est 9483, slow 7587, fb0 4702, img 2048, top 473, p65 455, p75 418, p50 341, burst 74, dup 72, qty 2
+2026-12-12 08:08:06 ID check: conflict - The Pokémon Company Snorlax promo 051 -> Snorlax #51 (Pokemon Promo): set Sv: Scarlet & Violet Promo Cards
+2026-12-12 08:08:06 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 08:13:33 Pictures: 12000 on file, 6766 pages read since the start, 1 to go, 1,767 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.3 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,300 graded sales new today on 1,198 cards (U 17525, PSA 10 837, PSA 9 468, CGC 10 355, PSA 8 179, CGC 9 161), 0 waiting to be written out
+2026-12-12 08:17:11 Settled: 109 listings outlived 2 days (stale; 40 keep a full record), 10 lost sight of; kept in the book: 10026 cheapest copies, 1310 suspects
+2026-12-12 08:20:39 PriceCharting graded: 8 sales written to pcg/ for the data archive
+2026-12-12 08:20:42 PriceCharting set pages: 46,589 English cards from 249 sets in 468 requests (18.9 min, 0 failed); 44,380 filled from their card pages; complete - pc_free.bin published
+2026-12-12 08:35:32 Pictures: 12000 on file, 6767 pages read since the start, 1 to go, 1,768 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.5 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,308 graded sales new today on 1,199 cards (U 17529, PSA 10 837, PSA 9 469, CGC 10 355, PSA 8 179, CGC 9 162), 0 waiting to be written out
+2026-12-12 08:37:30 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 08:39:28 Flags: 4 listings filed (5000 in the archive)
+2026-12-12 08:40:35 PriceCharting graded: 19 sales written to pcg/ for the data archive
+2026-12-12 08:41:32 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 08:53:30 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 08:53:30 Pictures: 12000 on file, 6769 pages read since the start, 1 to go, 1,770 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,327 graded sales new today on 1,200 cards (U 17541, PSA 10 837, PSA 9 472, CGC 10 355, PSA 8 181, CGC 9 162), 0 waiting to be written out
+2026-12-12 09:07:03 Rate limit: 4980 of 5000 calls left (buy.browse), resets 2026-12-13T08:00:00.000Z, window 86400 s
+2026-12-12 09:07:19 PC spread: 8,049 cards measured (6+ posted sales in 90 days, median $10+; 29,269 cheaper cards not judged); iqr/median p50 0.49, p75 0.69, p90 0.90, p95 1.06; 1,957 at or over the 0.7 bar = automatic PC inaccuracy (3 verdicts changed this pass)
+2026-12-12 09:07:53 PriceCharting graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,327 graded sales new today on 1,200 cards (U 17541, PSA 10 837, PSA 9 472, CGC 10 355, PSA 8 181, CGC 9 162), 0 waiting to be written out; volume check: 4,650 card-months on 929 cards - the sold listings counted 29,634 against PriceCharting's bars 25,775 (115%); exact on 35%, within 10% on 70%
+2026-12-12 09:07:55 Hour: discovery read 6000 summaries, 213 new, 190 matched, 23 unmatched | re-reads 0 windows / 0 pages, 0 flagged, 0 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 109 outlived 2 days (stale), 10 lost sight of, 20 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 20 publishes | median indexing lag 4.3 min
+2026-12-12 09:07:55 Now: 29979 open, 65651 closed, 6902 cards with data, 6368 listings in 24 h, 2 pass the gate; budget 4980 left, 1.25 optional calls/min, 0 tokens; 1633 calls today
+2026-12-12 09:07:55 Graded asks: sweep 3 at $70 (6% of the price range), 625 calls, 119,981 listings read, 40,800 read as a card and grade, 57 asks kept so far; 6 calls this hour
+2026-12-12 09:07:56 Waiting: 5608 listings that vanished inside their first 2 days to confirm, 10 windows due for a re-read, 252 book copies due, 527 suspects due a last look; 0 dropped unconfirmed after 3 days; kept past 2 days: 10026 cheapest copies, 1310 suspects
+2026-12-12 09:07:57 Verdicts: no sales yet 2862, not liquid 1007, over max buy 725, mismatch: too high 622, too few sales (1) 332, fewer than 2 photos 308, suspect 156, too few sales (3) 111, too few sales (2) 84, PC gap 47, too few sales (4) 42, mismatch: too cheap 26, reprint? 18, LEAD 8, seller < 95% 7, condition MP 5, seller < 98% 4, PASS 2, ID conflict 2
+2026-12-12 09:07:57 Cards: 218 with 5+ sales behind the anchor, 52 liquid at the collector's defaults, 52 both
+2026-12-12 09:07:57 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 52 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 79 / 52 / 29 / 21)
+2026-12-12 09:07:57 Identity: 129 open listings under 40% of the PriceCharting price, 2169 over 300% (kept out of the statistics); item specifics read on 677 open listings (532 agree, 122 conflict, 23 blank), 1 read this hour; printed totals for 152 sets
+2026-12-12 09:07:57 Conditions: eBay's condition field read on 3796 open listings (3794 name a grade, 0 say something else, 2 carry none); the condition pass made 172 of its 600 looks today, 14491 in its queue; 3500 listings of the last 24 h still n/s
+2026-12-12 09:07:57 Pictures: 12000 cards with a PriceCharting picture on file, 4 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.6 s); 4 Review answers on the site
+2026-12-12 09:07:57 Printing: 85 open listings filed under a printing their item specifics named; 1 unmatched 'ambiguous variant' listings waiting for a lookup; 46 printing lookups today
+2026-12-12 09:08:38 Facts: eBay's record on 18379 open listings (1322 disagree with the card on set, rarity or finish; 160 just inherited from their product this hour); 8428 products in the ePID memory, 7598 tied to a card; 168 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 42953 lookups so far, 619 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 09:08:38 Disk: 11.9 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 09:08:38 Unmatched this hour: rejected 12, no card number 7, printing not in catalog 2, ambiguous variant 1, no set/name agreement 1
+2026-12-12 09:08:38 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 09:08:38 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 09:08:38 Scam screen: 23517 clean, 3959 watch, 2503 suspect among open listings; signals: est 9555, slow 7546, fb0 4703, img 2049, top 476, p65 450, p75 417, p50 339, dup 83, burst 74, qty 2
+2026-12-12 09:08:38 ID check: ok - Pokemon Cool Porygon 15 Holo Promo Wizards Black Star Promos (LP) -> Cool Porygon #15 (Pokemon Promo)
+2026-12-12 09:08:38 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 09:17:45 Settled: 104 listings outlived 2 days (stale; 42 keep a full record), 12 lost sight of; kept in the book: 10078 cheapest copies, 1310 suspects
+2026-12-12 09:20:03 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 09:27:45 Auctions: 458 open auctions on known cards among the 800 ending soonest (until 2026-12-12T14:15:11Z)
+2026-12-12 09:31:09 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 09:40:04 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 09:42:06 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 09:43:03 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 09:45:04 Pictures: 12000 on file, 6770 pages read since the start, 2 to go, 1,771 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.6 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,327 graded sales new today on 1,200 cards (U 17541, PSA 10 837, PSA 9 472, CGC 10 355, PSA 8 181, CGC 9 162), 0 waiting to be written out
+2026-12-12 09:47:11 PriceCharting graded: 11 sales written to pcg/ for the data archive
+2026-12-12 09:53:02 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 10:04:06 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 10:07:36 Rate limit: 4750 of 5000 calls left (buy.browse), resets 2026-12-13T08:00:00.000Z, window 86400 s
+2026-12-12 10:08:05 PriceCharting graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,338 graded sales new today on 1,201 cards (U 17552, PSA 10 837, PSA 9 472, CGC 10 355, PSA 8 181, CGC 9 162), 0 waiting to be written out; volume check: 4,670 card-months on 931 cards - the sold listings counted 29,692 against PriceCharting's bars 25,822 (115%); exact on 35%, within 10% on 70%
+2026-12-12 10:08:16 Hour: discovery read 8656 summaries, 86 new, 70 matched, 16 unmatched | re-reads 23 windows / 39 pages, 99 flagged, 42 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 104 outlived 2 days (stale), 12 lost sight of, 8 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 22 publishes | median indexing lag 4.3 min
+2026-12-12 10:08:16 Now: 29827 open, 65586 closed, 6888 cards with data, 6358 listings in 24 h, 1 pass the gate; budget 4750 left, 1.24 optional calls/min, 0 tokens; 1852 calls today
+2026-12-12 10:08:16 Graded asks: sweep 3 at $77 (6% of the price range), 715 calls, 136,930 listings read, 46,733 read as a card and grade, 81 asks kept so far; 90 calls this hour
+2026-12-12 10:08:17 Waiting: 5601 listings that vanished inside their first 2 days to confirm, 0 windows due for a re-read, 253 book copies due, 523 suspects due a last look; 96 dropped unconfirmed after 3 days; kept past 2 days: 10078 cheapest copies, 1310 suspects
+2026-12-12 10:08:17 Verdicts: no sales yet 2850, not liquid 1012, over max buy 724, mismatch: too high 623, too few sales (1) 329, fewer than 2 photos 306, suspect 157, too few sales (3) 112, too few sales (2) 85, PC gap 47, too few sales (4) 43, mismatch: too cheap 26, reprint? 18, LEAD 8, seller < 95% 7, condition MP 5, seller < 98% 4, PASS 1, ID conflict 1
+2026-12-12 10:08:17 Cards: 218 with 5+ sales behind the anchor, 52 liquid at the collector's defaults, 52 both
+2026-12-12 10:08:17 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 52 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 79 / 52 / 29 / 21)
+2026-12-12 10:08:17 Identity: 128 open listings under 40% of the PriceCharting price, 2150 over 300% (kept out of the statistics); item specifics read on 678 open listings (531 agree, 124 conflict, 23 blank), 6 read this hour; printed totals for 152 sets
+2026-12-12 10:08:17 Conditions: eBay's condition field read on 3773 open listings (3771 name a grade, 0 say something else, 2 carry none); the condition pass made 200 of its 600 looks today, 14394 in its queue; 3479 listings of the last 24 h still n/s
+2026-12-12 10:08:17 Pictures: 12000 cards with a PriceCharting picture on file, 3 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.2 s); 4 Review answers on the site
+2026-12-12 10:08:17 Printing: 85 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 52 printing lookups today
+2026-12-12 10:08:58 Facts: eBay's record on 18327 open listings (1316 disagree with the card on set, rarity or finish; 0 just inherited from their product this hour); 8428 products in the ePID memory, 7598 tied to a card; 168 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 42955 lookups so far, 618 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 10:08:58 Disk: 12.1 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 10:08:58 Unmatched this hour: no card number 7, rejected 6, no set/name agreement 2, printing not in catalog 1
+2026-12-12 10:08:58 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 10:08:58 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 10:08:58 Scam screen: 23379 clean, 3948 watch, 2500 suspect among open listings; signals: est 9512, slow 7508, fb0 4689, img 2045, top 475, p65 451, p75 420, p50 337, dup 83, burst 74, qty 2
+2026-12-12 10:08:58 ID check: conflict - Pokémon TCG Primarina Stamped Promo 2026 020/084 30th celebration  -> Primarina #20 (Pokemon Pitch Black): set Promo Cards, rarity Promo (the card is Rare)
+2026-12-12 10:08:58 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 10:14:27 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 10:18:05 Settled: 80 listings outlived 2 days (stale; 32 keep a full record), 11 lost sight of; kept in the book: 10137 cheapest copies, 1318 suspects
+2026-12-12 10:25:30 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 10:36:30 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 10:36:30 Pictures: 12000 on file, 6773 pages read since the start, 5 to go, 1,774 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.2 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,338 graded sales new today on 1,201 cards (U 17552, PSA 10 837, PSA 9 472, CGC 10 355, PSA 8 181, CGC 9 162), 0 waiting to be written out
+2026-12-12 10:37:34 PriceCharting graded: 12 sales written to pcg/ for the data archive
+2026-12-12 10:44:26 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 10:46:35 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 10:50:45 PriceCharting graded: 1 sales written to pcg/ for the data archive
+2026-12-12 10:52:27 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 10:52:28 Pictures: 12000 on file, 6779 pages read since the start, 1 to go, 1,780 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.2 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,351 graded sales new today on 1,207 cards (U 17565, PSA 10 837, PSA 9 472, CGC 10 355, PSA 8 181, CGC 9 162), 0 waiting to be written out
+2026-12-12 10:57:26 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 11:02:31 PriceCharting graded: 72 sales written to pcg/ for the data archive
+2026-12-12 11:07:28 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 11:07:59 Rate limit: 4530 of 5000 calls left (buy.browse), resets 2026-12-13T08:00:00.000Z, window 86400 s
+2026-12-12 11:08:31 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 11:08:31 PriceCharting graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,423 graded sales new today on 1,210 cards (U 17626, PSA 10 837, PSA 9 473, CGC 10 361, PSA 8 181, CGC 9 164), 0 waiting to be written out; volume check: 4,703 card-months on 938 cards - the sold listings counted 29,934 against PriceCharting's bars 26,046 (115%); exact on 35%, within 10% on 71%
+2026-12-12 11:08:44 Hour: discovery read 8524 summaries, 44 new, 32 matched, 12 unmatched | re-reads 14 windows / 23 pages, 32 flagged, 18 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 80 outlived 2 days (stale), 11 lost sight of, 8 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 24 publishes | median indexing lag 4.3 min
+2026-12-12 11:08:44 Now: 29724 open, 65527 closed, 6892 cards with data, 6358 listings in 24 h, 1 pass the gate; budget 4530 left, 1.23 optional calls/min, 0 tokens; 2075 calls today
+2026-12-12 11:08:44 Graded asks: sweep 3 at $84 (7% of the price range), 806 calls, 154,265 listings read, 52,928 read as a card and grade, 116 asks kept so far; 91 calls this hour
+2026-12-12 11:08:47 Waiting: 5601 listings that vanished inside their first 2 days to confirm, 0 windows due for a re-read, 259 book copies due, 522 suspects due a last look; 29 dropped unconfirmed after 3 days; kept past 2 days: 10137 cheapest copies, 1318 suspects
+2026-12-12 11:08:47 Verdicts: no sales yet 2851, not liquid 1013, over max buy 726, mismatch: too high 628, too few sales (1) 330, fewer than 2 photos 299, suspect 157, too few sales (3) 111, too few sales (2) 84, PC gap 47, too few sales (4) 43, mismatch: too cheap 25, reprint? 18, seller < 95% 8, LEAD 8, seller < 98% 4, condition MP 4, PASS 1, ID conflict 1
+2026-12-12 11:08:47 Cards: 218 with 5+ sales behind the anchor, 52 liquid at the collector's defaults, 52 both
+2026-12-12 11:08:47 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 52 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 79 / 52 / 29 / 21)
+2026-12-12 11:08:47 Identity: 127 open listings under 40% of the PriceCharting price, 2139 over 300% (kept out of the statistics); item specifics read on 679 open listings (534 agree, 122 conflict, 23 blank), 7 read this hour; printed totals for 152 sets
+2026-12-12 11:08:47 Conditions: eBay's condition field read on 3775 open listings (3773 name a grade, 0 say something else, 2 carry none); the condition pass made 219 of its 600 looks today, 14330 in its queue; 3478 listings of the last 24 h still n/s
+2026-12-12 11:08:47 Pictures: 12000 cards with a PriceCharting picture on file, 9 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.2 s); 4 Review answers on the site
+2026-12-12 11:08:47 Printing: 85 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 58 printing lookups today
+2026-12-12 11:09:28 Facts: eBay's record on 18298 open listings (1314 disagree with the card on set, rarity or finish; 0 just inherited from their product this hour); 8428 products in the ePID memory, 7598 tied to a card; 168 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 42980 lookups so far, 606 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 11:09:28 Disk: 12.0 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 11:09:28 Unmatched this hour: rejected 7, no card number 4, no set/name agreement 1
+2026-12-12 11:09:28 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 11:09:28 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 11:09:28 Scam screen: 23292 clean, 3936 watch, 2496 suspect among open listings; signals: est 9473, slow 7477, fb0 4677, img 2042, top 473, p65 447, p75 418, p50 335, dup 83, burst 74, qty 2
+2026-12-12 11:09:28 ID check: ok - The Pokémon Company Leafeon Team Plasma 11/116 Championships Holo Rare -> Leafeon #11 (Pokemon Plasma Freeze): finish Holo (the catalog row is Non-holo), by the seller
+2026-12-12 11:09:28 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 11:18:35 Settled: 105 listings outlived 2 days (stale; 46 keep a full record), 16 lost sight of; kept in the book: 10211 cheapest copies, 1327 suspects
+2026-12-12 11:27:55 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 11:28:57 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 11:39:59 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 11:48:55 Flags: 2 listings filed (5000 in the archive)
+2026-12-12 11:48:55 Pictures: 12000 on file, 6782 pages read since the start, 2 to go, 1,783 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.2 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,423 graded sales new today on 1,210 cards (U 17626, PSA 10 837, PSA 9 473, CGC 10 361, PSA 8 181, CGC 9 164), 0 waiting to be written out
+2026-12-12 11:50:00 PriceCharting graded: 3 sales written to pcg/ for the data archive
+2026-12-12 11:50:55 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 12:01:16 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 12:01:17 Pictures: 12000 on file, 6784 pages read since the start, 1 to go, 1,785 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.3 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,426 graded sales new today on 1,212 cards (U 17629, PSA 10 837, PSA 9 473, CGC 10 361, PSA 8 181, CGC 9 164), 0 waiting to be written out
+2026-12-12 12:04:12 PriceCharting graded: 14 sales written to pcg/ for the data archive
+2026-12-12 12:05:15 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 12:08:43 Rate limit: 4310 of 5000 calls left (buy.browse), resets 2026-12-13T08:00:00.000Z, window 86400 s
+2026-12-12 12:09:15 PriceCharting graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,444 graded sales new today on 1,215 cards (U 17644, PSA 10 837, PSA 9 475, CGC 10 361, PSA 8 181, CGC 9 165), 4 waiting to be written out; volume check: 4,725 card-months on 943 cards - the sold listings counted 30,107 against PriceCharting's bars 26,206 (115%); exact on 35%, within 10% on 71%
+2026-12-12 12:09:18 Hour: discovery read 8467 summaries, 52 new, 39 matched, 13 unmatched | re-reads 8 windows / 11 pages, 9 flagged, 14 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 105 outlived 2 days (stale), 16 lost sight of, 28 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 19 publishes | median indexing lag 4.3 min
+2026-12-12 12:09:18 Now: 29592 open, 65478 closed, 6881 cards with data, 6328 listings in 24 h, 1 pass the gate; budget 4310 left, 1.23 optional calls/min, 0 tokens; 2296 calls today
+2026-12-12 12:09:18 Graded asks: sweep 3 at $94 (8% of the price range), 897 calls, 172,250 listings read, 59,411 read as a card and grade, 189 asks kept so far; 91 calls this hour
+2026-12-12 12:09:21 Waiting: 5581 listings that vanished inside their first 2 days to confirm, 0 windows due for a re-read, 262 book copies due, 523 suspects due a last look; 16 dropped unconfirmed after 3 days; kept past 2 days: 10211 cheapest copies, 1327 suspects
+2026-12-12 12:09:21 Verdicts: no sales yet 2830, not liquid 1007, over max buy 735, mismatch: too high 625, too few sales (1) 328, fewer than 2 photos 295, suspect 156, too few sales (3) 111, too few sales (2) 83, PC gap 46, too few sales (4) 43, mismatch: too cheap 25, reprint? 17, seller < 95% 8, LEAD 8, condition MP 5, seller < 98% 4, PASS 1, ID conflict 1
+2026-12-12 12:09:21 Cards: 218 with 5+ sales behind the anchor, 53 liquid at the collector's defaults, 53 both
+2026-12-12 12:09:21 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 53 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 79 / 53 / 29 / 21)
+2026-12-12 12:09:21 Identity: 125 open listings under 40% of the PriceCharting price, 2118 over 300% (kept out of the statistics); item specifics read on 679 open listings (532 agree, 122 conflict, 25 blank), 5 read this hour; printed totals for 152 sets
+2026-12-12 12:09:22 Conditions: eBay's condition field read on 3791 open listings (3789 name a grade, 0 say something else, 2 carry none); the condition pass made 233 of its 600 looks today, 14217 in its queue; 3463 listings of the last 24 h still n/s
+2026-12-12 12:09:22 Pictures: 12000 cards with a PriceCharting picture on file, 5 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.2 s); 4 Review answers on the site
+2026-12-12 12:09:22 Printing: 85 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 63 printing lookups today
+2026-12-12 12:10:07 Facts: eBay's record on 18285 open listings (1325 disagree with the card on set, rarity or finish; 0 just inherited from their product this hour); 8431 products in the ePID memory, 7601 tied to a card; 169 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 43023 lookups so far, 572 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 12:10:07 Disk: 11.8 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 12:10:07 Unmatched this hour: rejected 8, no card number 5
+2026-12-12 12:10:07 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 12:10:07 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 12:10:07 Scam screen: 23176 clean, 3918 watch, 2498 suspect among open listings; signals: est 9433, slow 7442, fb0 4662, img 2044, top 476, p65 443, p75 417, p50 333, dup 83, burst 74, qty 2
+2026-12-12 12:10:07 ID check: none - Farfetch'd Shadowless Pokemon Base Set #27 1999 -> Farfetch'd #27 (Pokemon Base Set)
+2026-12-12 12:10:07 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 12:11:37 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 12:15:43 PriceCharting graded: 5 sales written to pcg/ for the data archive
+2026-12-12 12:19:17 Settled: 131 listings outlived 2 days (stale; 56 keep a full record), 7 lost sight of; kept in the book: 10283 cheapest copies, 1337 suspects
+2026-12-12 12:22:37 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 12:24:36 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 12:25:41 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 12:25:42 Pictures: 12000 on file, 6788 pages read since the start, 2 to go, 1,789 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.3 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,445 graded sales new today on 1,216 cards (U 17644, PSA 10 837, PSA 9 475, CGC 10 361, PSA 8 181, CGC 9 165), 0 waiting to be written out
+2026-12-12 12:26:52 PriceCharting graded: 22 sales written to pcg/ for the data archive
+2026-12-12 12:33:36 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 12:37:35 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 12:38:47 PriceCharting graded: 2 sales written to pcg/ for the data archive
+2026-12-12 12:44:36 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 12:55:44 Pictures: 12000 on file, 6791 pages read since the start, 1 to go, 1,792 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.3 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,469 graded sales new today on 1,219 cards (U 17667, PSA 10 837, PSA 9 475, CGC 10 361, PSA 8 181, CGC 9 165), 0 waiting to be written out
+2026-12-12 12:56:38 PriceCharting graded: 60 sales written to pcg/ for the data archive
+2026-12-12 13:06:35 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 13:09:07 Rate limit: 4090 of 5000 calls left (buy.browse), resets 2026-12-13T08:00:00.000Z, window 86400 s
+2026-12-12 13:09:38 PriceCharting graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,529 graded sales new today on 1,220 cards (U 17727, PSA 10 837, PSA 9 475, CGC 10 361, PSA 8 181, CGC 9 165), 0 waiting to be written out; volume check: 4,744 card-months on 947 cards - the sold listings counted 30,238 against PriceCharting's bars 26,311 (115%); exact on 35%, within 10% on 71%
+2026-12-12 13:09:44 Hour: discovery read 8364 summaries, 88 new, 71 matched, 17 unmatched | re-reads 18 windows / 27 pages, 22 flagged, 13 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 131 outlived 2 days (stale), 7 lost sight of, 21 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 22 publishes | median indexing lag 4.3 min
+2026-12-12 13:09:44 Now: 29456 open, 65402 closed, 6868 cards with data, 6351 listings in 24 h, 1 pass the gate; budget 4090 left, 1.22 optional calls/min, 0 tokens; 2519 calls today
+2026-12-12 13:09:44 Graded asks: sweep 3 at $100 (9% of the price range), 988 calls, 189,586 listings read, 66,010 read as a card and grade, 289 asks kept so far; 91 calls this hour
+2026-12-12 13:09:47 Waiting: 5555 listings that vanished inside their first 2 days to confirm, 0 windows due for a re-read, 264 book copies due, 524 suspects due a last look; 44 dropped unconfirmed after 3 days; kept past 2 days: 10283 cheapest copies, 1337 suspects
+2026-12-12 13:09:47 Verdicts: no sales yet 2842, not liquid 1006, over max buy 740, mismatch: too high 628, too few sales (1) 335, fewer than 2 photos 290, suspect 154, too few sales (3) 112, too few sales (2) 83, PC gap 47, too few sales (4) 43, mismatch: too cheap 26, reprint? 17, seller < 95% 9, LEAD 8, condition MP 5, seller < 98% 4, PASS 1, ID conflict 1
+2026-12-12 13:09:47 Cards: 218 with 5+ sales behind the anchor, 54 liquid at the collector's defaults, 54 both
+2026-12-12 13:09:47 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 54 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 79 / 54 / 29 / 21)
+2026-12-12 13:09:47 Identity: 125 open listings under 40% of the PriceCharting price, 2087 over 300% (kept out of the statistics); item specifics read on 683 open listings (533 agree, 123 conflict, 27 blank), 10 read this hour; printed totals for 152 sets
+2026-12-12 13:09:47 Conditions: eBay's condition field read on 3797 open listings (3795 name a grade, 0 say something else, 2 carry none); the condition pass made 251 of its 600 looks today, 14106 in its queue; 3469 listings of the last 24 h still n/s
+2026-12-12 13:09:47 Pictures: 12000 cards with a PriceCharting picture on file, 5 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.4 s); 4 Review answers on the site
+2026-12-12 13:09:47 Printing: 85 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 69 printing lookups today
+2026-12-12 13:10:34 Facts: eBay's record on 18268 open listings (1324 disagree with the card on set, rarity or finish; 0 just inherited from their product this hour); 8433 products in the ePID memory, 7603 tied to a card; 169 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 43042 lookups so far, 557 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 13:10:34 Disk: 12.0 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 13:10:34 Unmatched this hour: rejected 7, no set/name agreement 5, no card number 4, ambiguous variant 1
+2026-12-12 13:10:34 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 13:10:34 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 13:10:34 Scam screen: 23081 clean, 3876 watch, 2499 suspect among open listings; signals: est 9388, slow 7398, fb0 4620, img 2045, top 474, p65 445, p75 417, p50 333, dup 83, burst 74, qty 2
+2026-12-12 13:10:34 ID check: conflict - Nintendo Pokemon TCG Espeon & Deoxys GX TAG TEAM Promo Holo SM240 HP26 -> Espeon & Deoxys GX #SM240 (Pokemon Promo): set SM Black Star Promos
+2026-12-12 13:10:34 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 13:17:04 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 13:19:40 Settled: 115 listings outlived 2 days (stale; 51 keep a full record), 5 lost sight of; kept in the book: 10329 cheapest copies, 1343 suspects
+2026-12-12 13:20:00 Flags: 7 listings filed (5000 in the archive)
+2026-12-12 13:33:10 Forecast listings: 7,942 available copies past the 24-hour table on 4,420 cards (1400 KB published)
+2026-12-12 13:37:05 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 13:43:23 PC sales: last month's bar on file for 44,344 cards (177 KB published)
+2026-12-12 14:08:05 Pictures: 12000 on file, 6792 pages read since the start, 2 to go, 1,793 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,529 graded sales new today on 1,220 cards (U 17727, PSA 10 837, PSA 9 475, CGC 10 361, PSA 8 181, CGC 9 165), 0 waiting to be written out
+2026-12-12 14:09:33 Rate limit: 3870 of 5000 calls left (buy.browse), resets 2026-12-13T08:00:00.000Z, window 86400 s
+2026-12-12 14:10:06 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 14:10:07 PriceCharting graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,554 graded sales new today on 1,222 cards (U 17734, PSA 10 837, PSA 9 475, CGC 10 361, PSA 8 184, CGC 9 165), 25 waiting to be written out; volume check: 4,747 card-months on 948 cards - the sold listings counted 30,326 against PriceCharting's bars 26,384 (115%); exact on 35%, within 10% on 71%
+2026-12-12 14:10:09 Hour: discovery read 8733 summaries, 102 new, 80 matched, 22 unmatched | re-reads 17 windows / 26 pages, 43 flagged, 17 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 115 outlived 2 days (stale), 5 lost sight of, 23 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 21 publishes | median indexing lag 4.3 min
+2026-12-12 14:10:09 Now: 29339 open, 65340 closed, 6847 cards with data, 6326 listings in 24 h, 1 pass the gate; budget 3870 left, 1.21 optional calls/min, 0 tokens; 2739 calls today
+2026-12-12 14:10:09 Graded asks: sweep 3 at $111 (10% of the price range), 1,078 calls, 207,130 listings read, 72,240 read as a card and grade, 629 asks kept so far; 90 calls this hour
+2026-12-12 14:10:11 Waiting: 5542 listings that vanished inside their first 2 days to confirm, 0 windows due for a re-read, 266 book copies due, 514 suspects due a last look; 51 dropped unconfirmed after 3 days; kept past 2 days: 10329 cheapest copies, 1343 suspects
+2026-12-12 14:10:11 Verdicts: no sales yet 2843, not liquid 1003, over max buy 740, mismatch: too high 618, too few sales (1) 335, fewer than 2 photos 289, suspect 140, too few sales (3) 115, too few sales (2) 84, PC gap 48, too few sales (4) 40, mismatch: too cheap 26, reprint? 17, seller < 95% 9, LEAD 8, condition MP 5, seller < 98% 4, PASS 1, ID conflict 1
+2026-12-12 14:10:11 Cards: 219 with 5+ sales behind the anchor, 54 liquid at the collector's defaults, 54 both
+2026-12-12 14:10:11 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 54 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 80 / 54 / 29 / 21)
+2026-12-12 14:10:11 Identity: 124 open listings under 40% of the PriceCharting price, 2066 over 300% (kept out of the statistics); item specifics read on 686 open listings (536 agree, 123 conflict, 27 blank), 7 read this hour; printed totals for 152 sets
+2026-12-12 14:10:11 Conditions: eBay's condition field read on 3782 open listings (3780 name a grade, 0 say something else, 2 carry none); the condition pass made 268 of its 600 looks today, 14058 in its queue; 3486 listings of the last 24 h still n/s
+2026-12-12 14:10:11 Pictures: 12000 cards with a PriceCharting picture on file, 2 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.6 s); 4 Review answers on the site
+2026-12-12 14:10:11 Printing: 86 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 75 printing lookups today
+2026-12-12 14:10:58 Facts: eBay's record on 18234 open listings (1327 disagree with the card on set, rarity or finish; 2 just inherited from their product this hour); 8437 products in the ePID memory, 7605 tied to a card; 172 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 43064 lookups so far, 540 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 14:10:58 Disk: 11.9 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 14:10:58 Unmatched this hour: rejected 11, no card number 6, no set/name agreement 3, printing not in catalog 2
+2026-12-12 14:10:58 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 14:10:58 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 14:10:58 Scam screen: 22998 clean, 3867 watch, 2474 suspect among open listings; signals: est 9335, slow 7362, fb0 4598, img 2035, top 472, p65 442, p75 421, p50 332, dup 83, burst 61, qty 2
+2026-12-12 14:10:58 ID check: ok - 2003 Pokemon—Espeon #16 EX Sandstorm—Rare Non-Holo -> Espeon #16 (Pokemon Sandstorm)
+2026-12-12 14:10:58 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 14:11:42 PriceCharting graded: 25 sales written to pcg/ for the data archive
+2026-12-12 14:12:29 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 14:14:28 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 14:17:27 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 14:20:07 Settled: 123 listings outlived 2 days (stale; 60 keep a full record), 4 lost sight of; kept in the book: 10370 cheapest copies, 1347 suspects
+2026-12-12 14:23:30 Pictures: 12000 on file, 6794 pages read since the start, 1 to go, 1,795 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.6 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,554 graded sales new today on 1,222 cards (U 17734, PSA 10 837, PSA 9 475, CGC 10 361, PSA 8 184, CGC 9 165), 0 waiting to be written out
+2026-12-12 14:31:28 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 14:32:27 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 14:41:28 Flags: 2 listings filed (5000 in the archive)
+2026-12-12 14:41:29 Pictures: 12000 on file, 6795 pages read since the start, 1 to go, 1,796 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,554 graded sales new today on 1,222 cards (U 17734, PSA 10 837, PSA 9 475, CGC 10 361, PSA 8 184, CGC 9 165), 0 waiting to be written out
+2026-12-12 14:42:32 PriceCharting graded: 32 sales written to pcg/ for the data archive
+2026-12-12 14:52:25 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 14:54:29 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 14:54:33 PriceCharting graded: 22 sales written to pcg/ for the data archive
+2026-12-12 14:59:31 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 15:03:28 Pictures: 12000 on file, 6801 pages read since the start, 1 to go, 1,802 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.2 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,608 graded sales new today on 1,228 cards (U 17786, PSA 10 837, PSA 9 475, CGC 10 361, PSA 8 185, CGC 9 165), 0 waiting to be written out
+2026-12-12 15:07:26 PriceCharting graded: 58 sales written to pcg/ for the data archive
+2026-12-12 15:08:09 PC spread: 8,050 cards measured (6+ posted sales in 90 days, median $10+; 29,268 cheaper cards not judged); iqr/median p50 0.49, p75 0.69, p90 0.90, p95 1.06; 1,959 at or over the 0.7 bar = automatic PC inaccuracy (4 verdicts changed this pass)
+2026-12-12 15:09:59 Rate limit: 3650 of 5000 calls left (buy.browse), resets 2026-12-13T08:00:00.000Z, window 86400 s
+2026-12-12 15:10:35 PriceCharting graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,673 graded sales new today on 1,232 cards (U 17839, PSA 10 843, PSA 9 476, CGC 10 362, PSA 8 186, CGC 9 166), 7 waiting to be written out; volume check: 4,790 card-months on 956 cards - the sold listings counted 30,583 against PriceCharting's bars 26,591 (115%); exact on 35%, within 10% on 71%
+2026-12-12 15:10:37 Hour: discovery read 8548 summaries, 207 new, 168 matched, 39 unmatched | re-reads 2 windows / 2 pages, 7 flagged, 0 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 123 outlived 2 days (stale), 4 lost sight of, 27 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 24 publishes | median indexing lag 4.2 min
+2026-12-12 15:10:37 Now: 29337 open, 65279 closed, 6852 cards with data, 6302 listings in 24 h, 1 pass the gate; budget 3650 left, 1.2 optional calls/min, 0 tokens; 2960 calls today
+2026-12-12 15:10:37 Graded asks: sweep 3 at $124 (11% of the price range), 1,169 calls, 225,164 listings read, 79,059 read as a card and grade, 1,299 asks kept so far; 91 calls this hour
+2026-12-12 15:10:39 Waiting: 5528 listings that vanished inside their first 2 days to confirm, 1 windows due for a re-read, 266 book copies due, 505 suspects due a last look; 9 dropped unconfirmed after 3 days; kept past 2 days: 10370 cheapest copies, 1347 suspects
+2026-12-12 15:10:39 Verdicts: no sales yet 2786, not liquid 950, over max buy 798, mismatch: too high 621, too few sales (1) 335, fewer than 2 photos 305, suspect 146, too few sales (3) 114, too few sales (2) 85, PC gap 48, too few sales (4) 42, mismatch: too cheap 26, reprint? 18, seller < 95% 10, LEAD 8, condition MP 4, seller < 98% 4, PASS 1, ID conflict 1
+2026-12-12 15:10:39 Cards: 219 with 5+ sales behind the anchor, 55 liquid at the collector's defaults, 55 both
+2026-12-12 15:10:39 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 55 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 80 / 55 / 29 / 21)
+2026-12-12 15:10:39 Identity: 123 open listings under 40% of the PriceCharting price, 2062 over 300% (kept out of the statistics); item specifics read on 687 open listings (536 agree, 123 conflict, 28 blank), 7 read this hour; printed totals for 152 sets
+2026-12-12 15:10:39 Conditions: eBay's condition field read on 3817 open listings (3815 name a grade, 0 say something else, 2 carry none); the condition pass made 280 of its 600 looks today, 14028 in its queue; 3492 listings of the last 24 h still n/s
+2026-12-12 15:10:39 Pictures: 12000 cards with a PriceCharting picture on file, 13 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.4 s); 4 Review answers on the site
+2026-12-12 15:10:39 Printing: 86 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 80 printing lookups today
+2026-12-12 15:11:21 Facts: eBay's record on 18316 open listings (1336 disagree with the card on set, rarity or finish; 0 just inherited from their product this hour); 8451 products in the ePID memory, 7619 tied to a card; 171 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 43116 lookups so far, 500 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 15:11:21 Disk: 12.1 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 15:11:21 Unmatched this hour: rejected 21, no card number 13, no set/name agreement 4, printing not in catalog 1
+2026-12-12 15:11:21 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 15:11:21 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 15:11:21 Scam screen: 22988 clean, 3866 watch, 2483 suspect among open listings; signals: est 9341, slow 7348, fb0 4602, img 2040, top 475, p65 438, p75 420, p50 335, dup 83, burst 66, qty 2
+2026-12-12 15:11:21 ID check: ok - Pokémon Mewtwo-EX TCG Breakthrough Holo Card 164/162 Secret Rare -> Mewtwo EX #164 (Pokemon BREAKthrough)
+2026-12-12 15:11:21 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 15:13:46 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 15:17:49 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 15:18:49 PriceCharting graded: 7 sales written to pcg/ for the data archive
+2026-12-12 15:20:29 Settled: 165 listings outlived 2 days (stale; 60 keep a full record), 2 lost sight of; kept in the book: 10420 cheapest copies, 1342 suspects
+2026-12-12 15:21:49 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 15:21:49 Pictures: 12000 on file, 6807 pages read since the start, 1 to go, 1,808 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,703 re-read early for busy graded tables); 20,673 graded sales new today on 1,232 cards (U 17839, PSA 10 843, PSA 9 476, CGC 10 362, PSA 8 186, CGC 9 166), 0 waiting to be written out
+2026-12-12 15:23:49 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 15:31:53 PriceCharting graded: 21 sales written to pcg/ for the data archive
+2026-12-12 15:33:49 Pictures: 12000 on file, 6809 pages read since the start, 1 to go, 1,810 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,704 re-read early for busy graded tables); 20,694 graded sales new today on 1,234 cards (U 17860, PSA 10 843, PSA 9 476, CGC 10 362, PSA 8 186, CGC 9 166), 0 waiting to be written out
+2026-12-12 15:34:49 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 15:35:49 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 15:38:46 Flags: 5 listings filed (5000 in the archive)
+2026-12-12 15:40:27 Auctions: 563 open auctions on known cards among the 800 ending soonest (until 2026-12-12T16:43:59Z)
+2026-12-12 15:44:48 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 15:45:02 PriceCharting graded: 6 sales written to pcg/ for the data archive
+2026-12-12 15:45:50 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 15:53:48 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 15:53:49 Pictures: 12000 on file, 6812 pages read since the start, 1 to go, 1,813 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.2 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,704 re-read early for busy graded tables); 20,700 graded sales new today on 1,237 cards (U 17866, PSA 10 843, PSA 9 476, CGC 10 362, PSA 8 186, CGC 9 166), 0 waiting to be written out
+2026-12-12 15:55:51 PriceCharting graded: 44 sales written to pcg/ for the data archive
+2026-12-12 16:00:58 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 16:02:49 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 16:05:49 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 16:09:48 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 16:10:21 Rate limit: 3430 of 5000 calls left (buy.browse), resets 2026-12-13T08:00:00.000Z, window 86400 s
+2026-12-12 16:10:52 PriceCharting graded: 44,393 cards read with the graded parser (5,704 re-read early for busy graded tables); 20,744 graded sales new today on 1,239 cards (U 17907, PSA 10 843, PSA 9 477, CGC 10 362, PSA 8 187, CGC 9 166), 0 waiting to be written out; volume check: 4,827 card-months on 963 cards - the sold listings counted 30,806 against PriceCharting's bars 26,791 (115%); exact on 35%, within 10% on 71%
+2026-12-12 16:11:07 Hour: discovery read 8466 summaries, 281 new, 241 matched, 40 unmatched | re-reads 18 windows / 29 pages, 59 flagged, 27 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 165 outlived 2 days (stale), 2 lost sight of, 46 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 24 publishes | median indexing lag 4.2 min
+2026-12-12 16:11:07 Now: 29294 open, 65201 closed, 6849 cards with data, 6300 listings in 24 h, 2 pass the gate; budget 3430 left, 1.19 optional calls/min, 2 tokens; 3177 calls today
+2026-12-12 16:11:07 Graded asks: sweep 3 at $139 (12% of the price range), 1,259 calls, 243,056 listings read, 85,894 read as a card and grade, 2,370 asks kept so far; 90 calls this hour
+2026-12-12 16:11:11 Waiting: 5516 listings that vanished inside their first 2 days to confirm, 2 windows due for a re-read, 265 book copies due, 498 suspects due a last look; 71 dropped unconfirmed after 3 days; kept past 2 days: 10420 cheapest copies, 1342 suspects
+2026-12-12 16:11:11 Verdicts: no sales yet 2762, not liquid 956, over max buy 807, mismatch: too high 634, too few sales (1) 333, fewer than 2 photos 291, suspect 146, too few sales (3) 117, too few sales (2) 88, PC gap 50, too few sales (4) 44, mismatch: too cheap 26, reprint? 19, LEAD 9, seller < 95% 8, condition MP 4, seller < 98% 3, PASS 2, ID conflict 1
+2026-12-12 16:11:11 Cards: 219 with 5+ sales behind the anchor, 55 liquid at the collector's defaults, 55 both
+2026-12-12 16:11:11 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 55 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 80 / 55 / 29 / 22)
+2026-12-12 16:11:11 Identity: 124 open listings under 40% of the PriceCharting price, 2066 over 300% (kept out of the statistics); item specifics read on 689 open listings (539 agree, 122 conflict, 28 blank), 13 read this hour; printed totals for 152 sets
+2026-12-12 16:11:11 Conditions: eBay's condition field read on 3803 open listings (3801 name a grade, 0 say something else, 2 carry none); the condition pass made 301 of its 600 looks today, 14012 in its queue; 3505 listings of the last 24 h still n/s
+2026-12-12 16:11:11 Pictures: 12000 cards with a PriceCharting picture on file, 9 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.3 s); 4 Review answers on the site
+2026-12-12 16:11:11 Printing: 86 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 86 printing lookups today
+2026-12-12 16:11:54 Facts: eBay's record on 18391 open listings (1326 disagree with the card on set, rarity or finish; 107 just inherited from their product this hour); 8451 products in the ePID memory, 7619 tied to a card; 170 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 43122 lookups so far, 520 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 16:11:54 Disk: 11.9 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 16:11:54 Unmatched this hour: rejected 16, no card number 11, no set/name agreement 8, ambiguous variant 3, ambiguous set 1, printing not in catalog 1
+2026-12-12 16:11:54 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 16:11:54 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 16:11:54 Scam screen: 22924 clean, 3881 watch, 2489 suspect among open listings; signals: est 9320, slow 7302, fb0 4613, img 2045, top 466, p65 446, p75 414, p50 337, dup 83, burst 67, qty 2
+2026-12-12 16:11:54 ID check: printing unclear - Mega Lucario EX 55a/111 Lightly Played -> filed as M Lucario EX #55
+2026-12-12 16:11:54 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 16:13:22 Pictures: 12000 on file, 6816 pages read since the start, 2 to go, 1,817 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.3 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,704 re-read early for busy graded tables); 20,744 graded sales new today on 1,239 cards (U 17907, PSA 10 843, PSA 9 477, CGC 10 362, PSA 8 187, CGC 9 166), 0 waiting to be written out
+2026-12-12 16:15:35 PriceCharting graded: 67 sales written to pcg/ for the data archive
+2026-12-12 16:18:27 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 16:21:07 Settled: 188 listings outlived 2 days (stale; 71 keep a full record), 6 lost sight of; kept in the book: 10460 cheapest copies, 1342 suspects
+2026-12-12 16:27:27 PriceCharting graded: 147 sales written to pcg/ for the data archive
+2026-12-12 16:28:22 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 16:28:22 Pictures: 12000 on file, 6832 pages read since the start, 2 to go, 1,833 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,705 re-read early for busy graded tables); 20,958 graded sales new today on 1,254 cards (U 18106, PSA 10 843, PSA 9 479, CGC 10 367, PSA 8 187, CGC 9 167), 0 waiting to be written out
+2026-12-12 16:29:23 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 16:38:28 PriceCharting graded: 20 sales written to pcg/ for the data archive
+2026-12-12 16:42:28 Flags: 4 listings filed (5000 in the archive)
+2026-12-12 16:45:23 Flags: 2 listings filed (5000 in the archive)
+2026-12-12 16:46:27 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 16:49:23 Pictures: 12000 on file, 6835 pages read since the start, 1 to go, 1,836 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.8 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,705 re-read early for busy graded tables); 20,978 graded sales new today on 1,257 cards (U 18123, PSA 10 843, PSA 9 479, CGC 10 368, PSA 8 187, CGC 9 168), 0 waiting to be written out
+2026-12-12 16:55:25 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 16:56:27 PriceCharting graded: 9 sales written to pcg/ for the data archive
+2026-12-12 17:00:27 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 17:00:28 Pictures: 12000 on file, 6838 pages read since the start, 2 to go, 1,839 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.6 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,704 re-read early for busy graded tables); 20,987 graded sales new today on 1,259 cards (U 18131, PSA 10 843, PSA 9 479, CGC 10 368, PSA 8 187, CGC 9 169), 0 waiting to be written out
+2026-12-12 17:03:22 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 17:07:30 PriceCharting graded: 4 sales written to pcg/ for the data archive
+2026-12-12 17:10:54 Rate limit: 3210 of 5000 calls left (buy.browse), resets 2026-12-13T08:00:00.000Z, window 86400 s
+2026-12-12 17:11:26 PriceCharting graded: 44,393 cards read with the graded parser (5,704 re-read early for busy graded tables); 20,992 graded sales new today on 1,262 cards (U 18136, PSA 10 843, PSA 9 479, CGC 10 368, PSA 8 187, CGC 9 169), 1 waiting to be written out; volume check: 4,991 card-months on 982 cards - the sold listings counted 31,473 against PriceCharting's bars 27,380 (115%); exact on 36%, within 10% on 71%
+2026-12-12 17:11:28 Hour: discovery read 8442 summaries, 474 new, 345 matched, 129 unmatched | re-reads 16 windows / 27 pages, 89 flagged, 35 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 188 outlived 2 days (stale), 6 lost sight of, 59 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 22 publishes | median indexing lag 4.5 min
+2026-12-12 17:11:28 Now: 29294 open, 65110 closed, 6856 cards with data, 6273 listings in 24 h, 1 pass the gate; budget 3210 left, 1.18 optional calls/min, 0 tokens; 3399 calls today
+2026-12-12 17:11:28 Graded asks: sweep 3 at $150 (13% of the price range), 1,350 calls, 260,794 listings read, 92,829 read as a card and grade, 2,966 asks kept so far; 91 calls this hour
+2026-12-12 17:11:30 Waiting: 5509 listings that vanished inside their first 2 days to confirm, 0 windows due for a re-read, 262 book copies due, 501 suspects due a last look; 90 dropped unconfirmed after 3 days; kept past 2 days: 10460 cheapest copies, 1342 suspects
+2026-12-12 17:11:30 Verdicts: no sales yet 2726, not liquid 954, over max buy 826, mismatch: too high 601, too few sales (1) 337, fewer than 2 photos 309, suspect 144, too few sales (3) 120, too few sales (2) 88, PC gap 51, too few sales (4) 44, mismatch: too cheap 27, reprint? 19, LEAD 10, seller < 95% 8, condition MP 4, seller < 98% 3, PASS 1, ID conflict 1
+2026-12-12 17:11:30 Cards: 219 with 5+ sales behind the anchor, 55 liquid at the collector's defaults, 55 both
+2026-12-12 17:11:30 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 55 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 80 / 55 / 29 / 22)
+2026-12-12 17:11:30 Identity: 126 open listings under 40% of the PriceCharting price, 2068 over 300% (kept out of the statistics); item specifics read on 685 open listings (537 agree, 121 conflict, 27 blank), 8 read this hour; printed totals for 152 sets
+2026-12-12 17:11:30 Conditions: eBay's condition field read on 3773 open listings (3771 name a grade, 0 say something else, 2 carry none); the condition pass made 320 of its 600 looks today, 14070 in its queue; 3498 listings of the last 24 h still n/s
+2026-12-12 17:11:30 Pictures: 12000 cards with a PriceCharting picture on file, 25 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 1.0 s); 4 Review answers on the site
+2026-12-12 17:11:30 Printing: 82 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 92 printing lookups today
+2026-12-12 17:12:15 Facts: eBay's record on 18473 open listings (1325 disagree with the card on set, rarity or finish; 0 just inherited from their product this hour); 8452 products in the ePID memory, 7619 tied to a card; 175 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 43141 lookups so far, 520 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 17:12:15 Disk: 11.8 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 17:12:15 Unmatched this hour: rejected 74, no card number 29, no set/name agreement 15, printing not in catalog 7, ambiguous variant 2, ambiguous set 1, anniversary reprint, not the original 1
+2026-12-12 17:12:15 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 17:12:15 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 17:12:15 Scam screen: 22927 clean, 3867 watch, 2500 suspect among open listings; signals: est 9331, slow 7274, fb0 4600, img 2059, top 464, p65 442, p75 414, p50 339, dup 83, burst 66, qty 2
+2026-12-12 17:12:15 ID check: conflict - Squirtle Common EX FireRed & LeafGreen 83/112 NM Mitsuhiro Arita -> Squirtle #83 (Pokemon Fire Red & Leaf Green): set EX FireRed & LeafGreen
+2026-12-12 17:12:15 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 17:13:45 Flags: 3 listings filed (5000 in the archive)
+2026-12-12 17:13:45 Pictures: 12000 on file, 6841 pages read since the start, 3 to go, 1,842 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 1.0 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,704 re-read early for busy graded tables); 20,992 graded sales new today on 1,262 cards (U 18136, PSA 10 843, PSA 9 479, CGC 10 368, PSA 8 187, CGC 9 169), 1 waiting to be written out
+2026-12-12 17:17:44 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 17:17:51 PriceCharting graded: 180 sales written to pcg/ for the data archive
+2026-12-12 17:21:23 Settled: 230 listings outlived 2 days (stale; 106 keep a full record), 9 lost sight of; kept in the book: 10475 cheapest copies, 1341 suspects
+2026-12-12 17:21:45 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 17:22:50 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 17:24:43 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 17:31:04 PriceCharting graded: 9 sales written to pcg/ for the data archive
+2026-12-12 17:33:45 Pictures: 12000 on file, 6867 pages read since the start, 1 to go, 1,868 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.5 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,705 re-read early for busy graded tables); 21,180 graded sales new today on 1,286 cards (U 18314, PSA 10 846, PSA 9 482, CGC 10 370, PSA 8 189, CGC 9 169), 0 waiting to be written out
+2026-12-12 17:41:49 PriceCharting graded: 24 sales written to pcg/ for the data archive
+2026-12-12 17:45:47 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 17:45:48 Pictures: 12000 on file, 6874 pages read since the start, 1 to go, 1,875 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,705 re-read early for busy graded tables); 21,211 graded sales new today on 1,293 cards (U 18343, PSA 10 846, PSA 9 482, CGC 10 370, PSA 8 189, CGC 9 170), 7 waiting to be written out
+2026-12-12 17:51:55 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 17:52:55 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 17:53:56 PriceCharting graded: 12 sales written to pcg/ for the data archive
+2026-12-12 17:55:00 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 17:57:53 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 17:57:53 Pictures: 12000 on file, 6878 pages read since the start, 1 to go, 1,879 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,705 re-read early for busy graded tables); 21,218 graded sales new today on 1,296 cards (U 18350, PSA 10 846, PSA 9 482, CGC 10 370, PSA 8 189, CGC 9 170), 2 waiting to be written out
+2026-12-12 18:02:53 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 18:06:57 PriceCharting graded: 26 sales written to pcg/ for the data archive
+2026-12-12 18:10:56 Rate limit: 2990 of 5000 calls left (buy.browse), resets 2026-12-13T08:00:00.000Z, window 86400 s
+2026-12-12 18:11:29 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 18:11:29 Pictures: 12000 on file, 6881 pages read since the start, 1 to go, 1,882 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.2 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,705 re-read early for busy graded tables); 21,242 graded sales new today on 1,299 cards (U 18374, PSA 10 846, PSA 9 482, CGC 10 370, PSA 8 189, CGC 9 170), 0 waiting to be written out
+2026-12-12 18:11:29 PriceCharting graded: 44,393 cards read with the graded parser (5,705 re-read early for busy graded tables); 21,242 graded sales new today on 1,299 cards (U 18374, PSA 10 846, PSA 9 482, CGC 10 370, PSA 8 189, CGC 9 170), 0 waiting to be written out; volume check: 5,179 card-months on 1,013 cards - the sold listings counted 32,438 against PriceCharting's bars 28,242 (115%); exact on 36%, within 10% on 71%
+2026-12-12 18:11:32 Hour: discovery read 8485 summaries, 680 new, 456 matched, 224 unmatched | re-reads 9 windows / 12 pages, 50 flagged, 19 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 230 outlived 2 days (stale), 9 lost sight of, 68 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 23 publishes | median indexing lag 4.2 min
+2026-12-12 18:11:32 Now: 29420 open, 65059 closed, 6892 cards with data, 6390 listings in 24 h, 2 pass the gate; budget 2990 left, 1.16 optional calls/min, 0 tokens; 3615 calls today
+2026-12-12 18:11:32 Graded asks: sweep 3 at $175 (15% of the price range), 1,440 calls, 278,053 listings read, 99,739 read as a card and grade, 4,172 asks kept so far; 90 calls this hour
+2026-12-12 18:11:33 Waiting: 5531 listings that vanished inside their first 2 days to confirm, 1 windows due for a re-read, 262 book copies due, 505 suspects due a last look; 20 dropped unconfirmed after 3 days; kept past 2 days: 10475 cheapest copies, 1341 suspects
+2026-12-12 18:11:33 Verdicts: no sales yet 2762, not liquid 971, over max buy 847, mismatch: too high 622, too few sales (1) 344, fewer than 2 photos 315, suspect 144, too few sales (3) 122, too few sales (2) 92, PC gap 54, too few sales (4) 39, mismatch: too cheap 29, reprint? 20, LEAD 10, seller < 95% 9, condition MP 4, seller < 98% 3, PASS 2, ID conflict 1
+2026-12-12 18:11:33 Cards: 219 with 5+ sales behind the anchor, 55 liquid at the collector's defaults, 55 both
+2026-12-12 18:11:33 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.1%), 55 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 82 / 55 / 29 / 22)
+2026-12-12 18:11:33 Identity: 128 open listings under 40% of the PriceCharting price, 2116 over 300% (kept out of the statistics); item specifics read on 683 open listings (534 agree, 120 conflict, 29 blank), 9 read this hour; printed totals for 152 sets
+2026-12-12 18:11:34 Conditions: eBay's condition field read on 3782 open listings (3780 name a grade, 0 say something else, 2 carry none); the condition pass made 331 of its 600 looks today, 14173 in its queue; 3566 listings of the last 24 h still n/s
+2026-12-12 18:11:34 Pictures: 12000 cards with a PriceCharting picture on file, 40 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.5 s); 4 Review answers on the site
+2026-12-12 18:11:34 Printing: 83 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 97 printing lookups today
+2026-12-12 18:12:14 Facts: eBay's record on 18538 open listings (1330 disagree with the card on set, rarity or finish; 0 just inherited from their product this hour); 8453 products in the ePID memory, 7620 tied to a card; 176 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 43178 lookups so far, 529 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 18:12:14 Disk: 12.0 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 18:12:14 Unmatched this hour: rejected 104, no card number 71, no set/name agreement 42, ambiguous variant 4, printing not in catalog 2, no card # 1
+2026-12-12 18:12:14 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 18:12:14 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 18:12:14 Scam screen: 23008 clean, 3903 watch, 2509 suspect among open listings; signals: est 9338, slow 7283, fb0 4635, img 2068, top 461, p65 441, p75 415, p50 343, dup 83, burst 66, qty 2
+2026-12-12 18:12:14 ID check: ok - Ampharos 2/165 Expedition Holo Rare Stage 2 100 HP English 2002 -> Ampharos #2 (Pokemon Expedition)
+2026-12-12 18:12:14 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
+2026-12-12 18:12:45 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 18:14:41 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 18:18:47 PriceCharting graded: 28 sales written to pcg/ for the data archive
+2026-12-12 18:22:19 Settled: 206 listings outlived 2 days (stale; 64 keep a full record), 9 lost sight of; kept in the book: 10478 cheapest copies, 1339 suspects
+2026-12-12 18:31:45 Pictures: 12000 on file, 6886 pages read since the start, 1 to go, 1,887 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.4 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,706 re-read early for busy graded tables); 21,270 graded sales new today on 1,302 cards (U 18400, PSA 10 847, PSA 9 483, CGC 10 370, PSA 8 189, CGC 9 170), 0 waiting to be written out
+2026-12-12 18:33:49 PriceCharting graded: 11 sales written to pcg/ for the data archive
+2026-12-12 18:45:48 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 18:45:48 Pictures: 12000 on file, 6891 pages read since the start, 3 to go, 1,892 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.3 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,706 re-read early for busy graded tables); 21,294 graded sales new today on 1,306 cards (U 18420, PSA 10 847, PSA 9 486, CGC 10 370, PSA 8 189, CGC 9 170), 13 waiting to be written out
+2026-12-12 18:46:02 PriceCharting graded: 13 sales written to pcg/ for the data archive
+2026-12-12 18:52:00 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 18:58:41 Flags: 2 listings filed (5000 in the archive)
+2026-12-12 18:58:41 Pictures: 12000 on file, 6895 pages read since the start, 1 to go, 1,896 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.3 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,706 re-read early for busy graded tables); 21,314 graded sales new today on 1,310 cards (U 18437, PSA 10 848, PSA 9 487, CGC 10 371, PSA 8 189, CGC 9 170), 20 waiting to be written out
+2026-12-12 18:58:44 PriceCharting graded: 20 sales written to pcg/ for the data archive
+2026-12-12 19:04:45 Flags: 1 listing filed (5000 in the archive)
+2026-12-12 19:06:45 Flags: 2 listings filed (5000 in the archive)
+2026-12-12 19:09:43 Pictures: 12000 on file, 6904 pages read since the start, 2 to go, 1,905 planned reads today (cap 2,500), one page every 2 s, last read HTTP 200 in 0.6 s; history: 44,403 of 44,381 cards on file, 44,403 with the volume series; graded: 44,393 cards read with the graded parser (5,706 re-read early for busy graded tables); 21,363 graded sales new today on 1,318 cards (U 18484, PSA 10 848, PSA 9 488, CGC 10 371, PSA 8 190, CGC 9 170), 49 waiting to be written out
+2026-12-12 19:10:50 PriceCharting graded: 56 sales written to pcg/ for the data archive
+2026-12-12 19:11:17 Rate limit: 2780 of 5000 calls left (buy.browse), resets 2026-12-13T08:00:00.000Z, window 86400 s
+2026-12-12 19:11:50 PriceCharting graded: 44,393 cards read with the graded parser (5,706 re-read early for busy graded tables); 21,379 graded sales new today on 1,321 cards (U 18500, PSA 10 848, PSA 9 488, CGC 10 371, PSA 8 190, CGC 9 170), 9 waiting to be written out; volume check: 5,282 card-months on 1,035 cards - the sold listings counted 33,198 against PriceCharting's bars 28,904 (115%); exact on 36%, within 10% on 71%
+2026-12-12 19:12:02 Hour: discovery read 8373 summaries, 437 new, 361 matched, 76 unmatched | re-reads 16 windows / 24 pages, 104 flagged, 51 repriced | confirmed: 0 sold, 0 ended, 0 gone, 0 still open | book checks: 0 sold, 0 ended/gone, 0 open | kw checks 0 sold / 0 open | 206 outlived 2 days (stale), 9 lost sight of, 88 cheap dropped | suspects' last look: 0 sold, 0 ended, 0 gone, 0 still up | 23 publishes | median indexing lag 4.2 min
+2026-12-12 19:12:02 Now: 29374 open, 65011 closed, 6889 cards with data, 6360 listings in 24 h, 2 pass the gate; budget 2780 left, 1.15 optional calls/min, 0 tokens; 3834 calls today
+2026-12-12 19:12:02 Graded asks: sweep 3 at $200 (16% of the price range), 1,531 calls, 295,874 listings read, 107,008 read as a card and grade, 4,999 asks kept so far; 91 calls this hour
+2026-12-12 19:12:04 Waiting: 5527 listings that vanished inside their first 2 days to confirm, 0 windows due for a re-read, 261 book copies due, 507 suspects due a last look; 101 dropped unconfirmed after 3 days; kept past 2 days: 10478 cheapest copies, 1339 suspects
+2026-12-12 19:12:04 Verdicts: no sales yet 2785, not liquid 960, over max buy 840, mismatch: too high 606, too few sales (1) 342, fewer than 2 photos 312, suspect 129, too few sales (3) 124, too few sales (2) 97, PC gap 53, too few sales (4) 34, mismatch: too cheap 28, reprint? 19, seller < 95% 9, LEAD 9, seller < 98% 5, condition MP 3, ID conflict 2, PASS 2, condition HP 1
+2026-12-12 19:12:04 Cards: 219 with 5+ sales behind the anchor, 55 liquid at the collector's defaults, 55 both
+2026-12-12 19:12:04 Liquidity: 116 cards sell often enough for the window; their 48-hour sell-through is measured on 116 (median 24.3%), 55 of those at or over the 25% bar (at 20% / 25% / 30% / 35%: 82 / 55 / 29 / 22)
+2026-12-12 19:12:04 Identity: 129 open listings under 40% of the PriceCharting price, 2099 over 300% (kept out of the statistics); item specifics read on 677 open listings (526 agree, 122 conflict, 29 blank), 12 read this hour; printed totals for 152 sets
+2026-12-12 19:12:04 Conditions: eBay's condition field read on 3755 open listings (3753 name a grade, 0 say something else, 2 carry none); the condition pass made 351 of its 600 looks today, 14186 in its queue; 3577 listings of the last 24 h still n/s
+2026-12-12 19:12:04 Pictures: 12000 cards with a PriceCharting picture on file, 26 pages read this hour, 8 cards whose page had none, 0 still to read (one page every 2 s, last read HTTP 200 in 0.2 s); 4 Review answers on the site
+2026-12-12 19:12:04 Printing: 83 open listings filed under a printing their item specifics named; 0 unmatched 'ambiguous variant' listings waiting for a lookup; 103 printing lookups today
+2026-12-12 19:12:46 Facts: eBay's record on 18621 open listings (1325 disagree with the card on set, rarity or finish; 0 just inherited from their product this hour); 8454 products in the ePID memory, 7620 tied to a card; 175 listings moved to their product's card this hour, 0 verdicts re-read; backlog pass: 43192 lookups so far, 542 cards still without eBay's record (discovery sits out every third cycle)
+2026-12-12 19:12:46 Disk: 11.9 GB free on the data disk (the live checkout is swept below 1.5 GB)
+2026-12-12 19:12:46 Unmatched this hour: rejected 40, no card number 17, no set/name agreement 12, printing not in catalog 5, ambiguous variant 2
+2026-12-12 19:12:46 Alerts: 0 hit alerts and 0 auction alerts sent this hour to the phone
+2026-12-12 19:12:46 Auction trial: 812 being watched; 495 finished with bids so far (322 on judged cards, 173 on PriceCharting-lead cards), 164 closed at or under max buy (33%); median final price is 76% of the reference; under-max-buy closings by UTC hour: 01h x28, 02h x15, 22h x14; trial ends 2026-10-09
+2026-12-12 19:12:46 Scam screen: 22993 clean, 3889 watch, 2492 suspect among open listings; signals: est 9352, slow 7204, fb0 4600, img 2066, top 458, p65 439, p75 409, p50 345, dup 83, burst 57, qty 2
+2026-12-12 19:12:46 ID check: printing unclear - Dratini - (City Championships) 091/146 League & Championship Promo   -> still unclear
+2026-12-12 19:12:46 Condition: v1|820463117967|0 descriptors [{"name": "Card Condition", "values": [{"content": "Near mint or better", "additionalInfo": ["Minor corner and edge wear"]}]}] -> NM 'Near mint or better'
