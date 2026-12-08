@@ -4363,6 +4363,11 @@ and the site password once), and the old screen's two other jobs kept as small b
   confirmation (eBay seller protection), a few dollars the $5.20 does not cover. Tests: scratch t_g60/t2.js (the
   website's functions: no hold at 14.1 / 22 / 24.1%, a $50 slab, the baskets, the cap kept for forecasts) and t3.js
   (the phone's tabFor / basket).
+  G62 BROKE THE GRADED PAGES FOR ABOUT 20 MINUTES: the new `h:` in fcgInputs() ended with a `// 0 = no hold` comment
+  and disc was on the same line, so disc was commented out - every slab showed no chance, the summary "NaN% under".
+  The syntax check and the function tests passed (their I carried its own disc). g63 put the comment above the function;
+  t_g60/t4.js runs fcgInputs() against a fake form and lists any key that is missing. RULE: never add a // comment in the
+  middle of a line, and run the page's own input reader before a deploy.
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the

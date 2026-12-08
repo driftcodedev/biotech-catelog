@@ -127,9 +127,11 @@ const fcgBuy = (std, d, ship) => std == null ? null : std * (1 - d) - ship;
 // the plan pane's boxes: one pane for Forecasting, Recording and Planning (2026-11-04, Brett: shared "EXCEPT % under" - the
 // box shows Forecasting's own % under there, Recording's starting % for new rows there, and is not on Planning, whose
 // rows keep the % they were bought at). disc here is always Forecasting's.
+// h: 0 = no hold (2026-12-08). NEVER END A LINE OF THIS OBJECT WITH A // COMMENT: the next key is on the same line (g62 commented
+// disc out that way and the page showed "NaN% under" until g63)
 function fcgInputs() {
   const n = (id, dflt) => { const v = parseFloat($(id).value); return isNaN(v) ? dflt : v; };
-  return {cap: Math.max(0, n('fcg-cap', 1000)), h: (v => isNaN(v) ? 3 : Math.min(6, Math.max(0, v)))(parseInt($('fcg-h').value, 10)),   // 0 = no hold disc: Math.min(0.6, Math.max(0, (+FCG_IN.disc || 0) / 100)),
+  return {cap: Math.max(0, n('fcg-cap', 1000)), h: (v => isNaN(v) ? 3 : Math.min(6, Math.max(0, v)))(parseInt($('fcg-h').value, 10)), disc: Math.min(0.6, Math.max(0, (+FCG_IN.disc || 0) / 100)),
           ship: Math.max(0, n('fcg-ship', 5.2)), pmin: Math.max(0, n('fcg-pmin', 50)), pmax: Math.max(0, n('fcg-pmax', 5000)), share: Math.min(1, Math.max(0.05, n('fcg-share', 20) / 100)),
           minp: Math.min(0.85, Math.max(0, n('fcg-minp', 50) / 100)), minroi: Math.max(0, n('fcg-minroi', 0)) / 100, minnet: Math.max(0, n('fcg-minnet', 0)), minsales: Math.max(0, Math.round(n('fcg-minsales', 5))),
           copies: Math.min(5, Math.max(1, Math.round(n('fcg-copies', 1)))), gate: $('fcg-gate').checked};
