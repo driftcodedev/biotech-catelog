@@ -97,7 +97,7 @@ function fcrAllocate(view) {
   }
   const green = elig.filter(r => r.fcQ > 0), boughtV = bought.filter(r => onView.has(r)), spentV = boughtV.reduce((s, r) => s + (r.fcPx || 0), 0);
   return {I, gated, spent, left, bought, boughtV, spentV, green, elig: elig.length, open: all.filter(r => r.rec.pur == null).length, no: all.filter(r => r.rec.pur === 0).length,
-          mc: D && (boughtV.length || green.length) ? fcgMonteCarlo(D, boughtV.concat(green), I, fcgFee()) : null};
+          mc: D && (boughtV.length || green.length) ? fcgBasket(D, boughtV.concat(green), I, fcgFee()) : null};
 }
 // Planning: the money is every bought slab's (the capital left); the expected figures are the slabs on view (2026-11-05:
 // the filters changed the list but not the figures)
@@ -105,12 +105,12 @@ function fcpFigures(view) {
   const I = fcgInputs(), D = fcgDoc(), rows = FCR.rows.pl;
   rows.forEach(r => { r.fcQ = 1; });
   const spent = rows.reduce((s, r) => s + (r.fcPx || 0), 0), spentV = view.reduce((s, r) => s + (r.fcPx || 0), 0), scored = view.filter(r => r.fcT);
-  return {I, spent, spentV, left: I.cap - spent, rows, view, scored: scored.length, mc: D && scored.length ? fcgMonteCarlo(D, view, I, fcgFee()) : null};
+  return {I, spent, spentV, left: I.cap - spent, rows, view, scored: scored.length, mc: D && scored.length ? fcgBasket(D, view, I, fcgFee()) : null};
 }
 const fcrStat = (k, v, d) => '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="d">' + d + '</div></div>';
 function fcrStats(mc, spent, I, what, left) {
   return '<div class="stats fc-stats">' +
-    fcrStat('Expected net profit', mc ? fcMoney(mc.mean) + (spent > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '">' + fcgPct(mc.mean / spent) + '</span>' : '') : '-', 'average of ' + what + ', after fees and shipping') +
+    fcrStat('Expected net profit', mc ? fcMoney(mc.mean) + (spent > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '">' + fcgPct(mc.mean / spent) + '</span>' : '') : '-', 'the Net of ' + what + ' added up, after fees and shipping') +
     fcrStat('Likely range', mc ? fcMoney(mc.lo) + ' to ' + fcMoney(mc.hi) : '-', '10th to 90th percentile' + (mc ? '; median ' + fcMoney(mc.med) : '')) +
     fcrStat('Chance the plan profits<button class="help" data-h="fcg_mc">?</button>', mc ? (mc.p * 100).toFixed(0) + '%' : '-', 'these slabs together, held ' + I.h + ' month' + (I.h > 1 ? 's' : '')) +
     fcrStat('Capital left', fmtMoneyPlain(Math.max(0, left[0])), left[1]) + '</div>';
@@ -289,7 +289,7 @@ async function fcpRecord() {
   if (!rows.length) return say('Nothing to record: no slab is marked Yes on Recording.', 'warn');
   if (!HKEY) return say('This page has no key for the collector.', 'warn');
   rows.forEach(r => { r.fcQ = 1; });
-  const holds = [1, 2, 3, 4, 5, 6].map(h => { const mc = D ? fcgMonteCarlo(D, rows, I, fee, 2000, r => fcgTab(D, h, r.fcG)) : null; return mc ? [r2(mc.mean), r2(mc.lo), r2(mc.hi), Math.round(mc.p * 1000) / 1000] : null; });
+  const holds = [1, 2, 3, 4, 5, 6].map(h => { const mc = D ? fcgBasket(D, rows, I, fee, 2000, r => fcgTab(D, h, r.fcG)) : null; return mc ? [r2(mc.mean), r2(mc.lo), r2(mc.hi), Math.round(mc.p * 1000) / 1000] : null; });
   // a slab's 9th figure: its line's code today (fcgSigOf: cell, flags, tie-breaker) - the dip rank x 1000 in a record made before the model of 2026-11-23 (told apart by the record's model)
   const slabs = rows.map(r => [r[0], r[50], Math.round(r.fcD * 1000), r2(r.fcS), r2(r.fcSc), r2(r.fcPx), r.fcP == null ? null : Math.round(r.fcP * 10), r2(r.fcN), r.fcV == null ? null : r.fcV]);
   const spent = r2(rows.reduce((s, r) => s + (r.fcPx || 0), 0)), id = nextT(), n = Math.max(1, Math.ceil(slabs.length / FCP_PART));

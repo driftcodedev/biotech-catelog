@@ -337,7 +337,9 @@ function basket(rows, h, n = 2000) {
   if (!P.length) return null;
   for (let k = 0; k < n; k++) { const zm = gauss(); let s = 0; for (const [std, t, d] of P) { const u = Math.min(0.9995, Math.max(0.0005, Phi(wm * zm + wo * gauss()))); s += netOf(std, draw(fc, t, u), d); } tot[k] = s; }
   const a = Array.from(tot).sort((x, y) => x - y), at = p => a[Math.min(n - 1, Math.floor(p * n))];
-  return {lo: at(0.1), hi: at(0.9), mean: a.reduce((s, v) => s + v, 0) / n, p: Math.min(capOf(fc), a.filter(v => v > 0).length / n)};
+  // the expected net: the slabs' own predicted nets added up, as the Buys summary and the website's graded pages (graded_fc.js
+  // fcgBasket, 2026-12-08) - the average of 2,000 draws moved by a few hundred dollars with every change of the list
+  return {lo: at(0.1), hi: at(0.9), mean: P.reduce((s, [std, t, d]) => s + netOf(std, t[0], d), 0), p: Math.min(capOf(fc), a.filter(v => v > 0).length / n)};
 }
 // Record Purchases: the slabs marked Bought, to History > Recorded Purchases (the website's Purchases button, type 'gplan')
 // RECORD WITH A NAME (2026-11-18, Brett: "When I go and hit either the record scans button or the record purchases button, I

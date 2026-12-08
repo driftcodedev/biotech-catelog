@@ -107,7 +107,7 @@ function fhgCell(mi, h, S) {
   const c = {n: picks.length, copies: picks.reduce((s, r) => s + r.q, 0), spent: P.spent, gated: P.gated, best: P.best, done,
              picks: picks.map(r => [r.cid, r.li, r.std, r.buy, r.q, r.p, r.en, r.y, r.lo, r.hi])};
   if (!picks.length) return c;
-  const mc = fcgMonteCarlo({qs: doc.qs, cap: doc.cap || 0.85}, picks.map(r => ({fcQ: r.q, fcS: r.std, fcT: r.t, fcD: S.disc})), S, S.fee, 1000);
+  const mc = fcgBasket({qs: doc.qs, cap: doc.cap || 0.85}, picks.map(r => ({fcQ: r.q, fcS: r.std, fcT: r.t, fcD: S.disc})), S, S.fee, 1000);   // exp: the picks' predicted nets added up (2026-12-08); the draws give the range and the chance
   Object.assign(c, {exp: mc.mean, lo: mc.lo, hi: mc.hi, p: mc.p});
   const priced = picks.filter(r => r.y != null);
   if (done && priced.length) {
@@ -666,7 +666,7 @@ function fhsSet(rec, h) {
   slabs.forEach(x => { if (x.L && x.L.months) x.L.months.forEach(m => { const v = m.h[h - 1]; if (!v) return; if (!by.has(m.ym)) by.set(m.ym, []); by.get(m.ym).push({m, v, d: x.d}); }); });
   const months = doc ? [...by.keys()].sort().reverse().map(ym => {
     const L = by.get(ym), spent = L.reduce((a, o) => a + o.m.buy, 0);
-    const mc = fcgMonteCarlo({qs: doc.qs, cap: doc.cap || 0.85}, L.map(o => ({fcQ: 1, fcS: o.m.std, fcT: o.v.t, fcD: o.d})), {disc: 0}, fee, 1000);
+    const mc = fcgBasket({qs: doc.qs, cap: doc.cap || 0.85}, L.map(o => ({fcQ: 1, fcS: o.m.std, fcT: o.v.t, fcD: o.d})), {disc: 0}, fee, 1000);
     const done = L.every(o => !o.v.pend), priced = L.filter(o => o.v.an != null), paid = priced.reduce((a, o) => a + o.m.buy, 0);
     const actual = done && priced.length ? priced.reduce((a, o) => a + o.v.an, 0) : null;
     return {ym, n: L.length, spent, pn: mc.mean, pr: spent ? mc.mean / spent : null, lo: mc.lo, hi: mc.hi, an: actual, ar: actual == null || !paid ? null : actual / paid, done};
@@ -847,7 +847,7 @@ Object.assign(HELP, {
     '## The columns',
     '| Column | What it is |',
     '|---|---|',
-    '| Predicted Net | the plan’s expected net that month: the average of its basket |',
+    '| Predicted Net | the plan’s expected net that month: its slabs’ predicted nets added up |',
     '| Predicted ROI | that net on the money spent |',
     '| Range | the 10th to the 90th percentile of the basket’s net |',
     '| Actual Net | what the slabs made when the hold was up; “in range” or “outside” the predicted range |',
@@ -885,7 +885,7 @@ Object.assign(HELP, {
     '## How a set is looked back on',
     '1. **Each slab, month by month:** its own Card Ladder line’s price and its kind that month, the market’s level then, and the odds of that kind known then.',
     '2. **The set bought whole** in every month: one copy of each slab with a prediction that month, bought the month after at that month’s price, at the % under it was sent with, less the shipping.',
-    '3. **Predicted:** the basket’s expected net, ROI and range (10th to 90th percentile). **Actual:** what the basket made when the hold was up, after eBay’s fee and the shipping.',
+    '3. **Predicted:** the basket’s expected net (its slabs’ predicted nets added up), ROI and range (10th to 90th percentile). **Actual:** what the basket made when the hold was up, after eBay’s fee and the shipping.',
     '4. **The row** is the average month among those with a result, and how many months landed inside the predicted range. No chance bar and no gate here: every month counts.',
     'Click a set for its slabs (each as its average month), and a slab for its months (a pop-up).',
     '## How to read it',

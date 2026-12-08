@@ -4299,6 +4299,32 @@ and the site password once), and the old screen's two other jobs kept as small b
   and keeps it until the collector's copy agrees, asking again every 5 minutes while it does not (a lost message, or a
   collector still on older code) and dropping it after 3 days. The windows' counts leave the archived out; the boxes
   above the table are hidden in the Archive. Nothing on the phone changed.
+- **THE EXPECTED NET IS THE NET COLUMN ADDED UP; A CARD LADDER LINE IS BOUGHT ONCE (2026-12-08, g60).** Brett, of graded
+  Forecasting at $20,000: "how is min card sale 6 a lower expected profit then min card sale 5. that makes no sense" - the
+  tile said $11,628 at a minimum of 5 sales and $12,331 at 6, though 5 allows every slab 6 does. Reproduced on the live
+  page to the dollar; the cause was the tile itself: it was the AVERAGE OF 2,000 DRAWS, which moves by a few hundred dollars
+  whenever the list of slabs changes (the same two plans with 150,000 draws: $11,830 and $11,729), and it ran about 17%
+  above the slabs' Net added up ($10,095 / $10,013), because a draw is read off the percentiles as they are (the cell's
+  99th percentile was +406%) while a slab's Net counts each past return between -80% and +170%. Two fixes he asked for
+  ("yes.... please fix"): (1) graded_fc.js `fcgBasket(D, picks, I, fee, n, tab)` = fcgMonteCarlo's range, median and chance
+  with `mean` = the picks' predicted nets added up (q x fcgNet(std, table mean, % under, fee) - the Net column; `sim` keeps
+  the draws' average; a table without a mean leaves the simulated one). Every graded caller uses it: Forecasting
+  (fcgAllocate), Recording and Purchases (graded_rec.js), the six holds of a recorded plan, History's replay and
+  Spotcheck (graded_fh.js); the phone app's basket() (the holds it sends with Record purchases) the same way (sw.js
+  ssc-v26). THE RAW TAB CALLS fcgMonteCarlo ITSELF AND IS AS IT WAS. So History's Predicted Net / ROI come out a little
+  lower than before (the capped means), and a record made before this keeps the figures it was sent with. (2)
+  `fcgLineKey(r)` = the card's Card Ladder page (matched-<spec> and psa-<spec> one page; a card without a page by its own
+  id) + the grade; fcgAllocate gives money to the first row of a line in buy order and none to a later one (r.fcDup = the
+  row that holds it; "=" under QTY with the reason on hover; FCG.dup and a line in the summary). Why: two PriceCharting
+  names matched to one Card Ladder page ("Umbreon [Cracked Ice Holo] #10" and "Umbreon #10", the two Lickitung #37, the
+  two Blastoise EX #104) show the same Card Ladder price at each grade and were bought as two slabs - 5 of his 22. Only
+  Forecasting: on Recording / Purchases / the phone every row is a slab he scanned. On the live data after both: 23 slabs
+  and $10,065 at 5, 16 and $10,055 at 6, 38 and $10,155 at 0 - but a looser filter is still not BOUND to give more, since
+  the plan buys by chance, not by profit. Not done (not asked): more draws for the range, whose ends still move a few
+  percent when the list changes; choosing which of two names is the right card (Review shows it). Test:
+  /tmp scratch t_g60/t.js (node, the functions cut out of graded_fc.js: the line key, the allocation with copies / a
+  filtered view / a red market, the exact mean against the Net column, the range untouched) and a dry run in the live
+  page with the functions under other names.
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the
