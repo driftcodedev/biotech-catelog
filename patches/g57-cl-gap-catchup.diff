@@ -1,0 +1,53 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 6ba11f5..d9eb496 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -3859,6 +3859,48 @@ and the site password once), and the old screen's two other jobs kept as small b
+   and ages) and run CLX.acks() first when any is older than 3 hours - the morning one before 13:00 UTC, when the next
+   list is made. Still open (would end the dependence on the checks): the tab sending again while it waits, or Brett's
+   card-inbox key pasted on the PriceCharting tab too.
++  THE GAP OF NOV 25 - DEC 7 AND THE CATCH-UP (2026-12-08). The run was off for 13 nights. On the evening of Nov 24
++  (ET) Chrome had been closed, so the tabs had lost the run's key (CLX.topic / keyHex live in memory; the restarts carry
++  them in sessionStorage, which goes with Chrome); the evening check wanted to copy them from card-data's
++  tools/clingest/transport.json into the tab and Brett stopped that step. Nothing was scheduled after it - THE EVENING
++  CHECK SCHEDULES THE NIGHT'S CHECKS AND THE NEXT EVENING, so a check that is cut short ends the whole chain: when that
++  happens, say so at once and again at the next message. It was found on Dec 7 only because a History question showed
++  no card with a Card Ladder read after Nov 24 (the site's graded rows, r[80][2]). THE KEY, HIS WAY: "i would prefer to
++  paste in chat" - he opened transport.json on GitHub IN CHROME (Edge is not signed in to GitHub: a private repo is a
++  404 there) and pasted it; it went into both tabs and into nothing else. Never read it from the repo, never write it
++  (or the ntfy topic) into output, task texts or files; when the tabs have lost it, one push asks him to paste it again.
++  Restarted 00:14 UTC Dec 8 in two NEW tabs (the session's old tab group was gone: a new group and new tab ids; the
++  cached scripts were the repo's blobs 1dba5371 / 672a15b8 / 3c0fc309; the card-inbox key was still in the tab). A
++  session that has lost its tab group can only LOOK from a fresh tab (the lock 'clrun-keepalive' and localStorage
++  clr-cl-beat / clr-cl-day are per site, not per tab) - it can neither stop nor restart the old tabs' loops.
++  THE ORDER, UNTIL CAUGHT UP: on the last night before the gap new cards had taken ~590 of the 900 pages and re-reads
++  ~300; the Dec 7 list counted 9,116 cards with new sales since their last read (16,596 known pages). Asked whether
++  re-reads should go first until it has caught up, Brett: "Sure, whatever you think is best". card-data
++  tools/clingest/make_refresh.py (9517864): a card with new sales whose last read is from before 2026-12-08
++  (BEHIND_BEFORE) ranks at 3,500,000+ (R_BEHIND) - after the recorded / Spotcheck cards (3,000,000+), ahead of the
++  PriceCharting tab's new cards (4,000,000+). The set only shrinks, so Brett's order of Nov 22 is back by itself when
++  refresh.json counts["behind"] is 0 (about ten nights at 900 pages); the morning summary reports that count and
++  counts the 3,500,000 band with the changed cards. The list already loaded that evening (made Dec 6) was re-keyed in
++  the tab by hand (916 jobs, 5,000,000+ -> 3,500,000+; the loop was waiting for 8 pm, so its state in localStorage
++  clr-cl could be changed safely - it reads it again when the window opens).
++  THE LAPTOP (Brett asked the same evening): only the two tabs need it - Card Ladder's pages and the slab-cert scan
++  of PriceCharting's photos - from 8 pm to 7 am Eastern, awake, Chrome open. PriceCharting's prices and card pages,
++  the ingest, the lists and the site build run on the server and on GitHub. By day the Mac may sleep; quitting
++  Chrome or closing the two tabs loses the key.
++  WHAT THE GAP DID TO THE SITE: November is only partly on file (each card's sales stop at its last read, Nov 1-24),
++  so History's newest month with a result (decided August 2026, sold November) had a price for 1,151 of 4,216
++  qualifying lines on Dec 7 and read badly (38% at or above the range's low end) - not to be judged until re-read.
++  HOW MANY SLABS LAND IN OR ABOVE THEIR RANGE (Brett, Dec 7, of History's replay at $20,000, 2 months, 14.1% under,
++  chance 50%+, 5+ sales, gate on: "21 of 27 months" is the PLAN inside its range; he wanted the cards). Nothing was
++  built; it was counted in the unlocked site's own tab: the plan's slabs with fhgPlan; "every card, whatever the
++  money" with every trend shard loaded (grTrendData once per shard: 135 files in 5 s) and each line's cf walked by
++  fhLook's rules, one line per Card Ladder page (cards[id].pid) and grade - all 879 of the replay file's July
++  candidates were found again with the same price, cell and sales. The July 2026 plan (22 slabs, sold October): 5
++  inside, 17 above, 0 below. With a 10% minimum predicted ROI and no capital limit: July 2026 1,159 lines, 1,100 with
++  a result, 92% at or above (621 inside, 393 above, 86 below), 78% profitable; all 27 months 32,679 lines, 27,187
++  with a result, 88% at or above (21,230 inside, 2,750 above, 3,207 below), 74% profitable; by month mostly 85-97%,
++  Aug / Sep 2025 56% / 58%, Jul 2024 75%. The range is the kind's 10% to 90%, so ~90% at or above is what an exact
++  range gives - and these odds were partly built from the same months (an upper bound).
+ 
+ - PRICECHARTING WITHOUT THE SUBSCRIPTION (2026-11-19, Brett: "Its not for business use and I read their terms ... ill stop
+   the subscription today and we can update the build so that it functions without a subscription. my price charting
