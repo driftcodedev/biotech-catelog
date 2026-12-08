@@ -1,0 +1,28 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 80406ea..4964e2d 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -3603,6 +3603,23 @@ HOW IT IS BUILT AND INSTALLED (no shell on the Mac itself: device_bash is a Linu
+   The 17 Pro Max's 4x is reported as the 18's lens (reviewers measured 85-130 cm; the 18 itself says 116 cm): very
+   likely the same gap; not read from a 17. Megapixels do not enter: the live picture is 12 MP on every one of them.
+   Published closest-focus figures disagreed by up to 45 cm for one lens - read a phone's own camera.json instead.
++- A PIXEL INSTEAD? (2026-12-08, not decided; Brett: "before i purchase a pixel pro 11 XL we must cofirm that we can make
++  an app that can do all of this ... collect all of the data and run experiments like the iphone can"). His 13 Pro Max's
++  own tests at 2-3 ft: 3x at 2 ft 50 of 50 (0.6 s still, 8.1 s on a slow pan); 3x at 3 ft 9 of 50 still and 21 of 50
++  moving (soft at ISO 2000), nothing with 1x. A deep-research run named the Pixel 11 Pro / Pro XL (the same cameras:
++  5x, 48 MP, f/2.8, 1/1.95" sensor, about 105 mm; a reviewer measured its closest manual focus at 32 cm) as the best
++  phone a US buyer can get: on paper +38% dots on a bar and about 5 times the light of the 13's 3x. Better lenses
++  exist on phones not sold in the US (Xiaomi 17 Ultra, vivo X500 Pro Max, Oppo Find X10 Pro Max), whose makers often
++  keep the zoom lens from other apps. The plain Pixel 11's 5x is a small camera (10.8 MP, f/3.1, 1/3.2"): about 1.5
++  times the light only. NOT CONFIRMED BY ANY PUBLIC SOURCE, and to be checked on a Pixel 11 Pro in hand before
++  relying on it: (1) another app gets the 5x lens's live picture at full size, (2) it stays on the 5x at 2 ft (Google's
++  camera on the 10 Pro fell back to a crop of the main camera at about 57 cm), (3) the shutter can be forced fast.
++  What IS documented: Android lets an app take frames from one chosen lens of the group, set shutter / ISO / focus by
++  hand and read them back per frame; Blackmagic's camera app lists the Pixel 6-11 with lens choice and manual
++  shutter, ISO and focus. An Android app would be a new build of the camera screen and Test mode (the page - plan,
++  prices, records - is shared); Apple's reader would be replaced by Google's, ours carries over; no 7-day expiry. Used
++  prices seen: about $700 (Pro), $890 (Pro XL) asked on Facebook Marketplace; new $749-849 on sale; the longest
++  returns found: Amazon Renewed 90 days (one Pro XL listing; some listings 30 days), Costco none listed.
+ - THE 7-DAY RENEWAL WORKS OVER WI-FI: reinstalled 2026-11-18 00:59 UTC with no cable (phone unlocked, on the same Wi-Fi;
+   a LOCKED phone gives "iPhone is not available because the Developer Disk Image is not mounted" and Xcode waits, then
+   goes on by itself once it is unlocked). Run, then Stop. Runs to about Nov 25.
