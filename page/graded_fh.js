@@ -72,8 +72,10 @@ async function fhgLoad() {
 function fhgSettings() {
   const I = fcgInputs(), lines = new Set();
   for (const gk of GF.fc.gsel) { const l = FCG_LINE(gk); if (l && FHG.doc) { const i = FHG.doc.lines.indexOf(l); if (i >= 0) lines.add(i); } }
-  return Object.assign({}, I, {fee: fcgFee(), lines});
+  return Object.assign({}, I, {h: fhH(), fee: fcgFee(), lines});
 }
+// History looks back at holds: with No hold in Your plan (2026-12-08) it shows 1 month, and the Hold bar says so
+const fhH = () => Math.max(1, fcgInputs().h);
 const fhgKey = S => JSON.stringify(Object.assign({}, S, {lines: [...S.lines].sort()})) + '|' + (FHG.doc ? FHG.doc.t : '');   // the shown hold only
 const fhgQ = (t, p) => t.q[Math.round(p * 20) - 1];       // the replay's grids run 5% .. 95%: the p-quantile (0.1 -> t.q[1], 0.9 -> t.q[17])
 // one month's plan at one hold: the candidates through the boxes (the minimum ROI / net per slab too), chance at the
@@ -89,7 +91,7 @@ function fhgPlan(mi, h, S) {
     const g = sg.g, grid = tabs[g]; if (!grid) continue;
     const t = ts[g] || (ts[g] = {mean: grid[0], q: grid.slice(1)});
     const en = fcgNet(std, t.mean, S.disc, S.fee);
-    if (!fcgMinOk(en, en / buy, S)) continue;                          // under your minimum ROI / net per slab that month
+    if (!fcgMinOk(en, en / (buy + S.ship), S)) continue;            // the ROI on the price plus the shipping (2026-12-08)                          // under your minimum ROI / net per slab that month
     const y = c[4 + h - 1];
     rows.push({cid: c[0], li, std, pct: sg.tb == null ? -1 : sg.tb, g, t, buy, en, lo: fcgNet(std, fhgQ(t, 0.1), S.disc, S.fee), hi: fcgNet(std, fhgQ(t, 0.9), S.disc, S.fee),
                p: Math.min(cap, 1 - fcgCdf(QD, t, be)), y: y == null ? null : y / (doc.yscale || 1000), q: 0});
@@ -104,14 +106,14 @@ function fhgPlan(mi, h, S) {
 const fhgDone = (mi, h) => mi + 1 + h <= FHG.doc.months.length - 1;
 function fhgCell(mi, h, S) {
   const doc = FHG.doc, P = fhgPlan(mi, h, S), picks = P.picks, done = fhgDone(mi, h);
-  const c = {n: picks.length, copies: picks.reduce((s, r) => s + r.q, 0), spent: P.spent, gated: P.gated, best: P.best, done,
+  const c = {n: picks.length, copies: picks.reduce((s, r) => s + r.q, 0), spent: P.spent, gated: P.gated, best: P.best, done, out: P.spent + picks.reduce((s, r) => s + r.q, 0) * S.ship,   // out: the prices plus the shipping, the ROI's base (2026-12-08)
              picks: picks.map(r => [r.cid, r.li, r.std, r.buy, r.q, r.p, r.en, r.y, r.lo, r.hi])};
   if (!picks.length) return c;
   const mc = fcgBasket({qs: doc.qs, cap: doc.cap || 0.85}, picks.map(r => ({fcQ: r.q, fcS: r.std, fcT: r.t, fcD: S.disc})), S, S.fee, 1000);   // exp: the picks' predicted nets added up (2026-12-08); the draws give the range and the chance
   Object.assign(c, {exp: mc.mean, lo: mc.lo, hi: mc.hi, p: mc.p});
   const priced = picks.filter(r => r.y != null);
   if (done && priced.length) {
-    const spent = priced.reduce((s, r) => s + r.q * r.buy, 0);
+    const spent = priced.reduce((s, r) => s + r.q * (r.buy + S.ship), 0);
     c.actual = priced.reduce((s, r) => s + r.q * fcgNet(r.std, r.y, S.disc, S.fee), 0); c.roi = spent ? c.actual / spent : null;
     c.inside = c.actual >= mc.lo && c.actual <= mc.hi; c.priced = priced.length;
   }
@@ -178,14 +180,14 @@ function fhCardRow(k, P, A) {
 const fhCardTable = (rows, first) => '<table class="fhd"><thead><tr class="grp"><th></th><th colspan="3" class="band">Predicted</th><th colspan="2" class="band">Actual</th></tr>' +
   '<tr><th>' + (first || 'Card') + '</th><th class="num">Net</th><th class="num">ROI</th><th class="num">Range</th><th class="num">Net</th><th class="num">ROI</th></tr></thead><tbody>' + rows + '</tbody></table>';
 // the Hold buttons (History's and the pop-up's): Your plan's Hold for
-const fhHoldBar = () => { const h = fcgInputs().h; return '<span class="fh-hold"><b>Hold</b><span class="fh-seg" role="group" aria-label="Hold in months">' + [1, 2, 3, 4, 5, 6].map(k => '<button type="button" data-fhh="' + k + '"' + (k === h ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + k + ' mo</button>').join('') + '</span></span>'; };
+const fhHoldBar = () => { const h = fhH(); return '<span class="fh-hold"><b>Hold</b><span class="fh-seg" role="group" aria-label="Hold in months">' + [1, 2, 3, 4, 5, 6].map(k => '<button type="button" data-fhh="' + k + '"' + (k === h ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + k + ' mo</button>').join('') + '</span>' + (fcgInputs().h === 0 ? '<span class="dim"> Your plan is on No hold, which has nothing to look back on: History shows 1 month.</span>' : '') + '</span>'; };
 function fhSetHold(h) { const sel = $('fcg-h'); if (!sel || +sel.value === h) return; sel.value = String(h); fcgChanged(); if (FHC.k) fhcPaint(); }
 /* ---- the replay's rows: one per month, newest first, at the shown hold ---- */
 function fhgCards() {
   const box = $('fhg-cards'); if (!box) return;
   if (!FHG.doc || !FHG.cells || FHG.todo) { box.innerHTML = ''; return; }
   const cs = FHG.cells.filter(c => c && c.n), done = cs.filter(c => c.roi != null), red = FHG.cells.filter(c => c && c.gated).length;
-  box.innerHTML = fhStats(done.map(c => ({pn: c.exp, pr: c.spent ? c.exp / c.spent : 0, an: c.actual, ar: c.roi, lo: c.lo, hi: c.hi})),
+  box.innerHTML = fhStats(done.map(c => ({pn: c.exp, pr: c.out ? c.exp / c.out : 0, an: c.actual, ar: c.roi, lo: c.lo, hi: c.hi})),
     {what: 'Months with a result', of: 'of ' + cs.length + ' with buys' + (red ? ' · ' + red + ' red months sat out (the gate)' : ''), one: 'month', unit: 'months'});
 }
 function fhgRowsData() {
@@ -194,7 +196,7 @@ function fhgRowsData() {
   for (let mi = doc.months.length - 1, o = 0; mi >= 0; mi--, o++) {
     const c = FHG.cells[mi] || {}, r = [o];
     r.mi = mi; r.m = doc.months[mi]; r.g = doc.lv[mi]; r.c = c;
-    r.pn = c.n ? c.exp : null; r.pr = c.n && c.spent ? c.exp / c.spent : null; r.lo = c.n ? c.lo : null; r.an = c.actual == null ? null : c.actual; r.ar = c.roi == null ? null : c.roi;
+    r.pn = c.n ? c.exp : null; r.pr = c.n && c.out ? c.exp / c.out : null; r.lo = c.n ? c.lo : null; r.an = c.actual == null ? null : c.actual; r.ar = c.roi == null ? null : c.roi;
     out.push(r);
   }
   return out;
@@ -205,7 +207,7 @@ function fhgRow(r) {
     : c.n + ' slab' + (c.n > 1 ? 's' : '') + (c.copies !== c.n ? ' (' + c.copies + ' copies)' : '') + ' · ' + fcMoney(c.spent) + ' spent';
   const A = !c.n ? {msg: ''} : c.actual != null ? {net: c.actual, roi: c.roi, tip: c.priced < c.n ? c.priced + ' of the ' + c.n + ' slabs had a Card Ladder price when the hold was up' : ''} : {msg: c.done ? 'no price' : 'hold not up yet'};
   return '<td><span class="fh-tw"></span><b>' + esc(r.m) + '</b> ' + fhLevel(r.g) + (first ? ' <span class="dim" title="Too few outcomes at this market level were known yet that month: the odds of the whole period stand in (hindsight - the predictions here look ahead)">*</span>' : '') +
-    '<br><span class="dim fh-sub">' + esc(sub) + '</span></td>' + fhCells(c.n ? {net: c.exp, roi: c.spent ? c.exp / c.spent : null, lo: c.lo, hi: c.hi} : null, A, fcMoney);
+    '<br><span class="dim fh-sub">' + esc(sub) + '</span></td>' + fhCells(c.n ? {net: c.exp, roi: c.out ? c.exp / c.out : null, lo: c.lo, hi: c.hi} : null, A, fcMoney);
 }
 function fhgDetail(r) {                                  // a month opened: the slabs its plan bought, at the shown hold
   const doc = FHG.doc, c = r.c, S = fhgSettings(), h = FHG.h || S.h;
@@ -213,7 +215,7 @@ function fhgDetail(r) {                                  // a month opened: the 
   const j = fhsYi(r.m), rows = c.picks.map(p => {
     const [cid, li, std, buy, q, ch, en, y, lo, hi] = p, real = y == null ? null : fcgNet(std, y, S.disc, S.fee);
     return fhCardRow({cid, gk: doc.lines[li], d: S.disc, ship: S.ship, fee: S.fee, sub: 'paid ' + (q > 1 ? q + ' × ' : '') + fcMoney2(buy) + ' · chance ' + Math.round(ch * 100) + '%'},
-      {net: q * en, roi: en / buy, lo: lo == null ? null : q * lo, hi: hi == null ? null : q * hi}, real == null ? {msg: c.done ? 'no price when the hold was up' : 'hold not up yet'} : {net: q * real, roi: real / buy});
+      {net: q * en, roi: en / (buy + S.ship), lo: lo == null ? null : q * lo, hi: hi == null ? null : q * hi}, real == null ? {msg: c.done ? 'no price when the hold was up' : 'hold not up yet'} : {net: q * real, roi: real / (buy + S.ship)});
   }).join('');
   return '<p class="dim fh-dnote">The ' + c.n + ' slab' + (c.n > 1 ? 's' : '') + ' the model picked at the end of ' + fhMonthWord(r.m) + ' - bought in ' + fhMonthWord(fhsYm(j + 1)) + ' at that month’s price, ' + fcgDiscWord(S.disc) + ' under less the shipping, sold in ' + fhMonthWord(fhsYm(j + 1 + h)) + '. <b>Click a card to see it month by month.</b></p>' + fhCardTable(rows);
 }
@@ -253,7 +255,7 @@ function fhLook(cid, gk, d, ship, fee) {
       const en = fcgNet(std, grid[0], d, fee), pend = j + 1 + h > lastI;
       let an = null;
       if (!pend) { const p2 = price(M.get(fhsYm(j + 1 + h))); if (p2 != null) an = fcgNet(std, Math.min(5, Math.max(-0.95, p2 / std - 1)), d, fee); }
-      row.h.push({en, e: en / buy, lo: fcgNet(std, grid[2], d, fee), hi: fcgNet(std, grid[18], d, fee), an, a: an == null ? null : an / buy, pend, t: {mean: grid[0], q: grid.slice(1)}});
+      row.h.push({en, e: en / (buy + ship), lo: fcgNet(std, grid[2], d, fee), hi: fcgNet(std, grid[18], d, fee), an, a: an == null ? null : an / (buy + ship), pend, t: {mean: grid[0], q: grid.slice(1)}});
     }
     months.push(row);
   });
@@ -264,7 +266,7 @@ function fhcOpen(k) { FHC.k = k; fhcPaint(); }
 function fhcClose() { FHC.k = null; const p = $('fhc-pop'); if (p) p.remove(); }
 function fhcPaint() {
   const k = FHC.k; if (!k) return;
-  const h = fcgInputs().h, N = fhCardName(k.cid, k.gk), L = fhLook(k.cid, k.gk, k.d, k.ship, k.fee);
+  const h = fhH(), N = fhCardName(k.cid, k.gk), L = fhLook(k.cid, k.gk, k.d, k.ship, k.fee);
   let body;
   if (L.loading) body = '<p class="dim">Loading the card’s months…</p>';
   else if (!L.months) body = '<p class="dim">' + esc('Not looked back: ' + L.why + '.') + '</p>';
@@ -439,19 +441,20 @@ function fhrActual(rec, h) {                              // {pending, due} | {a
     const p = fhrPrice(s[0], s[1], ym);
     if (p === undefined && !FHG.trendMiss.has(+s[0]) || p === undefined && FHG.trendBusy) { loading = true; continue; }
     if (p == null) continue;
-    act += p * (1 - rec.fee) - rec.ship - s[5]; paid += s[5]; priced++;
+    act += p * (1 - rec.fee) - rec.ship - s[5]; paid += s[5] + (rec.ship || 0); priced++;   // paid: the price plus the shipping, the ROI's base
   }
   if (loading) return {loading: true};
   return priced ? {actual: act, roi: paid ? act / paid : null, priced, n: rec.slabs.length} : {none: true};
 }
+const fhrOut = rec => (rec.spent || 0) + (rec.slabs ? rec.slabs.length : 0) * (rec.ship || 0);   // what a record's slabs took: the prices plus the shipping
 // a record's row at the shown hold: Predicted = the plan's expected net, range and ROI for that hold with the odds of the day it
 // was recorded (rec.holds); Actual = its slabs at Card Ladder's price in the month that hold is up, less what was paid
 function fhrRowsData() {
-  const h = fcgInputs().h;
+  const h = fhH();
   return fhrShown().map((rec, o) => {
     const r = [o], x = (rec.holds || [])[h - 1], a = fhrActual(rec, h);
     r.rec = rec; r.key = String(rec.id); r.t = rec.t; r.h = h; r.x = x; r.a = a;
-    r.pn = x ? x[0] : null; r.pr = x && rec.spent ? x[0] / rec.spent : null; r.lo = x ? x[1] : null; r.an = a.actual == null ? null : a.actual; r.ar = a.roi == null ? null : a.roi;
+    r.pn = x ? x[0] : null; r.pr = x && rec.spent ? x[0] / fhrOut(rec) : null; r.lo = x ? x[1] : null; r.an = a.actual == null ? null : a.actual; r.ar = a.roi == null ? null : a.roi;
     return r;
   });
 }
@@ -459,8 +462,8 @@ const fhrDate = t => { const d = new Date(t); return MONTHS_S[d.getMonth()] + ' 
 function fhrCards() {
   const box = $('fhr-cards'); if (!box) return;
   const recs = fhrShown(); if (!recs.length || FHA.arch.rec) { box.innerHTML = ''; return; }
-  const h = fcgInputs().h, L = [];
-  for (const rec of recs) { const x = (rec.holds || [])[h - 1], a = fhrActual(rec, h); if (x && a.actual != null && rec.spent) L.push({pn: x[0], pr: x[0] / rec.spent, an: a.actual, ar: a.roi, lo: x[1], hi: x[2]}); }
+  const h = fhH(), L = [];
+  for (const rec of recs) { const x = (rec.holds || [])[h - 1], a = fhrActual(rec, h); if (x && a.actual != null && rec.spent) L.push({pn: x[0], pr: x[0] / fhrOut(rec), an: a.actual, ar: a.roi, lo: x[1], hi: x[2]}); }
   box.innerHTML = fhStats(L, {what: 'Records with a result', of: 'of ' + recs.length + ' recorded · the ' + h + '-month hold', one: 'record', unit: 'records'});
 }
 function fhrRow(r) {
@@ -469,7 +472,7 @@ function fhrRow(r) {
   return '<td class="fh-who"><span class="fh-tw"></span>' + fhaHead('gplan', rec) +
     (rec.smp ? '<span class="fhr-smp" title="Recorded with sample slabs among the purchases">sample</span>' : '') + (rec.local ? ' <span class="dim" title="Sent; the collector confirms it in a minute or two">sending…</span>' : '') +
     '<br><span class="dim fh-sub">' + rec.slabs.length + ' slab' + (rec.slabs.length > 1 ? 's' : '') + ' · ' + fmtMoneyPlain(rec.spent) + ' paid · your hold then ' + rec.h + ' mo' + fhaArchWord(rec) + '</span>' + fhaBtns('gplan', rec) + '</td>' +
-    fhCells(x ? {net: x[0], roi: rec.spent ? x[0] / rec.spent : null, lo: x[1], hi: x[2]} : null, A, fcMoney);
+    fhCells(x ? {net: x[0], roi: rec.spent ? x[0] / fhrOut(rec) : null, lo: x[1], hi: x[2]} : null, A, fcMoney);
 }
 // a record opened: its slabs at the shown hold. Predicted: for the hold you recorded with, the slab's own expected net that day;
 // for another hold, its kind's odds of the record's month (the replay file: the same odds the page had then); the range from
@@ -481,9 +484,9 @@ function fhrDetail(r) {
     const [cid, gk, dk, s3, s4, paid, , net, rk] = s, d = dk / 1000, stdc = clb ? s3 : s4;   // stdc: Card Ladder's standard price that day
     const sg = v3 && rk != null ? fcgSigOf(rk) : null, grid = sg && !(sg.f & FCG_F.beyond) && mi >= 0 ? ((doc.tab[mi] || [])[h - 1] || [])[sg.g] : null;
     const pn = h === rec.h && net != null ? net : grid && stdc != null ? fcgNet(stdc, grid[0], d, rec.fee) : null;
-    const P = pn == null ? null : {net: pn, roi: paid ? pn / paid : null, lo: grid && stdc != null ? fcgNet(stdc, grid[2], d, rec.fee) : null, hi: grid && stdc != null ? fcgNet(stdc, grid[18], d, rec.fee) : null};
+    const P = pn == null ? null : {net: pn, roi: paid ? pn / (paid + (rec.ship || 0)) : null, lo: grid && stdc != null ? fcgNet(stdc, grid[2], d, rec.fee) : null, hi: grid && stdc != null ? fcgNet(stdc, grid[18], d, rec.fee) : null};
     const p1 = up ? fhrPrice(cid, gk, ym) : null, real = p1 == null ? null : p1 * (1 - rec.fee) - rec.ship - paid;
-    const A = !up ? {msg: 'hold up ' + fhrDate(due.getTime())} : real == null ? {msg: p1 === undefined ? '…' : 'no price'} : {net: real, roi: paid ? real / paid : null, tip: 'sold at ' + fmtMoneyPlain(p1)};
+    const A = !up ? {msg: 'hold up ' + fhrDate(due.getTime())} : real == null ? {msg: p1 === undefined ? '…' : 'no price'} : {net: real, roi: paid ? real / (paid + (rec.ship || 0)) : null, tip: 'sold at ' + fmtMoneyPlain(p1)};
     return fhCardRow({cid, gk, d, ship: rec.ship, fee: rec.fee, sub: 'paid ' + fcMoney2(paid) + (Math.abs(d - rec.disc) > 0.0005 ? ' (' + fcgDiscWord(d) + ' under)' : '')}, P, A);
   }).join('');
   return '<p class="dim fh-dnote">' + (rec.name ? esc(rec.name) + ' · ' : '') + rec.slabs.length + ' slab' + (rec.slabs.length > 1 ? 's' : '') + ' bought ' + fhrDate(rec.t) + ' for ' + fmtMoneyPlain(rec.spent) + ' · the ' + h + '-month hold is up ' + fhrDate(due.getTime()) +
@@ -665,9 +668,9 @@ function fhsSet(rec, h) {
   const by = new Map();
   slabs.forEach(x => { if (x.L && x.L.months) x.L.months.forEach(m => { const v = m.h[h - 1]; if (!v) return; if (!by.has(m.ym)) by.set(m.ym, []); by.get(m.ym).push({m, v, d: x.d}); }); });
   const months = doc ? [...by.keys()].sort().reverse().map(ym => {
-    const L = by.get(ym), spent = L.reduce((a, o) => a + o.m.buy, 0);
+    const L = by.get(ym), spent = L.reduce((a, o) => a + o.m.buy + ship, 0);   // the prices plus the shipping: the ROI's base
     const mc = fcgBasket({qs: doc.qs, cap: doc.cap || 0.85}, L.map(o => ({fcQ: 1, fcS: o.m.std, fcT: o.v.t, fcD: o.d})), {disc: 0}, fee, 1000);
-    const done = L.every(o => !o.v.pend), priced = L.filter(o => o.v.an != null), paid = priced.reduce((a, o) => a + o.m.buy, 0);
+    const done = L.every(o => !o.v.pend), priced = L.filter(o => o.v.an != null), paid = priced.reduce((a, o) => a + o.m.buy + ship, 0);
     const actual = done && priced.length ? priced.reduce((a, o) => a + o.v.an, 0) : null;
     return {ym, n: L.length, spent, pn: mc.mean, pr: spent ? mc.mean / spent : null, lo: mc.lo, hi: mc.hi, an: actual, ar: actual == null || !paid ? null : actual / paid, done};
   }) : [];
@@ -682,11 +685,11 @@ function fhsCards(rows) {
   if (!rows.length || FHA.arch.sc) { box.innerHTML = ''; return; }
   const L = [];
   rows.forEach(r => r.S.res.forEach(m => L.push(m)));
-  box.innerHTML = fhStats(L, {what: 'Set-months with a result', of: rows.length + ' set' + (rows.length > 1 ? 's' : '') + ', each bought whole in every month it had a price · the ' + fcgInputs().h + '-month hold', one: 'set-month', unit: 'set-months'});
+  box.innerHTML = fhStats(L, {what: 'Set-months with a result', of: rows.length + ' set' + (rows.length > 1 ? 's' : '') + ', each bought whole in every month it had a price · the ' + fhH() + '-month hold', one: 'set-month', unit: 'set-months'});
 }
 function fhsRowsData() {
   if (!FHG.doc) return [];
-  const h = fcgInputs().h;
+  const h = fhH();
   return fhsShown().map((rec, o) => {
     const r = [o], S = fhsSet(rec, h), A = S.avg;
     r.rec = rec; r.S = S; r.key = String(rec.id); r.t = rec.t; r.h = h; r.src = rec.src === 'rc' ? 'Recording' : rec.src === 'ph' ? 'the phone' : 'Forecasting'; r.nm = rec.name || '';

@@ -4340,6 +4340,29 @@ and the site password once), and the old screen's two other jobs kept as small b
   Era lines with 3-9 sales (cell 7, 177 lines worth $181k), has both the top chance (85%, the cap) and the top return
   (+49.6%). The orders part when a kind with a lower chance is predicted more (that day: Classic / Mid 10+ at 77% and
   +32% against Vintage 10+ at 79% and +15%), and on Recording / the phone, where each slab has its own % under.
+- **NO HOLD, AND THE ROI ON ALL THE MONEY (2026-12-08, g62).** Brett checked the arithmetic: "if I buy a card at 14.1% under,
+  then I would be selling that same card on eBay ... if I were to sell them immediately ... I would break even ... if I
+  chose 10% ROI, then those shouldn't be available options if I assumed that my hold time was 0 ... I would like there to
+  also be a no hold option on the control panel, so that I can make sure that everything works", then "Yes pleasse do
+  both" to the two changes offered. It already was so: Net = Card Ladder's price x (1 + the hold's expected move) x
+  (1 - 14.11%) - the price paid - $5.20, and a 10% minimum let cards through at 14.1% under only because of the expected
+  rise. (1) NO HOLD: Hold for "No hold" (value 0, body.html #fcg-h; fcgInputs parses 0); graded_fc.js `fcgHold0(D)` = a
+  table {mean 0, q all 0, h0: 1}, given by fcgTab(D, 0, g) and by fcgCalc to every slab with a standard price (no line,
+  no beyond-history needed); fcgChance3 returns 100% or 0% for it (no 85% cap: nothing is forecast), fcgBasket's chance
+  1 or 0; the summary, the market box (one sentence instead of the odds table), the Chance cell ("no hold"), the help
+  and the minimum's wording know it (fcgUnit, fcgHoldWord). Checked: 14.1% under nets -$0.11 on $1,000 and shows 0%; 22%
+  gives a 10.1% ROI and 100%; 24.1% 13.2% (Brett had guessed 24.1% for about 10%: each point under 14.1% adds about
+  1.3 points of ROI, since it is measured on the smaller amount paid). History has no no-hold view: fhH() = at least
+  1 month (fhgSettings, the Hold bar says so). The phone app the same (tabFor(fc, 0) = hold0, a "None" button on Show,
+  Sync carries 0 both ways; sw.js ssc-v28). (2) THE ROI COUNTS THE SHIPPING: r.fcR = Net / (std x (1 - % under)) =
+  Net / (the buy price + the shipping) - the ROI column, the minimum ROI, the plan tile's %, Recording / Purchases'
+  tiles (fcrOut: their rows' prices + shipping), History's replay, records, slabs and Spotcheck (c.out, fhrOut, paid +
+  ship), the replay's minimum (en / (buy + ship)) and the phone (net / (pay + ship)). It was Net / the buy price, which
+  left the $5.20 out (a $50 slab at 24.1% under showed 15.3%, really 13.2%). The raw tab is untouched. The $5.20 is
+  $4.50 label + $0.30 supplies + eBay's $0.40 per order (so the $0.40 IS in it); sales of $750+ need signature
+  confirmation (eBay seller protection), a few dollars the $5.20 does not cover. Tests: scratch t_g60/t2.js (the
+  website's functions: no hold at 14.1 / 22 / 24.1%, a $50 slab, the baskets, the cap kept for forecasts) and t3.js
+  (the phone's tabFor / basket).
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the

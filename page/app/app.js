@@ -199,7 +199,12 @@ async function loadData(keyHex) {
    on red. x.pct is the tie-breaker now (the order among slabs with the same chance). */
 const levelOf = fc => (fc && fc.level && fc.level.now) || null;
 const regOf = fc => levelOf(fc) || (fc.regime && fc.regime.up ? 'up' : 'down');
-const tabFor = (fc, h, g) => g == null ? null : fc.tables[h + '|' + regOf(fc) + '|' + g] || fc.tables[h + '|' + regOf(fc) + '|all'] || fc.tables[h + '|all|all'] || null;
+// NO HOLD (2026-12-08, the website's graded_fc.js fcgHold0): sold the day it is bought at Card Ladder's price - a return of 0 for
+// certain, so a slab nets what the % under leaves after eBay's fee and the shipping, and its chance is 100% or 0% (no cap)
+const T0 = new Map();
+const hold0 = fc => { const n = fc && fc.qs ? fc.qs.length : 99; if (!T0.has(n)) T0.set(n, [0, new Array(n).fill(0), null, null, 0, 0, 1]); return T0.get(n); };
+const holdWord = h => h ? h + ' mo' : 'no hold';
+const tabFor = (fc, h, g) => h === 0 ? hold0(fc) : g == null ? null : fc.tables[h + '|' + regOf(fc) + '|' + g] || fc.tables[h + '|' + regOf(fc) + '|all'] || fc.tables[h + '|all|all'] || null;
 // (by graded_forecast.CELLS' order: 0-3 Modern / Contemporary PSA, 4-5 Vintage PSA, 6-7 Classic / Mid Era PSA, 8 new card, 9 CGC, 10 era not known)
 const CELL_WORD = ['Passes the rules', 'Passes the rules', 'Fails a rule', 'Fails a rule', 'Vintage', 'Vintage', 'Classic / Mid Era', 'Classic / Mid Era', 'New card', 'CGC', 'Era not known'];
 const CELL_NOTE = ['A Modern / Contemporary PSA line: not extended, not still falling, its segment has not run. A busy line (10+ sales last month).',
@@ -267,17 +272,17 @@ function calc(sl) {
   if (std == null) { x.chance = x.net = x.roi = null; return x; }
   if (sl.demo) {
     const c = POOL[sl.c], mu = c.mu3 * h / 3, sd = c.sd3 * Math.sqrt(h / 3), be = (1 - x.d) / (1 - FEE) - 1;
-    x.chance = Math.min(FC_P_CAP, Math.max(0.02, 1 - phi((be - mu) / sd)));
+    x.chance = h === 0 ? (be < -1e-9 ? 1 : 0) : Math.min(FC_P_CAP, Math.max(0.02, 1 - phi((be - mu) / sd)));
     x.net = std * ((1 + mu) * (1 - FEE) - (1 - x.d));
   } else {
-    const fc = D && D.fc, g = x.cell == null ? null : x.cell, t = fc && !(x.flags & 256) ? tabFor(fc, h, g) : null;   // 256: beyond the history - no odds
+    const fc = D && D.fc, g = x.cell == null ? null : x.cell, t = fc && (h === 0 || !(x.flags & 256)) ? tabFor(fc, h, g) : null;   // 256: beyond the history - no odds (no hold needs none)
     const be = (1 - x.d) / (1 - FEE) - 1, cap = capOf(fc), one = q => Math.min(cap, Math.max(0, 1 - cdf(fc, [0, q], be)));
     x.g = g; x.t = t;
-    x.chance = t ? Math.round(one(t[1]) * 1000) / 1000 : null;
+    x.chance = t ? (t[6] ? (be < -1e-9 ? 1 : 0) : Math.round(one(t[1]) * 1000) / 1000) : null;
     x.lo = t && t[2] ? Math.min(x.chance, one(t[2])) : x.chance; x.hi = t && t[3] ? Math.max(x.chance, one(t[3])) : x.chance;   // the chance's range
     x.net = t ? netOf(std, t[0], x.d) : null;
   }
-  x.roi = x.net != null && x.pay > 0 ? x.net / x.pay : null;
+  x.roi = x.net != null && x.pay > 0 ? x.net / (x.pay + ship) : null;   // on all the money: the price plus the shipping (2026-12-08, as the website)
   return x;
 }
 const lowerGk = gk => { if (!gk) return null; const [g, k] = String(gk).split('|'); if (k === 'g10pristine' || k === 'g10perfect') return g + '|g10'; return /_5$/.test(k) ? g + '|' + k.slice(0, -2) : null; };
@@ -342,7 +347,8 @@ function basket(rows, h, n = 2000) {
   const a = Array.from(tot).sort((x, y) => x - y), at = p => a[Math.min(n - 1, Math.floor(p * n))];
   // the expected net: the slabs' own predicted nets added up, as the Buys summary and the website's graded pages (graded_fc.js
   // fcgBasket, 2026-12-08) - the average of 2,000 draws moved by a few hundred dollars with every change of the list
-  return {lo: at(0.1), hi: at(0.9), mean: P.reduce((s, [std, t, d]) => s + netOf(std, t[0], d), 0), p: Math.min(capOf(fc), a.filter(v => v > 0).length / n)};
+  const mean = P.reduce((s, [std, t, d]) => s + netOf(std, t[0], d), 0);
+  return {lo: at(0.1), hi: at(0.9), mean, p: P.every(p => p[1][6]) ? (mean > 0 ? 1 : 0) : Math.min(capOf(fc), a.filter(v => v > 0).length / n)};
 }
 // Record Purchases: the slabs marked Bought, to History > Recorded Purchases (the website's Purchases button, type 'gplan')
 // RECORD WITH A NAME (2026-11-18, Brett: "When I go and hit either the record scans button or the record purchases button, I
@@ -370,7 +376,7 @@ async function recordPurchases(name) {
   try {
     for (let k = 0; k < n; k++) await alSend(Object.assign({type: 'gplan', t: k ? nextT() : id, id, k, n, s: slabs.slice(k * PART, (k + 1) * PART)}, k ? {} : head));
     xs.forEach(x => { x.sl.rec = id; }); save();
-    UI.recMsg = ['ok', 'Recorded “' + head.name + '”: ' + xs.length + ' slab' + (xs.length > 1 ? 's' : '') + ', ' + money(spent) + ', held ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') + '. It shows on the website under History › Recorded Purchases in a minute or two.'];
+    UI.recMsg = ['ok', 'Recorded “' + head.name + '”: ' + xs.length + ' slab' + (xs.length > 1 ? 's' : '') + ', ' + money(spent) + ', ' + (s.hold ? 'held ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') : 'no hold') + '. It shows on the website under History › Recorded Purchases in a minute or two.'];
   } catch (e) { UI.recMsg = ['warn', 'Could not reach the collector (' + (e.message || e) + '). Nothing was recorded - try again when you have signal.']; }
   UI.sending = false; render();
 }
@@ -536,7 +542,7 @@ async function syncFromWebsite() {
   for (const k of PLAN_KEYS) {
     if (w.v[k] === undefined || w.v[k] === null) continue;
     if (!(k in prev)) prev[k] = s[k];
-    const v = k === 'gate' ? !!w.v[k] : k === 'hold' ? Math.min(6, Math.max(1, Math.round(+w.v[k]))) : k === 'capital' || k === 'ship' ? String(+w.v[k]) : +w.v[k];
+    const v = k === 'gate' ? !!w.v[k] : k === 'hold' ? Math.min(6, Math.max(0, Math.round(+w.v[k]))) : k === 'capital' || k === 'ship' ? String(+w.v[k]) : +w.v[k];
     s[k] = v; vals[k] = v;
   }
   LS.set(SYNC_STORE, {day: todayStr(), vals, prev, t: w.t}); save();
@@ -1872,7 +1878,7 @@ function planHtml() {
     '<div style="font:700 30px \'Space Grotesk\',Inter,sans-serif;font-variant-numeric:tabular-nums">' + money(total) + '</div>' +
     '<div class="progress"><span style="width:' + (P.cap > 0 ? Math.min(100, Math.round((total + P.spent) / P.cap * 100)) : 0) + '%"></span></div>' +
     '<div class="stats"><span class="stat"><b>' + P.chosen.length + '</b> slabs</span><span class="stat"><b>' + new Set(P.chosen.map(o => o.sl.t)).size + '</b> tables</span><span class="stat">expected <b>' + signed(net) + '</b></span><span class="stat">avg chance <b>' + (P.chosen.length ? pctS(avg) : '-') + '</b></span></div>' +
-    '<p class="note" style="margin:0">Best expected return first, each slab at the vendor’s price or at your ' + s.under.toFixed(1) + '% ask if not asked yet; at most ' + money(P.per) + ' a slab; chance at least ' + s.bar + '%, ' + s.minSales + '+ Card Ladder sales last month' + (P.minR > 0 ? ', expected ROI at least ' + (Math.round(P.minR * 1000) / 10) + '%' : '') + (P.minN > 0 ? ', expected net at least ' + money(P.minN) : '') + ', ' + s.hold + '-month hold.</p></div>' +
+    '<p class="note" style="margin:0">Best expected return first, each slab at the vendor’s price or at your ' + s.under.toFixed(1) + '% ask if not asked yet; at most ' + money(P.per) + ' a slab; chance at least ' + s.bar + '%, ' + s.minSales + '+ Card Ladder sales last month' + (P.minR > 0 ? ', expected ROI at least ' + (Math.round(P.minR * 1000) / 10) + '%' : '') + (P.minN > 0 ? ', expected net at least ' + money(P.minN) : '') + ', ' + (s.hold ? s.hold + '-month hold' : 'no hold (sold the day you buy)') + '.</p></div>' +
     (P.gated && P.blocked.length ? '<div class="warnbox"><b>The graded market is red</b> (below its 12-month average) and “Buy only when the market is green or amber” is on (Show tab), so ' + P.blocked.length + ' real slab' + (P.blocked.length > 1 ? 's that clear' : ' that clears') + ' your bar ' + (P.blocked.length > 1 ? 'are' : 'is') + ' left out - as on the website.</div>' : '') +
     (groups || '<div class="empty">Nothing clears your bar yet. Scan a table, or lower the chance bar, the min sales or your minimum ROI / net on Show (a longer hold lets more through).</div>') +
     '<div class="card stack" style="gap:10px"><span class="label">Record purchases</span><p class="note" style="margin:0">Sends the slabs you marked Bought to the website, History › Recorded Purchases - with what you paid, your settings and the odds of the day.</p>' +
@@ -1884,7 +1890,7 @@ function planHtml() {
     (bought.length ? '<div class="group"><div class="ghead"><span class="h2">Bought</span><span class="small muted">' + bought.length + ' · ' + money(P.spent) + '</span></div>' + bought.map(o => rowHtml(o, P, true)).join('') + '</div>' : '') +
     (P.missed.length ? '<div class="group"><div class="ghead"><span class="h2">Just missed</span><span class="small muted">over budget or per-slab cap</span></div>' + P.missed.slice(0, 4).map(o => rowHtml(o, P, true)).join('') + '</div>' : '') +
     (nfew ? '<p class="note">' + nfew + ' slab' + (nfew > 1 ? 's have' : ' has') + ' fewer than ' + s.minSales + ' Card Ladder sales last month and stay' + (nfew > 1 ? '' : 's') + ' out of your buys (dimmed on their table).</p>' : '') +
-    (nlow ? '<p class="note">' + nlow + ' slab' + (nlow > 1 ? 's are' : ' is') + ' expected to make less than your minimum (' + [P.minR > 0 ? (Math.round(P.minR * 1000) / 10) + '% ROI' : '', P.minN > 0 ? money(P.minN) + ' net' : ''].filter(Boolean).join(', ') + ') over ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') + ' and stay' + (nlow > 1 ? '' : 's') + ' out of your buys (dimmed on their table). A longer hold lets more through.</p>' : '') + '</div>';
+    (nlow ? '<p class="note">' + nlow + ' slab' + (nlow > 1 ? 's are' : ' is') + ' expected to make less than your minimum (' + [P.minR > 0 ? (Math.round(P.minR * 1000) / 10) + '% ROI' : '', P.minN > 0 ? money(P.minN) + ' net' : ''].filter(Boolean).join(', ') + ') ' + (s.hold ? 'over ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') : 'with no hold') + ' and stay' + (nlow > 1 ? '' : 's') + ' out of your buys (dimmed on their table). A longer hold lets more through.</p>' : '') + '</div>';
 }
 function syncNote() {
   const sy = LS.get(SYNC_STORE, null);
@@ -1904,7 +1910,7 @@ function showHtml() {
     '<label class="field"><span class="label">Show name</span><input class="input" type="text" value="' + esc(s.show) + '" data-in="set:show"></label>' +
     '<div class="frow" style="margin-top:8px"><span>Capital</span><input class="input" style="width:140px;text-align:right" type="text" inputmode="decimal" value="' + esc(s.capital) + '" data-in="set:capital" aria-label="Capital"></div>' +
     '<div class="field" style="padding:12px 0;border-bottom:1px solid #222A35"><span>Hold before selling</span><div class="seg" role="group" aria-label="Hold in months">' +
-    [1, 2, 3, 4, 5, 6].map(h => '<button class="' + (s.hold === h ? 'on' : '') + '" data-a="hold" data-v="' + h + '">' + h + ' mo</button>').join('') + '</div></div>' +
+    [0, 1, 2, 3, 4, 5, 6].map(h => '<button class="' + (s.hold === h ? 'on' : '') + '" data-a="hold" data-v="' + h + '"' + (h ? '' : ' title="No hold: sold the day you buy it - a check of the % under, not a forecast"') + '>' + (h ? h + ' mo' : 'None') + '</button>').join('') + '</div></div>' +
     mini('under', 'Your ask (% under)') + mini('bar', 'Buy only at a chance of at least') + mini('minRoi', 'Min expected ROI per slab') + mini('minNet', 'Min expected net per slab') + mini('share', 'At most per slab') +
     mini('minSales', 'Min sales last mo (Card Ladder)') +
     '<div class="frow"><span>eBay shipping</span><input class="input" style="width:110px;text-align:right" type="text" inputmode="decimal" value="' + esc(s.ship) + '" data-in="set:ship" aria-label="eBay shipping"></div>' +
@@ -1977,7 +1983,7 @@ function planLine(sl, x) {
   if (!sl.demo && (x.flags || 0) & 256) return 'No chance given: its era has run beyond anything in the history';
   if (!sl.demo && x.chance == null) return 'No chance for this slab - not in your buys';
   if (x.chance != null && x.chance < s.bar / 100) return 'Below your ' + s.bar + '% bar';
-  if (P.low && P.low[sl.id]) return 'Expected ' + (x.roi == null ? 'ROI -' : pctS(x.roi, 1) + ' ROI') + ', ' + signed(x.net) + ' net over ' + s.hold + ' mo - under your minimum (' + [P.minR > 0 ? (Math.round(P.minR * 1000) / 10) + '%' : '', P.minN > 0 ? money(P.minN) : ''].filter(Boolean).join(', ') + ')';
+  if (P.low && P.low[sl.id]) return 'Expected ' + (x.roi == null ? 'ROI -' : pctS(x.roi, 1) + ' ROI') + ', ' + signed(x.net) + ' net ' + (s.hold ? 'over ' + s.hold + ' mo' : 'with no hold') + ' - under your minimum (' + [P.minR > 0 ? (Math.round(P.minR * 1000) / 10) + '%' : '', P.minN > 0 ? money(P.minN) : ''].filter(Boolean).join(', ') + ')';
   if (P.gated && !sl.demo) return 'Left out: the market is red and the gate is on';
   return 'Not in your buys (budget or per-slab cap)';
 }

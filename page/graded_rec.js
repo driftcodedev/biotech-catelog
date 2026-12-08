@@ -108,11 +108,13 @@ function fcpFigures(view) {
   return {I, spent, spentV, left: I.cap - spent, rows, view, scored: scored.length, mc: D && scored.length ? fcgBasket(D, view, I, fcgFee()) : null};
 }
 const fcrStat = (k, v, d) => '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="d">' + d + '</div></div>';
-function fcrStats(mc, spent, I, what, left) {
+// out: all the money the basket's slabs take, their prices plus their shipping - the ROI's base since 2026-12-08
+const fcrOut = rows => rows.reduce((s, r) => s + (r.fcPx || 0) + (r.fcShip || 0), 0);
+function fcrStats(mc, spent, I, what, left, out) {
   return '<div class="stats fc-stats">' +
-    fcrStat('Expected net profit', mc ? fcMoney(mc.mean) + (spent > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '">' + fcgPct(mc.mean / spent) + '</span>' : '') : '-', 'the Net of ' + what + ' added up, after fees and shipping') +
+    fcrStat('Expected net profit', mc ? fcMoney(mc.mean) + ((out || spent) > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '" title="the expected net on all the money: the prices plus the shipping">' + fcgPct(mc.mean / (out || spent)) + '</span>' : '') : '-', 'the Net of ' + what + ' added up, after fees and shipping') +
     fcrStat('Likely range', mc ? fcMoney(mc.lo) + ' to ' + fcMoney(mc.hi) : '-', '10th to 90th percentile' + (mc ? '; median ' + fcMoney(mc.med) : '')) +
-    fcrStat('Chance the plan profits<button class="help" data-h="fcg_mc">?</button>', mc ? (mc.p * 100).toFixed(0) + '%' : '-', 'these slabs together, held ' + I.h + ' month' + (I.h > 1 ? 's' : '')) +
+    fcrStat('Chance the plan profits<button class="help" data-h="fcg_mc">?</button>', mc ? (mc.p * 100).toFixed(0) + '%' : '-', 'these slabs together, ' + (I.h ? 'held ' + fcgUnit(I.h) : 'sold the day bought (no hold)')) +
     fcrStat('Capital left', fmtMoneyPlain(Math.max(0, left[0])), left[1]) + '</div>';
 }
 function fcrSummary(A) {
@@ -126,7 +128,7 @@ function fcrSummary(A) {
     (A.green.length ? 'Buy next: the <b>' + A.green.length + ' green slab' + (A.green.length > 1 ? 's' : '') + '</b> for ' + fmtMoneyPlain(cost) + ' - best to buy first among the open rows on view, each at its own price. ' : A.elig ? 'No open slab fits the money left. ' : 'No open slab clears your bar (' + Math.round(I.minp * 100) + '% chance' + (fcgMinOn(I) ? ', ' + fcgMinWord(I) : '') + ', ' + I.h + '-month hold). ') +
     'Type the vendor’s price (or their % under) in a row and its chance and place follow. A No (the vendor wants more) sends the row to the bottom and frees its money for the next.' +
     (A.boughtV.length < A.bought.length ? ' <span class="dim">The figures below count the ' + A.boughtV.length + ' bought slab' + (A.boughtV.length === 1 ? '' : 's') + ' the filters leave on view, and the green ones.</span>' : '') + '</p>';
-  s += fcrStats(A.mc, A.spentV + cost, I, 'the bought and the green slabs on view', [I.cap - A.spent, fmtMoneyPlain(A.spent) + ' spent on the slabs marked Yes' + (A.green.length ? '; the green ones take ' + fmtMoneyPlain(cost) + ' of it' : '')]);
+  s += fcrStats(A.mc, A.spentV + cost, I, 'the bought and the green slabs on view', [I.cap - A.spent, fmtMoneyPlain(A.spent) + ' spent on the slabs marked Yes' + (A.green.length ? '; the green ones take ' + fmtMoneyPlain(cost) + ' of it' : '')], fcrOut(A.boughtV.concat(A.green)));
   if (!nsmp) s += '<div class="fcr-tools"><button type="button" class="actbtn" id="fcr-smpback" title="50 sample slabs again, 5 of them bought (the slabs you recorded stay)">Bring the samples back</button></div>';
   if (nsmp) s += '<div class="fcr-tools"><button type="button" class="actbtn" id="fcr-nosmp" title="Take the sample rows away (Purchases loses its sample purchases too)">Remove samples (' + nsmp + ')</button><span class="dim">' + nsmp + ' of the rows are samples - real slabs, picked at random, ' + recs.filter(x => x.smp && x.pur === 1).length + ' marked bought - until scanning brings in the slabs you record.</span></div>';
   if (!D) s += '<p class="dim">The graded model is not in this build of the graded data yet: the rows have their prices, not their chances.</p>';
@@ -137,9 +139,9 @@ function fcpSummary(F) {
   if (!GR.doc) { box.innerHTML = GR.err ? '<span class="warn">' + esc(GR.err) + '</span>' : 'Loading the graded data…'; return; }
   const n = F.rows.length, I = F.I, nsmp = F.rows.filter(r => r.rec.smp).length;
   let s = !n ? '<p><b>Nothing bought yet.</b> Mark a slab <b>Yes</b> on Recording and it comes here, at what you paid.</p>'
-    : '<p>You bought <b>' + n + ' slab' + (n > 1 ? 's' : '') + '</b> for <b>' + fmtMoneyPlain(F.spent) + '</b>' + (I.cap ? ' (' + fmtMoneyPlain(Math.max(0, F.left)) + ' of ' + fmtMoneyPlain(I.cap) + ' left)' : '') + '. Held ' + I.h + ' month' + (I.h > 1 ? 's' : '') + ' and sold on eBay at Card Ladder’s price then' + (F.scored < n ? '; ' + (n - F.scored) + ' of them have no score, so they are in the money spent but not in the expected figures' : '') + '. <b>Record Purchases</b> (the plan pane) keeps them on History.' + (nsmp ? ' <span class="dim">' + nsmp + ' are sample purchases (Recording’s Remove samples takes them away).</span>' : '') +
+    : '<p>You bought <b>' + n + ' slab' + (n > 1 ? 's' : '') + '</b> for <b>' + fmtMoneyPlain(F.spent) + '</b>' + (I.cap ? ' (' + fmtMoneyPlain(Math.max(0, F.left)) + ' of ' + fmtMoneyPlain(I.cap) + ' left)' : '') + '. ' + (I.h ? 'Held ' + fcgUnit(I.h) : 'No hold') + ' and sold on eBay at Card Ladder’s price then' + (F.scored < n ? '; ' + (n - F.scored) + ' of them have no score, so they are in the money spent but not in the expected figures' : '') + '. <b>Record Purchases</b> (the plan pane) keeps them on History.' + (nsmp ? ' <span class="dim">' + nsmp + ' are sample purchases (Recording’s Remove samples takes them away).</span>' : '') +
     (F.view.length < n ? ' <span class="dim">The figures below are the ' + F.view.length + ' the filters leave on view (' + fmtMoneyPlain(F.spentV) + ' of it); the capital left counts all ' + n + '.</span>' : '') + '</p>';
-  s += fcrStats(F.mc, F.spentV, I, F.view.length < n ? 'the bought slabs on view' : 'the slabs you bought', [F.left, fmtMoneyPlain(F.spent) + ' of ' + fmtMoneyPlain(I.cap) + ' spent']);
+  s += fcrStats(F.mc, F.spentV, I, F.view.length < n ? 'the bought slabs on view' : 'the slabs you bought', [F.left, fmtMoneyPlain(F.spent) + ' of ' + fmtMoneyPlain(I.cap) + ' spent'], fcrOut(F.view));
   box.innerHTML = s;
 }
 // the cells: Forecasting's, plus Line, % Under, Purchased (Planning: % Under Paid and Price Paid in the same places)
@@ -299,7 +301,7 @@ async function fcpRecord() {
     for (let k = 0; k < n; k++) await alSend(Object.assign({type: 'gplan', t: k ? nextT() : id, id, k, n, s: slabs.slice(k * FCP_PART, (k + 1) * FCP_PART)}, k ? {} : head));
   } catch (e) { return say('Could not reach the collector’s channel (' + e.message + '). Nothing was recorded.', 'warn'); }
   FCR.echo = FCR.echo.filter(x => Date.now() - x.t < 2 * 86400000).concat([Object.assign({id, t: id, slabs, local: 1}, head)]); grSave('fcg-gplan-echo', FCR.echo);
-  say('Recorded: ' + rows.length + ' slab' + (rows.length > 1 ? 's' : '') + ', ' + fmtMoneyPlain(spent) + ', held ' + I.h + ' month' + (I.h > 1 ? 's' : '') + '. It is on History › Recorded Purchases; the collector confirms it in a minute or two.', 'ok');
+  say('Recorded: ' + rows.length + ' slab' + (rows.length > 1 ? 's' : '') + ', ' + fmtMoneyPlain(spent) + ', ' + (I.h ? 'held ' + fcgUnit(I.h) : 'no hold') + '. It is on History › Recorded Purchases; the collector confirms it in a minute or two.', 'ok');
   if (typeof fhgRender === 'function') fhgRender();
 }
 $('fcp-record').addEventListener('click', fcpRecord);

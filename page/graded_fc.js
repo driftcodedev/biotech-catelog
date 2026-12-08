@@ -76,7 +76,15 @@ const fcgFee = () => settings().fee;                       // eBay's final value
 const fcgLevel = D => (D && D.level && D.level.now) || 'red';   // the graded market's level: green / amber / red
 const fcgCap = D => (D && D.cap) || 0.85;                  // no graded Chance above this
 const fcgReg = D => D.level ? D.level.now : D.regime && D.regime.up ? 'up' : 'down';   // the odds tables' market key (the raw model: up / down)
-const fcgTab = (D, h, g) => g == null ? null : D.tables[h + '|' + fcgReg(D) + '|' + g] || (D.level && D.tables[h + '|' + fcgReg(D) + '|all']) || D.tables[h + '|all|all'] || null;
+/* NO HOLD (2026-12-08, g62; Brett: "I would like there to also be a no hold option on the control panel, so that I can make
+   sure that everything works"): sold on eBay at Card Ladder's price the day it is bought - no price move, a return of 0 for
+   certain. A slab then nets exactly what the % under leaves after eBay's fee and the shipping (about $0 at 14.1% under, a 10%
+   ROI at about 22%) and its Chance is 100% or 0% - the 85% cap is for forecasts, and this is none. Every slab with a
+   standard price gets it, whatever its line (no odds are read). History has no no-hold view (it looks back at holds). */
+const FCG_H0 = new Map();
+const fcgHold0 = D => { const n = D && D.qs ? D.qs.length : 99; if (!FCG_H0.has(n)) FCG_H0.set(n, {mean: 0, q: new Array(n).fill(0), h0: 1}); return FCG_H0.get(n); };
+const fcgUnit = h => h ? h + ' month' + (h > 1 ? 's' : '') : 'no hold';
+const fcgTab = (D, h, g) => h === 0 ? fcgHold0(D) : g == null ? null : D.tables[h + '|' + fcgReg(D) + '|' + g] || (D.level && D.tables[h + '|' + fcgReg(D) + '|all']) || D.tables[h + '|all|all'] || null;
 const FCG_F = {ext: 1, fall: 2, seg: 4, young: 8, thin: 16, noprice: 32, proxy: 64, prev: 128, beyond: 256};   // doc.fc.sig's flags
 // beyond the history: the line's era has risen more in 3 months than any era of its side did in the months behind the odds - no Chance is given
 const fcgBeyondWord = D => { const b = (D && D.level && D.level.beyond) || []; return b.length ? b.map(x => x[0] + ' ' + fcgPct(x[1], 0)).join(', ') + ' in 3 months, against ' + fcgPct(Math.max(...b.map(x => x[2])), 0) + ' for the largest run in the months behind the odds' : ''; };
@@ -94,6 +102,7 @@ function fcgSig(D, r) {                                     // a row's cell, tie
 }
 const fcgSigOf = v => ({v, tb: (v & 1023) === 1023 ? null : (v & 1023) / 1000, g: (v >> 10) & 15, f: v >> 14});   // a filed code: tie-breaker x 1000 (1023: none) + 1024 x cell + 16384 x flags
 function fcgChance3(D, t, be) {                             // [Chance, the range's low end, its high end] as fractions: the share of the cell's cases over the break-even, at most the cap
+  if (t.h0) { const p = be < -1e-9 ? 1 : 0; return [p, p, p]; }   // no hold: a profit for certain, or none
   const cap = fcgCap(D), one = q => Math.min(cap, Math.max(0, 1 - fcgCdf(D, {q}, be)));
   const p = one(t.q);
   return [p, t.lo ? Math.min(p, one(t.lo)) : p, t.hi ? Math.max(p, one(t.hi)) : p];
@@ -120,7 +129,7 @@ const fcgBuy = (std, d, ship) => std == null ? null : std * (1 - d) - ship;
 // rows keep the % they were bought at). disc here is always Forecasting's.
 function fcgInputs() {
   const n = (id, dflt) => { const v = parseFloat($(id).value); return isNaN(v) ? dflt : v; };
-  return {cap: Math.max(0, n('fcg-cap', 1000)), h: Math.min(6, Math.max(1, +$('fcg-h').value || 3)), disc: Math.min(0.6, Math.max(0, (+FCG_IN.disc || 0) / 100)),
+  return {cap: Math.max(0, n('fcg-cap', 1000)), h: (v => isNaN(v) ? 3 : Math.min(6, Math.max(0, v)))(parseInt($('fcg-h').value, 10)),   // 0 = no hold disc: Math.min(0.6, Math.max(0, (+FCG_IN.disc || 0) / 100)),
           ship: Math.max(0, n('fcg-ship', 5.2)), pmin: Math.max(0, n('fcg-pmin', 50)), pmax: Math.max(0, n('fcg-pmax', 5000)), share: Math.min(1, Math.max(0.05, n('fcg-share', 20) / 100)),
           minp: Math.min(0.85, Math.max(0, n('fcg-minp', 50) / 100)), minroi: Math.max(0, n('fcg-minroi', 0)) / 100, minnet: Math.max(0, n('fcg-minnet', 0)), minsales: Math.max(0, Math.round(n('fcg-minsales', 5))),
           copies: Math.min(5, Math.max(1, Math.round(n('fcg-copies', 1)))), gate: $('fcg-gate').checked};
@@ -128,7 +137,7 @@ function fcgInputs() {
 // THE MINIMUM ROI AND NET PER SLAB (2026-11-23, Brett: "for the minimum net and ROI, that wouldn't be for the plan ... it would be card
 // specific. So if I say 10% that I would only want to see cards, that would give me 10% ROI. And if I have it set to 1 month hold,
 // maybe there's nothing. But then if I change it to 3 month hold, then maybe some of them will pop up"): a slab's predicted ROI
-// (Net on its buy price) and Net, at the pane's hold, against the two boxes; 0 = no minimum. Forecasting lists only the slabs
+// (Net on all the money it takes: the buy price plus the shipping, since 2026-12-08) and Net, at the pane's hold, against the two boxes; 0 = no minimum. Forecasting lists only the slabs
 // that clear both; Recording keeps every row (the slabs you scanned) but gives money only to those, like the bar; the History
 // replay buys only those. A slab with no prediction (no chance, beyond history) clears no minimum.
 // THE MIN CARD LADDER SALES LAST MONTH (the same day, Brett: "on the mobile app ... we have the min sales per month. I would like to
@@ -149,12 +158,15 @@ const fcgStd = r => [r[75] === 'read' && r[79] != null ? r[79] : null, r[67] != 
 // % under; Recording and Planning: the row's own)
 function fcgCalc(r, std, pcRef, d, ship, D, I, fee) {
   const sg = D ? fcgSig(D, r) : null, g = sg ? sg.g : null;
-  const t = D && std != null && !(sg && sg.f & FCG_F.beyond) ? fcgTab(D, I.h, g) : null, ch = t ? fcgChance3(D, t, fcgBreak(d, fee)) : null;   // beyond the history: no odds
+  const t = D && std != null ? (I.h === 0 ? fcgHold0(D) : !(sg && sg.f & FCG_F.beyond) ? fcgTab(D, I.h, g) : null) : null, ch = t ? fcgChance3(D, t, fcgBreak(d, fee)) : null;   // beyond the history: no odds (no hold needs none)
   r.fcS = std; r.fcSc = pcRef; r.fcD = d; r.fcB = fcgBuy(std, d, ship);
   r.fcPct = sg ? sg.tb : null; r.fcG = g; r.fcF = sg ? sg.f : 0; r.fcV = sg ? sg.v : null; r.fcT = t; r.fcQ = 0;   // fcPct: the tie-breaker (it was the dip rank); fcV: the line's code as filed
   r.fcP = ch ? Math.round(ch[0] * 1000) / 10 : null; r.fcPl = ch ? Math.round(ch[1] * 100) : null; r.fcPh = ch ? Math.round(ch[2] * 100) : null;
   r.fcN = t ? fcgNet(std, t.mean, d, fee) : null;
-  r.fcR = r.fcN != null && r.fcB > 0 ? Math.round(r.fcN / r.fcB * 1000) / 10 : null;
+  // ROI ON ALL THE MONEY (2026-12-08, g62; Brett: "yes" to "count the $5.20 in the ROI"): Net / (the buy price + the shipping) =
+  // Net / (std x (1 - % under)). It was Net / the buy price, which left the shipping out and flattered the cheap slabs (a $50
+  // slab 24.1% under showed 15% where the money returns 13%). The ROI column, the minimum ROI, the plan's ROI.
+  r.fcR = r.fcN != null && r.fcB > 0 ? Math.round(r.fcN / (std * (1 - d)) * 1000) / 10 : null;
   return r;
 }
 const fcgOrder = (a, b) => (b.fcP == null ? -1 : Math.round(b.fcP)) - (a.fcP == null ? -1 : Math.round(a.fcP)) || (b.fcPct || 0) - (a.fcPct || 0) || (b.fcS || 0) - (a.fcS || 0);   // the raw tab's buy order: chance to the whole percent, then its rank, then price
@@ -249,27 +261,28 @@ function fcgBasket(D, picks, I, fee, n, tab) {
   const mc = fcgMonteCarlo(D, picks, I, fee, n, tab); if (!mc) return mc;
   const T = tab || (r => r.fcT), P = picks.map(r => [r.fcQ, r.fcS, T(r), r.fcD != null ? r.fcD : I.disc]).filter(x => x[2] && x[1] != null);
   if (P.every(x => x[2].mean != null)) { mc.sim = mc.mean; mc.mean = P.reduce((s, [q, std, t, d]) => s + q * fcgNet(std, t.mean, d, fee), 0); }
+  if (P.length && P.every(x => x[2].h0)) mc.p = mc.mean > 0 ? 1 : 0;   // no hold: nothing uncertain, so no 85% cap
   return mc;
 }
 const fcgPct = (v, nd = 1) => v == null ? '' : (v > 0 ? '+' : '') + (v * 100).toFixed(nd) + '%';
 const fcgDiscWord = d => (Math.round(d * 1000) / 10).toString() + '%';
 function fcgSummary() {
   const box = $('fcg-summary'); if (!box) return;
-  const D = fcgDoc(), I = FCG.I || fcgInputs(), mc = FCG.mc, unit = I.h + ' month' + (I.h > 1 ? 's' : '');
+  const D = fcgDoc(), I = FCG.I || fcgInputs(), mc = FCG.mc, unit = fcgUnit(I.h);
   if (!GR.doc) { box.innerHTML = GR.err ? '<span class="warn">' + esc(GR.err) + '</span>' : 'Loading the graded data…'; return; }
   if (!D) { box.innerHTML = '<p>The graded model is not in this build of the graded data yet' + (GR.doc.fc && GR.doc.fc.err ? ' (' + esc(GR.doc.fc.err) + ')' : '') + ' - it is made with the site build each morning. The rows below have their prices; Chance, Net and ROI fill in with it.</p>'; return; }
   const n = FCG.picks.length, copies = FCG.picks.reduce((s, r) => s + r.fcQ, 0);
   let s = '';
   if (FCG.gated) s = '<p><b>Nothing to buy: the graded market is red</b> (its index is ' + fcgPct(D.level.vs12) + ' against the average of its 12 months before) and “Buy only when the market is green or amber” is on. ' + (FCG.elig ? FCG.elig + ' slab' + (FCG.elig > 1 ? 's' : '') + ' would clear your bar anyway - the list is in buy order; switch it off to see the plan.' : '') + '</p>';
-  else if (!n) s = '<p><b>No slab clears your bar</b> (' + Math.round(I.minp * 100) + '% chance of a profit' + (fcgMinOn(I) ? ', ' + fcgMinWord(I) : '') + ', ' + fcgDiscWord(I.disc) + ' under, a ' + I.h + '-month hold) among the rows on view. Lower the bar' + (fcgMinOn(I) ? ' or your minimum' : '') + ', buy deeper under, or hold longer.</p>';
-  else s = '<p>Spend <b>' + fmtMoneyPlain(FCG.spent) + '</b> of ' + fmtMoneyPlain(I.cap) + ' on <b>' + n + ' slab' + (n > 1 ? 's' : '') + '</b> (' + copies + (copies === 1 ? ' copy' : ' copies') + '), each bought ' + fcgDiscWord(I.disc) + ' under its standard price (Card Ladder’s) less the shipping, hold ' + unit + ', sell on eBay at Card Ladder’s price then. Every listed slab is assumed for sale; the green rows are the buys.</p>';
+  else if (!n) s = '<p><b>No slab clears your bar</b> (' + Math.round(I.minp * 100) + '% chance of a profit' + (fcgMinOn(I) ? ', ' + fcgMinWord(I) : '') + ', ' + fcgDiscWord(I.disc) + ' under, ' + (I.h ? 'a ' + I.h + '-month hold' : 'no hold') + ') among the rows on view. Lower the bar' + (fcgMinOn(I) ? ' or your minimum' : '') + ', buy deeper under, or hold longer.</p>';
+  else s = '<p>Spend <b>' + fmtMoneyPlain(FCG.spent) + '</b> of ' + fmtMoneyPlain(I.cap) + ' on <b>' + n + ' slab' + (n > 1 ? 's' : '') + '</b> (' + copies + (copies === 1 ? ' copy' : ' copies') + '), each bought ' + fcgDiscWord(I.disc) + ' under its standard price (Card Ladder’s) less the shipping, ' + (I.h ? 'hold ' + unit + ', sell on eBay at Card Ladder’s price then' : 'sold on eBay the same day at Card Ladder’s price (no hold: no price move)') + '. Every listed slab is assumed for sale; the green rows are the buys.</p>';
   if (!FCG.gated && n && FCG.dup) s += '<p class="dim">' + FCG.dup + (FCG.dup === 1 ? ' listed row is' : ' listed rows are') + ' a second PriceCharting name for a Card Ladder line already in the plan (= under QTY): the line is one slab and is bought once.</p>';
   s += '<div class="stats fc-stats">' +
-    '<div class="stat"><div class="k">Expected net profit</div><div class="v">' + (mc ? fcMoney(mc.mean) + (FCG.spent > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '">' + fcgPct(mc.mean / FCG.spent) + '</span>' : '') : '-') + '</div><div class="d">the green slabs’ Net added up, after fees and shipping</div></div>' +
+    '<div class="stat"><div class="k">Expected net profit</div><div class="v">' + (mc ? fcMoney(mc.mean) + (FCG.spent > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '" title="the expected net on all the money: the buy prices plus the shipping">' + fcgPct(mc.mean / (FCG.spent + copies * I.ship)) + '</span>' : '') : '-') + '</div><div class="d">the green slabs’ Net added up, after fees and shipping</div></div>' +
     '<div class="stat"><div class="k">Likely range</div><div class="v">' + (mc ? fcMoney(mc.lo) + ' to ' + fcMoney(mc.hi) : '-') + '</div><div class="d">10th to 90th percentile' + (mc ? '; median ' + fcMoney(mc.med) : '') + '</div></div>' +
     '<div class="stat"><div class="k">Chance the plan profits<button class="help" data-h="fcg_mc">?</button></div><div class="v">' + (mc ? (mc.p * 100).toFixed(0) + '%' : '-') + '</div><div class="d">the green slabs together, bought ' + fcgDiscWord(I.disc) + ' under</div></div>' +
     '<div class="stat"><div class="k">Fees assumed</div><div class="v">' + (FCG.fee * 100).toFixed(1) + '% + ' + fmtMoneyPlain(I.ship) + '</div><div class="d">eBay’s fee and your eBay Shipping Fee (in the buy price)</div></div></div>';
-  if (fcgMinOn(I)) s += '<p class="dim fcg-minnote">Listed: only the slabs with ' + esc(fcgMinWord(I)) + (I.minroi > 0 || I.minnet > 0 ? ' (ROI and net over ' + unit + ')' : '') + ' - the minimums in Your plan; 0 = none.' + (I.minroi > 0 || I.minnet > 0 ? ' A longer hold or buying deeper under lets more through.' : '') + '</p>';
+  if (fcgMinOn(I)) s += '<p class="dim fcg-minnote">Listed: only the slabs with ' + esc(fcgMinWord(I)) + (I.minroi > 0 || I.minnet > 0 ? ' (ROI and net ' + (I.h ? 'over ' + unit : 'with no hold') + ')' : '') + ' - the minimums in Your plan; 0 = none.' + (I.minroi > 0 || I.minnet > 0 ? ' A longer hold or buying deeper under lets more through.' : '') + '</p>';
   box.innerHTML = s;
 }
 const fcgLevelWhy = L => L.now === 'red' ? 'the graded index is at or below the average of its 12 months before' : L.now === 'green' ? 'above its 12-month average, not overheated, enough clean lines'
@@ -281,7 +294,7 @@ function fcgRegime() {
   if (!D) { box.textContent = GR.doc ? 'The graded model is not in this build yet.' : 'Waiting for the graded data…'; return; }
   const L = D.level, lv = L.now, th = L.th || {}, mo = L.months || {}, num = v => Number(v || 0).toLocaleString('en-US');
   const dsc = NAV.gm === 'rc' ? (+FCG_IN.rdisc || 0) / 100 : I.disc;   // the % under the pane shows: Recording's own there
-  const be = fcgBreak(dsc, fee), dw = fcgDiscWord(dsc), unit = I.h + ' month' + (I.h > 1 ? 's' : ''), mid = D.qs.indexOf(0.5);
+  const be = fcgBreak(dsc, fee), dw = fcgDiscWord(dsc), unit = fcgUnit(I.h), mid = D.qs.indexOf(0.5), roi0 = (1 - fee) / (1 - dsc) - 1;
   const line = ([g, name]) => { const t = D.tables[I.h + '|' + lv + '|' + g];
     if (!t) return '<tr><td>' + name + '</td><td class="num" colspan="2"><span class="dim">too few cases</span></td></tr>';
     const c = fcgChance3(D, t, be);
@@ -293,9 +306,10 @@ function fcgRegime() {
     'Since 2022: green in ' + (mo.green || 0) + ' months, amber in ' + (mo.amber || 0) + ', red in ' + (mo.red || 0) + ' — so ' + (lv !== 'red' ? 'the plan may buy, with ' + lv + ' months’ odds' : 'the plan buys nothing while “Buy only when the market is green or amber” is on') + '.</p>' +
     ((L.beyond || []).length ? '<p><b>No Chance for ' + esc(L.beyond.map(x => x[0]).join(' and ')) + ' lines:</b> ' + esc(fcgBeyondWord(D)) + '. The past has no case like that, so those slabs show “beyond history” and get no money.</p>' : '') +
     (segs ? '<p class="dim">The newer segments over 3 months (a line fails while its segment is up ' + Math.round((th.seg || 0.221) * 100) + '%+): ' + segs + '.</p>' : '') +
+    (I.h === 0 ? '<p class="dim"><b>No hold:</b> sold on eBay at Card Ladder’s price the day it is bought, so the price does not move and there is nothing to look back on. Bought ' + dw + ' under (the shipping in the buy price), every slab returns <b>' + fcgPct(roi0) + '</b> on the money it takes, after eBay’s fee and the shipping' + (roi0 > 1e-9 ? '' : ' - no profit') + '. Pick a hold to see the market’s odds.</p>' :
     '<p class="dim">What each kind of line did after ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month, 2022 on, bought the month after and held ' + unit + ': the middle move, and how often one bought ' + dw + ' under (the shipping in the buy price) netted a profit, with its range.</p>' +
     '<div class="pctbox fc-box"><table><thead><tr><th>Line</th><th class="num">Move</th><th class="num" title="a slab bought ' + dw + ' under its standard price, less the shipping: how often it netted a profit, and the range of that share over resamples of the months">' + dw + ' under</th></tr></thead><tbody>' +
-    FCG_KINDS.map(line).join('') + '</tbody></table></div>' +
+    FCG_KINDS.map(line).join('') + '</tbody></table></div>') +
     '<p class="dim">Newer = Modern / Contemporary PSA; Vintage and Classic / Mid = those eras’ PSA lines; 10+ and 3–9 = sales in the month. One fall (2022-23) and one rise (2024-26) are behind every figure: read them as upper bounds.</p>' +
     '<p class="dim">Model ' + esc(D.model || '') + ', data month ' + esc(D.month || '') + ', built ' + esc((D.t || '').replace('T', ' ').replace('Z', ' UTC')) + ', ' + num(D.n_ranked) + ' Card Ladder lines (card × grade) with a standard price read' + (D.n_beyond ? ' (' + num(D.n_beyond) + ' of them beyond history: no Chance)' : '') + ', from the ' + num(D.n_cards) + ' cards Card Ladder has read. Every PSA and CGC grade is its own line.</p>';
 }
@@ -348,7 +362,7 @@ function fcgCells(r, I) {
       : '<td class="num" title="' + esc('Best Chance: place ' + r.fcBC + ' by Chance alone' + (r.fcBCn > 1 ? ', shared by ' + r.fcBCn + ' slabs at ' + Math.round(r.fcP) + '% (the model sees them as equally good)' : '')) + '">' + r.fcBC + (r.fcBCn > 1 ? '<span class="dim">=</span>' : '') + '</td>',
     qty: '<td class="num">' + (r.fcQ ? '<b>' + r.fcQ + '</b>' : r.fcDup ? '<span class="dim" title="' + esc('The same Card Ladder line as ' + (r.fcDup[1] || 'another row') + ' (two PriceCharting names on one Card Ladder page, the same grade): one slab, counted once' + (r.fcDup.fcQ > 0 ? ' - that row holds the buy' : '')) + '">=</span>' : '<span class="dim">—</span>') + '</td>',
     net: fcg1(r.fcN == null ? '<span class="dim">-</span>' : fcgMoneyS(r.fcN), 'Expected net per copy: Card Ladder’s standard x ((1 + the average return of lines like it at this market level) x (1 - eBay’s fee) - (1 - ' + fcgDiscWord(d) + ')), after eBay’s fee and the shipping. An average: one slab’s result is mostly the market’s next months and its own luck.', r),
-    roi: fcg1(r.fcR == null ? '<span class="dim">-</span>' : fcgPct(r.fcR / 100), 'Net / buy price, over the hold', r)};
+    roi: fcg1(r.fcR == null ? '<span class="dim">-</span>' : fcgPct(r.fcR / 100), 'Net ÷ (buy price + shipping): the return on all the money the slab takes, over the hold', r)};
 }
 function fcgRow(r) {
   const x = fcgCells(r, FCG.I);
@@ -372,6 +386,7 @@ function fcgChanceCell(r, I) {
   const D = fcgDoc(), d = r.fcD != null ? r.fcD : I.disc;
   if (D && r.fcS != null && (r.fcF || 0) & FCG_F.beyond) return '<td class="num"><span class="fcg-warn" title="' + esc('No Chance: this line’s era has risen more in 3 months than any era did in the months the odds were measured on (' + fcgBeyondWord(D) + '). The past has no case like it, so the model gives no figure. It comes back by itself once the run cools.') + '">beyond history</span></td>';
   if (r.fcP == null || !D) return '<td class="num"><span class="dim" title="' + esc(r.fcS == null ? 'No Card Ladder standard price for this grade: fewer than 3 sales in the 90 days to the card’s read' : 'No score for this line in this build of the graded data') + '">no score</span></td>';
+  if (r.fcT && r.fcT.h0) return '<td class="num fcg-ch" title="' + esc('No hold: sold on eBay at Card Ladder’s price the day it is bought, so no price move. Bought ' + fcgDiscWord(d) + ' under, it nets ' + fcMoney2(r.fcN) + ' after eBay’s fee and the shipping (' + fcgPct(r.fcR / 100) + ' on the money it takes): ' + (r.fcP >= 100 ? 'a profit for certain, so 100%.' : 'no profit, so 0%.') + ' The 85% cap is for forecasts.') + '">' + r.fcP.toFixed(0) + '%<span class="fcg-rng">no hold</span></td>';
   const lv = fcgLevel(D), t = r.fcT, own = D.tables[I.h + '|' + lv + '|' + r.fcG] === t, fw = fcgFlagWords(r.fcF || 0), cap = Math.round(fcgCap(D) * 100);
   const tip = 'This line: ' + (FCG_CELL_LONG[r.fcG] || 'not placed') + (fw.length ? ' - ' + fw.join('; ') : '') + '. How often such lines made money over ' + I.h + ' month' + (I.h > 1 ? 's' : '') + ' after ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month, 2022 on (' +
     Number(t.n).toLocaleString('en-US') + ' cases in ' + t.nm + ' months' + (own ? '' : ': too few of its own kind, so this level’s seasoned PSA lines together') + '), bought the month after ' + fcgDiscWord(d) + ' under: ' + r.fcP.toFixed(0) + '%' + (Math.round(r.fcP) >= cap ? ' (the most shown)' : '') +
@@ -544,7 +559,7 @@ async function fcgSyncFromPhone() {
   const ph = SCAN.sync.ph;
   if (!ph || !ph.v) { note.textContent = 'No plan from the phone yet: open the app, unlocked, and it sends its Your Plan (or change any box there).'; return; }
   const vals = {};
-  for (const [a, b] of Object.entries(FCG_SYNC_MAP)) if (ph.v[a] !== undefined && ph.v[a] !== null) vals[b] = b === 'gate' ? !!ph.v[a] : (b === 'h' ? Math.min(6, Math.max(1, Math.round(+ph.v[a]))) : +ph.v[a]);
+  for (const [a, b] of Object.entries(FCG_SYNC_MAP)) if (ph.v[a] !== undefined && ph.v[a] !== null) vals[b] = b === 'gate' ? !!ph.v[a] : (b === 'h' ? Math.min(6, Math.max(0, Math.round(+ph.v[a]))) : +ph.v[a]);
   if (vals.disc !== undefined) vals.rdisc = vals.disc;
   const prev = FCG_SYNC ? FCG_SYNC.prev : fcgKept();
   FCG_SYNC = {day: fcgToday(), vals, prev, t: ph.t}; grSave('fcg-sync', FCG_SYNC);
@@ -599,7 +614,7 @@ fcgShow();
 /* ---- the help behind the page's ? buttons ---- */
 Object.assign(HELP, {
   fcg_cap: {t: 'Capital to spend', f: 'the dollars the plan may spend at the vendor: the sum of the Buy prices of the slabs it buys', m: 'The plan buys in Best to Buy order (the best predicted return on the money first), at most the per-card share of this each and at most the copies per card, until the money runs out. Every listed slab is assumed for sale (a vendor\'s stock is not known in advance).', e: '$1,000 and 20% per card: at most $200 on any one slab.'},
-  fcg_hold: {t: 'Hold for', f: '1 to 6 months: how long you keep a slab before selling it on eBay', m: 'The odds are specific to the hold: how lines of the same kind did over exactly that many months after a month at today\'s market level, 2022 on. In the research a 3-month hold was the one that held up under harder prices; a 1-month flip did not. The market box shows every kind of line at this hold.', e: 'Hold 6 months: the chances use what each kind of line did over six months.'},
+  fcg_hold: {t: 'Hold for', f: 'no hold, or 1 to 6 months: how long you keep a slab before selling it on eBay', m: 'The odds are specific to the hold: how lines of the same kind did over exactly that many months after a month at today\'s market level, 2022 on. In the research a 3-month hold was the one that held up under harder prices; a 1-month flip did not. The market box shows every kind of line at this hold. No hold is a check, not a forecast: each slab is sold the day it is bought at Card Ladder\'s price, so it nets exactly what the % under leaves after eBay\'s fee and the shipping - $0 at 14.1% under, a 10% ROI at about 22% - and its chance is 100% or 0%. History has no no-hold view: with No hold here it shows 1 month.', e: 'Hold 6 months: the chances use what each kind of line did over six months.'},
   fcg_disc: {t: '% Under The Standard Grade Price', f: 'Buy price = standard price x (1 - this) - the eBay Shipping Fee', m: 'How far under the standard price (Card Ladder\'s: the middle of the grade\'s sales in the 30 days to the card\'s read, else 60 or 90) you pay the vendor. 14.1% by default: eBay\'s fee, so a slab bought 14.1% under whose price does not move nets $0 - the profit is the move over the hold, and anything you buy deeper under. The market box\'s last column follows this box.', e: 'Standard $200, 14.1% under, $5.20 shipping: pay at most $166.60.'},
   fcg_ship: {t: 'eBay Shipping Fee', f: 'what one sale costs to ship (label and supplies); $5.20 by default', m: 'Taken off the Buy price (what to pay the vendor) and paid again as the label when the slab sells, so it cancels out in Net: Net and Chance depend on the % under, the Buy price and ROI on the shipping too. The "Fees assumed" figure shows it.', e: 'Shipping $6 instead of $5.20: every Buy price drops 80 cents.'},
   fcg_price: {t: 'Card price between', f: 'only slabs whose standard price (Card Ladder\'s) is inside this range are listed', m: 'The band narrows the listing and the plan, on Forecasting, Recording and Purchases alike (a bought slab by the price it was bought at; its money stays spent). $50 to $5,000 by default.', e: '$100 to $1,000: the cheaper and the dearer slabs leave the list.'},
@@ -615,13 +630,13 @@ Object.assign(HELP, {
   fcg_hits: {t: 'Only Hits', f: 'on = only the green rows: the slabs the plan buys', m: 'One switch for Graded Forecasting and Recording (not on Purchases, where every row is bought). The plan is still worked out on every row the other filters and the boxes leave, best chance first; Only Hits then lists just its buys, and the count beside the search box says how many. The number on the button is the green rows at these settings.', e: '$1,000 at 14.1% under: Only Hits lists the 15 slabs the plan buys.'},
   fcg_qty: {t: 'QTY', f: 'how many copies the plan buys', m: 'Best to Buy order among the rows on view, only at or above your bar, never more than the copies per card or the per-card share, until the capital runs out; nothing while the market is red and the gate is on.', e: '1 on the first ten rows of a $1,000 plan.'},
   fcg_net: {t: 'Net', f: 'expected net per copy: Card Ladder\'s standard x ((1 + the average return of lines like it) x (1 - eBay\'s fee) - (1 - % under))', m: 'The average outcome of lines of the same kind over the hold after a month at today\'s market level (each return counted between -80% and +170%), after eBay\'s fee, the shipping and what you paid. An average: one slab\'s result is mostly the market\'s next months and the card\'s own luck - in the research an expected figure per slab was off by about 22 points on a single trade. Trust the Chance and its range more than this number; the summary\'s range shows the spread of the basket.', e: 'CL $200, average return +12% over 3 months, 14.1% under: +$20.61.'},
-  fcg_roi: {t: 'ROI %', f: 'Net / Buy price, over the hold', m: 'What the money spent on the slab earns over the hold.', e: '+$20.61 on $166.60: +12.4%.'}
+  fcg_roi: {t: 'ROI %', f: 'Net ÷ (Buy price + shipping), over the hold', m: 'What all the money the slab takes earns over the hold: the price you pay the vendor and the shipping you pay to send it on (since 2026-12-08; it was Net ÷ the buy price alone, which flattered the cheap slabs). With no hold it is just what the % under leaves after eBay\'s fee and the shipping.', e: '+$20.61 on $166.60 paid and $5.20 shipping: +12.0%.'}
 });
 /* ---- the laid-out ? popups (2026-11-05, Brett: "the question mark explanations for these should be more descriptive and
    better and the formatting should look good"; renamed: Chance (this slab), Chance the plan profits, Buy only slabs with
    a chance of at least): md: 1 = help.js's markup (helpMd); now() = the Right now line, worked out when the popup opens ---- */
 const fcgNowPct = v => v == null ? '-' : '<b class="' + (v > 0 ? 'up' : v < 0 ? 'down' : '') + '">' + fcgPct(v) + '</b>';
-const fcgHoldWord = h => h + '-month hold';
+const fcgHoldWord = h => h ? h + '-month hold' : 'no hold';
 Object.assign(HELP, {
   fcg_regime: {t: 'The market now (graded)', md: 1, m: [
     '> The graded market’s level - green, amber or red - read at the end of the last complete month. It decides two things: whether the plan may buy at all, and which history every Chance is read from.',
@@ -687,6 +702,7 @@ Object.assign(HELP, {
     '- The history is Card Ladder’s own sales; PriceCharting plays no part in it.'].join('\n'),
     now: () => { const D = fcgDoc(), I = fcgInputs(), fee = fcgFee(); if (!D) return '';
       const be = fcgBreak(I.disc, fee), lv = fcgLevel(D), out = [];
+      if (I.h === 0) return 'no hold: ' + fcgDiscWord(I.disc) + ' under returns ' + fcgPct((1 - fee) / (1 - I.disc) - 1) + ' on the money, for certain - every slab ' + (be < -1e-9 ? '100%' : '0%');
       for (const [g, name] of FCG_KINDS) { const t = D.tables[I.h + '|' + lv + '|' + g]; if (t) { const c = fcgChance3(D, t, be); out.push(name.toLowerCase() + ' <b>' + Math.round(c[0] * 100) + '%</b> <span class="dim">' + Math.round(c[1] * 100) + '–' + Math.round(c[2] * 100) + '</span>'); } }
       return 'at a ' + fcgHoldWord(I.h) + ', ' + fcgDiscWord(I.disc) + ' under, ' + lv + ' market: ' + out.join(' · '); }},
   fcg_mc: {t: 'Chance the plan profits', md: 1, m: [
@@ -715,7 +731,7 @@ Object.assign(HELP, {
   fcg_min: {t: 'Min predicted ROI and net per slab', md: 1, m: [
     '> Per slab, not for the plan: only slabs predicted to make at least this ROI, and at least this net, over your hold. 0 = no minimum (the default).',
     '## What each box looks at',
-    '- **ROI:** the slab’s predicted Net ÷ its buy price - the ROI % column.',
+    '- **ROI:** the slab’s predicted Net ÷ (its buy price + the shipping) - the ROI % column: the return on all the money it takes.',
     '- **Net:** the slab’s predicted Net for one copy, after eBay’s fee and the shipping - the Net column.',
     '- Both are for the hold in Hold for and the % under you buy at, so a longer hold or a deeper discount lets more slabs through. Set one, or both (then a slab has to clear both).',
     '## Where it acts',
@@ -727,7 +743,7 @@ Object.assign(HELP, {
     '- The predicted Net is the average of past cases like the slab, so about half of such slabs did worse. The range on History shows how wide that was.',
     '- A slab with no chance (beyond history, no Card Ladder price) has no prediction and clears no minimum.'].join('\n'),
     e: 'Hold 1 month, minimum ROI 10%: maybe nothing is listed. Hold 3 months: the slabs predicted to make 10% or more over 3 months appear.',
-    now: () => { const I = fcgInputs(); return fcgMinOn(I) ? 'now: ' + esc(fcgMinWord(I)) + ' over ' + I.h + ' month' + (I.h > 1 ? 's' : '') : 'now: no minimum'; }},
+    now: () => { const I = fcgInputs(); return fcgMinOn(I) ? 'now: ' + esc(fcgMinWord(I)) + (I.h ? ' over ' + fcgUnit(I.h) : ' with no hold') : 'now: no minimum'; }},
   fcg_minsales: {t: 'Min Card Ladder sales last month', md: 1, m: [
     '> Only slabs whose grade sold at least this many times on Card Ladder last month. 5 by default, as on the phone; 0 = no minimum.',
     '## Where it acts',
