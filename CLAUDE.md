@@ -3589,6 +3589,20 @@ HOW IT IS BUILT AND INSTALLED (no shell on the Mac itself: device_bash is a Linu
   into the owner's iCloud or computer backup - and the test screen shows "On this phone: N test files, X MB" with a
   "Delete all test files" button (a confirmation first; refreshTests / deleteTests in EngineFiles.swift). A test file is
   51-128 MB (the video, HEVC 24 Mbit/s); prune() already keeps the ten newest. Normal scanning writes nothing.
+- WHICH IPHONE FOR 2-3 FT (2026-12-08; Brett weighed buying a 14 / 15 / 17 Pro Max instead of borrowing the 18 - "I cant
+  imagine being further than 3 feet"; of his own and Sarthak's test results he said "Please don't use my iPhone 13 Pro
+  Max data or iPhone 18 Pro Max data ... in these data estimates", then allowed the phones' own lens figures: "do the
+  thing that would settle it"). Each phone's camera list (camera.json in any test file: closestFocusMm, and the field
+  of view of the 4032 x 3024 format) says: 13 Pro Max (n3 files) - main focuses from 150 mm, 67.8 degrees (3,000 dots
+  of focal length); 3x TELEPHOTO FROM 600 mm (23.6 in), 25.2 degrees (9,020 dots). 18 Pro Max (b1 file) - main from
+  200 mm, 70.7 degrees (2,840; 5,680 with its 2x); 4x telephoto from 1,160 mm (45.7 in = 3.8 ft), 18.9 degrees
+  (12,110). Dots on a PSA thin bar (0.173 mm) at 2 / 2.5 / 3 ft: 13 Pro Max 3x 2.6 / 2.1 / 1.7; 18 Pro Max 2x 1.6 /
+  1.3 / 1.1, its 4x not in focus anywhere under 3.8 ft (1.7 at 4 ft). So AT 2-3 FT THE 13 PRO MAX'S 3x IS THE BEST
+  LENS OF THE TWO PHONES, and a 14 Pro Max / 15 Pro (the same 3x lens by their specifications - not read from one)
+  would only equal it there, adding the main camera's 2x for the gap under 2 ft (1.5 ft: 2.2 dots; the 13 has 1.1).
+  The 17 Pro Max's 4x is reported as the 18's lens (reviewers measured 85-130 cm; the 18 itself says 116 cm): very
+  likely the same gap; not read from a 17. Megapixels do not enter: the live picture is 12 MP on every one of them.
+  Published closest-focus figures disagreed by up to 45 cm for one lens - read a phone's own camera.json instead.
 - THE 7-DAY RENEWAL WORKS OVER WI-FI: reinstalled 2026-11-18 00:59 UTC with no cable (phone unlocked, on the same Wi-Fi;
   a LOCKED phone gives "iPhone is not available because the Developer Disk Image is not mounted" and Xcode waits, then
   goes on by itself once it is unlocked). Run, then Stop. Runs to about Nov 25.
