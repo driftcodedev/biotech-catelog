@@ -94,7 +94,7 @@ function fhgPlan(mi, h, S) {
     rows.push({cid: c[0], li, std, pct: sg.tb == null ? -1 : sg.tb, g, t, buy, en, lo: fcgNet(std, fhgQ(t, 0.1), S.disc, S.fee), hi: fcgNet(std, fhgQ(t, 0.9), S.disc, S.fee),
                p: Math.min(cap, 1 - fcgCdf(QD, t, be)), y: y == null ? null : y / (doc.yscale || 1000), q: 0});
   }
-  rows.sort((a, b) => Math.round(b.p * 100) - Math.round(a.p * 100) || b.pct - a.pct || b.std - a.std);   // Best to Buy's order: Chance, the tie-breaker, the price
+  rows.sort((a, b) => Math.round(b.en / (b.buy + S.ship) * 1000) - Math.round(a.en / (a.buy + S.ship) * 1000) || Math.round(b.p * 100) - Math.round(a.p * 100) || b.pct - a.pct || b.std - a.std);   // Best to Buy's order (2026-12-08, graded_fc.js fcgOrderMoney): the predicted return on the money, then Chance, the tie-breaker, the price
   const gated = !!(S.gate && !doc.up[mi]), elig = rows.filter(r => r.p >= S.minp);
   let left = S.cap;
   if (!gated) for (const r of elig) { const q = Math.min(Math.floor(S.cap * S.share / r.buy), S.copies, Math.floor(left / r.buy)); if (q > 0) { r.q = q; left -= q * r.buy; } }

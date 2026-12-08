@@ -69,8 +69,8 @@ function fcrRows(kind) {
   // Recording opens best to buy first (2026-11-05, Brett: "marking no, moves its to the very bottom. marking yes leaves it
   // as is"): open and Yes rows in buy order, the slabs without a chance after them, the No rows last; Best to Buy and Best
   // Chance number the open and Yes rows
-  if (kind === 'rc') { out.sort((a, b) => (a.rec.pur === 0) - (b.rec.pur === 0) || fcgOrder(a, b)); fcgPlaces(out.filter(r => r.rec.pur !== 0)); out.forEach(r => { if (r.rec.pur === 0) { r.fcBB = null; r.fcBC = null; r.fcBCn = 0; } }); }
-  else out.sort(fcgOrder);
+  if (kind === 'rc') { out.sort((a, b) => (a.rec.pur === 0) - (b.rec.pur === 0) || fcgOrderMoney(a, b)); fcgPlaces(out.filter(r => r.rec.pur !== 0)); out.forEach(r => { if (r.rec.pur === 0) { r.fcBB = null; r.fcBC = null; r.fcBCn = 0; } }); }
+  else out.sort(fcgOrderMoney);
   FCR.rows[kind] = out; FCR.band = [I.pmin, I.pmax];
   return out;
 }
@@ -89,7 +89,7 @@ function fcrAllocate(view) {
   let left = I.cap - spent;
   all.forEach(r => { r.fcQ = r.rec.pur === 1 ? 1 : 0; });
   bought.forEach(r => { const k = r[0] + '|' + r[50]; used.set(k, (used.get(k) || 0) + 1); });
-  const elig = view.filter(r => r.rec.pur == null && r.fcP != null && r.fcP / 100 >= I.minp && r.fcB > 0 && fcgRowMinOk(r, I)).sort(fcgOrder);   // the minimum ROI / net: the row stays, without money
+  const elig = view.filter(r => r.rec.pur == null && r.fcP != null && r.fcP / 100 >= I.minp && r.fcB > 0 && fcgRowMinOk(r, I)).sort(fcgOrderMoney);   // the best predicted return on the money first (2026-12-08)   // the minimum ROI / net: the row stays, without money
   if (!gated) for (const r of elig) {
     const k = r[0] + '|' + r[50];
     if ((used.get(k) || 0) >= I.copies || r.fcB > I.cap * I.share || r.fcB > left) continue;
@@ -308,7 +308,7 @@ fcrCounts();
 /* ---- the help behind the new ? buttons ---- */
 Object.assign(HELP, {
   fcr_picks: {t: 'What to buy (Recording)', f: 'every slab you recorded at the show, one row each, best to buy first; green = buy it; No rows at the bottom', m: 'The green rows are what the capital still buys: the capital less what the Yes rows cost, best to buy first among the open rows on view, at most the per-card share each and the copies per card, nothing while the gate is red - each at its own price (type the vendor’s price or % under in the row). A Yes takes its price off the capital and keeps its place; a No (the vendor wants more) sends the row to the bottom and gives its money to the next row. The filter buttons, Filters… and the boxes of the plan pane are shared with Forecasting and Purchases. Until scanning brings the slabs in, 50 sample rows show how it works (Remove samples takes them away).', e: '$1,000, three slabs marked Yes for $420: the green rows share the $580 left.'},
-  fcr_qty: {t: 'QTY', f: '1: buy this slab (the green rows); a bought slab shows 1 too', m: 'Each row is one slab, so 1 or nothing: the capital left, best chance first, the share and copies limits.', e: ''},
+  fcr_qty: {t: 'QTY', f: '1: buy this slab (the green rows); a bought slab shows 1 too', m: 'Each row is one slab, so 1 or nothing: the capital left, the best predicted return on the money first (among the rows that clear your bar and minimums), the share and copies limits.', e: ''},
   fcr_net: {t: 'Net', f: 'expected net of the slab at its own % under: standard x ((1 + the group’s average return) x (1 - eBay’s fee) - (1 - % under))', m: 'After eBay’s fee, the shipping and what you pay; on Card Ladder’s standard price.', e: ''},
   fcr_purchased: {t: 'Purchased', f: 'Yes: you bought it; No: you did not (the vendor wanted more); neither: still open', m: 'Yes takes the price off the capital and puts the slab on Purchases, at what you paid; the row keeps its place. No greys the row, sends it to the very bottom and gives its money to the next row, so new rows may turn green. Click the lit button again to undo.', e: ''},
   fcp_picks: {t: 'What you bought (Purchases)', f: 'the slabs marked Yes on Recording, at what you paid', m: 'Each at the standard prices and shipping of the moment you marked it; its Price Paid and % Under Paid (CL) are linked (change one and the other follows). The summary is the basket: what it cost and what it is expected to make over the hold in the pane (a simulation drawing each slab from its group). Record Purchases keeps it on History.', e: ''},

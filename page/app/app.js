@@ -284,7 +284,9 @@ const lowerGk = gk => { if (!gk) return null; const [g, k] = String(gk).split('|
 const identified = sl => sl.demo || (sl.look === 'ok' || sl.look === 'check') && sl.cid != null && !!sl.gk;
 const confirmed = sl => sl.demo || sl.look === 'ok';
 const marketDown = () => !!(D && D.fc && (levelOf(D.fc) ? levelOf(D.fc) === 'red' : D.fc.regime && !D.fc.regime.up));   // red: the index at or below its 12-month average
-// the plan: what you already bought first, then best chance (to the whole percent), the tie-breaker, dearer slab; at most the
+// the plan: what you already bought first, then the best predicted return on the money (net / the price plus the shipping, to
+// 0.1% - the website's graded_fc.js fcgOrderMoney, 2026-12-08, Brett: "sorted by what's going to make the most money"), then
+// best chance (to the whole percent), the tie-breaker, dearer slab; at most the
 // per-slab share each, up to the capital; the chance bar, the min sales last month, and the market gate as the website's
 function plan() {
   const s = S.settings, cap = numSet('capital'), per = cap * (s.share / 100), bar = Math.min(capOf(D && D.fc), s.bar / 100), minS = Math.max(0, +s.minSales || 0);   // a bar above the cap (set before 2026-11-23) counts as the cap
@@ -298,7 +300,8 @@ function plan() {
   const minR = Math.max(0, +s.minRoi || 0) / 100, minN = Math.max(0, +s.minNet || 0);
   const lowOf = x => (minR > 0 && !(x.roi != null && x.roi >= minR - 1e-9)) || (minN > 0 && !(x.net != null && x.net >= minN - 1e-9));
   const picks = {}, chosen = [], missed = [], few = {}, low = {}, blocked = [];
-  const order = (a, b) => (Math.round(b.x.chance * 100) - Math.round(a.x.chance * 100)) || ((b.x.pct || 0) - (a.x.pct || 0)) || ((b.x.std || 0) - (a.x.std || 0));
+  const ret = x => x.net != null && x.std > 0 && x.d < 1 ? Math.round(x.net / (x.std * (1 - x.d)) * 1000) : -1e9;   // std x (1 - % under) = the price plus the shipping
+  const order = (a, b) => (ret(b.x) - ret(a.x)) || (Math.round(b.x.chance * 100) - Math.round(a.x.chance * 100)) || ((b.x.pct || 0) - (a.x.pct || 0)) || ((b.x.std || 0) - (a.x.std || 0));
   all.filter(o => o.sl.st !== 'bought' && o.sl.st !== 'declined' && o.x.pay > 0 && o.x.chance != null && o.x.chance >= bar && confirmed(o.sl))
     .sort(order).forEach(o => {
       if ((o.x.sold || 0) < minS) { few[o.sl.id] = 1; return; }
@@ -1869,7 +1872,7 @@ function planHtml() {
     '<div style="font:700 30px \'Space Grotesk\',Inter,sans-serif;font-variant-numeric:tabular-nums">' + money(total) + '</div>' +
     '<div class="progress"><span style="width:' + (P.cap > 0 ? Math.min(100, Math.round((total + P.spent) / P.cap * 100)) : 0) + '%"></span></div>' +
     '<div class="stats"><span class="stat"><b>' + P.chosen.length + '</b> slabs</span><span class="stat"><b>' + new Set(P.chosen.map(o => o.sl.t)).size + '</b> tables</span><span class="stat">expected <b>' + signed(net) + '</b></span><span class="stat">avg chance <b>' + (P.chosen.length ? pctS(avg) : '-') + '</b></span></div>' +
-    '<p class="note" style="margin:0">Best chance first, each slab at the vendor’s price or at your ' + s.under.toFixed(1) + '% ask if not asked yet; at most ' + money(P.per) + ' a slab; chance at least ' + s.bar + '%, ' + s.minSales + '+ Card Ladder sales last month' + (P.minR > 0 ? ', expected ROI at least ' + (Math.round(P.minR * 1000) / 10) + '%' : '') + (P.minN > 0 ? ', expected net at least ' + money(P.minN) : '') + ', ' + s.hold + '-month hold.</p></div>' +
+    '<p class="note" style="margin:0">Best expected return first, each slab at the vendor’s price or at your ' + s.under.toFixed(1) + '% ask if not asked yet; at most ' + money(P.per) + ' a slab; chance at least ' + s.bar + '%, ' + s.minSales + '+ Card Ladder sales last month' + (P.minR > 0 ? ', expected ROI at least ' + (Math.round(P.minR * 1000) / 10) + '%' : '') + (P.minN > 0 ? ', expected net at least ' + money(P.minN) : '') + ', ' + s.hold + '-month hold.</p></div>' +
     (P.gated && P.blocked.length ? '<div class="warnbox"><b>The graded market is red</b> (below its 12-month average) and “Buy only when the market is green or amber” is on (Show tab), so ' + P.blocked.length + ' real slab' + (P.blocked.length > 1 ? 's that clear' : ' that clears') + ' your bar ' + (P.blocked.length > 1 ? 'are' : 'is') + ' left out - as on the website.</div>' : '') +
     (groups || '<div class="empty">Nothing clears your bar yet. Scan a table, or lower the chance bar, the min sales or your minimum ROI / net on Show (a longer hold lets more through).</div>') +
     '<div class="card stack" style="gap:10px"><span class="label">Record purchases</span><p class="note" style="margin:0">Sends the slabs you marked Bought to the website, History › Recorded Purchases - with what you paid, your settings and the odds of the day.</p>' +
@@ -1911,7 +1914,7 @@ function showHtml() {
     '<div class="frow"><span>Beep for each new slab read</span><button class="btn" style="min-width:76px" data-a="beep">' + (s.beep ? 'On' : 'Off') + '</button></div>' +
     '<div class="frow"><span>Look slabs up (PSA, card, prices)</span><button class="btn" style="min-width:76px" data-a="lookup">' + (s.lookup ? 'On' : 'Off') + '</button></div>' +
     (s.lookup ? '' : '<p class="note" style="margin:0">Off: a slab read is only listed as its cert link and sent to scans.csv.</p>') +
-    '<p class="note">Chance = how often slabs like it made money over your hold, bought at that % under, after eBay’s fee (14.11%) and shipping - the website’s Recording math. The plan spends best chance first, up to your capital. Min sales last mo keeps slabs that sold fewer times on Card Ladder last month out of your buys. Min expected ROI / net per slab keep out the slabs expected to make less over your hold (0 = no minimum; a longer hold lets more through) - the website’s two boxes of the same name.</p>' +
+    '<p class="note">Chance = how often slabs like it made money over your hold, bought at that % under, after eBay’s fee (14.11%) and shipping - the website’s Recording math. The plan spends on the best expected return first (among the slabs that clear your chance bar), up to your capital. Min sales last mo keeps slabs that sold fewer times on Card Ladder last month out of your buys. Min expected ROI / net per slab keep out the slabs expected to make less over your hold (0 = no minimum; a longer hold lets more through) - the website’s two boxes of the same name.</p>' +
     '<h2 class="h2" style="margin-top:14px">Card data</h2>' +
     '<div class="' + (DSTATE === 'ok' ? 'okbox' : DSTATE === 'err' ? 'warnbox' : 'note') + '">' + dataLine + '</div>' +
     (DSTATE === 'ok' ? '<button class="btn" data-a="reload">Refresh the card data</button>' : '<button class="btn primary" data-a="unlock">Unlock with your site password</button>') +

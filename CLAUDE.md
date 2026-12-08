@@ -4325,6 +4325,21 @@ and the site password once), and the old screen's two other jobs kept as small b
   /tmp scratch t_g60/t.js (node, the functions cut out of graded_fc.js: the line key, the allocation with copies / a
   filtered view / a red market, the exact mean against the Net column, the range untouched) and a dry run in the live
   page with the functions under other names.
+- **THE GRADED BUY ORDER IS THE MONEY (2026-12-08, g61).** Brett: "is the forecast sorted by chance ... I would prefer to
+  have it sorted by what's going to make the most money, being that I already have the chance filter in place". It was
+  Chance first (to the whole percent), then the tie-breaker, then the price. Now graded_fc.js `fcgMoney(r)` = Net / (the
+  price paid + the shipping) = fcN / (fcS x (1 - fcD)), and `fcgOrderMoney` = that to 0.1% first, then fcgOrder (Chance,
+  tie-breaker, price): the most money from a fixed capital is the best return on each dollar first. Not the ROI column
+  (it leaves the $5.20 out of the denominator, so it favoured the cheapest slabs: 72 slabs at $20,000) and not the Net in
+  dollars (every slab of one kind at one % under is predicted the same percent, so dollars-first only buys the dearest:
+  6 slabs, $9,922, a wider range). Used by Forecasting (fcgRows, fcgAllocate), Recording / Purchases (graded_rec.js),
+  History's replay (fhgPlan: en / (buy + ship)) and the phone app's plan() (sw.js ssc-v27); THE RAW TAB KEEPS fcgOrder.
+  fcgPlaces numbers Best to Buy in the given order and Best Chance from a copy sorted by Chance (it had assumed the rows
+  came in Chance order; the raw tab's numbers are unchanged). On the day it changed almost nothing at his settings
+  ($20,000, 3 months, amber, 14.1% under, bar 50%, 5+ sales): 30 slabs, $9,975 against $9,973 - one kind, Classic / Mid
+  Era lines with 3-9 sales (cell 7, 177 lines worth $181k), has both the top chance (85%, the cap) and the top return
+  (+49.6%). The orders part when a kind with a lower chance is predicted more (that day: Classic / Mid 10+ at 77% and
+  +32% against Vintage 10+ at 79% and +15%), and on Recording / the phone, where each slab has its own % under.
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the
