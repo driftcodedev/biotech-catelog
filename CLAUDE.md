@@ -4609,6 +4609,15 @@ and the site password once), and the old screen's two other jobs kept as small b
   the read's own sale added once, a link row, a read without pictures, no read), t5.js (the index with PSA's sales),
   t1-t6 again; scans.parse_read over all 56,639 real pages; t_rf/test_dear.py + test_behind.py (the two slices, the
   caps, nobody lost, the old order with the caps at 0).
+- **"AT MOST PER CARD" TAKES ANY SHARE FROM 0.1% (2026-12-08, g69).** Brett set it to 1% on $20,000 and the plan still
+  bought 42 slabs averaging $476: fcgInputs clamped the share to 5% at least (and the box said min 5), so 1% was read as
+  5% = $1,000 a slab. Now 0.1%-100% (graded_fc.js fcgInputs, FCG_IN keeps a tenth; body.html fcg-share min 0.1 step any;
+  the phone's "At most per slab" SET_LIM share [0.1, 100], its - / + in steps of 1 under 5%; sw.js ssc-v34). fcgAllocate
+  counts the slabs that clear the bar but cost more than the share (FCG.dear) and the summary says so ("N slabs ... cost
+  more than 1% of the capital ($200) and get no money"; with none bought: "Nothing to buy: every slab that clears your bar
+  costs more than ..."). On the local test data: $20,000 at 1% -> 162 slabs, none over $200, 2,080 kept out by the share.
+  NOT CHANGED: the raw cards' Forecasting box (raw_fc.js rfc-share) and the old raw page's (fc-share) still stop at 5%.
+  Test: fraud/site t8.js.
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the

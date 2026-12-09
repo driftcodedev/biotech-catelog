@@ -72,7 +72,7 @@ const gkShort = gk => !gk ? '?' : gk.endsWith('pristine') ? '10P' : gk.endsWith(
 const titleCase = s => String(s || '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
 // numbers typed in Show's boxes are kept as typed ("10,000") and read as numbers where used
 // the four stepped-or-typed boxes of Show: their limits [low, high, decimals], how they read, how a typed number is kept
-const SET_LIM = {under: [0, 60, 1], bar: [5, 85, 1], share: [5, 100, 1], minSales: [0, 999, 0], minRoi: [0, 500, 1], minNet: [0, 100000, 0]};   // the bar stops at the chance's cap (85%); minRoi (%) / minNet ($): the minimum per slab, 0 = none
+const SET_LIM = {under: [0, 60, 1], bar: [5, 85, 1], share: [0.1, 100, 1], minSales: [0, 999, 0], minRoi: [0, 500, 1], minNet: [0, 100000, 0]};   // the bar stops at the chance's cap (85%); minRoi (%) / minNet ($): the minimum per slab, 0 = none
 const setClamp = (k, n) => { const L = SET_LIM[k], f = Math.pow(10, L[2]); return Math.max(L[0], Math.min(L[1], Math.round(n * f) / f)); };
 const setTxt = k => { const v = +S.settings[k] || 0; return k === 'minSales' ? String(Math.round(v)) : k === 'minNet' ? '$' + Math.round(v) : (k === 'under' ? v.toFixed(1) : String(Math.round(v * 10) / 10)) + '%'; };
 const numSet = k => { const n = parseFloat(String(S.settings[k]).replace(/[$,\s]/g, '')); return isFinite(n) ? n : 0; };
@@ -2278,7 +2278,10 @@ async function act(a, ds, el) {
     case 'bump': {
       const k = ds.k, d = +ds.d, step = {under: 0.5, bar: 5, share: 5, minSales: 1, minRoi: 5, minNet: 5}[k];
       if (!step) break;
-      s[k] = setClamp(k, (+s[k] || 0) + d * step); save(); planChanged(k); break;
+      const cur = +s[k] || 0;
+      let nv = cur + d * step;
+      if (k === 'share' && (cur < 5 || (cur <= 5 && d < 0))) nv = d > 0 ? Math.floor(cur) + 1 : Math.ceil(cur) - 1;   // under 5%: steps of 1 (any share from 0.1%, 2026-12-08)
+      s[k] = setClamp(k, nv); save(); planChanged(k); break;
     }
     case 'savetok': { const v = (document.querySelector('[data-in="psaTok"]') || {}).value || ''; if (!v.trim()) return toast('Paste the token first.'); LS.set(PSA_TOKEN, v.trim()); const d = psaDay(); d.stop = 0; LS.set(PSA_DAY, d);
       slabsArr().forEach(x => { if (!x.demo && x.look === 'manual' && ['token', 'badtoken'].includes(x.lookWhy)) x.look = 'queued'; }); pumpLookups(); toast('PSA token saved on this phone.'); break; }
