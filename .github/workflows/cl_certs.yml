@@ -6,6 +6,10 @@ name: CL Cert reads
 # data/cardladder/pic_certs/reads_<YYYY-MM>.csv. Each picture is read once; a run stops after 40 minutes and the next
 # one carries on (the first pass, ~89,000 pictures, takes about a day). The site build's checkout of card-data
 # (data/cardladder/ but sales/) already holds the reads, so the next site build shows them.
+# THE SALE PHOTOS (2026-12-09): with the minutes that are left, the same script reads the cert number off the photos of
+# Card Ladder's SALES (card-data data/cardladder/photos, thin and dear lines first) into pic_certs/salecerts_<YYYY-MM>.csv,
+# so the same slab sold twice is known even when it was photographed again (cl_certs.js header). It needs the photo store
+# in the checkout below.
 
 on:
   schedule:
@@ -42,6 +46,7 @@ jobs:
             data/cardladder/profiles/
             data/cardladder/queue.csv
             data/cardladder/pic_certs/
+            data/cardladder/photos/
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@v4
