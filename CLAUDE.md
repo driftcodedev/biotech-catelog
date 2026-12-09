@@ -4368,6 +4368,60 @@ and the site password once), and the old screen's two other jobs kept as small b
   The syntax check and the function tests passed (their I carried its own disc). g63 put the comment above the function;
   t_g60/t4.js runs fcgInputs() against a fake form and lists any key that is missing. RULE: never add a // comment in the
   middle of a line, and run the page's own input reader before a deploy.
+- **SUSPECT PRICES, STEP 1A: THE SIGNS, THE BUTTON, THE PHONE (2026-12-09, g64).** Brett: sellers "post a listing on eBay ...
+  then they'll have a different account ... purchase the card. So they literally sell their own card and then buy their own
+  card. And they'll do it like 5 times ... So that card ladder and price charting consequently overestimates the value";
+  "I don't want to be a victim of scams"; then: "I think that we should just automatically exclude them, and we'll put
+  them in a button ... so I can take a look at them"; and with the go-ahead for every step: "if you find that they ...
+  remove listings that were formerly thought to be fraudulent, but were actually true, then don't remove them"; "do
+  everything that you think is best to stop the possibility of me purchasing fraudulent listings for cards that have very
+  few sales"; "I'm okay with the graded search taking over the calls for the raw card collection". THE PLAN he approved:
+  (1) tested warning signs + a Suspect prices list on the site and the phone, (2) cert numbers read off sale photos (the
+  same slab sold again, even with new photos; "this slab sold before" on the phone), (3) eBay's unsold graded listings
+  (copies sitting unsold under the price), (4) the grader's own photo and record beside a scanned slab; plus sales Card
+  Ladder later removes dropped from ours, and the plan's slabs re-read first each night. This entry is step 1a.
+  WHAT WAS MEASURED FIRST (scratch: fraud/; to be filed in card-data data/graded/research notes/09): every Card Ladder
+  sale with its seller and photo (card-data cardladder/sales, 5.6M PSA / CGC sales, 15,808 pages) -> each line's standard
+  price at each month end 2023-01..2026-08 as cl_sales.standard makes it, against the median of its sales 2-4 months
+  later (259,000 line-months). Base: fell 25%+ in 3-7% of cases, ended under the standard in 19-32%. Few sales is NOT
+  where the big drops were ($1,000+ lines with under 10 sales a month fell 25%+ in 3-4%; with 20+ in 19%: new releases).
+  2-4% of sales are followed by the same photos selling again within 60 days, mostly consignment auctions relisted after
+  an unpaid sale (probstein, zandgemporium, dcsports87), the second sale lower (median 0.93-1.00x; 10-22% of them 25%+
+  lower). 65 pages read twice a day or two apart: 11 of 13,310 recent sales had been REMOVED by Card Ladder in between,
+  among them $10,850-$23,400 sales - ours are never removed (step 1b). The Hodges-Lehmann middle is NOT safe against two
+  fake sales in five: [500, 500, 500, 1500, 1500] gives $1,000.
+  THE SIGNS (cl_sales.py PRICE CHECKS has every threshold and each sign's own numbers; window = the standard's own 30 /
+  60 / 90 days): STRONG, one removes - nl the two newest sales' median <= 0.8x the standard; l2 a window of 3-9 sales
+  with 2+ sales (and a tenth of them) <= 0.7x; an the standard >= 1.05x the next grade up's (same card and grader);
+  ra rose 2.7x more than the card's other grades over the year. WEAK, one = a "check" tag, two remove - h2 2+ sales and
+  a fifth of the window >= 1.3x the standard (the self-bought-copies mark: alone the middle mostly held, with real
+  sales under it l2 fires too); lb a busy window (10+) with a tenth <= 0.7x; fh / fl one sale 2.5x above / below in a
+  window of 3-9; rw rose 1.8-2.7x more than the other grades; rl the same slab sold again 15%+ lower (step 1b; its
+  first sale also leaves the price). Reserved: ak (eBay asks, step 3), cr (cert, step 2). LEFT OUT because they did
+  nothing: one seller making most sales, no auctions, the same slab resold at the same price, one far sale among many.
+  A FIRST DRAFT IGNORED THE NUMBER OF SALES and removed 20%: two sales 30% above the middle are ordinary among 280
+  sales (Psyduck #226 PSA 10) and telling only among 5 - hence the window sizes. RESULT in the history: removed lines
+  (5-8%) fell 25%+ in 18-21% and ended under in 37-50%, every year 2023-2026; warned (10-13%) 7-9% / 31-38%; $500+
+  with under 10 sales: 5.4% removed, fell 19% against 3.3%. The removed hold a fifth to a quarter of all 25%+ falls -
+  the rest carry no mark. This autumn about one slab in six is out (nl 3% -> 7%, l2 2% -> 6%: October's jump coming
+  back). Chosen and tested on the same history: expect less.
+  BUILD: graded_site.py row x[27] = [tier 2 | 1, [[sign, figures...]], the window's sales newest first [[day, price,
+  kind]] up to 24] ("an" carries the next grade's index); cl_sales.load keeps each sale's minute and kind (P["m"],
+  P["k"]); the phone's row[11] = [tier, signs]; build log "graded: price checks - ...". PAGE (graded.js r.pk;
+  graded_fc.js SUSPECT PRICES block): fcgSus(r) = tier 2 and not put back -> not listed on Forecasting (fcgRows), no
+  money on Forecasting / Recording (the elig filters), tagged "suspect" under the Standard price (fcgPkTag; "check" for
+  tier 1, "put back" for yours; "N d old" when Card Ladder's read is 14+ days old - the run was off Nov 24-Dec 7, so many
+  are); the Suspect prices (n) button beside Only Hits (#fcg-susb, Forecasting only) lists them and nothing else, no
+  money planned; a tag opens #bov with the reasons in sentences, the sales behind the price and "Looks fine - put it
+  back" (FCG_OK, localStorage fcg-priceok {card|grade: {t, s, c}} - THIS BROWSER ONLY, and only while no new sign has
+  appeared and the standard is within 15% of what it was). Help fcg_sus. The History replay does not apply the signs
+  (not computed for past months). PHONE (app.js, sw.js ssc-v29): susOf(sl, x) - a suspect slab stays on its table,
+  dimmed, tagged "Suspect price", never in the buys; its sheet's pkCard says why; "Price looks fine - count it" keeps
+  sl.pkOk on that slab (same expiry). Bought slabs are his decision and are recorded as before.
+  TESTS (scratch fraud/site): mk.py = a local build with a TEST key (SUB=4: a quarter of the matched cards - the full
+  build needs over 6 GB and this machine's shell is killed at about that; GitHub's runner has 16) + the page assembled
+  as build_catalog does; t1.js (the list, tags, pop-up, put back), t2.js (the phone), t3.js (Recording); t_g60/t.js now
+  cuts the FCG_OK block too.
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the

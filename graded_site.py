@@ -1037,6 +1037,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     clk = {cl_page(pid): P for pid, P in clp.items()}
     print(f"graded: Card Ladder sales of {len(clp):,} pages ({sum(len(v[0]) for P in clp.values() for v in P['s'].values()):,} PSA / CGC sales)")
     cards, rows, trends = {}, [], {}
+    pk_n, pk_sig = collections.Counter(), collections.Counter()
     for cid, rank in base:
         r = matched.get(cid) or {}                          # {} = not matched to Card Ladder (yet)
         pr = prof.get(str(cid)) if r else None
@@ -1100,6 +1101,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
         keys = set(clg) | {k for k in mon if k in GI} | set((psales.get(cid) or {}).keys()) | set(pop.get(cid, {}).keys())
         if Pg:
             keys |= {k for k in Pg["s"] if k in GI}
+        wsig, clines = {}, {}                               # the price checks (cl_sales.py PRICE CHECKS): a grade's own signs, {grade: (standard, level before, window)}
         keys |= {k for k, (col, _) in PC_COL.items() if pcrow is not None and money(pcrow.get(col, "")) and k.startswith("psa|g10")}
         for k in sorted(keys, key=lambda x: GI.get(x, 99)):
             col, kind = PC_COL.get(k, (None, None))
@@ -1152,6 +1154,9 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
                 cl_avg1, cl_n1 = c1, n1c
                 sp_, span_, nsp_ = cl_sales.standard(dd, pp, rday)
                 clstd = [sp_, span_, nsp_, Pg["read"]]
+                if sp_:
+                    wsig[k] = cl_sales.window_signs(dd, pp, rday, span_, sp_)
+                    clines[k] = (sp_, cl_sales.prior_level(dd, pp, rday, span_), span_)
                 cln12 = cl_sales.count(dd, rday, 365)
                 cvn = cl_sales.value_now(Pg, k)
                 clconf = cvn[1] if cvn else None
@@ -1202,7 +1207,23 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
             rows.append([cid, GI[k], r2(pc_price), src, pc_n1, pop.get(cid, {}).get(k), r2(cl[1]), r2(cl[2]), cl_n1,
                          r2(cl_avg1), cl[0], st.get("d7"), st.get("d30"), st.get("pos"), st.get("vol"), st.get("ts"),
                          (mk or {}).get("v"), (mk or {}).get("reason") or None, pc1, auth, [pgl, pgf, cgl, cgf], pc_n1e,
-                         vd, sx, clstd, cln12, clconf])
+                         vd, sx, clstd, cln12, clconf, None])
+        # THE PRICE CHECKS (2026-12-09, cl_sales.py PRICE CHECKS): x[27] = [tier, [[sign, figures...]], the window's sales
+        # newest first] on a row whose Card Ladder price shows a tested warning sign - tier 2 leaves the recommendations
+        # (Forecasting, Recording's money, the phone's buys) for the Suspect prices list, tier 1 only shows a warning
+        if clines:
+            csig = cl_sales.card_signs({k_: v_[:2] for k_, v_ in clines.items()})
+            for x in rows[nrow0:]:
+                k_ = GK[x[1]]
+                sg = (wsig.get(k_) or []) + (csig.get(k_) or [])
+                if not sg:
+                    continue
+                sg = [[q[0], GI.get(q[1], -1)] + q[2:] if q[0] == "an" else q for q in sg]   # the next grade up by its index
+                dd, pp = Pg["s"][k_]
+                x[27] = [cl_sales.sign_tier(sg), sg, cl_sales.window_sales(dd, pp, Pg["k"].get(k_), rday, clines[k_][2])]
+                pk_n[x[27][0]] += 1
+                for q in sg:
+                    pk_sig[q[0]] += 1
         if len(rows) > nrow0:
             ix_rows[str(cid)] = sorted({x[1] for x in rows[nrow0:]})
         if not r and len(rows) == nrow0:
@@ -1424,6 +1445,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     print(f"CL Series / Era: {sum(ser_src.values()):,} cards with a Card Ladder page - series from the set table {ser_src['t']:,}, "
           f"Card Ladder's own words {ser_src['w']:,}, a CL cert's page {ser_src['c']:,}, none {ser_src['none']:,} "
           f"({len(cl_sets)} set table rows, {len(series_era)} series with an era)")
+    print(f"graded: price checks - {pk_n[2]:,} rows out of the recommendations (Suspect prices), {pk_n[1]:,} with a warning; signs " + ", ".join(f"{k} {v:,}" for k, v in pk_sig.most_common()))
     try:
         ix = scan_index(doc, ix_certs, ix_rows, ix_known, pg_c)
         ni = write_enc(os.path.join(out_dir, "scanidx.bin"), ix, key)
@@ -1495,7 +1517,8 @@ def app_doc(doc, pc):
     """The phone app's data (public/app/data.bin, the page's key): Slab Show Scanner looks a scanned slab up here.
     cards {pc id: [PC name, PC set, PC card number, PSA spec, CGC id, CL page, CL label, CL image, CL status, answer]}
     (answer: 1 Same card / 0 Not the same card / null), rows [[pc id, grade index, CL standard, its window days, its
-    sales, CL sales in 12 months, CL value confidence, CL sales last month, PC price, PC sales last month, CL value]],
+    sales, CL sales in 12 months, CL value confidence, CL sales last month, PC price, PC sales last month, CL value,
+    the price check [tier, signs] or null]],
     fc: the Forecast's odds tables ({"hold|level|cell": [mean, q, the range's low grid, its high grid, cases, months]}),
     lines, the market's level, month, model, the Chance's cap and each line's cell, flags and tie-breaker today (sig) -
     the same figures the website's Recording page uses (regime and an empty pct stay for an app still on the phone from
@@ -1517,7 +1540,8 @@ def app_doc(doc, pc):
         pcp = at(2) if at(2) is not None else ((at(18) or [None])[0] if at(18) else None)
         rows.append([cid, x[1], cs[0] if cs else None, cs[1] if cs else None, cs[2] if cs else None,
                      None if ns else at(25), None if ns else at(26), None if ns else at(8), pcp,
-                     at(4) if at(4) is not None else at(21), None if ns else at(6)])
+                     at(4) if at(4) is not None else at(21), None if ns else at(6),
+                     at(27)[:2] if (cs and at(27)) else None])   # 11: the price check [tier, signs] (cl_sales.py PRICE CHECKS)
         if str(cid) not in cards:
             nm, st = names.get(cid, ("", ""))
             cl = c.get("cl") or [None] * 7

@@ -36,8 +36,8 @@ def files(lines_dir):
 
 def load(lines_dir, graders=("psa", "cgc")):
     """Every page on file -> {pid: {"pcs", "read" (newest, YYYY-MM-DD), "reads", "cv": [(read, t, {gk: [value, conf,
-    last sold, pop]})], "s": {gk: (days since 2000-01-01, prices)}}} - plain sales only (no qualifier / autograph),
-    sorted by time, a sale on file twice counted once."""
+    last sold, pop]})], "s": {gk: (days since 2000-01-01, prices)}, "m": {gk: minutes since 2000-01-01}, "k": {gk:
+    kinds}}} - plain sales only (no qualifier / autograph), sorted by time, a sale on file twice counted once."""
     pages, parts = {}, {}
     for f in files(lines_dir):
         with gzip.open(f, "rt", encoding="utf-8") as fh:
@@ -46,7 +46,7 @@ def load(lines_dir, graders=("psa", "cgc")):
                 pid = r.get("pid")
                 if not pid:
                     continue
-                P = pages.setdefault(pid, {"pcs": set(), "read": "", "reads": [], "cv": [], "s": {}})
+                P = pages.setdefault(pid, {"pcs": set(), "read": "", "reads": [], "cv": [], "s": {}, "m": {}, "k": {}})
                 if r.get("pc") is not None:
                     P["pcs"].add(r["pc"])
                 rd = r.get("read") or ""
@@ -71,6 +71,8 @@ def load(lines_dir, graders=("psa", "cgc")):
         a = a[a[:, 2] < 4]                                  # no qualifier, no autograph grade
         if len(a):
             pages[pid]["s"][gk] = ((a[:, 0] // 1440).astype(np.int32), a[:, 1].copy())
+            pages[pid]["m"][gk] = a[:, 0].astype(np.int64)  # each sale's minute and kind, in the same order (price checks)
+            pages[pid]["k"][gk] = a[:, 2].astype(np.int8)
     for P in pages.values():
         P["cv"].sort(key=lambda x: (x[0], x[1]))
     return pages
@@ -210,3 +212,135 @@ def monthly(days, prices):
     for a, b in zip(np.r_[0, cut], np.r_[cut, len(mi)]):
         out.append([ym_of(mi[a]), int(b - a), round(hl(prices[a:b]), 2)])
     return out
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# PRICE CHECKS (2026-12-09). Brett: people "post a listing on eBay ... then they'll have a different account ... purchase
+# the card. So they literally sell their own card and then buy their own card ... So that card ladder and price charting
+# consequently overestimates the value"; "I don't want to see those fraudulent ones ... automatically exclude them, and
+# we'll put them in a button"; and "remove listings that were formerly thought to be fraudulent, but were actually true,
+# then don't remove them". So every sign was TESTED before it was allowed to remove a slab: 5.6 million Card Ladder sales
+# (card-data cardladder/sales, PSA and CGC), every line's standard price at each month end of 2023-01..2026-08 exactly as
+# standard() makes it, against the median of the line's sales 2-4 months later (259,000 line-months with an outcome; the
+# scripts and tables: card-data data/graded/research notes/09). "Fell" below = that later price was under 75% of the
+# standard; "under" = it was under the standard at all (a slab bought 14% under and sold on eBay then makes nothing).
+#   lines with no sign:  fell 3% ($1,000+) / 5% ($200-1,000) / 7% ($50-200);  under 19% / 27% / 32%.
+# STRONG signs - one alone takes the slab out of the recommendations (tier 2). Alone, over all prices:
+#   nl  the newest sales are lower: the median of the two newest sales is 0.8x the standard or less (the price is on its
+#       way down and the middle has not caught up). Fell 18%, under 48%. It holds for busy lines too (10+ sales: fell 22-36%).
+#   l2  two sales well under the price, in a window of 3-9 sales: 2 or more sales at 0.7x the standard or less (and at
+#       least a tenth of the window) - two prices in one window, the lower one maybe the true one. Fell 19%, under 43%.
+#   an  priced above the next grade up: the standard is 1.05x that of the next higher grade of the same card and grader
+#       that has one, or more. Fell 13%, under 46%.
+#   ra  rose alone: over the year the price rose 2.7x (1.0 in logs) more than the card's other grades did (the standard
+#       against the median sale of the 365 days before the window; 2+ other grades of the same grader at $50+). Fell 23%.
+# WEAK signs - one alone only shows a "check" tag (tier 1); two together remove:
+#   h2  two sales well above the middle: 2 or more sales at 1.3x the standard or more, and at least a fifth of the
+#       window. Alone: fell 9%, under 36-38% - the mark a few self-bought copies leave, but alone the middle mostly held.
+#       (With real sales under it the same window shows l2 as well, and the two together remove.)
+#   lb  a busy window (10+ sales) with a tenth or more of its sales at 0.7x the standard or less. Fell 12%, under 44%.
+#   fh  one sale far above, in a window of 3-9: the highest sale is 2.5x the standard or more (not when h2 says it). Fell 7%.
+#   fl  one sale far below, in a window of 3-9: the standard is 2.5x the lowest sale or more (not when l2 says it). Fell 13%, under 33%.
+#   rw  rose 1.8x-2.7x (0.6-1.0 in logs) more than the card's other grades. Fell 8%, under 30%.
+#   rl  the same slab sold again for 15%+ less (the first sale did not hold: unpaid, or bought back) - from the sale
+#       photos, card-data cardladder/resold (step 1b); that sale also leaves the price. Alone: fell 10%, under 42%.
+# Tested and left out: one seller making most of the sales, no auctions among them, the same slab sold again at about the
+# same price (15,000 cases: fell 7%, as the clean ones) and a single far-off sale in a busy window - no real difference.
+# The first draft (any sale pattern, whatever the number of sales) removed 20% of today's slabs: "two sales 30% above the
+# middle" is ordinary among 280 sales and says something only among 5. Hence the window sizes above.
+# RESULT: removed lines (5-8% of all) fell in 18-21% of cases against 3-7% and ended under the standard in 37-50% against
+# 19-32%, in every year 2023-2026; warned lines (10-13%) fell in 7-9%, under 31-38%. Slabs of $500+ with under 10 sales in
+# the window: 5.4% removed - fell 19% against 3.3%, under 39% against 20%. The removed lines hold a fifth to a quarter of
+# all the 25%+ falls; most other falls carry no mark (a market that cools, a new release losing its hype). The signs
+# were chosen on the same history they were tested on: expect somewhat less going forward.
+NEWEST_LOW, HIGH, LOW, HIGH_SHARE, LOW_SHARE, FAR, THIN_MAX = 0.8, 1.3, 0.7, 0.2, 0.1, 2.5, 9
+ABOVE_NEXT, ALONE_STRONG, ALONE_WEAK, ALONE_MIN = 1.05, 1.0, 0.6, 50.0
+STRONG_SIGNS = ("nl", "l2", "an", "ra", "ak", "cr")         # ak: unsold copies well under the price (eBay); cr: the same cert sold again lower
+WEAK_SIGNS = ("h2", "lb", "fh", "fl", "rw", "rl")
+SIGN_SALES = 24                                             # the window's sales a flagged row carries (newest)
+
+
+def grade_no(gk):
+    """'psa|g8_5' -> 8.5; None for a grade with no number of its own (CGC 10 Pristine / Perfect, Authentic)."""
+    g = str(gk).split("|", 1)[-1]
+    if not g.startswith("g"):
+        return None
+    try:
+        return float(g[1:].replace("_", "."))
+    except ValueError:
+        return None
+
+
+def window_signs(days, prices, end, span, std):
+    """The signs the window's own sales show (nl, l2 / lb, h2, fh, fl) -> [[code, figures...], ...]."""
+    w = window(days, prices, end, span)
+    n = len(w)
+    if n < STD_MIN or not std:
+        return []
+    s = np.sort(w)
+    thin = n <= THIN_MAX
+    out = []
+    if float(np.median(w[-2:])) / std <= NEWEST_LOW:
+        out.append(["nl", round(float(w[-2]), 2), round(float(w[-1]), 2)])
+    c_lo = int((w <= LOW * std).sum())
+    low = c_lo >= max(2, int(np.ceil(LOW_SHARE * n)))
+    if low:
+        out.append(["l2" if thin else "lb", c_lo, n, round(float(s[0]), 2), round(float(s[c_lo - 1]), 2)])   # how many of how many, from $ to $
+    c_hi = int((w >= HIGH * std).sum())
+    high = c_hi >= max(2, int(np.ceil(HIGH_SHARE * n)))
+    if high:
+        out.append(["h2", c_hi, n, round(float(s[n - c_hi]), 2), round(float(s[-1]), 2)])
+    if thin and not high and s[-1] / std >= FAR:
+        out.append(["fh", round(float(s[-1]), 2)])
+    if thin and not low and std / s[0] >= FAR:
+        out.append(["fl", round(float(s[0]), 2)])
+    return out
+
+
+def prior_level(days, prices, end, span):
+    """The line's level before the window: the median sale of the 365 days to the read, the window left out (3+ sales)."""
+    w = window(days, prices, end - span, 365 - span)
+    return float(np.median(w)) if len(w) >= 3 else None
+
+
+def card_signs(lines):
+    """The signs that need the card's other grades. lines: {gk: (standard, prior level or None)} of one Card Ladder page
+    -> {gk: [[code, ...], ...]}: an = [index-free next grade key, its standard]; ra / rw = [this line's rise %, the other
+    grades' mean rise %]."""
+    out = {}
+    by = {}
+    for gk, (std, prior) in lines.items():
+        n = grade_no(gk)
+        if n is not None and std:
+            by.setdefault(gk.split("|", 1)[0], []).append((n, gk, std, prior))
+    for L in by.values():
+        L.sort()
+        for (n, gk, std, prior), (n2, gk2, std2, _) in zip(L, L[1:]):
+            if std >= ABOVE_NEXT * std2:
+                out.setdefault(gk, []).append(["an", gk2, round(float(std2), 2)])
+        R = [(gk, float(np.log(std / prior))) for n, gk, std, prior in L if prior and std >= ALONE_MIN]
+        if len(R) >= 3:
+            tot = sum(r for _, r in R)
+            for gk, r in R:
+                sib = (tot - r) / (len(R) - 1)
+                if r - sib >= ALONE_WEAK:
+                    out.setdefault(gk, []).append(["ra" if r - sib >= ALONE_STRONG else "rw", round((float(np.exp(r)) - 1) * 100), round((float(np.exp(sib)) - 1) * 100)])
+    return out
+
+
+def sign_tier(signs):
+    """2 = out of the recommendations (a strong sign, or two weak ones), 1 = a warning only, 0 = nothing."""
+    codes = {s[0] for s in signs}
+    if codes & set(STRONG_SIGNS):
+        return 2
+    weak = len(codes & set(WEAK_SIGNS))
+    return 2 if weak >= 2 else 1 if weak else 0
+
+
+def window_sales(days, prices, kinds, end, span, n=SIGN_SALES):
+    """The window's sales, newest first, for a flagged row: [[YYYY-MM-DD, price, kind], ...] (kind 0 auction, 1 best
+    offer, 2 fixed price, 3 other)."""
+    lo = np.searchsorted(days, end - span + 1, side="left")
+    hi = np.searchsorted(days, end, side="right")
+    return [[day_str(days[i]), round(float(prices[i]), 2), int(kinds[i]) if kinds is not None and len(kinds) > i else 3] for i in range(hi - 1, max(lo, hi - n) - 1, -1)]
+

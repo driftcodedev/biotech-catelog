@@ -50,7 +50,7 @@ const fcrRec = id => (FCR.recs || []).find(x => x.id === id);
 const fcrFrozen = rec => rec.sb === 'cl' ? [rec.std, rec.stdc] : [rec.stdc, rec.std];   // a Yes's [Card Ladder, PriceCharting] (older ones the other way round)
 function fcrBuild(rec, D, I, fee) {
   const base = fcrMap().get(rec.c + '|' + rec.gk); if (!base) return null;
-  const r = base.slice(); r.rec = rec;
+  const r = base.slice(); r.rec = rec; r.pk = base.pk;   // pk: the price check rides along (fcgSus)
   let std, pcRef, ship, d = rec.d || 0;
   const frozen = rec.pur === 1 && rec.std !== undefined;
   if (frozen) { [std, pcRef] = fcrFrozen(rec); ship = rec.ship; } else { [std, pcRef] = fcgStd(base); ship = I.ship; }
@@ -89,7 +89,7 @@ function fcrAllocate(view) {
   let left = I.cap - spent;
   all.forEach(r => { r.fcQ = r.rec.pur === 1 ? 1 : 0; });
   bought.forEach(r => { const k = r[0] + '|' + r[50]; used.set(k, (used.get(k) || 0) + 1); });
-  const elig = view.filter(r => r.rec.pur == null && r.fcP != null && r.fcP / 100 >= I.minp && r.fcB > 0 && fcgRowMinOk(r, I)).sort(fcgOrderMoney);   // the best predicted return on the money first (2026-12-08)   // the minimum ROI / net: the row stays, without money
+  const elig = view.filter(r => r.rec.pur == null && r.fcP != null && r.fcP / 100 >= I.minp && r.fcB > 0 && fcgRowMinOk(r, I) && !fcgSus(r)).sort(fcgOrderMoney);   // a suspect price gets no money (fcgSus)   // the best predicted return on the money first (2026-12-08)   // the minimum ROI / net: the row stays, without money
   if (!gated) for (const r of elig) {
     const k = r[0] + '|' + r[50];
     if ((used.get(k) || 0) >= I.copies || r.fcB > I.cap * I.share || r.fcB > left) continue;

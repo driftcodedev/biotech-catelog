@@ -153,6 +153,77 @@ const fcgSalesOk = (n, I) => !(I.minsales > 0) || (n != null && n >= I.minsales)
 const fcgRowMinOk = (r, I) => fcgMinOk(r.fcN, r.fcR == null ? null : r.fcR / 100, I) && fcgSalesOk(r[37], I);
 const fcgMinWord = I => [I.minroi > 0 ? 'a predicted ROI of at least ' + (Math.round(I.minroi * 1000) / 10) + '%' : '', I.minnet > 0 ? 'a predicted net of at least ' + fmtMoneyPlain(I.minnet) : '',
   I.minsales > 0 ? I.minsales + '+ Card Ladder sale' + (I.minsales === 1 ? '' : 's') + ' last month' : ''].filter(Boolean).join(' and ');
+/* SUSPECT PRICES (2026-12-09). Brett: sellers "sell their own card and then buy their own card ... So that card ladder and price
+   charting consequently overestimates the value"; "I don't want to see those fraudulent ones ... automatically exclude them, and
+   we'll put them in a button"; and "remove listings that were formerly thought to be fraudulent, but were actually true, then
+   don't remove them". A row's price check r.pk = [tier, [[sign, figures...]], the window's sales newest first] (graded_site.py
+   x[27]; the signs, their thresholds and what each did in 254,000 past cases are in cl_sales.py PRICE CHECKS). Tier 2 = a strong
+   sign, or two weaker ones: the slab leaves the recommendations - not listed on Forecasting, no money on Recording, not bought
+   on the phone - and sits behind the Suspect prices button with its reasons and the sales behind them. Tier 1 = one weaker
+   sign: it stays, with a "check" tag. "Put it back" (the tag's pop-up) returns a slab by hand: kept in this browser
+   (fcg-priceok: 'card|grade' -> {t, s: the standard then, c: its signs then}) and it holds only while the case is the same -
+   a new sign, or a standard 15% away from what it was, takes the slab out again. */
+const FCG_OK = grLS('fcg-priceok', {}) || {};
+const FCG_SUS = {on: false, v: 0};                          // on: the Suspect prices list is showing; v: bumped when a slab is put back / taken out
+const fcgPk = r => r.pk || null;
+function fcgPkOk(r) {                                       // put back by hand, and still the case it was then
+  const p = fcgPk(r), o = p && FCG_OK[r[0] + '|' + r[50]]; if (!o) return false;
+  const had = new Set(String(o.c || '').split(','));
+  return p[1].every(q => had.has(q[0])) && (!o.s || !r[79] || Math.abs(r[79] / o.s - 1) <= 0.15);
+}
+const fcgSus = r => { const p = fcgPk(r); return !!(p && p[0] >= 2 && !fcgPkOk(r)); };          // out of the recommendations
+const fcgWarn = r => { const p = fcgPk(r); return !!(p && p[0] === 1); };                        // one weaker sign: shown, still recommended
+const FCG_KIND_WORD = ['auction', 'best offer', 'fixed price', 'sale'];
+function fcgSignWords(r) {                                  // each sign in a sentence, with its figures
+  const p = fcgPk(r); if (!p) return [];
+  const $m = v => fmtMoneyPlain(v), std = r[79], gl = i => { const k = (GR.doc.gk || [])[i]; return k ? grLabel(k) : 'the next grade up'; };
+  return p[1].map(q => q[0] === 'nl' ? ['The newest sales are lower', 'the two newest sales (' + $m(q[1]) + ', ' + $m(q[2]) + ') are 20% or more under the standard price (' + $m(std) + '): the price is coming down and the middle has not caught up.']
+    : q[0] === 'l2' || q[0] === 'lb' ? ['Sales well under the price', q[1] + ' of the ' + q[2] + ' sales behind the price (' + (q[3] === q[4] ? $m(q[3]) : $m(q[3]) + ' to ' + $m(q[4])) + ') are 30% or more under the standard price (' + $m(std) + '): two prices in one window - the lower one may be the true one.']
+    : q[0] === 'h2' ? ['Two prices at once', q[1] + ' of the ' + q[2] + ' sales behind the price (' + (q[3] === q[4] ? $m(q[3]) : $m(q[3]) + ' to ' + $m(q[4])) + ') are 30% or more above the standard price (' + $m(std) + '). This is the mark a few self-bought copies leave.']
+    : q[0] === 'an' ? ['Priced above a better grade', gl(q[1]) + ' of this card is ' + $m(q[2]) + ', and this grade ' + $m(std) + '. A lower grade should not cost more.']
+    : q[0] === 'ra' ? ['Rose alone', 'up ' + q[1] + '% on its level of the past year, while the card’s other grades moved ' + (q[2] > 0 ? '+' : '') + q[2] + '%.']
+    : q[0] === 'rw' ? ['Rose more than the other grades', 'up ' + q[1] + '% on its level of the past year; the card’s other grades ' + (q[2] > 0 ? '+' : '') + q[2] + '%.']
+    : q[0] === 'fh' ? ['One sale far above the rest', 'the highest sale (' + $m(q[1]) + ') is 2.5 times the standard price or more.']
+    : q[0] === 'fl' ? ['One sale far below the rest', 'the lowest sale (' + $m(q[1]) + ') is under 40% of the standard price.']
+    : q[0] === 'rl' ? ['The same slab sold again for less', 'it sold for ' + $m(q[1]) + (q[3] ? ' on ' + grDay(q[3]) : '') + ', then the same slab (the same photos) sold again for ' + $m(q[2]) + (q[4] ? ' on ' + grDay(q[4]) : '') + ': the first sale did not hold (unpaid, or bought back).']
+    : q[0] === 'cr' ? ['The same cert sold again for less', 'cert ' + q[3] + ' sold for ' + $m(q[1]) + ', then again for ' + $m(q[2]) + '.']
+    : q[0] === 'ak' ? ['Copies sit unsold under the price', q[1] + ' cop' + (q[1] === 1 ? 'y is' : 'ies are') + ' listed on eBay from ' + $m(q[2]) + ', well under the standard price (' + $m(std) + ').']
+    : [q[0], '']);
+}
+const FCG_STRONG = new Set(['nl', 'l2', 'an', 'ra', 'ak', 'cr']);   // cl_sales.py STRONG_SIGNS
+// the tag under a row's standard price: "suspect" (out of the recommendations), "check" (a warning), "put back" (yours)
+function fcgPkTag(r) {
+  const p = fcgPk(r); if (!p) return '';
+  const k = r[0] + '|' + esc(r[50]), w = fcgSignWords(r).map(x => x[0]).join(' · ');
+  const cls = fcgSus(r) ? 'sus' : p[0] >= 2 ? 'ok' : 'warn', word = fcgSus(r) ? 'suspect' : p[0] >= 2 ? 'put back' : 'check';
+  return ' <button type="button" class="fcg-pk ' + cls + '" data-pk="' + k + '" title="' + esc((fcgSus(r) ? 'Suspect price - kept out of the recommendations: ' : p[0] >= 2 ? 'You put this slab back (it had: ' : 'A warning only - still recommended: ') + w + (p[0] >= 2 && !fcgSus(r) ? ')' : '') + '. Click for the sales behind it.') + '">' + word + '</button>';
+}
+// how old the price is: the days since Card Ladder's page was last read (the standard is as of that day)
+function fcgReadAge(r) { const d = (r[80] || [])[2]; if (!d) return null; const t = Date.parse(d + 'T12:00:00Z'); return isNaN(t) ? null : Math.max(0, Math.floor((Date.now() - t) / 864e5)); }
+function fcgOldTag(r) { const a = fcgReadAge(r); return a != null && a >= 14 ? ' <span class="fcg-old" title="' + esc('Card Ladder’s page for this card was last read ' + a + ' days ago (' + grDay((r[80] || [])[2]) + '): the standard price is as of that day, and sales since are not in it.') + '">' + a + ' d old</span>' : ''; }
+function fcgPkOpen(key) {                                   // the pop-up behind a tag: the reasons, the sales, put it back / take it out
+  const i = key.indexOf('|'), cid = +key.slice(0, i), gk = key.slice(i + 1), r = GR.rows.find(x => x[0] === cid && x[50] === gk), p = r && fcgPk(r);
+  if (!p) return;
+  const c = ((GR.doc && GR.doc.cards) || {})[String(cid)] || {}, sw = r[80] || [], sus = fcgSus(r), back = p[0] >= 2 && !sus, age = fcgReadAge(r);
+  $('btitle').textContent = (sus ? 'Suspect price' : back ? 'Put back by you' : 'Price warning') + ' · ' + r[1] + ' · ' + r[25];
+  $('bsub').innerHTML = 'Standard price <b>' + fmtMoneyPlain(r[79]) + '</b>: the middle of Card Ladder’s ' + (sw[1] || '') + ' sales in the ' + (sw[0] || 30) + ' days to its read' + (sw[2] ? ' on ' + grDay(sw[2]) + (age ? ' (' + age + ' days ago)' : '') : '') + '. ' +
+    (sus ? 'This slab is <b>kept out of the recommendations</b>: not listed on Forecasting, no money on Recording, not bought on the phone.' : back ? 'You put it back into the recommendations.' : 'One weaker sign: it stays in the recommendations.');
+  const sales = (p[2] || []).map(x => '<tr' + (x[1] >= r[79] * 1.3 ? ' class="hi"' : x[1] <= r[79] * 0.8 ? ' class="lo"' : '') + '><td>' + esc(x[0]) + '</td><td class="num">' + fmtMoneyPlain(x[1]) + '</td><td class="num">' + (r[79] ? fcgPct(x[1] / r[79] - 1, 0) : '') + '</td><td>' + (FCG_KIND_WORD[x[2]] || 'sale') + '</td></tr>').join('');
+  $('bbody').innerHTML = '<div class="fcg-pkbox"><h3>Why</h3><ul>' + fcgSignWords(r).map((x, j) => '<li><b>' + esc(x[0]) + '</b>' + (FCG_STRONG.has(p[1][j][0]) ? '' : ' <span class="dim">(a weaker sign)</span>') + ': ' + esc(x[1]) + '</li>').join('') + '</ul>' +
+    '<p class="dim">' + (p[0] >= 2 ? 'In 259,000 past cases, slabs taken out by these signs fell 25% or more within 2-4 months in 18-21% of cases, against 3-7% for slabs with no sign, and ended under their price about twice as often.' : 'One weaker sign: in the past such slabs fell 25% or more in 7-9% of cases, against 3-7% for slabs with none.') + ' A sign is a suspicion, not proof: look at the sales.</p>' +
+    '<h3>The sales behind the price <span class="dim">(newest first' + ((p[2] || []).length >= 24 ? ', the newest 24' : '') + ')</span></h3>' +
+    '<table class="fcg-pks"><thead><tr><th>Sold</th><th>Price</th><th>vs the standard</th><th>How</th></tr></thead><tbody>' + sales + '</tbody></table>' +
+    '<p>' + (c.pid ? '<a href="' + esc(grClUrl(c.pid)) + '" target="_blank" rel="noopener">Open the card on Card Ladder</a> to see each sale and its photos. ' : '') + '</p>' +
+    (p[0] >= 2 ? '<p><button type="button" class="actbtn" id="fcg-pk-do">' + (sus ? 'Looks fine - put it back' : 'Take it out again') + '</button> <span class="dim">' + (sus ? 'Returns this slab to the recommendations in this browser. It goes out again by itself if a new sign appears or its price moves 15%.' : 'Back to the Suspect prices list.') + '</span></p>' : '') + '</div>';
+  const b = $('fcg-pk-do');
+  if (b) b.addEventListener('click', () => {
+    if (sus) FCG_OK[key] = {t: Date.now(), s: r[79], c: p[1].map(q => q[0]).join(',')}; else delete FCG_OK[key];
+    grSave('fcg-priceok', FCG_OK); FCG_SUS.v++; $('bov').classList.remove('open'); fcgSusRedraw();
+  });
+  $('bov').classList.add('open');
+}
+function fcgSusRedraw() { if (!GR.doc) return; const m = fcgMode(); if (m === 'fc') tables.fcg.apply(); else if (m === 'rc' && tables.fcr) tables.fcr.apply(); else if (m === 'pl' && tables.fcp) tables.fcp.apply(); }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.fcg-pk'); if (b && b.dataset.pk) { e.stopPropagation(); fcgPkOpen(b.dataset.pk); } });
 // a row's prices: [the standard price - Card Ladder's (r[79]), only when Card Ladder has read the card and the grade has
 // 3+ sales in its last 90 days; PriceCharting's price of the grade today (else last month's) - reference only]
 const fcgStd = r => [r[75] === 'read' && r[79] != null ? r[79] : null, r[67] != null ? r[67] : r[6]];
@@ -189,17 +260,22 @@ const fcgOrderMoney = (a, b) => { const x = fcgMoney(a), y = fcgMoney(b); return
 // every row's figures, worked out again when the data, the rows or the plan's boxes change
 function fcgRows() {
   const D = fcgDoc(), I = fcgInputs(), fee = fcgFee();
-  const key = JSON.stringify(I) + '|' + fee + '|' + (D ? D.t : '');
+  const key = JSON.stringify(I) + '|' + fee + '|' + (D ? D.t : '') + '|' + (FCG_SUS.on ? 's' : '') + FCG_SUS.v;
   if (FCG.src === GR.rows && FCG.key === key) return FCG.rows;
   const be = fcgBreak(I.disc, fee), out = [];
+  let nsus = 0;
   for (const r of GR.rows) {
     if (r[48]) continue;
     const [std, pcRef] = fcgStd(r);                           // no Card Ladder price: not on Forecasting (no PriceCharting fallback)
     if (std == null || std < I.pmin || std > I.pmax) continue;
+    const sus = fcgSus(r);                                    // a suspect price: listed only behind the Suspect prices button
+    if (sus) nsus++;
+    if (sus !== FCG_SUS.on) continue;
     out.push(fcgCalc(r, std, pcRef, I.disc, I.ship, D, I, fee));
   }
   out.sort(fcgOrderMoney);
   fcgPlaces(out);
+  FCG.nsus = nsus;
   FCG.rows = out; FCG.src = GR.rows; FCG.key = key; FCG.I = I; FCG.fee = fee; FCG.be = be;
   return out;
 }
@@ -228,7 +304,7 @@ function fcgAllocate(view) {
   FCG.rows.forEach(r => { r.fcQ = 0; r.fcDup = null; });
   FCG.gated = !!(D && I.gate && fcgLevel(D) === 'red');
   let left = I.cap, dup = 0;
-  const elig = view.filter(r => r.fcP != null && r.fcP / 100 >= I.minp && r.fcB > 0 && fcgRowMinOk(r, I)).sort(fcgOrderMoney), seen = new Map();
+  const elig = view.filter(r => r.fcP != null && r.fcP / 100 >= I.minp && r.fcB > 0 && fcgRowMinOk(r, I) && !fcgSus(r)).sort(fcgOrderMoney), seen = new Map();
   if (!FCG.gated) elig.forEach(r => {
     const k = fcgLineKey(r), first = seen.get(k);
     if (first) { r.fcDup = first; if (first.fcQ > 0) dup++; return; }
@@ -273,6 +349,7 @@ function fcgSummary() {
   const D = fcgDoc(), I = FCG.I || fcgInputs(), mc = FCG.mc, unit = fcgUnit(I.h);
   if (!GR.doc) { box.innerHTML = GR.err ? '<span class="warn">' + esc(GR.err) + '</span>' : 'Loading the graded data…'; return; }
   if (!D) { box.innerHTML = '<p>The graded model is not in this build of the graded data yet' + (GR.doc.fc && GR.doc.fc.err ? ' (' + esc(GR.doc.fc.err) + ')' : '') + ' - it is made with the site build each morning. The rows below have their prices; Chance, Net and ROI fill in with it.</p>'; return; }
+  if (FCG_SUS.on) { box.innerHTML = '<p><b>' + (FCG.nsus || 0).toLocaleString('en-US') + ' slab' + (FCG.nsus === 1 ? ' is' : 's are') + ' kept out of the recommendations for a suspect price</b> (within your price range). Each shows why under its standard price - click the red tag for the sales behind it, and “Looks fine - put it back” there returns a slab. No money is planned on this list; click <b>Suspect prices</b> again to go back to the recommendations.<button class="help" data-h="fcg_sus">?</button></p>'; return; }
   const n = FCG.picks.length, copies = FCG.picks.reduce((s, r) => s + r.fcQ, 0);
   let s = '';
   if (FCG.gated) s = '<p><b>Nothing to buy: the graded market is red</b> (its index is ' + fcgPct(D.level.vs12) + ' against the average of its 12 months before) and “Buy only when the market is green or amber” is on. ' + (FCG.elig ? FCG.elig + ' slab' + (FCG.elig > 1 ? 's' : '') + ' would clear your bar anyway - the list is in buy order; switch it off to see the plan.' : '') + '</p>';
@@ -354,7 +431,7 @@ function fcgCells(r, I) {
       : '<td><button class="rvb grvb' + (r[41] === 1 ? ' same' : r[41] === 0 ? ' diff' : '') + '" data-k="' + k + '" title="Compare PriceCharting’s card with Card Ladder’s">Review</button></td>'),
     name: '<td class="fcr-nm">' + esc(r[1]) + '<br><span class="dim">' + esc(String(r[2] || '').replace(/^Pokemon /, '')) + (r[3] ? ' · #' + esc(r[3]) : '') + '</span></td>',
     grade: '<td><b>' + esc(r[25]) + '</b></td>',
-    std: fcg2(fcgM(r.fcS) + fcgClv(r), fcgM(r.fcSc) + (pcDown && r.fcSc != null ? '<sup class="gdown">↓</sup>' : ''), clFrom, pcFrom, r),
+    std: fcg2(fcgM(r.fcS) + fcgClv(r) + fcgPkTag(r) + fcgOldTag(r), fcgM(r.fcSc) + (pcDown && r.fcSc != null ? '<sup class="gdown">↓</sup>' : ''), clFrom, pcFrom, r),
     buy: fcg1(fcgM(r.fcB), buyTip, r),
     sold: fcg2(r[37] == null ? '<span class="dim">-</span>' : fmtInt(r[37]), pcSold, 'Card Ladder’s sales of this grade last month' + (r[81] != null ? ' (' + fmtInt(r[81]) + ' in the 12 months to its read)' : ''), 'PriceCharting’s recorded sales of this grade and grader last month' + (r[76] ? ' (an estimate: its list of sales does not reach back to the start of the month)' : '') + ' - reference', r),
     chance: fcgChanceCell(r, I),
@@ -417,6 +494,18 @@ $('fcg-gmode').insertAdjacentHTML('afterbegin', '<button type="button" class="gm
   if ((F || GF.pc) === GF.fc && b && box && !box.hidden) { box.insertBefore(b, box.firstChild); if (sw) b.after(sw); }
   return out;
 }; }
+// Suspect prices (2026-12-09): the button beside Only Hits - on = the Forecasting table lists the slabs kept out for a
+// suspect price (and only those; nothing is planned on them), off = they are not listed. Forecasting only.
+$('fcg-hits').insertAdjacentHTML('afterend', '<button type="button" class="gm2 gtb fcg-susb" id="fcg-susb" title="Slabs whose Card Ladder price shows a tested warning sign (the newest sales lower, sales well under the price, priced above a better grade, a grade that rose alone - or two weaker signs) are kept out of the recommendations. On = list them, each with its reasons; off = back to the recommendations.">Suspect prices <span class="dim" id="fcg-sus-n"></span></button>');
+{ const pt2 = grPaintTerms; grPaintTerms = function (F) {  // kept out of the buttons' redraw, like Only Hits; it sits right after it
+  const b = $('fcg-susb'), box = $('fcg-gm-terms'), h = $('fcg-hits');
+  if (b && box && box.contains(b)) box.parentNode.insertBefore(b, box);
+  const out = pt2.apply(this, arguments);
+  if ((F || GF.pc) === GF.fc && b && h && box && box.contains(h)) h.after(b);
+  return out;
+}; }
+function fcgSusPaint() { const b = $('fcg-susb'); if (!b) return; b.classList.toggle('on', FCG_SUS.on); $('fcg-sus-n').textContent = '(' + (FCG.nsus || 0).toLocaleString('en-US') + ')'; }
+$('fcg-susb').addEventListener('click', () => { FCG_SUS.on = !FCG_SUS.on; fcgSusPaint(); if (GR.doc && fcgMode() === 'fc') tables.fcg.apply(); });
 function fcgHitsView(t, id, total, noun, isHit, n) {        // after a table's plan: the green count on the button, and the rows cut to them when on
   $('fcg-hits').classList.toggle('on', FCG_HITS.on); $('fcg-hits-n').textContent = '(' + n + ')';
   if (!FCG_HITS.on) return;
@@ -496,14 +585,16 @@ const FCG_LABELS = {fcS: 'Standard CL $', fcSc: 'PC price $ (reference)', fcB: '
 fcgAddPcHeads('#fcg-main', 'fcg');
 tables.fcg = makeTable('fcg', {rows: () => fcgRows(), noun: 'graded rows', ranges: FCG_RANGES, labels: FCG_LABELS, defaults: {}, root: '#fcg-main', name: 'Forecast · graded', onCols: h => fcgColsTake('fcg', h), inserted: [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 10, n: 2}],   // the + column went, Best to Buy / Best Chance came after Chance (2026-11-05): saved order / widths / highlights move with them
   fav: {s: 'pc', k: r => r[0], c: r => r[0]}, key: r => r[0] + '|' + r[50],
-  extra: r => grPass(r, GF.fc) && (!FCG.I || fcgRowMinOk(r, FCG.I)),   // the minimum ROI / net per slab: Forecasting lists only the slabs that clear it
-  rowClass: r => r.fcQ ? 'fcg-buy' : grWrong(r) ? 'grwrong' : grUnsure(r) ? 'grunsure' : '',
+  extra: r => grPass(r, GF.fc) && (FCG_SUS.on || !FCG.I || fcgRowMinOk(r, FCG.I)),   // the minimum ROI / net per slab: Forecasting lists only the slabs that clear it (the Suspect prices list shows every one)
+  rowClass: r => r.fcQ ? 'fcg-buy' : FCG_SUS.on ? 'fcg-susrow' : grWrong(r) ? 'grwrong' : grUnsure(r) ? 'grunsure' : '',
   hay: r => [r[1], r[2], r[3], r[25], r[29], r[30], r[53], r[54]].filter(Boolean).join(' '),
   row: fcgRow,
   after: t => {                                         // the plan follows the rows on view; the Buy column is drawn again with it
     if (!FCG.I) return;
     fcgAllocate(t.view);
-    fcgHitsView(t, 'fcg', FCG.rows.length, 'graded rows', r => r.fcQ > 0, FCG.picks.length);
+    if (FCG_SUS.on) { $('fcg-hits').classList.toggle('on', FCG_HITS.on); $('fcg-hits-n').textContent = '(0)'; $('count-fcg').textContent = t.view.length.toLocaleString('en-US') + ' of ' + FCG.rows.length.toLocaleString('en-US') + ' suspect prices'; }
+    else fcgHitsView(t, 'fcg', FCG.rows.length, 'graded rows', r => r.fcQ > 0, FCG.picks.length);
+    fcgSusPaint();
     if (t.sortKey === 'fcQ') t.view.sort((a, b) => (a.fcQ - b.fcQ) * t.sortDir);
     const n = t.shown; $('rows-fcg').innerHTML = ''; t.shown = 0; t.renderMore(Math.max(PAGE, n));
     fcgSummary();
@@ -746,6 +837,39 @@ Object.assign(HELP, {
     '- A slab with no chance (beyond history, no Card Ladder price) has no prediction and clears no minimum.'].join('\n'),
     e: 'Hold 1 month, minimum ROI 10%: maybe nothing is listed. Hold 3 months: the slabs predicted to make 10% or more over 3 months appear.',
     now: () => { const I = fcgInputs(); return fcgMinOn(I) ? 'now: ' + esc(fcgMinWord(I)) + (I.h ? ' over ' + fcgUnit(I.h) : ' with no hold') : 'now: no minimum'; }},
+  fcg_sus: {t: 'Suspect prices', md: 1, m: [
+    '> Slabs whose Card Ladder price shows a tested warning sign are kept out of the recommendations and listed here instead, each with its reasons. A sign is a suspicion, not proof.',
+    '## Why',
+    '- A seller can “sell” a slab to an account of their own a few times. Card Ladder and PriceCharting then show a price nobody really paid, and the slab is sold for real at that price.',
+    '- A slab with few sales is the easiest to move this way: a handful of sales is the whole price.',
+    '## The signs that take a slab out (one is enough)',
+    '- **The newest sales are lower:** the two newest sales are 20% or more under the standard price.',
+    '- **Sales well under the price:** with 3-9 sales behind the price, two or more of them are 30% or more under it.',
+    '- **Priced above a better grade:** the standard is 5% or more above the next grade up of the same card and grader.',
+    '- **Rose alone:** over the year the price rose 2.7 times more than the card’s other grades did.',
+    '## The weaker signs (one shows a “check” tag; two together take a slab out)',
+    '- **Two prices at once:** two or more sales, and a fifth of the sales behind the price, are 30% or more above it - the mark a few self-bought copies leave. With real sales under them the slab shows “sales well under the price” too, and goes out.',
+    '- One sale far above the rest (2.5 times the price) or far below it, among 3-9 sales.',
+    '- A busy line (10+ sales) with a tenth of its sales 30% under the price.',
+    '- A rise 1.8-2.7 times the other grades’.',
+    '- The same slab sold again for 15% less (the same photos in two sales): the first sale did not hold, and it is left out of the price.',
+    '## How they were tested',
+    '| Slabs, 2023-2026 | Share of all | Fell 25%+ within 2-4 months | Ended under the price |',
+    '| No sign | 81-85% | 3-7% | 19-32% |',
+    '| A “check” tag | 10-13% | 7-9% | 31-38% |',
+    '| Taken out | 5-8% | 18-21% | 37-50% |',
+    '- 259,000 cases from 5.6 million Card Ladder sales: each line’s price at a month end against its sales 2-4 months later. The same picture in every year.',
+    '- A slab bought 14% under and sold on eBay makes nothing when the price ends under where it was, so “ended under the price” is the column that costs money.',
+    '- Tested and left out, because they made no difference: one seller making most of the sales, no auctions among them, the same slab sold twice at the same price, and a single odd sale among many.',
+    '- A sign counts differently by how many sales there are: two sales 30% above the middle say something among 5 sales and nothing among 280.',
+    '- More slabs than usual are out this autumn (about one in six): prices jumped in October and came back in November, so many lines hold two prices at once.',
+    '- The signs were chosen on the same history they were tested on, so expect them to work somewhat less well from here.',
+    '## Using the list',
+    '- **Suspect prices (n)** beside Only Hits lists them; click it again to go back. No money is ever planned on them - on Forecasting, Recording or the phone.',
+    '- Click a red **suspect** tag for the sales behind the price. **Looks fine - put it back** returns a slab to the recommendations in this browser; it goes out again by itself if a new sign appears or its price moves 15%.',
+    '- **N d old** under a price: Card Ladder’s page was last read that many days ago, and the price is as of that day.',
+    '- Not covered: a price pushed up by real, paid sales of different slabs between accounts that leave none of these marks, and a fake or tampered slab. Look at the recent sales before paying for an expensive slab with few sales.'].join('\n'),
+    now: () => 'now: ' + (FCG.nsus || 0).toLocaleString('en-US') + ' slabs kept out within your price range'},
   fcg_minsales: {t: 'Min Card Ladder sales last month', md: 1, m: [
     '> Only slabs whose grade sold at least this many times on Card Ladder last month. 5 by default, as on the phone; 0 = no minimum.',
     '## Where it acts',
