@@ -56,6 +56,7 @@ import pchist                                                # PriceCharting's o
 import scans                                                 # Slab Show Scanner's slabs -> card-data data/scans/scans.csv
 import clcerts                                               # scan-results/cardladder -> card-data cert_pages, once a day (2026-11-17)
 import pp_pop                                                # PSA's population history from PokemonPrice.com -> card-data data/graded (2026-11-20)
+import gasks                                                 # eBay's open graded listings, the asks, for the price checks (2026-12-09)
 
 # ---------------- layout ----------------
 BASE = os.environ.get("COLLECTOR_HOME", "/opt/pokemon-collector")
@@ -196,6 +197,7 @@ def log(*a):
 
 scans.log = log                  # scans.py writes into this log too
 scans.DRY_RUN = DRY_RUN
+gasks.log, gasks.DRY_RUN, gasks.DATA = log, DRY_RUN, DATA   # gasks.py: the sweep of eBay's open graded listings
 
 
 def clock(state):
@@ -347,6 +349,8 @@ def refill(state):
     remaining, secs = allowance(state)
     mins = max(1.0, secs / 60)
     reserve = mins * ((2 / 3 if v.get("facts_big") else 1) + 60 / KW_EVERY_S)   # discovery: every minute, or 2 in 3 during the facts pass
+    reserve += mins * gasks.per_min()                        # the graded asks' sweep, while one is under way (Brett, 2026-12-08:
+    #                                                          "I'm okay with the graded search taking over the calls for the raw card collection")
     spare = remaining - SAFETY - reserve
     per_min = max(0.0, spare / mins)
     v["tokens"] = min(TOKEN_CAP, v.get("tokens", 0.0) + per_min)
@@ -4036,6 +4040,11 @@ def cycle(state, cat, sched, counters):
                 if c:
                     v.setdefault("lags", []).append(round((now - c).total_seconds() / 60, 1))
         v["lags"] = v.get("lags", [])[-500:]
+    # 2b. the graded asks (gasks.py): eBay's open graded listings, walked by price band, for the site's price checks.
+    #     Its calls are its own (refill's reserve), never the token bucket's; it never raises.
+    n_ga = gasks.tick(state, cat, remaining)
+    if n_ga:
+        counters["gasks"] += n_ga
     if not v.get("window_ok") and due("selftest", 1800):
         selftest_window(state)
     if not DRY_RUN and remaining > 400 and counters.get("_cards"):
@@ -4360,6 +4369,11 @@ def cycle(state, cat, sched, counters):
                     log(f"Forecast listings: {fr['n']:,} available copies past the 24-hour table on {len(fr['rows']):,} cards ({len(raw_fr) // 1024} KB published)")
             except Exception as e:
                 log(f"Forecast listings: fc_rows.bin failed ({str(e)[:120]})")
+        try:                                                 # the graded asks for the site's build (at most every half hour)
+            if gasks.publish_due():
+                files["gasks.bin"] = live_blob(gasks.live_doc())
+        except Exception as e:
+            log(f"Graded asks: gasks.bin failed ({str(e)[:120]})")
         if due("pcm", PCM_PUBLISH_S):                        # every card's last complete month of PriceCharting sales ("PC sales")
             try:
                 pcm = pchist.last_month_all()
@@ -4378,6 +4392,15 @@ def cycle(state, cat, sched, counters):
         archive_tick(state, cards)
     except Exception as e:
         log(f"Archive: {str(e)[:160]}")
+    if due("gasks_arch", 3600):                              # a finished sweep's asks, once a week: to test the sign on later
+        try:
+            ga_arch = gasks.archive_due(es.TODAY)
+            if ga_arch and es.PASSWORD:
+                archive_put({ga_arch[0]: es.encrypt_file_blob(gzip.compress(ga_arch[1]), es.PASSWORD)})
+                gasks.archived(es.TODAY)
+                log(f"Archive: {ga_arch[0]} ({len(ga_arch[1]) // 1024} KB of JSON) added to the archive branch")
+        except Exception as e:
+            log(f"Archive: the graded asks were not added ({str(e)[:120]})")
     # 6. hourly summary
     if due("summary", SUMMARY_EVERY_S):
         lags = v.get("lags", [])
@@ -4395,6 +4418,9 @@ def cycle(state, cat, sched, counters):
         log(f"Now: {len(state['open'])} open, {len(state['closed'])} closed, {live['n_cards']} cards with data, "
             f"{live['n_live']} listings in 24 h, {live['n_pass']} pass the gate; budget {v['remaining']} left, "
             f"{v['per_min']} optional calls/min, {int(v.get('tokens', 0))} tokens; {live['calls_today']} calls today")
+        ga_line = gasks.summary()
+        if ga_line:
+            log(ga_line + f"; {counters['gasks']} calls this hour")
         held = v.get("held") or [0, 0]
         log(f"Waiting: {len(confirm_queue(state, cat))} listings that vanished inside their first 2 days to confirm, "
             f"{len(due_windows(state, now))} windows due for a re-read, {len(book_queue(state, cards))} book copies due, "
@@ -4466,6 +4492,10 @@ def cycle(state, cat, sched, counters):
     # 7. code updates
     if due("code", CODE_CHECK_EVERY_S) and code_update():
         save_state(state)
+        try:
+            gasks.save(force=True)                           # the sweep under way goes on where it stopped
+        except Exception as e:
+            log(f"Graded asks: not saved before the restart ({str(e)[:100]})")
         log("Restarting on the new code.")
         sys.exit(0)
 

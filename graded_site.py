@@ -103,12 +103,14 @@ import math
 import os
 import re
 import statistics
+import time
 from datetime import date, datetime, timedelta
 
 import numpy as np
 import pandas as pd
 
 import cl_sales
+import graded_asks                                             # eBay's open graded listings: the title reader, the plan, the sign
 import graded_terms as gt
 import scans                                                    # the grade and name keys of the scan-match index (scans.py)
 
@@ -978,6 +980,74 @@ def sales_price(sales, today):
 
 
 # ---------------- build ----------------
+GASKS_URL = "https://raw.githubusercontent.com/" + os.environ.get("GITHUB_REPOSITORY", "driftcodedev/biotech-catelog") + "/live/gasks.bin"
+
+
+def load_asks(key):
+    """eBay's open graded listings as the collector last published them (live/gasks.bin, gasks.py live_doc), or None:
+    not there yet, not readable, or older than ASK_STALE_D days (a collector that stopped must not leave signs behind).
+    GASKS_FILE (a local path) stands in for the download in tests."""
+    try:
+        import forecast_math as fm
+        p = os.environ.get("GASKS_FILE")
+        if p:
+            if not os.path.exists(p):
+                return None
+            blob = open(p, "rb").read()
+        else:
+            import requests
+            r = requests.get(GASKS_URL, params={"t": int(time.time() // 600)}, timeout=60)
+            if r.status_code != 200:
+                return None
+            blob = r.content
+        doc = fm.decrypt_doc(blob, key)
+        if not isinstance(doc.get("asks"), dict) or time.time() - float(doc.get("t") or 0) > graded_asks.ASK_STALE_D * 86400:
+            return None
+        return doc
+    except Exception as e:
+        print(f"graded: the eBay asks could not be read ({type(e).__name__}: {str(e)[:120]})")
+        return None
+
+
+def asks_plan(cd, pc_csv, snap_dir, pw, lines, out_dir, key, today):
+    """asks_plan.bin for the collector's sweep (gasks.py): which card each watched Card Ladder page's own sale titles
+    read as (graded_asks.build_plan - the SAME title reader and catalog the collector reads eBay's listings with), its
+    printing words and its lines' standard prices. The catalog is the newest daily snapshot, as on the collector."""
+    import ebay_sweep as es
+    df = None
+    for path in sorted(glob.glob(os.path.join(snap_dir, "pc_catalog_*.csv.gz*")), reverse=True)[:1]:
+        blob = open(path, "rb").read()
+        if path.endswith(".enc") and pw:
+            from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+            blob = AESGCM(hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), blob[:16], 600_000)).decrypt(blob[16:28], blob[28:], None)
+        d = pd.read_csv(io.BytesIO(gzip.decompress(blob)), dtype=str).fillna("")
+        if "product-name" in d.columns and "console-name" in d.columns:
+            df = d
+    if df is None:                                          # no full snapshot at hand (a local test): today's download
+        df = pd.read_csv(pc_csv, dtype=str).fillna("")
+    quiet, es.log = es.log, (lambda *a: None)
+    try:
+        cat = es.Catalog(df)
+    finally:
+        es.log = quiet
+    titles, when = {}, {}
+    tdir = os.path.join(cd, "cardladder", "titles")
+    for f in sorted(glob.glob(os.path.join(tdir, "base*.jsonl.gz"))) + sorted(glob.glob(os.path.join(tdir, "*", "cl_titles_*.jsonl.gz"))):
+        with gzip.open(f, "rt", encoding="utf-8") as fh:
+            for line in fh:
+                rec = json.loads(line)
+                pg, t = cl_page(rec.get("pid") or ""), rec.get("t") or 0
+                if pg and t >= when.get(pg, -1):
+                    titles[pg], when[pg] = rec.get("n") or [], t
+    plan, n = graded_asks.build_plan(es, cat, titles, lines)
+    top = max((v for p in plan.values() for v in p["g"].values()), default=0.0)
+    doc = {"v": 1, "t": today.isoformat() + "T" + time.strftime("%H:%M:%SZ", time.gmtime()), "gk": GK, "min_std": graded_asks.ASK_MIN_STD,
+           "low": graded_asks.ASK_LOW, "floor": round(graded_asks.ASK_LOW * graded_asks.ASK_MIN_STD, 2), "top": round(1.3 * top, 2), "plan": plan, "n": n}
+    nb = write_enc(os.path.join(out_dir, "asks_plan.bin"), doc, key)
+    print(f"graded: asks plan - {len(titles):,} pages with titles, {len(lines):,} pages with a priced line: " + ", ".join(f"{k} {v:,}" for k, v in sorted(n.items(), key=lambda q: -q[1]))
+          + f"; sweep from ${doc['floor']:.0f} to ${doc['top']:,.0f} -> asks_plan.bin ({nb / 1e3:.0f} KB gzip)")
+
+
 def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.json.gz"):
     today = today or date.today()
     last_m = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
@@ -1045,6 +1115,11 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
           f"({sum(1 for P in phk.values() for v in P.values() for g in v['gh'].values() if g[3]):,} known by the cert number); "
           f"{sum(len(v['ce']) for P in phk.values() for v in P.values()):,} sales with the cert read off the photo ({len(sale_certs):,} photos read)")
     cert_sales, cert_seen = {}, set()                       # the phone's "this exact slab sold ..." index (app/certsales.bin)
+    # eBay's OPEN graded listings, the asks (the collector's gasks.py -> live/gasks.bin): copies listed under a line's price
+    asks_doc = load_asks(hist_key(pw)) if pw else None
+    asks = (asks_doc or {}).get("asks") or {}
+    ask_lines, ask_n = {}, collections.Counter()            # the lines for the collector's next plan (asks_plan.bin); the sign's counts
+    today_no = cl_sales.day_no(today.isoformat())
     ghost_n = [0, 0]                                        # sales left out of a row's price; rows they were left out of
     cards, rows, trends = {}, [], {}
     pk_n, pk_sig = collections.Counter(), collections.Counter()
@@ -1250,14 +1325,30 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
         # (Forecasting, Recording's money, the phone's buys) for the Suspect prices list, tier 1 only shows a warning
         if clines:
             csig = cl_sales.card_signs({k_: v_[:2] for k_, v_ in clines.items()})
+            pg_ = cl_page(r.get("cl_profile_id", ""))
+            for k_, v_ in clines.items():                   # the collector's plan: every line with a standard price, by page
+                al_ = ask_lines.setdefault(pg_, {"c": set(), "g": {}})
+                al_["c"].add(int(cid))
+                al_["g"][GI[k_]] = v_[0]
             for x in rows[nrow0:]:
                 k_ = GK[x[1]]
                 sg = (wsig.get(k_) or []) + (csig.get(k_) or [])
+                # copies listed on eBay well under the price, for a week or more (graded_asks.judge)
+                aline = (asks.get(str(cid)) or {}).get(str(x[1])) if k_ in clines else None
+                if aline:
+                    ask_n["lines with asks"] += 1
+                    dd, pp, kk_, mm_ = cl_arr[k_]
+                    aq = graded_asks.judge(clines[k_][0], aline, today_no, cl_sales.prior_low(dd, pp, rday, clines[k_][2]), cl_sales.day_no)
+                    if aq:
+                        sg = sg + [aq]
+                        ask_n[aq[0]] += 1
                 if not sg:
                     continue
                 sg = [[q[0], GI.get(q[1], -1)] + q[2:] if q[0] == "an" else q for q in sg]   # the next grade up by its index
                 dd, pp, kk_, mm_ = cl_arr[k_]
                 x[27] = [cl_sales.sign_tier(sg), sg, cl_sales.window_sales(dd, pp, kk_, rday, clines[k_][2], minutes=mm_, items=((Ph or {}).get(k_) or {}).get("it"), certs=((Ph or {}).get(k_) or {}).get("ce"))]
+                if aline:                                   # the listings themselves, for the pop-up: [item, total, best offer, feedback, percent, listed, title]
+                    x[27].append([int(aline[0]), [[q[0], q[1], q[2], q[4], q[5], q[6], q[7]] for q in aline[1]], (asks_doc.get("last") or {}).get("t1") or asks_doc.get("t")])
                 pk_n[x[27][0]] += 1
                 for q in sg:
                     pk_sig[q[0]] += 1
@@ -1484,6 +1575,12 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
           f"({len(cl_sets)} set table rows, {len(series_era)} series with an era)")
     print(f"graded: price checks - {pk_n[2]:,} rows out of the recommendations (Suspect prices), {pk_n[1]:,} with a warning; signs " + ", ".join(f"{k} {v:,}" for k, v in pk_sig.most_common()))
     print(f"graded: {ghost_n[0]:,} sales whose slab sold again were left out of the prices of {ghost_n[1]:,} rows")
+    print(f"graded: eBay asks - " + (f"sweep {((asks_doc.get('last') or {}).get('n'))} on file ({len(asks):,} cards); {ask_n['lines with asks']:,} of our lines have copies listed within reach of their price; "
+                                     f"sign ak (out) {ask_n['ak']:,}, aw (a note) {ask_n['aw']:,}" if asks_doc else "none on file yet (the collector's sweep, gasks.py)"))
+    try:                                                    # the collector's plan for its next sweep (never stops the build)
+        asks_plan(cd, pc_csv, snap_dir, pw, ask_lines, out_dir, key, today)
+    except Exception as e:
+        print(f"graded: the asks plan was not written ({type(e).__name__}: {str(e)[:200]})")
     try:
         ix = scan_index(doc, ix_certs, ix_rows, ix_known, pg_c)
         ni = write_enc(os.path.join(out_dir, "scanidx.bin"), ix, key)

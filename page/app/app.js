@@ -343,7 +343,7 @@ function pkWords(x) {                        // each sign in a sentence (the web
     : q[0] === 'fl' ? ['One sale far below the rest', 'the lowest sale is ' + m(q[1]) + '.']
     : q[0] === 'rl' ? ['The same slab sold again for less', m(q[1]) + ', then ' + m(q[2]) + ': the first sale did not hold and is left out of the price.']
     : q[0] === 'cr' ? ['The same cert sold again for less', m(q[1]) + ', then ' + m(q[2]) + '.']
-    : q[0] === 'ak' ? ['Copies sit unsold under the price', q[1] + ' listed on eBay from ' + m(q[2]) + '.']
+    : q[0] === 'ak' || q[0] === 'aw' ? [q[0] === 'ak' ? 'Copies sit unsold under the price' : 'Copies listed under the price', q[1] + ' copies from ' + q[2] + ' sellers listed on eBay for a week or more at ' + (q[3] === q[4] ? m(q[3]) : m(q[3]) + ' to ' + m(q[4])) + ', 25% or more under the price.']
     : [q[0], '']);
 }
 // the plan: what you already bought first, then the best predicted return on the money (net / the price plus the shipping, to
@@ -2088,7 +2088,7 @@ function pkCard(sl, x) {
   return '<div class="' + (sus ? 'warnbox' : 'card') + ' stack" style="gap:8px"><span class="label">' + (sus ? 'Suspect price' : back ? 'Price check - you counted it' : 'Price check') + '</span>' +
     '<span class="small">' + (sus ? 'Left out of your buys: the sales behind the Card Ladder price show a warning sign.' : back ? 'It had a warning sign; you put it back.' : 'One weaker sign - it still counts.') + '</span>' +
     w.map(q => '<span class="small"><b>' + esc(q[0]) + ':</b> ' + esc(q[1]) + '</span>').join('') +
-    '<span class="small muted">' + (x.pk[0] >= 2 ? 'Slabs taken out by signs like these fell 25% or more within 2-4 months in about one case in five, against one in twenty for the rest.' : 'A weaker sign: such slabs did a little worse than the rest.') + ' A suspicion, not proof - check the recent sales on Card Ladder.</span>' +
+    '<span class="small muted">' + (x.pk[1].every(q => q[0] === 'ak' || q[0] === 'aw') ? 'A new sign, not yet tested on history: copies that cheap would have been bought if the price were real.' : x.pk[0] >= 2 ? 'Slabs taken out by signs like these fell 25% or more within 2-4 months in about one case in five, against one in twenty for the rest.' : 'A weaker sign: such slabs did a little worse than the rest.') + ' A suspicion, not proof - check the recent sales on Card Ladder.</span>' +
     (x.pk[0] >= 2 ? '<button class="btn" data-a="pkok">' + (sus ? 'Price looks fine - count it' : 'Leave it out again') + '</button>' : '') + '</div>';
 }
 // the slab's line as the model reads it (it was the dip rank until the model of 2026-11-23): the kind of line, its warnings,

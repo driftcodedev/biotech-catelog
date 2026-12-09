@@ -4505,6 +4505,61 @@ and the site password once), and the old screen's two other jobs kept as small b
   Tests: fraud/t2 (the reader on generated slab pictures with a stand-in for the downloads: thin dear lines read,
   busy / cheap ones not, nothing read twice, no store = skipped), fraud/t2/u (the same-slab rules), fraud/site t5.js
   (the phone card, hints, the site's cert column).
+- **SUSPECT PRICES, STEP 3: EBAY'S UNSOLD GRADED LISTINGS, THE ASKS (2026-12-09, g67).** Brett: "if there's a whole
+  bunch of cards that are on eBay ... and they haven't been sold and they're at $500, and then at the same time there's
+  like 5 cards that were sold for $1,500, then that would also be a clue"; "I'm okay with the graded search taking over
+  the calls for the raw card collection uses."
+  THE PIECES. graded_asks.py (no network; the collector and the site build both import it): parse_grade(title) -> one
+  grader with one grade, PSA or CGC, the site's key ("psa|g10", "cgc|g10pristine"; no qualifier, not authentic /
+  signed; another grader named without a grade is a search word); strip_grade + SHORT ("1ST ED", "REV.FOIL", "NAT'L
+  CHAMPS") -> ebay_sweep.match_title (the raw matcher rejects "PSA"), with a bare-number fallback ("Trapinch EX Dragon
+  78"); page_profile / fits / build_plan (below); judge (the sign). gasks.py (the collector's sweep; its header says
+  everything). card-data tools/clingest/cl_titles.py + data/cardladder/titles/ (commit 20adc9b): up to 10 of each
+  page's newest eBay sale titles (base.jsonl.gz: 15,294 pages, 123,396 titles; each ingest adds its pages').
+  WHICH PAGE A LISTING BELONGS WITH - LIKE FOR LIKE. Card Ladder keeps stamps, promos, editions and reverse foils on
+  pages of their own, and a page is not always paired with the PriceCharting row of the same printing (the title
+  reader put 81% of 35,582 labelled sale titles on their page's paired card, 3-4% on another - mostly special
+  printings). So a listing is NOT filed by the card it reads as alone. The site's build reads every page's own sale
+  titles with the same reader and catalog (the newest daily snapshot, as on the collector) and plans a page only when
+  most of its titles read as one card (3+ and 60%) that no other page's titles read as; the listing's printing words
+  (PRINT_WORDS) must agree with the page's titles (a word they never use, or lack one they always use = left out).
+  On 10,224 sale titles held back from the profiles: 98.9% of the ones filed went to their own page, 69% were filed.
+  Grade reading: 99.5% agree with Card Ladder's label (most of the rest are Card Ladder's own slips), 96% parsed.
+  THE PLAN: graded_site.py asks_plan() -> public/asks_plan.bin (the page's key): {floor 40, top, low 0.4, gk, plan:
+  {card id as the reader reads it: {p: page, c: the site's card ids, w: printing-word shares, g: {grade index:
+  standard}}}} for lines of $100+ (ASK_MIN_STD; the floor is ASK_LOW x that). The collector re-reads it hourly.
+  THE SWEEP (gasks.py, called once a cycle from collector.cycle step 2b; never raises, a failure waits 10 minutes):
+  every US fixed-price listing with eBay's Graded condition (conditionIds 2750, category 183454, Game Pokemon TCG) from
+  the floor up, newest first, in price bands (first 12% wide each) - a band with more than eBay's 10,000 results a
+  query is cut in two and the bands a sweep ends with start the next. Each title is read; a listing on a planned line
+  priced 40%-130% of its standard is counted and the cheapest KEEP 8 kept ([item, total, best offer, seller, feedback,
+  percent, listed day, title]). One sweep a day at most (SWEEP_EVERY_H 24 from the last START). CALLS: PER_MIN 1.5 a
+  minute while a sweep is under way (2,160 a day at most; collector.refill reserves them, so the raw optional work -
+  re-reads, confirmations - drops from ~2.3 to ~0.8 calls a minute meanwhile; raw discovery is untouched), none
+  between sweeps, nothing when under 300 calls are left. The store is its own file (data/gasks.json.gz, saved every 10
+  minutes and before a restart: a sweep goes on where it stopped). Published as live/gasks.bin at most every half
+  hour (the lines the sweep under way has walked already replace the last sweep's); once a week a finished sweep goes
+  to the archive branch (gasks/<day>.json.gz.enc) - the history the sign will be tested on. Hourly log line "Graded
+  asks: ..." (counts only). NOT KNOWN UNTIL THE FIRST SWEEP FINISHES: how many graded listings there are from $40 up,
+  so how many calls a sweep costs (the log's "sweep 1 finished in ... calls"); if one takes much over a day, raise
+  graded_asks.ASK_MIN_STD (the floor follows) - a site patch, the collector follows the plan.
+  THE SIGN (graded_asks.judge, in the site build): copies at or under 75% of the standard (ASK_UNDER), listed 7+ days
+  (ASK_AGED_D), seller with 50+ ratings and 98%+ (ASK_FB_MIN / ASK_PCT_MIN), and at or above 0.8 x the LOWER QUARTILE
+  of what the line itself sold at in the year before the window (cl_sales.prior_low - the lowest sale was tried and
+  let nearly everything through; a level the line did not sell at is another item). Three such sellers = "ak", strong,
+  the slab is out; two = "aw", a weak sign; with under 3 sales in that year only "aw". gasks.bin older than 10 days
+  (ASK_STALE_D) is ignored. UNTESTED ON HISTORY and said so on the page (the asks exist only from now); its ground is
+  the logic - at that price for a week, it would have been bought if the price were real.
+  PAGE: x[27] gains a 4th element [copies in all, [[item, total, best offer, feedback, percent, listed, title]],
+  read]; the pop-up shows "Listed on eBay now" (first, when the asks sign is there) with each listing linked; when the
+  asks sign is the only one the evidence line says it is new and untested; help fcg_sus. Phone: the two sentences
+  (sw.js ssc-v32).
+  TESTS: fraud/asks ev.py / ev3.py (the reader against 36,828 labelled sale titles; --strict holds them out of the
+  profiles), t_sweep.py (the sweep against a made-up eBay of 59,000 listings: bands, a band of 12,400 split, 10,300
+  at one price, a restart in the middle, the same lines and counts as a direct pass, the next sweep from the learned
+  bands, tick's pace, the low-calls stop, an error swallowed), fraud/site t6.js (eight ask patterns -> the signs they
+  may give; the pop-up; the phone). The collector was imported in dry-run and refill checked with and without a
+  sweep; no fixtures were at hand for a dry-run cycle.
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the

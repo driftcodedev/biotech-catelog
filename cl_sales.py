@@ -266,7 +266,7 @@ def monthly(days, prices):
 NEWEST_LOW, HIGH, LOW, HIGH_SHARE, LOW_SHARE, FAR, THIN_MAX = 0.8, 1.3, 0.7, 0.2, 0.1, 2.5, 9
 ABOVE_NEXT, ALONE_STRONG, ALONE_WEAK, ALONE_MIN = 1.05, 1.0, 0.6, 50.0
 STRONG_SIGNS = ("nl", "l2", "an", "ra", "ak", "cr")         # ak: unsold copies well under the price (eBay); cr: the same cert sold again lower
-WEAK_SIGNS = ("h2", "lb", "fh", "fl", "rw", "rl")
+WEAK_SIGNS = ("h2", "lb", "fh", "fl", "rw", "rl", "aw")
 SIGN_SALES = 24                                             # the window's sales a flagged row carries (newest)
 
 
@@ -311,6 +311,14 @@ def prior_level(days, prices, end, span):
     """The line's level before the window: the median sale of the 365 days to the read, the window left out (3+ sales)."""
     w = window(days, prices, end - span, 365 - span)
     return float(np.median(w)) if len(w) >= 3 else None
+
+
+def prior_low(days, prices, end, span):
+    """The low end of what the line sold at in the 365 days to the read, the window left out: the lower quartile of
+    those sales (3+ of them), else None - what an open listing's price is held against (graded_asks.judge). Not the
+    lowest sale: one damaged or mis-filed copy a year ago would let anything through."""
+    w = window(days, prices, end - span, 365 - span)
+    return float(np.percentile(w, 25)) if len(w) >= 3 else None
 
 
 def card_signs(lines):
