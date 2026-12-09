@@ -182,12 +182,44 @@ async function loadData(keyHex) {
     let doc;
     try { doc = await decryptGz(buf, keyHex); } catch (e) { DSTATE = 'locked'; DERR = 'That password did not open the card data.'; KEY = null; LS.del(KEY_STORE); return false; }
     D = doc; IDX = buildIdx(doc); DSTATE = 'ok'; KEY = keyHex; LS.set(KEY_STORE, keyHex);
+    loadCertSales(keyHex);
     slabsArr().forEach(sl => { if (!sl.demo && (sl.look === 'wait' || (sl.look === 'manual' && sl.lookWhy === 'lock'))) sl.look = 'queued'; });
     pumpLookups();
     scheduleScanSend(1500);                  // cert links read while locked go out now
     setTimeout(() => { readsApply(); readsTick(true); if (LS.get(GSET_DAY, '') !== todayStr()) gsetSoon(true); }, 800);   // the reads of the scans; the plan for the website's Sync
     return true;
   } catch (e) { DSTATE = 'err'; DERR = String(e.message || e); return false; } finally { render(); }
+}
+
+/* THIS EXACT SLAB'S SALES (certsales.bin, 2026-12-09; step 2 of the price checks - Brett: "do everything that you think is
+   best to stop the possibility of me purchasing fraudulent listings"). The site reads the cert number off the photos of
+   Card Ladder's sales (cl_certs.js), so a sale is tied to ONE slab. certsales.bin (graded_site.py, the page's key) =
+   {gk: the grade keys, certs: {"p<PSA cert>" | "c<CGC cert>": [[day, price, eBay item, card id, grade index], ...]}},
+   oldest first. A slab scanned here whose cert is in it shows when that very slab sold and for how much - on its sheet,
+   on its row and on its cert-link row. Only sales whose photo could be read are in it (thin, dear lines first). */
+let CS = null;
+async function loadCertSales(keyHex) {
+  try {
+    const res = await fetch('certsales.bin', {cache: 'no-cache'}); if (!res.ok) return;
+    const doc = await decryptGz(new Uint8Array(await res.arrayBuffer()), keyHex);
+    if (doc && doc.certs) { CS = doc; render(); }
+  } catch (e) {}
+}
+const certSales = sl => !sl || sl.demo || !sl.cert || !CS ? null : CS.certs[(sl.grader === 'cgc' ? 'c' : 'p') + sl.cert] || null;
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayShort = (d, yr) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || ''); return m ? MON3[+m[2] - 1] + ' ' + +m[3] + (yr ? ', ' + m[1] : '') : ''; };
+const soldHint = sl => { const L = certSales(sl); if (!L || !L.length) return ''; const q = L[L.length - 1]; return 'this slab sold ' + money(q[1]) + ' ' + dayShort(q[0]) + (L.length > 1 ? ' (' + L.length + ' sales)' : ''); };
+function csCard(sl, x) {                                   // on a slab's sheet: the sales of this very slab
+  const L = certSales(sl); if (!L || !L.length) return '';
+  const rows = L.slice().reverse(), days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  const gkOf = i => CS.gk && CS.gk[i] ? gkLabel(CS.gk[i]) : '';
+  const other = q => !identified(sl) ? '' : q[3] !== sl.cid ? ' <span class="muted small">(filed under another card)</span>' : CS.gk && CS.gk[q[4]] !== sl.gk ? ' <span class="muted small">(filed as ' + esc(gkOf(q[4])) + ')</span>' : '';
+  const lo = Math.min(...L.map(q => q[1])), hi = Math.max(...L.map(q => q[1]));
+  return '<div class="card stack" style="gap:6px"><span class="label">This exact slab on eBay</span>' +
+    '<span class="small muted">Its cert number was read off the photo of ' + (L.length === 1 ? 'a sale' : L.length + ' sales') + ' Card Ladder recorded:</span>' +
+    rows.map(q => '<div class="kv"><span class="k">' + esc(dayShort(q[0], 1)) + '</span><span class="v">' + money(q[1]) + (q[2] ? ' · <a href="https://www.ebay.com/itm/' + esc(String(q[2])) + '" target="_blank" rel="noopener">listing</a>' : '') + other(q) + '</span></div>').join('') +
+    (L.length > 1 ? '<span class="small muted">Sold ' + L.length + ' times in ' + days(L[0][0], L[L.length - 1][0]) + ' days' + (hi >= lo * 1.15 ? ': ' + money(L[0][1]) + ' first, ' + money(L[L.length - 1][1]) + ' last. One slab at two prices in a short time can mean an earlier sale did not complete - or that it was bought and sold on' : '') + '.</span>' : '') +
+    '<span class="small muted">What the slab last went for is the nearest thing to what it cost the vendor.</span></div>';
 }
 
 /* ---------------- the money (the website's Recording math) ---------------- */
@@ -608,7 +640,8 @@ function linkRowHtml(sl) {
   const w = scanWaiting(sl);
   return '<div class="lrow"><span class="tag t-look">' + esc(String(sl.grader || '').toUpperCase()) + '</span><a href="' + esc(scanLink(sl.grader, sl.cert)) + '" target="_blank" rel="noopener">' + esc(sl.cert) + '</a>' +
     '<span class="small ' + (w ? 'muted' : 'up') + '">' + (w ? (KEY ? 'waiting to send' : 'unlock to send') : 'sent to scans.csv') + '</span>' +
-    (sl.rdWhy ? '<span class="small muted" style="flex-basis:100%">' + esc(READ_WHY[sl.rdWhy] || sl.rdWhy) + '</span>' : '') + '</div>';
+    (sl.rdWhy ? '<span class="small muted" style="flex-basis:100%">' + esc(READ_WHY[sl.rdWhy] || sl.rdWhy) + '</span>' : '') +
+    (soldHint(sl) ? '<span class="small" style="flex-basis:100%">' + esc(soldHint(sl)) + '</span>' : '') + '</div>';
 }
 let SCAN_SEND_T = 0, SCAN_SENDING = false;
 // Start a new show puts ['__clear__', t] in the queue (2026-11-14): sendScans sends what came before it, then the erase
@@ -1683,7 +1716,7 @@ function rowHtml(o, P, withTable) {
     : (withTable ? 'Table ' + (t.n || '?') + ' · ' : '') + ask + ' · pay ' + money(x.pay) + (x.down ? ' · priced as ' + gkLabel(x.down) + ' ↓' : '');
   return '<button class="row' + (inPlan ? ' buy' : '') + (sl.st === 'declined' ? ' gone' : '') + (few && !inPlan ? ' few' : '') + '" data-a="open" data-id="' + esc(sl.id) + '">' +
     badge(x) + '<span class="rmain"><span class="rname">' + esc(x.name) + '</span><span class="rsub">' + esc(x.sub) + '</span><span class="rsub">' + esc(line2) +
-    (isSus ? ' · suspect price' : few && x.std != null ? ' · ' + (x.sold || 0) + ' sold last mo' : '') + '</span></span>' +
+    (isSus ? ' · suspect price' : few && x.std != null ? ' · ' + (x.sold || 0) + ' sold last mo' : '') + '</span>' + (soldHint(sl) ? '<span class="rsub">' + esc(soldHint(sl)) + '</span>' : '') + '</span>' +
     '<span class="rside"><span class="' + pillCls(x) + '">' + (x.chance == null ? '-' : pctS(x.chance)) + '</span>' +
     '<span style="font-weight:600">' + (x.std == null ? '' : money(x.std)) + '</span><span class="tag ' + tc + '">' + esc(tag) + '</span></span></button>';
 }
@@ -2045,7 +2078,7 @@ function slabHtml(sl, x) {
     (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder sales a year</span><span class="v">' + x.n12 + '</span></div>' : '') + '</div>' +
     (NATIVE && !sl.demo && identified(sl) ? nativeReviewHtml(sl, x)
       : identified(sl) || sl.demo ? '<button class="btn" data-a="review">Review: is it the right card?' + (!sl.demo && sl.look === 'check' ? ' <span class="tag t-check">Check it</span>' : '') + '</button>' : '') +
-    pkCard(sl, x) + lineCard(sl, x) +
+    pkCard(sl, x) + csCard(sl, x) + lineCard(sl, x) +
     '<button class="linkbtn" style="color:var(--rdt);align-self:flex-start" data-a="remove">Remove this slab from the table</button>';
 }
 // the price check on a slab's sheet: why its price is suspect (or only worth a look), and the way to count it anyway

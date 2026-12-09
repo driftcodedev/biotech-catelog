@@ -698,6 +698,7 @@ table.fcg-pks th, table.fcg-pks td { padding:3px 12px 3px 0; text-align:left; po
 table.fcg-pks td.num, table.fcg-pks th:nth-child(2), table.fcg-pks th:nth-child(3) { text-align:right; }
 table.fcg-pks tr.hi td { color:#dc2626; }
 table.fcg-pks tr.lo td { color:#d97706; }
+.fcg-same { margin-left:6px; padding:0 6px; border-radius:9px; font-size:11px; background:#fde68a; color:#78350f; white-space:nowrap; }
 /* the buys: a light pastel green (Brett, 2026-11-04: "highlighted a light pastel tint green"); bought: a light blue; No: greyed */
 tr.fcg-buy > td { background:rgba(34,197,94,.16); }
 #fcg-hits.on, #rfc-hits.on { background:rgba(34,197,94,.22); border-color:var(--up); color:var(--fg); }

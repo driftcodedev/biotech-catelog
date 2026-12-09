@@ -350,10 +350,47 @@ def card_signs(lines):
 RESOLD_DAYS, RESOLD_DROP = 60, 0.85
 
 
-def load_photos(photos_dir, page_of=None):
+def load_sale_certs(pic_dir):
+    """THE CERT NUMBER ON A SALE'S PHOTO (2026-12-09, step 2; cl_certs.js): {(grader, photo key): cert} from card-data
+    cardladder/pic_certs - salecerts_*.csv (the sale-photo pass: grader, pic = the photo store's key) and reads_*.csv (the
+    Card Ladder picture pass: a page's picture of a grade IS one of its sales' photos; pic eb:<id> / fb:sales%2F<name> /
+    u:<address>). A photo's newest row wins; only status ok (one cert on the picture) counts."""
+    import csv
+    out = {}
+    csv.field_size_limit(10 ** 9)
+    for f in sorted(glob.glob(os.path.join(pic_dir, "reads_*.csv"))):
+        with open(f, newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                pic, g = r.get("pic") or "", (r.get("gk") or "").split("|")[0]
+                k = "e" + pic[3:] if pic.startswith("eb:") else "f" + pic[11:] if pic.startswith("fb:sales%2F") else "u" + pic[2:] if pic.startswith("u:") else ""
+                if not k or g not in ("psa", "cgc"):
+                    continue
+                if r.get("status") == "ok" and (r.get("cert") or "").isdigit():
+                    out[(g, k)] = r["cert"]
+                else:
+                    out.pop((g, k), None)
+    for f in sorted(glob.glob(os.path.join(pic_dir, "salecerts_*.csv"))):
+        with open(f, newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                g, k = r.get("grader") or "", r.get("pic") or ""
+                if not k or g not in ("psa", "cgc"):
+                    continue
+                if r.get("status") == "ok" and (r.get("cert") or "").isdigit():
+                    out[(g, k)] = r["cert"]
+                elif r.get("status") in ("none", "many"):
+                    out.pop((g, k), None)
+    return out
+
+
+def load_photos(photos_dir, page_of=None, certs=None):
     """card-data's photo store -> {page: {grader|grade: {"gh": {(minutes, cents): [next minutes, next price, same
-    seller 0 / 1]}, "it": {(minutes, cents): eBay item number}}}} - gh: the sales whose slab (photo) sold again within
-    RESOLD_DAYS; it: each sale's eBay listing, for the links. page_of maps a page id (matched-N and psa-N are one page)."""
+    seller 0 / 1, known by 0 the photo / 1 the cert]}, "it": {(minutes, cents): eBay item number}, "ce": {(minutes,
+    cents): cert}}}} - gh: the sales whose slab sold again within RESOLD_DAYS under another listing; it: each sale's
+    eBay listing, for the links; ce: the cert number read off the sale's photo (certs = load_sale_certs). page_of maps
+    a page id (matched-N and psa-N are one page).
+    THE SAME SLAB = the same photo (whoever the seller: 97% are the same one - a relist), or the same cert number from
+    the SAME seller with new photos (a relist photographed again). The same cert from ANOTHER seller is a slab that was
+    bought and sold on - two real sales, both kept."""
     fs = sorted(glob.glob(os.path.join(photos_dir, "base_*.jsonl.gz"))) + sorted(glob.glob(os.path.join(photos_dir, "*", "cl_photos_*.jsonl.gz")))
     raw = {}
     for f in fs:
@@ -368,20 +405,30 @@ def load_photos(photos_dir, page_of=None):
     for pid, P in raw.items():
         O = {}
         for gk, L in P.items():
+            grader = gk.split("|", 1)[0]
             L.sort(key=lambda x: (x[0], x[1]))
-            gh, it, last = {}, {}, {}
+            gh, it, ce, last = {}, {}, {}, {}
             for m, p, ph, se, item in L:
                 k = (int(m), int(round(float(p) * 100)))
                 if item:
                     it[k] = item
+                cert = certs.get((grader, ph)) if certs and ph else None
+                if cert:
+                    ce[k] = cert
                 if not ph:
                     continue
-                prev = last.get(ph)
-                if prev and m - prev[0] <= RESOLD_DAYS * 1440 and (item != prev[3] or not item):
-                    gh[prev[4]] = [int(m), float(p), 1 if se and se == prev[2] else 0]
+                prev, how = last.get(ph), 0
+                if not prev and cert:
+                    prev, how = last.get("#" + cert), 1
+                    if prev and not (se and se == prev[2]):
+                        prev = None                          # another seller: the slab changed hands, both sales are real
+                if prev and prev[4] != k and m - prev[0] <= RESOLD_DAYS * 1440 and (item != prev[3] or not item):
+                    gh[prev[4]] = [int(m), float(p), 1 if se and se == prev[2] else 0, how]
                 last[ph] = (m, p, se, item, k)
-            if gh or it:
-                O[gk] = {"gh": gh, "it": it}
+                if cert:
+                    last["#" + cert] = (m, p, se, item, k)
+            if gh or it or ce:
+                O[gk] = {"gh": gh, "it": it, "ce": ce}
         if O:
             out[pid] = O
     return out
@@ -396,14 +443,19 @@ def sign_tier(signs):
     return 2 if weak >= 2 else 1 if weak else 0
 
 
-def window_sales(days, prices, kinds, end, span, n=SIGN_SALES, minutes=None, items=None):
-    """The window's sales, newest first, for a flagged row: [[YYYY-MM-DD, price, kind, eBay item number or ""], ...]
-    (kind 0 auction, 1 best offer, 2 fixed price, 3 other; the item from the photo store, for a link to the sale)."""
+def window_sales(days, prices, kinds, end, span, n=SIGN_SALES, minutes=None, items=None, certs=None):
+    """The window's sales, newest first, for a flagged row: [[YYYY-MM-DD, price, kind, eBay item number or "", cert
+    number or ""], ...] (kind 0 auction, 1 best offer, 2 fixed price, 3 other; the item and the cert on the sale's
+    photo from the photo store, for a link to the sale and to tell which slab it was)."""
     lo = np.searchsorted(days, end - span + 1, side="left")
     hi = np.searchsorted(days, end, side="right")
     out = []
     for i in range(hi - 1, max(lo, hi - n) - 1, -1):
-        item = items.get((int(minutes[i]), int(round(float(prices[i]) * 100))), "") if items and minutes is not None else ""
-        out.append([day_str(days[i]), round(float(prices[i]), 2), int(kinds[i]) if kinds is not None and len(kinds) > i else 3, item])
+        k = (int(minutes[i]), int(round(float(prices[i]) * 100))) if minutes is not None else None
+        row = [day_str(days[i]), round(float(prices[i]), 2), int(kinds[i]) if kinds is not None and len(kinds) > i else 3,
+               items.get(k, "") if items and k else "", certs.get(k, "") if certs and k else ""]
+        while row and row[-1] == "" and len(row) > 3:
+            row.pop()
+        out.append(row)
     return out
 

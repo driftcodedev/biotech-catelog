@@ -1038,8 +1038,13 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     print(f"graded: Card Ladder sales of {len(clp):,} pages ({sum(len(v[0]) for P in clp.values() for v in P['s'].values()):,} PSA / CGC sales)")
     # each sale's photo and eBay listing (card-data cardladder/photos, 2026-12-09): the same slab sold twice, the links
     photos_dir = os.path.join(cd, "cardladder", "photos")
-    phk = cl_sales.load_photos(photos_dir, cl_page) if os.path.isdir(photos_dir) else {}
-    print(f"graded: sale photos of {len(phk):,} pages - {sum(len(v['gh']) for P in phk.values() for v in P.values()):,} sales whose slab sold again within {cl_sales.RESOLD_DAYS} days")
+    # ... and the cert number read off each sale's photo (cl_certs.js, pic_certs/): which slab it was
+    sale_certs = cl_sales.load_sale_certs(os.path.join(cd, "cardladder", "pic_certs"))
+    phk = cl_sales.load_photos(photos_dir, cl_page, sale_certs) if os.path.isdir(photos_dir) else {}
+    print(f"graded: sale photos of {len(phk):,} pages - {sum(len(v['gh']) for P in phk.values() for v in P.values()):,} sales whose slab sold again within {cl_sales.RESOLD_DAYS} days "
+          f"({sum(1 for P in phk.values() for v in P.values() for g in v['gh'].values() if g[3]):,} known by the cert number); "
+          f"{sum(len(v['ce']) for P in phk.values() for v in P.values()):,} sales with the cert read off the photo ({len(sale_certs):,} photos read)")
+    cert_sales, cert_seen = {}, set()                       # the phone's "this exact slab sold ..." index (app/certsales.bin)
     ghost_n = [0, 0]                                        # sales left out of a row's price; rows they were left out of
     cards, rows, trends = {}, [], {}
     pk_n, pk_sig = collections.Counter(), collections.Counter()
@@ -1057,6 +1062,14 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
         mon = (pr or {}).get("monthly") or {}
         Pg = clk.get(cl_page(r.get("cl_profile_id", ""))) if pr else None   # Card Ladder's sales of the card's page
         Ph = phk.get(cl_page(r.get("cl_profile_id", ""))) if Pg else None   # ... and their photos / listings
+        if Ph and cl_page(r.get("cl_profile_id", "")) not in cert_seen:      # a page shared by two cards is filed once
+            cert_seen.add(cl_page(r.get("cl_profile_id", "")))
+            for gk_, v_ in Ph.items():
+                if gk_ not in GI:
+                    continue
+                for (m_, c_), ce_ in v_["ce"].items():
+                    cert_sales.setdefault(("c" if gk_.startswith("cgc") else "p") + ce_, []).append(
+                        [cl_sales.day_str(m_ // 1440), c_ / 100.0, v_["it"].get((m_, c_), ""), int(cid), GI[gk_]])
         rday = cl_sales.day_no(Pg["read"]) if Pg and Pg.get("read") else None
         slabs = dict((matches.get(str(cid)) or {}).get("slabs", {}))
         # A CERT GOES TO THE GRADE ITS GRADER SHOWS (2026-11-14, Brett agreed: "the grader's own word"): a PriceCharting
@@ -1180,7 +1193,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
                     rl = [g_ for g_ in ghost if rday - span_ < g_[0] <= rday and g_[2][1] <= cl_sales.RESOLD_DROP * g_[1]]
                     if rl:
                         g_ = max(rl, key=lambda q: q[1])
-                        wsig[k].append(["rl", round(g_[1], 2), round(g_[2][1], 2), cl_sales.day_str(g_[0]), cl_sales.day_str(g_[2][0] // 1440), len(rl)])
+                        wsig[k].append(["rl", round(g_[1], 2), round(g_[2][1], 2), cl_sales.day_str(g_[0]), cl_sales.day_str(g_[2][0] // 1440), len(rl), g_[2][3]])
                 cln12 = cl_sales.count(dd, rday, 365)
                 cvn = cl_sales.value_now(Pg, k)
                 clconf = cvn[1] if cvn else None
@@ -1244,7 +1257,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
                     continue
                 sg = [[q[0], GI.get(q[1], -1)] + q[2:] if q[0] == "an" else q for q in sg]   # the next grade up by its index
                 dd, pp, kk_, mm_ = cl_arr[k_]
-                x[27] = [cl_sales.sign_tier(sg), sg, cl_sales.window_sales(dd, pp, kk_, rday, clines[k_][2], minutes=mm_, items=((Ph or {}).get(k_) or {}).get("it"))]
+                x[27] = [cl_sales.sign_tier(sg), sg, cl_sales.window_sales(dd, pp, kk_, rday, clines[k_][2], minutes=mm_, items=((Ph or {}).get(k_) or {}).get("it"), certs=((Ph or {}).get(k_) or {}).get("ce"))]
                 pk_n[x[27][0]] += 1
                 for q in sg:
                     pk_sig[q[0]] += 1
@@ -1484,6 +1497,21 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
         ad = app_doc(doc, pc)
         na = write_enc(os.path.join(out_dir, "app", "data.bin"), ad, key)
         print(f"app: {len(ad['rows']):,} rows over {len(ad['cards']):,} cards -> {out_dir}/app/data.bin ({na / 1e3:.0f} KB gzip)")
+        # THIS EXACT SLAB'S SALES, for the phone (2026-12-09): the cert number read off a sale's photo -> that sale. A slab
+        # scanned at a show whose cert is here shows when it sold on eBay and for how much.
+        for ck_, L in cert_sales.items():
+            L.sort(key=lambda q: q[0])
+            seen_it, keep_ = set(), []                      # several copies sold under ONE listing share its photo: the cert is one copy's
+            for q in L:
+                if q[2] and q[2] in seen_it:
+                    continue
+                seen_it.add(q[2])
+                keep_.append(q)
+            cert_sales[ck_] = keep_
+        nc = write_enc(os.path.join(out_dir, "app", "certsales.bin"), {"v": 1, "built": doc["built"], "cols": ["day", "price", "ebay item", "pc id", "grade index"],
+                                                                       "gk": GK, "certs": cert_sales}, key)
+        print(f"app: {len(cert_sales):,} slabs (cert numbers) with {sum(len(L) for L in cert_sales.values()):,} sales -> {out_dir}/app/certsales.bin ({nc / 1e3:.0f} KB gzip); "
+              f"{sum(1 for L in cert_sales.values() if len(L) > 1):,} of them sold more than once")
     except Exception as e:                                   # noqa: BLE001
         print("app data failed:", f"{type(e).__name__}: {e}")
     # the graded Forecast History's replay (2026-11-04, Brett): each month since 2022 with the odds known at the time and

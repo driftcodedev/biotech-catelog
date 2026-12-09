@@ -4464,6 +4464,47 @@ and the site password once), and the old screen's two other jobs kept as small b
   LIMITS: the same photos only - new photos of the same slab need the cert number read off the picture (step 2); the
   photo store reaches back 200 days. Tests: fraud/t1b/t_gone.py (taken-back sales, the guards, a corrected price),
   fraud/site t4.js (the three slabs above, the links).
+- **SUSPECT PRICES, STEP 2: THE CERT NUMBER ON A SALE'S PHOTO (2026-12-09, g66).** What it is for: the same photo only
+  catches a relist with the same pictures; the cert number is the slab's own number, so a slab photographed again (or
+  sold by another account) is still known, and a slab scanned at a show can be shown its own eBay sales.
+  THE READER: cl_certs.js (its header: THE SALE PHOTOS) - when its Card Ladder picture pass is done, the rest of the
+  run's 40 minutes reads the photos of Card Ladder's SALES from card-data cardladder/photos: lines (page x grader x
+  grade) whose sales of their last 90 days have a middle price of $50+ and number 15 or fewer (SALE_MIN / SALE_THIN /
+  SALE_DAYS), every photo of such a line in the store; order: $200+ with 9 sales or fewer, then $100+, then the rest,
+  dearest line first; a photo is read once (same zxing + finder, same cert rules as the picture pass), one the picture
+  pass already read is not read again (Card Ladder's picture of a grade IS one of its sales' photos: eb:<id> = e<id>,
+  fb:sales%2F<name> = f<name>). Reads: card-data cardladder/pic_certs/salecerts_<YYYY-MM>.csv (read_at, grader, pic =
+  the store's photo key, status ok / none / many / err, cert, how, v). NOT put on card_ladder_cert.csv (that is the
+  list Brett's reader opens pages from). About 250,000 photos qualify; at 3 downloads a second, 40 minutes every two
+  hours, that is roughly three days for the first pass, then each night's new sales. The picture pass's own yield on
+  such photos: 129,180 of 137,071 read (94%). THE WORKFLOW cl_certs.yml got one line through the Chrome editor
+  (commit 85de37f, blob d19a4ddf...): data/cardladder/photos/ in its sparse checkout of card-data; its save step
+  already commits pic_certs/. (GitHub's editor has moved: the CodeMirror view is document.querySelector('.cm-content')
+  .cmTile.view now, not .cmView.view; and its commit dialog pre-fills a Copilot description - clear the box before
+  typing.) Without the photo store in the checkout the pass logs "skipped".
+  THE SITE: cl_sales.load_sale_certs(pic_certs) = {(grader, photo key): cert} from salecerts_*.csv and the picture
+  pass's reads_*.csv (so 48,445 sales had a cert on day one); load_photos(..., certs) - THE SAME SLAB is the same photo
+  (any seller), or the same cert from the SAME seller with a new photo, within 60 days under another listing; the
+  same cert from ANOTHER seller (or an unknown one - auction houses) is a slab bought and sold on: two real sales,
+  both kept (Brett: do not remove true ones). gh entries carry a 4th value (1 = known by the cert), "ce" maps a sale
+  to its cert; the rl sign carries it as q[6] ("the same cert number, photographed again"); x[27]'s sales rows carry
+  the cert as a 5th field (rows end at their last non-empty field) and the Suspect prices pop-up shows a "Slab
+  (cert)" column linked to PSA's / CGC's cert page, with "same slab xN" where one cert sits on two listings (two
+  sales under ONE listing - several copies, one photo - are not counted as one slab twice). No new sign: a cert
+  match has no history to be tested on, so it feeds the tested rl / the price (step 1's "cr" stays reserved and
+  unused). Build log: "graded: sale photos ... (N known by the cert number); M sales with the cert read off the
+  photo". On the certs read so far 396 certs sit on two or more sales: 230 the same photo and seller within 60 days
+  (already caught), 120 a NEW photo by the same seller within 60 days (what this step adds), 16 by another seller.
+  THE PHONE: graded_site.py writes app/certsales.bin (the page's key): {gk, certs: {"p<PSA cert>" | "c<CGC cert>":
+  [[day, price, eBay item, card id, grade index]]}} oldest first, one sale a listing; sw.js (ssc-v31) serves it like
+  data.bin (network first, the phone's copy after 6 s); app.js loads it after the card data (CS, loadCertSales) and
+  shows, for a scanned slab whose cert is in it: a line on its row and on its cert-link row ("this slab sold $750
+  Nov 23 (2 sales)" - soldHint) and on its sheet the card "This exact slab on eBay" (csCard: every sale with its
+  date, price and listing link; two prices in a short time explained; "what the slab last went for is the nearest
+  thing to what it cost the vendor"). Works for a slab not identified yet (it needs only grader + cert).
+  Tests: fraud/t2 (the reader on generated slab pictures with a stand-in for the downloads: thin dear lines read,
+  busy / cheap ones not, nothing read twice, no store = skipped), fraud/t2/u (the same-slab rules), fraud/site t5.js
+  (the phone card, hints, the site's cert column).
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the

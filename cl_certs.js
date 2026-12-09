@@ -50,6 +50,22 @@
    steady trickle, not a flood: the whole first pass, ~89,000 pictures, takes about a day of two-hourly runs). Stops at
    --minutes and writes what it has every 200 pictures, so a run cut short keeps its reads.
 
+   THE SALE PHOTOS (2026-12-09, Brett: sellers "sell their own card and then buy their own card ... do everything that
+   you think is best to stop the possibility of me purchasing fraudulent listings for cards that have very few sales";
+   step 2 of the plan he approved: "cert numbers read off sale photos"): when the pictures above are done, the rest of
+   the run's minutes go to the photos of Card Ladder's SALES (card-data data/cardladder/photos, tools/clingest/
+   cl_photos.py: each PSA / CGC sale's photo). The cert number on a sale's photo says WHICH slab was sold, so the same
+   slab sold twice is known even when it was photographed again or sold by another account (the site: cl_sales.py
+   load_photos; the phone: "this exact slab sold on eBay on ... for ..."). Which sales: lines (page x grader x grade)
+   whose sales of the last 90 days have a middle price of $50 or more and are 15 or fewer - the thin, dear lines the
+   worry is about - every photo of such a line in the store (200 days); first the lines of $200+ with 9 sales or fewer,
+   then $100+, then the rest, the dearest line first. A photo is read once (the same reader, the same cert rules);
+   a photo the pass above already read (Card Ladder's own picture of a grade IS one of its sales' photos) is not read
+   again. Reads go to pic_certs/salecerts_<YYYY-MM>.csv: read_at, grader, pic (the store's photo key: e<eBay picture
+   id>, f<Card Ladder's copy>, u<address>), status, cert, how, v. These certs are NOT put on card_ladder_cert.csv
+   (that list is the cert pages Brett's reader opens; these are for telling slabs apart, nothing opens their pages).
+   Needs data/cardladder/photos/ in the workflow's checkout of card-data; without it the pass is skipped.
+
    Run by .github/workflows/cl_certs.yml (every two hours):
      npm install --no-save --prefix /tmp/clc jpeg-js@0.4.4 sharp@0.33.5
      NODE_PATH=/tmp/clc/node_modules node cl_certs.js --card-data card-data/data --app page/app --minutes 40
@@ -63,6 +79,9 @@ const FIRST = ['psa|g10', 'psa|g9', 'cgc|g10', 'cgc|g10pristine'];
 const MAXPX = 14e6;                         // the largest enlarged picture (pixels)
 const PACE = 3;                             // downloads a second, at most
 const COLS = ['read_at', 'pc', 'gk', 'pic', 'status', 'cert', 'how', 'seen', 'w', 'h', 'ms', 'v'];
+const SALE_COLS = ['read_at', 'grader', 'pic', 'status', 'cert', 'how', 'v'];
+const SALE_VERSION = 1;
+const SALE_MIN = 50, SALE_THIN = 15, SALE_DAYS = 90;   // a line's middle price and its sales in its last 90 days (header)
 
 // ---- reading one picture (also run in a browser for the trial: no Node in it) ----
 const OPT = {formats: ['Code128', 'ITF', 'QRCode', 'Code39', 'DataMatrix'], tryHarder: true, tryRotate: true, tryInvert: false, tryDownscale: true, maxNumberOfSymbols: 12};
@@ -130,7 +149,7 @@ async function readPicture(img, grader, Z, F) {   // -> {status: ok | none | man
   return {status: 'none', cert: '', how: '', seen: [...seen].join('|')};
 }
 
-module.exports = {certOf, enlarge, readPicture, picUrl};
+module.exports = {certOf, enlarge, readPicture, picUrl, salePicUrl, saleTodo};
 
 // ---- the worker: decode + read ----
 if (!isMainThread) {
@@ -184,6 +203,66 @@ function csvRows(text) {                     // a CSV file -> [[cells]] (quotes,
 function picUrl(s) {                         // a picture's code -> its address (graded.js GR_CL_IMG: the same)
   return s.startsWith('fb:') ? 'https://firebasestorage.googleapis.com/v0/b/cardladder-71d53.appspot.com/o/' + s.slice(3) + '?alt=media'
     : s.startsWith('eb:') ? 'https://i.ebayimg.com/images/g/' + s.slice(3) + '/s-l1600.jpg' : s.startsWith('u:') ? s.slice(2) : '';
+}
+
+function salePicUrl(k) {                     // a photo key of card-data's photo store -> its address (cl_photos.photo_url)
+  return k[0] === 'e' ? 'https://i.ebayimg.com/images/g/' + k.slice(1) + '/s-l1600.jpg'
+    : k[0] === 'f' ? 'https://firebasestorage.googleapis.com/v0/b/cardladder-71d53.appspot.com/o/sales%2F' + k.slice(1) + '?alt=media'
+    : k[0] === 'u' && /^https?:\/\//.test(k.slice(1)) ? k.slice(1) : '';
+}
+function saleKey(pic) {                      // a Card Ladder picture code of the pass above -> the photo store's key for it
+  return pic.startsWith('eb:') ? 'e' + pic.slice(3) : pic.startsWith('fb:sales%2F') ? 'f' + pic.slice(11) : pic.startsWith('u:') ? 'u' + pic.slice(2) : '';
+}
+function loadPhotos() {                      // {page: {grader|grade: [[minutes, price, photo, seller, item]]}}, or null without the store
+  const dir = path.join(CD, 'cardladder', 'photos'); if (!fs.existsSync(dir)) return null;
+  const files = fs.readdirSync(dir).filter(f => /^base_\d+\.jsonl\.gz$/.test(f)).sort().map(f => path.join(dir, f));
+  for (const d of fs.readdirSync(dir).filter(d => /^\d{4}-\d{2}$/.test(d)).sort())
+    for (const f of fs.readdirSync(path.join(dir, d)).filter(f => /^cl_photos_.*\.jsonl\.gz$/.test(f)).sort()) files.push(path.join(dir, d, f));
+  const out = new Map();
+  for (const f of files) for (const line of zlib.gunzipSync(fs.readFileSync(f)).toString('utf8').split('\n')) {
+    if (!line.trim()) continue;
+    let o; try { o = JSON.parse(line); } catch (e) { continue; }
+    const pid = String(o.pid || '').replace(/^matched-/, 'psa-'); if (!pid || !o.r) continue;
+    let P = out.get(pid); if (!P) out.set(pid, P = {});
+    for (const gk of Object.keys(o.r)) (P[gk] = P[gk] || []).push(...o.r[gk]);
+  }
+  return out;
+}
+function loadSaleReads() {                   // {"grader|photo key": {status, tries, v, at}} - the newest row wins
+  const out = new Map(); if (!fs.existsSync(OUTDIR)) return out;
+  for (const f of fs.readdirSync(OUTDIR).filter(f => /^salecerts_\d{4}-\d{2}\.csv$/.test(f)).sort()) {
+    const rows = csvRows(fs.readFileSync(path.join(OUTDIR, f), 'utf8')), head = rows.shift() || [], ix = Object.fromEntries(head.map((h, i) => [h, i]));
+    for (const r of rows) {
+      const k = r[ix.grader] + '|' + r[ix.pic]; if (!r[ix.pic]) continue;
+      const prev = out.get(k), st = r[ix.status];
+      out.set(k, {status: st, v: +r[ix.v] || 0, at: r[ix.read_at] || '', tries: (prev ? prev.tries : 0) + (st === 'err' ? 1 : 0)});
+    }
+  }
+  return out;
+}
+function saleTodo(photos, reads, saleReads, now) {   // the sale photos to read, in order (header: THE SALE PHOTOS)
+  const have = new Set();                    // photos the pass above already read (Card Ladder's picture of a grade)
+  for (const [pic, r] of reads) { const k = saleKey(pic), g = (r.gk || '').split('|')[0]; if (k && (r.status === 'ok' || r.status === 'many' || r.status === 'none')) have.add(g + '|' + k); }
+  const todo = [], seen = new Set(), tiers = [0, 0, 0];
+  for (const [, P] of photos) for (const gk of Object.keys(P)) {
+    const grader = gk.split('|')[0]; if (grader !== 'psa' && grader !== 'cgc') continue;
+    const L = P[gk]; let last = 0; for (const r of L) if (r[0] > last) last = r[0];
+    const w = L.filter(r => r[0] > last - SALE_DAYS * 1440).map(r => +r[1]).sort((a, b) => a - b);
+    if (!w.length || w.length > SALE_THIN) continue;
+    const med = w[w.length >> 1]; if (med < SALE_MIN) continue;
+    const tier = med >= 200 && w.length <= 9 ? 0 : med >= 100 ? 1 : 2;
+    for (const r of L) {
+      const pic = r[2]; if (!pic || !salePicUrl(pic)) continue;
+      const k = grader + '|' + pic; if (seen.has(k) || have.has(k)) continue;
+      const q = saleReads.get(k);
+      if (q && (q.status === 'ok' || q.status === 'many' || (q.status === 'none' && q.v >= SALE_VERSION))) continue;
+      if (q && q.status === 'err' && (q.tries >= 3 || now - Date.parse(q.at) < 20 * 3600e3)) continue;
+      seen.add(k); tiers[tier]++; todo.push({grader, pic, tier, med, m: r[0]});
+    }
+  }
+  todo.sort((a, b) => a.tier - b.tier || b.med - a.med || b.m - a.m);
+  todo.tiers = tiers;
+  return todo;
 }
 
 function loadProfiles() {                    // {pc id: newest profile read} - as graded_site.load_profiles
@@ -275,47 +354,68 @@ async function main() {
     }
   }
   log('to read', todo.length, '(the page\'s four grades first) | workers', NW, '| minutes', MINUTES);
-  if (!todo.length) return writeCertList(reads);
-  fs.mkdirSync(OUTDIR, {recursive: true});
-  const month = new Date().toISOString().slice(0, 7), file = path.join(OUTDIR, 'reads_' + month + '.csv');
-  if (!fs.existsSync(file)) fs.writeFileSync(file, COLS.join(',') + '\n');
-  let buf = [];
-  const flush = () => { if (buf.length) { fs.appendFileSync(file, buf.join('')); buf = []; } };
-  const tally = {ok: 0, none: 0, many: 0, err: 0}, hows = {};
-  const pool = [...Array(NW)].map(() => new Worker(__filename, {workerData: {app: path.resolve(APP)}}));
-  const waiting = new Map(); let seq = 0;
-  for (const w of pool) w.on('message', m => { const f = waiting.get(m.id); if (f) { waiting.delete(m.id); f(m); } });
-  const idle = pool.slice(), idleWait = [];
+  const deadline = T0 + MINUTES * 60e3, month = new Date().toISOString().slice(0, 7);
+  // one set of workers and one pace for both passes (Card Ladder's pictures, then the sale photos)
+  let pool = null, seq = 0, slot = Date.now();
+  const waiting = new Map(), idle = [], idleWait = [];
+  const startPool = () => {
+    if (pool) return;
+    pool = [...Array(NW)].map(() => new Worker(__filename, {workerData: {app: path.resolve(APP)}}));
+    for (const w of pool) { w.on('message', m => { const f = waiting.get(m.id); if (f) { waiting.delete(m.id); f(m); } }); idle.push(w); }
+  };
   const getWorker = () => idle.length ? Promise.resolve(idle.pop()) : new Promise(res => idleWait.push(res));
   const freeWorker = w => { const f = idleWait.shift(); if (f) f(w); else idle.push(w); };
-  const deadline = T0 + MINUTES * 60e3;
-  let next = 0, done = 0, slot = Date.now();
   const paced = async () => { const t = Math.max(Date.now(), slot); slot = t + 1000 / PACE; if (t > Date.now()) await new Promise(r => setTimeout(r, t - Date.now())); };
-  const fetchPic = async job => {               // -> ArrayBuffer, or throws
+  const fetchPic = async url => {               // -> ArrayBuffer, or throws
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), 25000);
     try {
-      const r = await fetch(picUrl(job.pic), {signal: ac.signal, headers: {'User-Agent': 'biotech-catelog cl_certs.js (github.com/driftcodedev/biotech-catelog)', Accept: 'image/jpeg,image/*;q=0.8'}});
+      const r = await fetch(url, {signal: ac.signal, headers: {'User-Agent': 'biotech-catelog cl_certs.js (github.com/driftcodedev/biotech-catelog)', Accept: 'image/jpeg,image/*;q=0.8'}});
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return await r.arrayBuffer();
     } finally { clearTimeout(t); }
   };
-  const one = async job => {
-    let m;
-    try {
-      await paced();
-      const ab = await fetchPic(job), w = await getWorker(), id = ++seq;
-      m = await new Promise(res => { waiting.set(id, res); w.postMessage({id, grader: job.grader, buf: ab}, [ab]); });
-      freeWorker(w);
-    } catch (e) { m = {status: 'err', cert: '', how: '', seen: String(e && e.message || e).slice(0, 120)}; }
-    tally[m.status] = (tally[m.status] || 0) + 1; if (m.how) hows[m.how] = (hows[m.how] || 0) + 1;
-    buf.push([new Date().toISOString().slice(0, 19) + 'Z', job.pc, job.gk, job.pic, m.status, m.cert, m.how, m.seen, m.w || '', m.h || '', m.ms || '', VERSION].map(csvCell).join(',') + '\n');
-    if (++done % 200 === 0) { flush(); log(done, 'read', JSON.stringify(tally)); }
+  // read every job of a list until the minutes are up: url(job) -> the picture, row(job, reading) -> its CSV cells
+  const runList = async (jobs, file, cols, url, row, what, max) => {
+    if (!jobs.length || Date.now() >= deadline) return 0;
+    startPool();
+    fs.mkdirSync(OUTDIR, {recursive: true});
+    if (!fs.existsSync(file)) fs.writeFileSync(file, cols.join(',') + '\n');
+    let buf = [], next = 0, done = 0;
+    const flush = () => { if (buf.length) { fs.appendFileSync(file, buf.join('')); buf = []; } };
+    const tally = {ok: 0, none: 0, many: 0, err: 0}, hows = {}, t0 = Date.now();
+    const one = async job => {
+      let m;
+      try {
+        await paced();
+        const ab = await fetchPic(url(job)), w = await getWorker(), id = ++seq;
+        m = await new Promise(res => { waiting.set(id, res); w.postMessage({id, grader: job.grader, buf: ab}, [ab]); });
+        freeWorker(w);
+      } catch (e) { m = {status: 'err', cert: '', how: '', seen: String(e && e.message || e).slice(0, 120)}; }
+      tally[m.status] = (tally[m.status] || 0) + 1; if (m.how) hows[m.how] = (hows[m.how] || 0) + 1;
+      buf.push(row(job, m).map(csvCell).join(',') + '\n');
+      if (++done % 200 === 0) { flush(); log(what, done, 'read', JSON.stringify(tally)); }
+    };
+    const lanes = [...Array(NW * 2)].map(async () => { while (next < jobs.length && next < max && Date.now() < deadline) await one(jobs[next++]); });
+    await Promise.all(lanes);
+    flush();
+    log(what, 'done:', done, 'in', Math.round((Date.now() - t0) / 1000), 's |', JSON.stringify(tally), '| how', JSON.stringify(hows), '| left', jobs.length - done);
+    return done;
   };
-  const lanes = [...Array(NW * 2)].map(async () => { while (next < todo.length && next < MAX && Date.now() < deadline) await one(todo[next++]); });
-  await Promise.all(lanes);
-  flush();
-  for (const w of pool) await w.terminate();
-  log('done:', done, 'pictures in', Math.round((Date.now() - T0) / 1000), 's |', JSON.stringify(tally), '| how', JSON.stringify(hows), '| left', todo.length - done);
-  writeCertList(loadReads());                // this run's reads included
+  const stamp = () => new Date().toISOString().slice(0, 19) + 'Z';
+  const n1 = await runList(todo, path.join(OUTDIR, 'reads_' + month + '.csv'), COLS, job => picUrl(job.pic),
+    (job, m) => [stamp(), job.pc, job.gk, job.pic, m.status, m.cert, m.how, m.seen, m.w || '', m.h || '', m.ms || '', VERSION], 'pictures', MAX);
+  const reads2 = n1 ? loadReads() : reads;   // this run's reads included
+  writeCertList(reads2);
+  // the sale photos (header: THE SALE PHOTOS) - with the minutes that are left
+  const photos = loadPhotos();
+  if (!photos) log('sale photos: no photo store in this checkout (data/cardladder/photos) - skipped');
+  else {
+    const st = saleTodo(photos, reads2, loadSaleReads(), Date.now());
+    log('sale photos: pages', photos.size, '| to read', st.length, '($200+ thin lines', st.tiers[0] + ', $100+', st.tiers[1] + ', $50+', st.tiers[2] + ') | minutes left', Math.max(0, Math.round((deadline - Date.now()) / 60e3)));
+    await runList(st, path.join(OUTDIR, 'salecerts_' + month + '.csv'), SALE_COLS, job => salePicUrl(job.pic),
+      (job, m) => [stamp(), job.grader, job.pic, m.status, m.cert, m.how, SALE_VERSION], 'sale photos', +arg('sale-max', 1e9));
+  }
+  if (pool) for (const w of pool) await w.terminate();
+  log('finished in', Math.round((Date.now() - T0) / 1000), 's');
 }
 if (require.main === module) main().catch(e => { console.error('ERR', e); process.exit(1); });

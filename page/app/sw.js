@@ -1,7 +1,8 @@
 /* Slab Show Scanner's offline copy: the app and the barcode reader stay on the phone, so a show hall with weak signal still
    opens it at once. The app's own files: the copy on the phone first, a newer one fetched behind it for the next start.
-   The card data: the network when it answers within 6 seconds, else the copy on the phone. */
-const CACHE = 'ssc-v30';
+   The card data (data.bin) and the slabs' own sales (certsales.bin): the network when it answers within 6 seconds, else
+   the copy on the phone. */
+const CACHE = 'ssc-v31';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -9,7 +10,7 @@ const keep = (req, res) => { if (res && res.ok) { const c = res.clone(); caches.
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), scope = new URL('./', self.location).pathname;
   if (e.request.method !== 'GET' || u.origin !== self.location.origin || !u.pathname.startsWith(scope)) return;   // PSA, ntfy, pictures: straight to the network
-  if (u.pathname.endsWith('/data.bin')) {
+  if (u.pathname.endsWith('/data.bin') || u.pathname.endsWith('/certsales.bin')) {
     const req = e.request, cached = () => caches.match(req, {ignoreSearch: true});
     e.respondWith(new Promise(resolve => {
       let done = false;
