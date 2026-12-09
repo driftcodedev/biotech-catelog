@@ -90,7 +90,7 @@ function fhgPlan(mi, h, S) {
     const sg = fcgSigOf(c[3]); if (sg.f & FCG_F.beyond) continue;      // beyond the history as it read that month: no Chance, no money
     const g = sg.g, grid = tabs[g]; if (!grid) continue;
     const t = ts[g] || (ts[g] = {mean: grid[0], q: grid.slice(1)});
-    const en = fcgNet(std, t.mean, S.disc, S.fee);
+    const en = fcgNet(std, fcgMid(QD, t), S.disc, S.fee);   // the middle outcome (2026-12-09; it was the average)
     if (!fcgMinOk(en, en / (buy + S.ship), S)) continue;            // the ROI on the price plus the shipping (2026-12-08)                          // under your minimum ROI / net per slab that month
     const y = c[4 + h - 1];
     rows.push({cid: c[0], li, std, pct: sg.tb == null ? -1 : sg.tb, g, t, buy, en, lo: fcgNet(std, fhgQ(t, 0.1), S.disc, S.fee), hi: fcgNet(std, fhgQ(t, 0.9), S.disc, S.fee),
@@ -252,7 +252,7 @@ function fhLook(cid, gk, d, ship, fee) {
     for (let h = 1; h <= 6; h++) {
       const grid = fl & 8 ? null : ((doc.tab[mi] || [])[h - 1] || [])[cell];   // beyond the history then: no prediction
       if (!grid || !(buy > 0)) { row.h.push(null); continue; }
-      const en = fcgNet(std, grid[0], d, fee), pend = j + 1 + h > lastI;
+      const en = fcgNet(std, fhgQ({q: grid.slice(1)}, 0.5), d, fee), pend = j + 1 + h > lastI;   // the middle outcome (2026-12-09)
       let an = null;
       if (!pend) { const p2 = price(M.get(fhsYm(j + 1 + h))); if (p2 != null) an = fcgNet(std, Math.min(5, Math.max(-0.95, p2 / std - 1)), d, fee); }
       row.h.push({en, e: en / (buy + ship), lo: fcgNet(std, grid[2], d, fee), hi: fcgNet(std, grid[18], d, fee), an, a: an == null ? null : an / (buy + ship), pend, t: {mean: grid[0], q: grid.slice(1)}});
@@ -483,7 +483,7 @@ function fhrDetail(r) {
   const rows = rec.slabs.map(s => {
     const [cid, gk, dk, s3, s4, paid, , net, rk] = s, d = dk / 1000, stdc = clb ? s3 : s4;   // stdc: Card Ladder's standard price that day
     const sg = v3 && rk != null ? fcgSigOf(rk) : null, grid = sg && !(sg.f & FCG_F.beyond) && mi >= 0 ? ((doc.tab[mi] || [])[h - 1] || [])[sg.g] : null;
-    const pn = h === rec.h && net != null ? net : grid && stdc != null ? fcgNet(stdc, grid[0], d, rec.fee) : null;
+    const pn = h === rec.h && net != null ? net : grid && stdc != null ? fcgNet(stdc, fhgQ({q: grid.slice(1)}, 0.5), d, rec.fee) : null;   // the middle (2026-12-09)
     const P = pn == null ? null : {net: pn, roi: paid ? pn / (paid + (rec.ship || 0)) : null, lo: grid && stdc != null ? fcgNet(stdc, grid[2], d, rec.fee) : null, hi: grid && stdc != null ? fcgNet(stdc, grid[18], d, rec.fee) : null};
     const p1 = up ? fhrPrice(cid, gk, ym) : null, real = p1 == null ? null : p1 * (1 - rec.fee) - rec.ship - paid;
     const A = !up ? {msg: 'hold up ' + fhrDate(due.getTime())} : real == null ? {msg: p1 === undefined ? '…' : 'no price'} : {net: real, roi: paid ? real / (paid + (rec.ship || 0)) : null, tip: 'sold at ' + fmtMoneyPlain(p1)};
@@ -850,7 +850,7 @@ Object.assign(HELP, {
     '## The columns',
     '| Column | What it is |',
     '|---|---|',
-    '| Predicted Net | the plan’s expected net that month: its slabs’ predicted nets added up |',
+    '| Predicted Net | the plan’s predicted net that month: its slabs’ middle outcomes added up (the average until 2026-12-09) |',
     '| Predicted ROI | that net on the money spent |',
     '| Range | the 10th to the 90th percentile of the basket’s net |',
     '| Actual Net | what the slabs made when the hold was up; “in range” or “outside” the predicted range |',
@@ -866,7 +866,7 @@ Object.assign(HELP, {
     '> What you really bought, at what you really paid: what the model said that day against what the slabs made. The truest check of the model on your own money.',
     '## Each record',
     '- One row per Record Purchases (Graded › Purchases, or the phone’s Buys tab), with the name given on the phone, the date, what was paid and the hold you had set.',
-    '- **Predicted:** the expected net, its range and ROI for the hold shown, with the odds of the day it was recorded.',
+    '- **Predicted:** the predicted net, its range and ROI for the hold shown, with the odds of the day it was recorded. A plan recorded before 2026-12-09 carries the average outcome of that day (since then: the middle outcome), so it reads higher than one recorded now would.',
     '- **Actual:** the slabs sold at Card Ladder’s price in the month that hold is up (the standard price while that month is past the card’s Card Ladder read), after eBay’s fee and the shipping, less what was paid.',
     '## A record opened',
     '- Its slabs with the same columns. For the hold you recorded with, a slab’s prediction is its own of that day; for another hold, its kind’s odds of the record’s month.',
@@ -888,7 +888,7 @@ Object.assign(HELP, {
     '## How a set is looked back on',
     '1. **Each slab, month by month:** its own Card Ladder line’s price and its kind that month, the market’s level then, and the odds of that kind known then.',
     '2. **The set bought whole** in every month: one copy of each slab with a prediction that month, bought the month after at that month’s price, at the % under it was sent with, less the shipping.',
-    '3. **Predicted:** the basket’s expected net (its slabs’ predicted nets added up), ROI and range (10th to 90th percentile). **Actual:** what the basket made when the hold was up, after eBay’s fee and the shipping.',
+    '3. **Predicted:** the basket’s predicted net (its slabs’ middle outcomes added up), ROI and range (10th to 90th percentile). **Actual:** what the basket made when the hold was up, after eBay’s fee and the shipping.',
     '4. **The row** is the average month among those with a result, and how many months landed inside the predicted range. No chance bar and no gate here: every month counts.',
     'Click a set for its slabs (each as its average month), and a slab for its months (a pop-up).',
     '## How to read it',

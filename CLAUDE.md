@@ -4618,6 +4618,26 @@ and the site password once), and the old screen's two other jobs kept as small b
   costs more than ..."). On the local test data: $20,000 at 1% -> 162 slabs, none over $200, 2,080 kept out by the share.
   NOT CHANGED: the raw cards' Forecasting box (raw_fc.js rfc-share) and the old raw page's (fc-share) still stop at 5%.
   Test: fraud/site t8.js.
+- **GRADED NET AND ROI ARE THE MIDDLE OUTCOME, WITH A CONFIDENCE INTERVAL (2026-12-09, g70).** Brett sorted Forecasting by ROI
+  and saw +38.3% on every top row, then +19.1%, +14.4%: "why are the roi so similar ... something must be wrong". Not a bug:
+  the model gives one prediction per KIND of line (11 cells x the market's level x the hold), and at 14.1% under - equal to
+  eBay's fee - ROI is exactly the kind's return, whatever the slab costs. But the figure was the kind's AVERAGE past return,
+  which a few big jumps pull up (amber, 2 months, Classic / Mid Era thin lines: average +38.3%, middle +21.2%; the three
+  +14.4% kinds were 14.39 / 14.42 / 14.44%). He chose "suggestion 1 but not 2" (the middle with a range; no tie-breaker
+  nudge to make slabs of a kind differ) and "maybe we should do confidence interval". Now: graded_fc.js fcgMid(D, t) = the
+  table's 50% point (fcgDraw(D, t, 0.5); the hold-0 table's mean 0), fcgMidCI(D, t) = the same point on t.lo / t.hi (the 5% /
+  95% of each grid point over the 200 resamplings of the kind's months - the drawing the Chance's range comes from), held
+  around the middle. fcgCalc: r.fcN / r.fcR at the middle, r.fcNl / fcNh / fcRl / fcRh the interval (drawn under the Net
+  and ROI cells as .fcg-rng, fcgRngS / fcgCiTip). fcgBasket: mc.mean = the slabs' middle nets added up (any table with a q
+  grid), mc.cl / mc.ch = the ends of their intervals added up (only when every table has lo / hi) - the "Predicted net profit"
+  tile (was "Expected") on Forecasting, Recording and Purchases (graded_rec.js fcrStats) says so. The minimum ROI / net, the
+  buy order (fcgMoney) and a recorded plan's holds follow the middle. History: the replay's pick (fhgPlan, fcgMid on the 5-95%
+  grid), a card's months (fhLook: grid[10]) and a recorded slab at another hold use the middle; a plan recorded before Dec 9
+  carries the average of its day (README fh says so). Phone (app.js midOf / midCI, calc x.net / netLo / netHi / roiLo / roiHi,
+  basket; "Predicted net (middle)" + "confidence a to b" on the slab sheet; sw.js ssc-v35). On the local test data (amber, 2
+  months): Classic thin +20.8% (interval +12.5% to +37.4%), Vintage thin +8.9% (+6.9 to +11.5), CGC 0%. Slabs of one kind
+  still show one % - by design; the help (fcg_net / fcg_roi) says why and that the interval is how sure the middle is, not
+  one slab's spread (the plan's Likely range is that). Tests: fraud/site t9.js; t_g60/t.js updated (t.v68.js = before).
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the

@@ -123,6 +123,18 @@ function fcgDraw(D, t, u) {                                // a return at probab
 }
 const fcgBreak = (d, fee) => (1 - d) / (1 - fee) - 1;      // the return at which a slab nets $0 (the shipping cancels out)
 const fcgNet = (std, r, d, fee) => std == null ? null : std * ((1 + r) * (1 - fee) - (1 - d));
+/* THE MIDDLE OUTCOME (2026-12-09, Brett, on every Classic slab showing +38.3%: "why are the roi so similar ... something must be
+   wrong"; then "Please do suggestion 1 but not 2" and "maybe we should do confidence interval"). The forecast gives one
+   prediction to each kind of line (11 kinds x the market's level x the hold), and every slab of a kind showed that kind's
+   AVERAGE past return - which a few big jumps pull up (Classic / Mid Era thin lines in an amber month, 2 months: average +38.3%,
+   middle +21.2%). Now Net and ROI are the MIDDLE past return (the 50% point of the kind's past returns: half did better, half
+   worse), and under them the 90% CONFIDENCE INTERVAL of that middle: the same point on the low and high grids, which are the 5%
+   and 95% of each point of the grid when the kind's months are drawn again 200 times - the very resampling the Chance's range
+   comes from. Every graded page (Forecasting, Recording, Purchases, the plan's tiles, the minimum ROI / net, the buy order,
+   History's predictions) and the phone app. A slab of one kind still shows the same % as the others of its kind: the research
+   could not tell them apart (line-level facts explained under 1% of the spread of results). */
+const fcgMid = (D, t) => t == null ? null : t.h0 ? (t.mean || 0) : fcgDraw(D, t, 0.5);
+const fcgMidCI = (D, t) => { if (!t || t.h0 || !t.lo || !t.hi) return null; const m = fcgMid(D, t); return [Math.min(m, fcgDraw(D, {q: t.lo}, 0.5)), Math.max(m, fcgDraw(D, {q: t.hi}, 0.5))]; };
 const fcgBuy = (std, d, ship) => std == null ? null : std * (1 - d) - ship;
 // the plan pane's boxes: one pane for Forecasting, Recording and Planning (2026-11-04, Brett: shared "EXCEPT % under" - the
 // box shows Forecasting's own % under there, Recording's starting % for new rows there, and is not on Planning, whose
@@ -248,11 +260,15 @@ function fcgCalc(r, std, pcRef, d, ship, D, I, fee) {
   r.fcS = std; r.fcSc = pcRef; r.fcD = d; r.fcB = fcgBuy(std, d, ship);
   r.fcPct = sg ? sg.tb : null; r.fcG = g; r.fcF = sg ? sg.f : 0; r.fcV = sg ? sg.v : null; r.fcT = t; r.fcQ = 0;   // fcPct: the tie-breaker (it was the dip rank); fcV: the line's code as filed
   r.fcP = ch ? Math.round(ch[0] * 1000) / 10 : null; r.fcPl = ch ? Math.round(ch[1] * 100) : null; r.fcPh = ch ? Math.round(ch[2] * 100) : null;
-  r.fcN = t ? fcgNet(std, t.mean, d, fee) : null;
+  const mid = t ? fcgMid(D, t) : null, ci = t ? fcgMidCI(D, t) : null;
+  r.fcN = t ? fcgNet(std, mid, d, fee) : null;
+  r.fcNl = ci ? fcgNet(std, ci[0], d, fee) : null; r.fcNh = ci ? fcgNet(std, ci[1], d, fee) : null;
   // ROI ON ALL THE MONEY (2026-12-08, g62; Brett: "yes" to "count the $5.20 in the ROI"): Net / (the buy price + the shipping) =
   // Net / (std x (1 - % under)). It was Net / the buy price, which left the shipping out and flattered the cheap slabs (a $50
   // slab 24.1% under showed 15% where the money returns 13%). The ROI column, the minimum ROI, the plan's ROI.
   r.fcR = r.fcN != null && r.fcB > 0 ? Math.round(r.fcN / (std * (1 - d)) * 1000) / 10 : null;
+  r.fcRl = r.fcNl != null && r.fcB > 0 ? Math.round(r.fcNl / (std * (1 - d)) * 1000) / 10 : null;
+  r.fcRh = r.fcNh != null && r.fcB > 0 ? Math.round(r.fcNh / (std * (1 - d)) * 1000) / 10 : null;
   return r;
 }
 const fcgOrder = (a, b) => (b.fcP == null ? -1 : Math.round(b.fcP)) - (a.fcP == null ? -1 : Math.round(a.fcP)) || (b.fcPct || 0) - (a.fcPct || 0) || (b.fcS || 0) - (a.fcS || 0);   // the raw tab's buy order: chance to the whole percent, then its rank, then price
@@ -352,7 +368,11 @@ function fcgMonteCarlo(D, picks, I, fee, n = 2000, tab) {
 function fcgBasket(D, picks, I, fee, n, tab) {
   const mc = fcgMonteCarlo(D, picks, I, fee, n, tab); if (!mc) return mc;
   const T = tab || (r => r.fcT), P = picks.map(r => [r.fcQ, r.fcS, T(r), r.fcD != null ? r.fcD : I.disc]).filter(x => x[2] && x[1] != null);
-  if (P.every(x => x[2].mean != null)) { mc.sim = mc.mean; mc.mean = P.reduce((s, [q, std, t, d]) => s + q * fcgNet(std, t.mean, d, fee), 0); }
+  if (P.every(x => x[2].q || x[2].h0)) {
+    mc.sim = mc.mean; mc.mean = P.reduce((s, [q, std, t, d]) => s + q * fcgNet(std, fcgMid(D, t), d, fee), 0);   // the middle nets added up (2026-12-09)
+    const C = P.map(([q, std, t, d]) => [q, std, fcgMidCI(D, t), d]);
+    if (C.every(x => x[2])) { mc.cl = C.reduce((s, [q, std, c, d]) => s + q * fcgNet(std, c[0], d, fee), 0); mc.ch = C.reduce((s, [q, std, c, d]) => s + q * fcgNet(std, c[1], d, fee), 0); }
+  }
   if (P.length && P.every(x => x[2].h0)) mc.p = mc.mean > 0 ? 1 : 0;   // no hold: nothing uncertain, so no 85% cap
   return mc;
 }
@@ -374,7 +394,7 @@ function fcgSummary() {
   if (!FCG.gated && FCG.dear && n) s += '<p class="dim">' + FCG.dear.toLocaleString('en-US') + ' slab' + (FCG.dear === 1 ? '' : 's') + ' that clear' + (FCG.dear === 1 ? 's' : '') + ' your bar cost' + (FCG.dear === 1 ? 's' : '') + ' more than ' + fcgSharePct(I.share) + ' of the capital (' + fmtMoneyPlain(I.cap * I.share) + ') and get' + (FCG.dear === 1 ? 's' : '') + ' no money - “At most per card” keeps ' + (FCG.dear === 1 ? 'it' : 'them') + ' out.' + (FCG.spent < I.cap * 0.9 ? ' That is why ' + fmtMoneyPlain(I.cap - FCG.spent) + ' is left unspent; a larger share lets them in.' : '') + '</p>';
   if (!FCG.gated && n && FCG.dup) s += '<p class="dim">' + FCG.dup + (FCG.dup === 1 ? ' listed row is' : ' listed rows are') + ' a second PriceCharting name for a Card Ladder line already in the plan (= under QTY): the line is one slab and is bought once.</p>';
   s += '<div class="stats fc-stats">' +
-    '<div class="stat"><div class="k">Expected net profit</div><div class="v">' + (mc ? fcMoney(mc.mean) + (FCG.spent > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '" title="the expected net on all the money: the buy prices plus the shipping">' + fcgPct(mc.mean / (FCG.spent + copies * I.ship)) + '</span>' : '') : '-') + '</div><div class="d">the green slabs’ Net added up, after fees and shipping</div></div>' +
+    '<div class="stat"><div class="k">Predicted net profit<button class="help" data-h="fcg_net">?</button></div><div class="v">' + (mc ? fcMoney(mc.mean) + (FCG.spent > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '" title="the predicted net on all the money: the buy prices plus the shipping">' + fcgPct(mc.mean / (FCG.spent + copies * I.ship)) + '</span>' : '') : '-') + '</div><div class="d">the green slabs’ Net added up (each slab’s middle outcome), after fees and shipping' + (mc && mc.cl != null ? '; confidence interval ' + fcMoney(mc.cl) + ' to ' + fcMoney(mc.ch) : '') + '</div></div>' +
     '<div class="stat"><div class="k">Likely range</div><div class="v">' + (mc ? fcMoney(mc.lo) + ' to ' + fcMoney(mc.hi) : '-') + '</div><div class="d">10th to 90th percentile' + (mc ? '; median ' + fcMoney(mc.med) : '') + '</div></div>' +
     '<div class="stat"><div class="k">Chance the plan profits<button class="help" data-h="fcg_mc">?</button></div><div class="v">' + (mc ? (mc.p * 100).toFixed(0) + '%' : '-') + '</div><div class="d">the green slabs together, bought ' + fcgDiscWord(I.disc) + ' under</div></div>' +
     '<div class="stat"><div class="k">Fees assumed</div><div class="v">' + (FCG.fee * 100).toFixed(1) + '% + ' + fmtMoneyPlain(I.ship) + '</div><div class="d">eBay’s fee and your eBay Shipping Fee (in the buy price)</div></div></div>';
@@ -457,9 +477,12 @@ function fcgCells(r, I) {
     bc: r.fcBC == null ? '<td class="num"><span class="dim" title="No chance, so no place">-</span></td>'
       : '<td class="num" title="' + esc('Best Chance: place ' + r.fcBC + ' by Chance alone' + (r.fcBCn > 1 ? ', shared by ' + r.fcBCn + ' slabs at ' + Math.round(r.fcP) + '% (the model sees them as equally good)' : '')) + '">' + r.fcBC + (r.fcBCn > 1 ? '<span class="dim">=</span>' : '') + '</td>',
     qty: '<td class="num">' + (r.fcQ ? '<b>' + r.fcQ + '</b>' : r.fcDup ? '<span class="dim" title="' + esc('The same Card Ladder line as ' + (r.fcDup[1] || 'another row') + ' (two PriceCharting names on one Card Ladder page, the same grade): one slab, counted once' + (r.fcDup.fcQ > 0 ? ' - that row holds the buy' : '')) + '">=</span>' : '<span class="dim">—</span>') + '</td>',
-    net: fcg1(r.fcN == null ? '<span class="dim">-</span>' : fcgMoneyS(r.fcN), 'Expected net per copy: Card Ladder’s standard x ((1 + the average return of lines like it at this market level) x (1 - eBay’s fee) - (1 - ' + fcgDiscWord(d) + ')), after eBay’s fee and the shipping. An average: one slab’s result is mostly the market’s next months and its own luck.', r),
-    roi: fcg1(r.fcR == null ? '<span class="dim">-</span>' : fcgPct(r.fcR / 100), 'Net ÷ (buy price + shipping): the return on all the money the slab takes, over the hold', r)};
+    net: fcg1(r.fcN == null ? '<span class="dim">-</span>' : fcgMoneyS(r.fcN) + fcgRngS(r.fcNl, r.fcNh, fcgMoneyS), 'Predicted net per copy: Card Ladder’s standard x ((1 + the middle return of lines like it at this market level) x (1 - eBay’s fee) - (1 - ' + fcgDiscWord(d) + ')), after eBay’s fee and the shipping. The middle: half of such lines did better, half worse.' + fcgCiTip(r.fcNl, r.fcNh, fcMoney2), r),
+    roi: fcg1(r.fcR == null ? '<span class="dim">-</span>' : fcgPct(r.fcR / 100) + fcgRngS(r.fcRl, r.fcRh, v => fcgPct(v / 100)), 'Net ÷ (buy price + shipping): the return on all the money the slab takes, over the hold, at the middle outcome of lines like it.' + fcgCiTip(r.fcRl, r.fcRh, v => fcgPct(v / 100)), r)};
 }
+// the 90% confidence interval of the middle, under the Net and the ROI (as the Chance's range under the Chance)
+const fcgRngS = (lo, hi, f) => lo == null || hi == null ? '' : '<span class="fcg-rng">' + f(lo) + ' to ' + f(hi) + '</span>';
+const fcgCiTip = (lo, hi, f) => lo == null || hi == null ? '' : ' Under it, the 90% confidence interval of that middle: with the kind’s past months drawn again 200 times, the middle fell between ' + f(lo) + ' and ' + f(hi) + ' (the same drawing as the Chance’s range). One slab’s own result spreads far wider: the Likely range of the plan shows that.';
 function fcgRow(r) {
   const x = fcgCells(r, FCG.I);
   return x.flag + x.review + x.name + x.grade + x.std + x.buy + x.sold + x.chance + x.bb + x.bc + x.qty + x.net + x.roi + fcgPcx(r).join('');
@@ -739,8 +762,8 @@ Object.assign(HELP, {
   fcg_sold: {t: 'Sold (last month)', f: 'CL: Card Ladder\'s sales of the grade last month (hover: the 12 months to its read); PC: PriceCharting\'s recorded sales of the grade and grader last month - reference', m: 'How liquid the slab is - what you would sell against. A ~ marks PriceCharting\'s estimate (its list of sales does not reach back to the start of the month).', e: 'CL 12 / PC 9.'},
   fcg_hits: {t: 'Only Hits', f: 'on = only the green rows: the slabs the plan buys', m: 'One switch for Graded Forecasting and Recording (not on Purchases, where every row is bought). The plan is still worked out on every row the other filters and the boxes leave, best chance first; Only Hits then lists just its buys, and the count beside the search box says how many. The number on the button is the green rows at these settings.', e: '$1,000 at 14.1% under: Only Hits lists the 15 slabs the plan buys.'},
   fcg_qty: {t: 'QTY', f: 'how many copies the plan buys', m: 'Best to Buy order among the rows on view, only at or above your bar, never more than the copies per card or the per-card share, until the capital runs out; nothing while the market is red and the gate is on.', e: '1 on the first ten rows of a $1,000 plan.'},
-  fcg_net: {t: 'Net', f: 'expected net per copy: Card Ladder\'s standard x ((1 + the average return of lines like it) x (1 - eBay\'s fee) - (1 - % under))', m: 'The average outcome of lines of the same kind over the hold after a month at today\'s market level (each return counted between -80% and +170%), after eBay\'s fee, the shipping and what you paid. An average: one slab\'s result is mostly the market\'s next months and the card\'s own luck - in the research an expected figure per slab was off by about 22 points on a single trade. Trust the Chance and its range more than this number; the summary\'s range shows the spread of the basket.', e: 'CL $200, average return +12% over 3 months, 14.1% under: +$20.61.'},
-  fcg_roi: {t: 'ROI %', f: 'Net ÷ (Buy price + shipping), over the hold', m: 'What all the money the slab takes earns over the hold: the price you pay the vendor and the shipping you pay to send it on (since 2026-12-08; it was Net ÷ the buy price alone, which flattered the cheap slabs). With no hold it is just what the % under leaves after eBay\'s fee and the shipping.', e: '+$20.61 on $166.60 paid and $5.20 shipping: +12.0%.'}
+  fcg_net: {t: 'Net (the middle outcome)', f: 'predicted net per copy: Card Ladder\'s standard x ((1 + the middle return of lines like it) x (1 - eBay\'s fee) - (1 - % under)); under it, the 90% confidence interval of that middle', m: 'The middle outcome of lines of the same kind over the hold after a month at today\'s market level - half did better, half worse - after eBay\'s fee, the shipping and what you paid. Until 2026-12-09 this was the average, which a few big jumps pulled up (Classic / Mid Era thin lines, amber, 2 months: average +38.3%, middle +21.2%). Every slab of one kind shows the same % - the forecast gives one prediction per kind of line (the research could not tell slabs of a kind apart), so the dollars differ only by price. The small range under it is the confidence interval: the kind\'s past months drawn again 200 times, the 5% and 95% of the middle - how sure the figure is, the same drawing as the Chance\'s range. It is NOT the range of one slab\'s result, which spreads far wider (in the research a per-slab figure was off by about 22 points on a single trade): the plan\'s Likely range shows that. The Predicted net profit tile adds the green slabs\' middle Nets up, and the ends of their intervals.', e: 'CL $200, middle return +12% over 3 months, 14.1% under: +$20.61; confidence interval +8% to +15%: +$13.74 to +$25.77.'},
+  fcg_roi: {t: 'ROI % (the middle outcome)', f: 'Net ÷ (Buy price + shipping), over the hold; under it, the 90% confidence interval of that middle', m: 'What all the money the slab takes earns over the hold at the middle outcome of lines like it: the price you pay the vendor and the shipping you pay to send it on (since 2026-12-08; it was Net ÷ the buy price alone, which flattered the cheap slabs). At 14.1% under - the same as eBay\'s fee - the ROI is just the kind\'s middle move, whatever the slab costs. With no hold it is just what the % under leaves after eBay\'s fee and the shipping. The minimum ROI and net in Your plan, and the buy order, use this middle figure.', e: '+$20.61 on $166.60 paid and $5.20 shipping: +12.0% (confidence interval +8.0% to +15.0%).'}
 });
 /* ---- the laid-out ? popups (2026-11-05, Brett: "the question mark explanations for these should be more descriptive and
    better and the formatting should look good"; renamed: Chance (this slab), Chance the plan profits, Buy only slabs with
@@ -850,7 +873,7 @@ Object.assign(HELP, {
     '- **History › Forecasting Replay:** each past month’s plan buys only the slabs that cleared it that month.',
     '- **The phone app** has the same two boxes (Show tab); Sync from phone / Sync from website copy them.',
     '## Keep in mind',
-    '- The predicted Net is the average of past cases like the slab, so about half of such slabs did worse. The range on History shows how wide that was.',
+    '- The predicted Net is the middle of past cases like the slab (since 2026-12-09; it was the average, which a few big jumps pulled up): half of such slabs did worse. The range on History shows how wide that was.',
     '- A slab with no chance (beyond history, no Card Ladder price) has no prediction and clears no minimum.'].join('\n'),
     e: 'Hold 1 month, minimum ROI 10%: maybe nothing is listed. Hold 3 months: the slabs predicted to make 10% or more over 3 months appear.',
     now: () => { const I = fcgInputs(); return fcgMinOn(I) ? 'now: ' + esc(fcgMinWord(I)) + (I.h ? ' over ' + fcgUnit(I.h) : ' with no hold') : 'now: no minimum'; }},
