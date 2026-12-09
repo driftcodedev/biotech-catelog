@@ -1110,10 +1110,11 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     photos_dir = os.path.join(cd, "cardladder", "photos")
     # ... and the cert number read off each sale's photo (cl_certs.js, pic_certs/): which slab it was
     sale_certs = cl_sales.load_sale_certs(os.path.join(cd, "cardladder", "pic_certs"))
-    phk = cl_sales.load_photos(photos_dir, cl_page, sale_certs) if os.path.isdir(photos_dir) else {}
+    psa_items, psa_sales = cl_sales.load_psa_sales(os.path.join(cd, "certs"))   # ... and the certs PSA's own cert pages name for recent sales
+    phk = cl_sales.load_photos(photos_dir, cl_page, sale_certs, psa_items) if os.path.isdir(photos_dir) else {}
     print(f"graded: sale photos of {len(phk):,} pages - {sum(len(v['gh']) for P in phk.values() for v in P.values()):,} sales whose slab sold again within {cl_sales.RESOLD_DAYS} days "
           f"({sum(1 for P in phk.values() for v in P.values() for g in v['gh'].values() if g[3]):,} known by the cert number); "
-          f"{sum(len(v['ce']) for P in phk.values() for v in P.values()):,} sales with the cert read off the photo ({len(sale_certs):,} photos read)")
+          f"{sum(len(v['ce']) for P in phk.values() for v in P.values()):,} sales with a cert ({len(sale_certs):,} photos read; PSA's own lists name the cert of {len(psa_items):,} eBay sales)")
     cert_sales, cert_seen = {}, set()                       # the phone's "this exact slab sold ..." index (app/certsales.bin)
     # eBay's OPEN graded listings, the asks (the collector's gasks.py -> live/gasks.bin): copies listed under a line's price
     asks_doc = load_asks(hist_key(pw)) if pw else None
@@ -1596,6 +1597,13 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
         print(f"app: {len(ad['rows']):,} rows over {len(ad['cards']):,} cards -> {out_dir}/app/data.bin ({na / 1e3:.0f} KB gzip)")
         # THIS EXACT SLAB'S SALES, for the phone (2026-12-09): the cert number read off a sale's photo -> that sale. A slab
         # scanned at a show whose cert is here shows when it sold on eBay and for how much.
+        n_psa = 0                                           # PSA's own lists: sales of slabs we have no photo of (other cards, older sales)
+        for cert_, day_, price_, lot_, _ in psa_sales:
+            L = cert_sales.setdefault("p" + cert_, [])
+            if any((lot_ and q[2] == lot_) or (q[0] == day_ and abs(q[1] - price_) <= 0.02 * price_) for q in L):
+                continue
+            L.append([day_, price_, lot_, None, -1])
+            n_psa += 1
         for ck_, L in cert_sales.items():
             L.sort(key=lambda q: q[0])
             seen_it, keep_ = set(), []                      # several copies sold under ONE listing share its photo: the cert is one copy's
@@ -1608,7 +1616,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
         nc = write_enc(os.path.join(out_dir, "app", "certsales.bin"), {"v": 1, "built": doc["built"], "cols": ["day", "price", "ebay item", "pc id", "grade index"],
                                                                        "gk": GK, "certs": cert_sales}, key)
         print(f"app: {len(cert_sales):,} slabs (cert numbers) with {sum(len(L) for L in cert_sales.values()):,} sales -> {out_dir}/app/certsales.bin ({nc / 1e3:.0f} KB gzip); "
-              f"{sum(1 for L in cert_sales.values() if len(L) > 1):,} of them sold more than once")
+              f"{sum(1 for L in cert_sales.values() if len(L) > 1):,} of them sold more than once; {n_psa:,} of the sales from PSA's own lists")
     except Exception as e:                                   # noqa: BLE001
         print("app data failed:", f"{type(e).__name__}: {e}")
     # the graded Forecast History's replay (2026-11-04, Brett): each month since 2022 with the odds known at the time and

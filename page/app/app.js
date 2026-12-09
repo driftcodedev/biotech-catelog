@@ -205,7 +205,30 @@ async function loadCertSales(keyHex) {
     if (doc && doc.certs) { CS = doc; render(); }
   } catch (e) {}
 }
-const certSales = sl => !sl || sl.demo || !sl.cert || !CS ? null : CS.certs[(sl.grader === 'cgc' ? 'c' : 'p') + sl.cert] || null;
+// the slab's own sales: the site's index (certsales.bin) and, once its cert page has been read, the sales of this very
+// cert in PSA's own list on that page (the read's "own": [day, price, where, eBay item])
+const certSales = sl => {
+  if (!sl || sl.demo || !sl.cert) return null;
+  const L = ((CS && CS.certs[(sl.grader === 'cgc' ? 'c' : 'p') + sl.cert]) || []).slice(), rd = READS.map.get(sl.grader + ':' + sl.cert);
+  for (const q of (rd && rd.own) || []) if (!L.some(x => (q[3] && x[2] === q[3]) || (x[0] === q[0] && Math.abs(x[1] - q[1]) <= 0.02 * q[1]))) L.push([q[0], q[1], q[3] || '', null, -1]);
+  return L.length ? L.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0) : null;
+};
+// THE GRADER'S OWN RECORD OF THE CERT (step 4 of the price checks, 2026-12-09): once the slab's cert page has been read
+// (scans.csv -> Brett's reader -> the collector's reads), its read carries the grader's own pictures of the slab (im) and
+// what the label should say. A re-cased or relabelled slab carries a real cert number - but not that cert's card.
+function graderCard(sl) {
+  if (!sl || sl.demo || !sl.cert) return '';
+  const rd = READS.map.get(sl.grader + ':' + sl.cert); if (!rd || !((rd.im && rd.im.length) || rd.nm || rd.gt)) return '';
+  const g = String(sl.grader || '').toUpperCase(), kv = (k, v) => v == null || v === '' ? '' : '<div class="kv"><span class="k">' + esc(k) + '</span><span class="v">' + esc(String(v)) + '</span></div>';
+  const pics = (rd.im || []).filter(u => /^https:\/\//.test(u)).slice(0, 2).map((u, i) => '<a href="' + esc(u) + '" target="_blank" rel="noopener" style="flex:1;min-width:0"><img src="' + esc(u) + '" alt="' + g + '’s picture of this cert, ' + (i ? 'back' : 'front') + '" referrerpolicy="no-referrer" loading="lazy" style="width:100%;border-radius:10px;display:block"></a>').join('');
+  return '<div class="card stack" style="gap:8px"><span class="label">' + g + '’s own record of this cert</span>' +
+    (pics ? '<div style="display:flex;gap:8px">' + pics + '</div><span class="small"><b>Hold the slab beside ' + g + '’s picture.</b> The same card, the same label, the card sitting the same way in its case, the same marks on it. A slab that does not look like its picture is not this cert.</span>'
+      : '<span class="small muted">' + g + '’s page shows no picture of this cert. Check the label against the record below.</span>') +
+    kv('Card', [rd.yr, rd.st, rd.no ? '#' + rd.no : '', rd.nm, rd.vr].filter(Boolean).join(' ')) + kv('Grade', rd.gt) + kv('Label', rd.lb) +
+    kv('Population', rd.pop != null ? Number(rd.pop).toLocaleString('en-US') + (rd.ph != null ? ' · ' + Number(rd.ph).toLocaleString('en-US') + ' graded higher' : '') : null) +
+    kv(g + '’s estimate', rd.est != null ? money(rd.est) : null) +
+    '<a class="small" href="' + esc(scanLink(sl.grader, sl.cert)) + '" target="_blank" rel="noopener">Open ' + g + '’s page for this cert</a></div>';
+}
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dayShort = (d, yr) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || ''); return m ? MON3[+m[2] - 1] + ' ' + +m[3] + (yr ? ', ' + m[1] : '') : ''; };
 const soldHint = sl => { const L = certSales(sl); if (!L || !L.length) return ''; const q = L[L.length - 1]; return 'this slab sold ' + money(q[1]) + ' ' + dayShort(q[0]) + (L.length > 1 ? ' (' + L.length + ' sales)' : ''); };
@@ -213,10 +236,10 @@ function csCard(sl, x) {                                   // on a slab's sheet:
   const L = certSales(sl); if (!L || !L.length) return '';
   const rows = L.slice().reverse(), days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
   const gkOf = i => CS.gk && CS.gk[i] ? gkLabel(CS.gk[i]) : '';
-  const other = q => !identified(sl) ? '' : q[3] !== sl.cid ? ' <span class="muted small">(filed under another card)</span>' : CS.gk && CS.gk[q[4]] !== sl.gk ? ' <span class="muted small">(filed as ' + esc(gkOf(q[4])) + ')</span>' : '';
+  const other = q => !identified(sl) || q[3] == null ? '' : q[3] !== sl.cid ? ' <span class="muted small">(filed under another card)</span>' : CS.gk && CS.gk[q[4]] !== sl.gk ? ' <span class="muted small">(filed as ' + esc(gkOf(q[4])) + ')</span>' : '';
   const lo = Math.min(...L.map(q => q[1])), hi = Math.max(...L.map(q => q[1]));
   return '<div class="card stack" style="gap:6px"><span class="label">This exact slab on eBay</span>' +
-    '<span class="small muted">Its cert number was read off the photo of ' + (L.length === 1 ? 'a sale' : L.length + ' sales') + ' Card Ladder recorded:</span>' +
+    '<span class="small muted">' + (L.length === 1 ? 'A sale' : L.length + ' sales') + ' of this very cert number - read off the sale’s photo, or named by PSA’s own list of recent sales:</span>' +
     rows.map(q => '<div class="kv"><span class="k">' + esc(dayShort(q[0], 1)) + '</span><span class="v">' + money(q[1]) + (q[2] ? ' · <a href="https://www.ebay.com/itm/' + esc(String(q[2])) + '" target="_blank" rel="noopener">listing</a>' : '') + other(q) + '</span></div>').join('') +
     (L.length > 1 ? '<span class="small muted">Sold ' + L.length + ' times in ' + days(L[0][0], L[L.length - 1][0]) + ' days' + (hi >= lo * 1.15 ? ': ' + money(L[0][1]) + ' first, ' + money(L[L.length - 1][1]) + ' last. One slab at two prices in a short time can mean an earlier sale did not complete - or that it was bought and sold on' : '') + '.</span>' : '') +
     '<span class="small muted">What the slab last went for is the nearest thing to what it cost the vendor.</span></div>';
@@ -2078,7 +2101,7 @@ function slabHtml(sl, x) {
     (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder sales a year</span><span class="v">' + x.n12 + '</span></div>' : '') + '</div>' +
     (NATIVE && !sl.demo && identified(sl) ? nativeReviewHtml(sl, x)
       : identified(sl) || sl.demo ? '<button class="btn" data-a="review">Review: is it the right card?' + (!sl.demo && sl.look === 'check' ? ' <span class="tag t-check">Check it</span>' : '') + '</button>' : '') +
-    pkCard(sl, x) + csCard(sl, x) + lineCard(sl, x) +
+    graderCard(sl) + pkCard(sl, x) + csCard(sl, x) + lineCard(sl, x) +
     '<button class="linkbtn" style="color:var(--rdt);align-self:flex-start" data-a="remove">Remove this slab from the table</button>';
 }
 // the price check on a slab's sheet: why its price is suspect (or only worth a look), and the way to count it anyway

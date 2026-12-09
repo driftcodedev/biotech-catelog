@@ -290,6 +290,22 @@ def parse_read(o, name=""):
     rd = {"g": g, "c": cert, "at": at, "nm": str(nm or ""), "st": str(st or ""), "no": str(no or ""), "vr": str(vr or ""),
           "yr": str(yr or ""), "lg": str(lg or ""), "gt": str(gt or ""), "lb": str(lb or ""), "pop": pop, "ph": ph, "est": est,
           "gk": grade_key(g, gt, lb), "wk": words_key(g, nm, st, no, vr, yr, lg), "sales": sales[:30]}
+    # THE GRADER'S OWN PICTURES of this cert and THIS SLAB'S OWN SALES in PSA's list (2026-12-09, the price checks'
+    # step 4): the phone shows them beside the scanned slab - a slab that does not look like its picture is not this
+    # cert, and a sale of this very cert is what it last went for
+    im = [u for u in (o.get("images") or []) if isinstance(u, str) and u.startswith("https://") and len(u) < 300][:2]
+    if im:
+        rd["im"] = im
+    own = []
+    for x in (o.get("sales") or []) if g == "psa" else []:
+        m = re.match(r"^\s*PSA\s+(\d+(?:\.5)?)\s+(\d{7,10})\s*$", str(x.get("Cert") or ""))
+        sp = re.match(r"^\s*\$([\d,]+(?:\.\d\d)?)\s+(\d\d)/(\d\d)/(\d\d)", str(x.get("Sold Price") or ""))
+        if m and sp and m.group(2) == cert:
+            how = str(x.get("Seller/Type") or "")
+            lot = re.sub(r"\D", "", str(x.get("Listing") or ""))
+            own.append([f"20{sp.group(4)}-{sp.group(2)}-{sp.group(3)}", float(sp.group(1).replace(",", "")), how[:40], lot if how.lower().startswith("ebay") else ""])
+    if own:
+        rd["own"] = own[:4]
     if np_:
         rd["np"] = 1
     return rd
@@ -343,7 +359,7 @@ def compact(rd):
     m = rd.get("m") or {}
     out = {"g": rd["g"], "c": rd["c"], "at": rd.get("at", ""), "gk": m.get("gk") or rd.get("gk"), "cid": m.get("cid"),
            "how": m.get("how", ""), "why": m.get("why", "")}
-    for k in ("nm", "st", "no", "vr", "yr", "lg", "gt", "lb", "pop", "ph", "est"):
+    for k in ("nm", "st", "no", "vr", "yr", "lg", "gt", "lb", "pop", "ph", "est", "im", "own"):
         if rd.get(k) not in (None, ""):
             out[k] = rd[k]
     return {k: v for k, v in out.items() if v not in (None, "")}

@@ -4560,6 +4560,55 @@ and the site password once), and the old screen's two other jobs kept as small b
   bands, tick's pace, the low-calls stop, an error swallowed), fraud/site t6.js (eight ask patterns -> the signs they
   may give; the pop-up; the phone). The collector was imported in dry-run and refill checked with and without a
   sweep; no fixtures were at hand for a dry-run cycle.
+  FIRST START (02:20 UTC Dec 9): the collector restarted cleanly on g67 and logged "Graded asks: the site's plan could
+  not be read (404 ...); the sweep waits for it" - right: the plan is written by the site build that the same patch
+  started; the collector tries again every few minutes and logs "the site's plan of ... read" and "sweep 1 started".
+- **SUSPECT PRICES, STEP 4: THE GRADER'S OWN RECORD BESIDE A SCANNED SLAB, PSA'S OWN SALES LISTS, THE NIGHT'S ORDER
+  (2026-12-09, g68).** The last of the four steps Brett ordered.
+  (a) PSA'S OWN "SALES OF SIMILAR ITEMS" IS A SECOND SOURCE OF CERT NUMBERS FOR SALES. Every PSA cert page Brett's
+  reader opened (card-data data/certs/results.csv, column recent_sales: "$4,750.00 10/16/26 eBay BestOffer PSA 10
+  45950608 Lot # 117467032713" - price, day, where, grade, the CERT, eBay's item number) names the slab behind each
+  recent sale of the card. cl_sales.load_psa_sales(certs_dir) -> ({eBay item: cert}, [[cert, day, price, lot, where]]):
+  141,389 eBay items with a cert on the first build. Where a sale's photo was also read (step 2) the two agreed 6,834
+  times of 6,834. load_photos(photos_dir, page_of, certs, item_certs) takes the photo's cert first, else PSA's - so
+  "the same slab sold again" (the same cert from the same seller with new pictures) is known for many more sales
+  with no picture read at all. The phone's index (app/certsales.bin) also takes PSA's sales as they are ([day, price,
+  lot, None, -1]: no card or grade of ours tied to them; one a photo read already holds - same lot, or same day and
+  price within 2% - is not added twice). It grew from ~750 KB to ~2.7 MB gzip (about 158,000 slabs); the phone
+  fetches it with a conditional request, so only when a build changed it.
+  (b) THE READ OF A SCANNED SLAB CARRIES THE GRADER'S PICTURES AND THE SLAB'S OWN SALES. scans.parse_read: rd["im"] =
+  the page's first two https picture links (PSA: front and back on its image host; CGC likewise; 25,678 of the 56,639
+  pages on file have them - PSA photographs newer certs only), rd["own"] = the rows of PSA's list whose cert is THIS
+  cert ([day, price, where, eBay item or ""], 4 at most; 31,696 pages had one). compact() passes both on (largest
+  read on file 657 bytes; the scan topic's messages are cut at 2,800). Nothing new is fetched from PSA or CGC: it is
+  all on the page his reader read.
+  (c) THE PHONE (page/app/app.js; sw.js ssc-v33): graderCard(sl) on a slab's sheet, above the price check - "<PSA /
+  CGC>'s own record of this cert": the two pictures (tap = full size; loaded with no referrer), "Hold the slab beside
+  PSA's picture. The same card, the same label, the card sitting the same way in its case, the same marks on it. A
+  slab that does not look like its picture is not this cert.", then Card / Grade / Label / Population / PSA's
+  estimate and a link to the cert page. No picture on the page: it says so and to check the label against the
+  record. It shows as soon as the read arrives (also on a cert-link row not yet named). WHY: a re-cased or
+  relabelled slab carries a real cert number - the number checks out everywhere, the card inside is not that cert's
+  card. certSales(sl) adds the read's own sales to the index's ("This exact slab on eBay"; the row hint "this slab
+  sold $X <day>").
+  (d) THE NIGHT'S CARD LADDER ORDER (card-data 025a963, tools/clingest/make_refresh.py; its header has the
+  numbers). The list was "most new sales x days first", which starves a slab that sells once in a while: on Dec 9 the
+  cut of the night's 1,000 pages was at 30 sales x 15 days - one new sale would have waited over a year - and 3,978
+  cards had a new sale of $200+ on a line (grader + grade) that sells at most 4 times a month, last read 34 days ago
+  at the median. Those are the prices one sale moves most, and the signs can judge a new sale only once the page is
+  read again. Two capped slices now go ahead of the catching-up cards: R_DEAR 3,200,000+ (such a card; highest sale
+  price, counted to $5,000, x days first; DEAR_N 200 a night) and R_DEARROT 3,300,000+ (cards worth $1,000+ with no
+  new sale, not read for 14 days, oldest read first; DEAR_ROT_N 50 a night - a sale Card Ladder takes back shows only
+  at a re-read, and the ordinary rotation gets no page while cards with new sales fill the night). What does not fit
+  keeps its ordinary place; recorded / Spotcheck slabs stay first of all. The busy cards' catching up takes about
+  three nights longer. First used for the list made on Dec 9 from 13:00 UTC (the night of Dec 9/10).
+  NOT BUILT, AND WHY: re-reading the FLAGGED lines first - a flagged slab is out of the recommendations already, new
+  eBay sales bring its card onto the list by themselves, and the site's flags are not in card-data; a sign for "the
+  cert was sold by another seller shortly before" - that is an ordinary resale (the study's `cr`, left unused).
+  TESTS: fraud/site t7.js (the record card: pictures, the words, the label facts, an http or script link left out,
+  the read's own sale added once, a link row, a read without pictures, no read), t5.js (the index with PSA's sales),
+  t1-t6 again; scans.parse_read over all 56,639 real pages; t_rf/test_dear.py + test_behind.py (the two slices, the
+  caps, nobody lost, the old order with the caps at 0).
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the

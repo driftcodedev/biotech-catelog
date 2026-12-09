@@ -20,6 +20,7 @@ import glob
 import gzip
 import json
 import os
+import re
 from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
@@ -390,12 +391,45 @@ def load_sale_certs(pic_dir):
     return out
 
 
-def load_photos(photos_dir, page_of=None, certs=None):
+PSA_SALE_RX = re.compile(r"\$([\d,]+(?:\.\d\d)?)\s+(\d\d)/(\d\d)/(\d\d)\s+(.*?)\s+PSA\s+(\d+(?:\.5)?)\s+(\d{7,10})\s+Lot #\s*(\S+)")
+
+
+def load_psa_sales(certs_dir):
+    """PSA'S OWN LIST OF RECENT SALES (2026-12-09): every PSA cert page Brett's reader opened carries "Sales of Similar
+    Items" - the newest sales of that card and grade, each WITH THE CERT THAT SOLD and its eBay item ("$4,750.00 10/16/26
+    eBay BestOffer PSA 10 45950608 Lot # 117467032713"; card-data certs/results.csv, recent_sales). -> ({eBay item:
+    cert}, [[cert, YYYY-MM-DD, price, eBay item or "", where]]). A cert for a sale without reading its photo - where
+    both exist they agree (6,834 of 6,834 on 2026-12-09)."""
+    import csv
+    items, sales, seen = {}, [], set()
+    p = os.path.join(certs_dir, "results.csv")
+    if not os.path.exists(p):
+        return items, sales
+    csv.field_size_limit(10 ** 9)
+    with open(p, newline="", encoding="utf-8-sig") as fh:
+        for r in csv.DictReader(fh):
+            for part in (r.get("recent_sales") or "").split("; "):
+                m = PSA_SALE_RX.search(part)
+                if not m:
+                    continue
+                price, mm, dd, yy, how, _, cert, lot = m.groups()
+                ebay = how.lower().startswith("ebay")
+                if ebay:
+                    items[lot] = cert
+                k = (cert, lot)
+                if k not in seen:
+                    seen.add(k)
+                    sales.append([cert, f"20{yy}-{mm}-{dd}", float(price.replace(",", "")), lot if ebay else "", how.split(" ")[0]])
+    return items, sales
+
+
+def load_photos(photos_dir, page_of=None, certs=None, item_certs=None):
     """card-data's photo store -> {page: {grader|grade: {"gh": {(minutes, cents): [next minutes, next price, same
     seller 0 / 1, known by 0 the photo / 1 the cert]}, "it": {(minutes, cents): eBay item number}, "ce": {(minutes,
     cents): cert}}}} - gh: the sales whose slab sold again within RESOLD_DAYS under another listing; it: each sale's
-    eBay listing, for the links; ce: the cert number read off the sale's photo (certs = load_sale_certs). page_of maps
-    a page id (matched-N and psa-N are one page).
+    eBay listing, for the links; ce: the cert number read off the sale's photo (certs = load_sale_certs) or named for
+    the sale by PSA's own list of recent sales (item_certs = load_psa_sales()[0]). page_of maps a page id (matched-N
+    and psa-N are one page).
     THE SAME SLAB = the same photo (whoever the seller: 97% are the same one - a relist), or the same cert number from
     the SAME seller with new photos (a relist photographed again). The same cert from ANOTHER seller is a slab that was
     bought and sold on - two real sales, both kept."""
@@ -421,18 +455,21 @@ def load_photos(photos_dir, page_of=None, certs=None):
                 if item:
                     it[k] = item
                 cert = certs.get((grader, ph)) if certs and ph else None
+                if not cert and item_certs and item and grader == "psa":
+                    cert = item_certs.get(item)                 # PSA's own list of recent sales names this sale's cert
                 if cert:
                     ce[k] = cert
-                if not ph:
+                if not ph and not cert:
                     continue
-                prev, how = last.get(ph), 0
+                prev, how = (last.get(ph) if ph else None), 0
                 if not prev and cert:
                     prev, how = last.get("#" + cert), 1
                     if prev and not (se and se == prev[2]):
                         prev = None                          # another seller: the slab changed hands, both sales are real
                 if prev and prev[4] != k and m - prev[0] <= RESOLD_DAYS * 1440 and (item != prev[3] or not item):
                     gh[prev[4]] = [int(m), float(p), 1 if se and se == prev[2] else 0, how]
-                last[ph] = (m, p, se, item, k)
+                if ph:
+                    last[ph] = (m, p, se, item, k)
                 if cert:
                     last["#" + cert] = (m, p, se, item, k)
             if gh or it or ce:
