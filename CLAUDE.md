@@ -4422,6 +4422,48 @@ and the site password once), and the old screen's two other jobs kept as small b
   build needs over 6 GB and this machine's shell is killed at about that; GitHub's runner has 16) + the page assembled
   as build_catalog does; t1.js (the list, tags, pop-up, put back), t2.js (the phone), t3.js (Recording); t_g60/t.js now
   cuts the FCG_OK block too.
+  LIVE 2026-12-09 01:00 UTC (first build): of 39,615 rows with a Card Ladder standard price 7,029 (17.7%) are out and
+  2,681 (6.8%) carry a "check" tag; the button read "Suspect prices (4,124)" (the ones in the pane's price band). Signs:
+  nl 2,878, h2 2,747, l2 2,428, an 1,842, fl 1,024, lb 932, rw 764, fh 578, ra 232. Asked afterwards whether nl is
+  fair on a busy line (Zacian V #GG48 PSA 10: 46 sales, the two newest $86 and $110 against $125): it is strongest
+  there - windows of 25+ sales with nl alone fell 25%+ in 42% of cases against 11% without (10-24 sales: 24% / 7%).
+- **SUSPECT PRICES, STEP 1B: THE SAME SLAB SOLD TWICE, SALES CARD LADDER TAKES BACK, THE LINKS (2026-12-09, g65).**
+  CARD-DATA (commit b9392ca, pushed BEFORE the site patch - the build reads it): (1) tools/clingest/cl_photos.py +
+  data/cardladder/photos/ - which photo, seller and listing each PSA / CGC sale of $35+ had (lines/ has no room for
+  it): base_0..3.jsonl.gz made once from sales/ (the 200 days to 2026-12-09: 936,212 sales of 15,840 pages, 27 MB;
+  `python3 tools/clingest/cl_photos.py backfill 200`), then <YYYY-MM>/cl_photos_<run>.jsonl.gz from every ingest
+  (cl_ingest.py calls cl_photos.add right after cl_lines.add, with the sales known BEFORE the run, so only new sales are
+  written; a failure there is logged and never stops the ingest). One line a page read: {pid, t, r: {grader|grade:
+  [[minutes since 2000, price, photo, seller, listing]]}}; photo e<id> = eBay's picture id, f<name> = Card Ladder's own
+  copy, u<address> = other; listing = the eBay item number. (2) cl_lines.py: a record may carry x = {grader|grade:
+  [[minutes, price]]} - sales on file that THIS full read of the page no longer shows (gone_of: only inside the span
+  the page still covers - a page capped at 10,000 sales covers back to its oldest -, and never more than 5 sales or
+  3% of the span in one read, so a broken read cannot wipe a page); known() and load() drop them for every record
+  before it (file-name order = time order). No workflow change was needed: the ingest's commit step already adds
+  data/cardladder, and the site build's checkout takes data/cardladder/ but sales/.
+  SITE: cl_sales.load honours x (a sale named there is gone when it was filed by an earlier record); cl_sales.
+  load_photos(photos_dir, cl_page) -> per page and grade gh {(minute, cents): [next minute, next price, same seller]} =
+  the sales whose photo comes back in a LATER sale of the same line within RESOLD_DAYS 60 under another listing, and it
+  {(minute, cents): eBay item}. graded_site.py takes the gh sales OUT of a row's sales before the standard price, the
+  stats and the counts (the model's history keeps every sale - dropping them there would use what was only known
+  later); a dropped sale that stood in the window 15%+ above the sale that followed (RESOLD_DROP 0.85) gives the weak
+  sign rl = ["rl", first price, next price, first day, next day, how many]; x[27]'s sales rows gained a 4th field, the
+  eBay item, and the pop-up a "Check it" column linking each sale to its eBay listing (photos, and on an auction the
+  bid history - the one place a self-bought sale can show; no API gives the bidders). Build log: "graded: sale photos of
+  N pages - M sales whose slab sold again ..." and "graded: N sales whose slab sold again were left out of the prices
+  of M rows". Phone: the rl sentence only (sw.js ssc-v30).
+  MEASURED (card-data data/graded/research notes/09, E146-E151, scripts/suspect_prices, results S00-S03 - THE STUDY IS
+  FILED THERE; its numbers replace the rougher ones in the 1A entry above): of 3.69M PSA / CGC sales of $35+, 2.1% are
+  followed by the same photo selling again within 60 days (median 13 days later, 97% the same seller); $1,000+ sales
+  3.2%, of which 30% came back 15%+ lower (under $1,000: 20%); a third come back within 5% of the first price - an
+  everyday relist, which is why "resold at the same price" is no sign. A seller using ONE stock photo for several
+  copies under separate listings reads the same way (one sale too few counted, the price hardly moves). On the test
+  build Brett's Vaporeon Gold Star PSA 1 now reads $1,515 with the rl note ($2,375 on
+  Oct 15, the same slab $1,250 on Nov 6); Plasma Storm Lugia EX PSA 6 reads $859 with no sign (the price has come
+  down by itself); Crystal Guardians Charizard reverse holo PSA 1 stays out (priced above PSA 2).
+  LIMITS: the same photos only - new photos of the same slab need the cert number read off the picture (step 2); the
+  photo store reaches back 200 days. Tests: fraud/t1b/t_gone.py (taken-back sales, the guards, a corrected price),
+  fraud/site t4.js (the three slabs above, the links).
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the

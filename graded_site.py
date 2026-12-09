@@ -1036,6 +1036,11 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     clp = cl_sales.load(lines_dir) if os.path.isdir(lines_dir) else {}
     clk = {cl_page(pid): P for pid, P in clp.items()}
     print(f"graded: Card Ladder sales of {len(clp):,} pages ({sum(len(v[0]) for P in clp.values() for v in P['s'].values()):,} PSA / CGC sales)")
+    # each sale's photo and eBay listing (card-data cardladder/photos, 2026-12-09): the same slab sold twice, the links
+    photos_dir = os.path.join(cd, "cardladder", "photos")
+    phk = cl_sales.load_photos(photos_dir, cl_page) if os.path.isdir(photos_dir) else {}
+    print(f"graded: sale photos of {len(phk):,} pages - {sum(len(v['gh']) for P in phk.values() for v in P.values()):,} sales whose slab sold again within {cl_sales.RESOLD_DAYS} days")
+    ghost_n = [0, 0]                                        # sales left out of a row's price; rows they were left out of
     cards, rows, trends = {}, [], {}
     pk_n, pk_sig = collections.Counter(), collections.Counter()
     for cid, rank in base:
@@ -1051,6 +1056,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
                         clg[k] = [x[2], x[3], x[4]]
         mon = (pr or {}).get("monthly") or {}
         Pg = clk.get(cl_page(r.get("cl_profile_id", ""))) if pr else None   # Card Ladder's sales of the card's page
+        Ph = phk.get(cl_page(r.get("cl_profile_id", ""))) if Pg else None   # ... and their photos / listings
         rday = cl_sales.day_no(Pg["read"]) if Pg and Pg.get("read") else None
         slabs = dict((matches.get(str(cid)) or {}).get("slabs", {}))
         # A CERT GOES TO THE GRADE ITS GRADER SHOWS (2026-11-14, Brett agreed: "the grader's own word"): a PriceCharting
@@ -1101,7 +1107,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
         keys = set(clg) | {k for k in mon if k in GI} | set((psales.get(cid) or {}).keys()) | set(pop.get(cid, {}).keys())
         if Pg:
             keys |= {k for k in Pg["s"] if k in GI}
-        wsig, clines = {}, {}                               # the price checks (cl_sales.py PRICE CHECKS): a grade's own signs, {grade: (standard, level before, window)}
+        wsig, clines, cl_arr = {}, {}, {}                   # the price checks (cl_sales.py PRICE CHECKS): a grade's own signs, {grade: (standard, level before, window)}, its sales as used
         keys |= {k for k, (col, _) in PC_COL.items() if pcrow is not None and money(pcrow.get(col, "")) and k.startswith("psa|g10")}
         for k in sorted(keys, key=lambda x: GI.get(x, 99)):
             col, kind = PC_COL.get(k, (None, None))
@@ -1146,6 +1152,18 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
             st, sx, vd, clstd, cln12, clconf = {}, None, None, None, None, None
             if Pg:
                 dd, pp = Pg["s"].get(k, (np.zeros(0, np.int32), np.zeros(0)))
+                kk_, mm_ = Pg["k"].get(k), Pg["m"].get(k)
+                # THE SAME SLAB SOLD TWICE (cl_sales.load_photos): a sale whose slab - the same photo - sold again within
+                # 60 days did not hold (unpaid, or bought back). It is left out of this row's price and figures
+                gh_ = ((Ph or {}).get(k) or {}).get("gh") or {}
+                ghost = []
+                if gh_ and len(dd):
+                    hit = np.array([(int(m_), int(round(float(p_) * 100))) in gh_ for m_, p_ in zip(mm_, pp)])
+                    if hit.any():
+                        ghost = [(int(dd[i]), float(pp[i]), gh_[(int(mm_[i]), int(round(float(pp[i]) * 100)))]) for i in np.flatnonzero(hit)]
+                        dd, pp, kk_, mm_ = dd[~hit], pp[~hit], kk_[~hit], mm_[~hit]
+                        ghost_n[0] += len(ghost)
+                        ghost_n[1] += 1
                 sst, sn = cl_sales.stats(dd, pp, rday)
                 st = sst
                 sx = [Pg["read"]] + sn if sn[-1] else 0     # [as of, n7, n7 before, n30, n30 before, n90]; 0 = no sale in 90 days
@@ -1157,6 +1175,12 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
                 if sp_:
                     wsig[k] = cl_sales.window_signs(dd, pp, rday, span_, sp_)
                     clines[k] = (sp_, cl_sales.prior_level(dd, pp, rday, span_), span_)
+                    cl_arr[k] = (dd, pp, kk_, mm_)
+                    # rl: a sale left out above that would have stood in the window, 15%+ above the sale that followed
+                    rl = [g_ for g_ in ghost if rday - span_ < g_[0] <= rday and g_[2][1] <= cl_sales.RESOLD_DROP * g_[1]]
+                    if rl:
+                        g_ = max(rl, key=lambda q: q[1])
+                        wsig[k].append(["rl", round(g_[1], 2), round(g_[2][1], 2), cl_sales.day_str(g_[0]), cl_sales.day_str(g_[2][0] // 1440), len(rl)])
                 cln12 = cl_sales.count(dd, rday, 365)
                 cvn = cl_sales.value_now(Pg, k)
                 clconf = cvn[1] if cvn else None
@@ -1219,8 +1243,8 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
                 if not sg:
                     continue
                 sg = [[q[0], GI.get(q[1], -1)] + q[2:] if q[0] == "an" else q for q in sg]   # the next grade up by its index
-                dd, pp = Pg["s"][k_]
-                x[27] = [cl_sales.sign_tier(sg), sg, cl_sales.window_sales(dd, pp, Pg["k"].get(k_), rday, clines[k_][2])]
+                dd, pp, kk_, mm_ = cl_arr[k_]
+                x[27] = [cl_sales.sign_tier(sg), sg, cl_sales.window_sales(dd, pp, kk_, rday, clines[k_][2], minutes=mm_, items=((Ph or {}).get(k_) or {}).get("it"))]
                 pk_n[x[27][0]] += 1
                 for q in sg:
                     pk_sig[q[0]] += 1
@@ -1446,6 +1470,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
           f"Card Ladder's own words {ser_src['w']:,}, a CL cert's page {ser_src['c']:,}, none {ser_src['none']:,} "
           f"({len(cl_sets)} set table rows, {len(series_era)} series with an era)")
     print(f"graded: price checks - {pk_n[2]:,} rows out of the recommendations (Suspect prices), {pk_n[1]:,} with a warning; signs " + ", ".join(f"{k} {v:,}" for k, v in pk_sig.most_common()))
+    print(f"graded: {ghost_n[0]:,} sales whose slab sold again were left out of the prices of {ghost_n[1]:,} rows")
     try:
         ix = scan_index(doc, ix_certs, ix_rows, ix_known, pg_c)
         ni = write_enc(os.path.join(out_dir, "scanidx.bin"), ix, key)

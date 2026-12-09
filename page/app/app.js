@@ -309,7 +309,7 @@ function pkWords(x) {                        // each sign in a sentence (the web
     : q[0] === 'rw' ? ['Rose more than the other grades', 'up ' + q[1] + '% on the past year; the other grades ' + (q[2] > 0 ? '+' : '') + q[2] + '%.']
     : q[0] === 'fh' ? ['One sale far above the rest', 'the highest sale is ' + m(q[1]) + '.']
     : q[0] === 'fl' ? ['One sale far below the rest', 'the lowest sale is ' + m(q[1]) + '.']
-    : q[0] === 'rl' ? ['The same slab sold again for less', m(q[1]) + ', then ' + m(q[2]) + ': the first sale did not hold.']
+    : q[0] === 'rl' ? ['The same slab sold again for less', m(q[1]) + ', then ' + m(q[2]) + ': the first sale did not hold and is left out of the price.']
     : q[0] === 'cr' ? ['The same cert sold again for less', m(q[1]) + ', then ' + m(q[2]) + '.']
     : q[0] === 'ak' ? ['Copies sit unsold under the price', q[1] + ' listed on eBay from ' + m(q[2]) + '.']
     : [q[0], '']);

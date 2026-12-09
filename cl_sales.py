@@ -38,7 +38,7 @@ def load(lines_dir, graders=("psa", "cgc")):
     """Every page on file -> {pid: {"pcs", "read" (newest, YYYY-MM-DD), "reads", "cv": [(read, t, {gk: [value, conf,
     last sold, pop]})], "s": {gk: (days since 2000-01-01, prices)}, "m": {gk: minutes since 2000-01-01}, "k": {gk:
     kinds}}} - plain sales only (no qualifier / autograph), sorted by time, a sale on file twice counted once."""
-    pages, parts = {}, {}
+    pages, parts, gone, seq = {}, {}, {}, 0
     for f in files(lines_dir):
         with gzip.open(f, "rt", encoding="utf-8") as fh:
             for line in fh:
@@ -58,9 +58,19 @@ def load(lines_dir, graders=("psa", "cgc")):
                     if gk.split("|", 1)[0] not in graders or not enc:
                         continue
                     a = np.asarray(enc, dtype=np.float64)
-                    parts.setdefault((pid, gk), []).append(np.column_stack([np.cumsum(a[:, 0]), a[:, 1], a[:, 2]]))
+                    parts.setdefault((pid, gk), []).append(np.column_stack([np.cumsum(a[:, 0]), a[:, 1], a[:, 2], np.full(len(a), seq)]))
+                # SALES CARD LADDER TOOK BACK (2026-12-09, cl_lines.py gone_of): "x" names the sales on file that a later
+                # read of the page no longer shows (unpaid, cancelled, a corrected price) - gone for every record before it
+                for gk, L in (r.get("x") or {}).items():
+                    for m, p in L:
+                        gone.setdefault((pid, gk), []).append((int(m), int(round(float(p) * 100)), seq))
+                seq += 1
     for (pid, gk), L in parts.items():
         a = np.concatenate(L) if len(L) > 1 else L[0]
+        for m, c, q in gone.get((pid, gk), ()):
+            a = a[~((a[:, 0] == m) & (np.round(a[:, 1] * 100) == c) & (a[:, 3] < q))]
+        if not len(a):
+            continue
         if len(L) > 1:
             cents = np.round(a[:, 1] * 100)
             o = np.lexsort((cents, a[:, 0]))
@@ -328,6 +338,55 @@ def card_signs(lines):
     return out
 
 
+# THE SAME SLAB SOLD TWICE (2026-12-09). card-data data/cardladder/photos (tools/clingest/cl_photos.py) holds each PSA /
+# CGC sale's photo, seller and eBay item. The same photo in two sales of one line within RESOLD_DAYS = an auction relisted
+# after an unpaid sale, or a slab bought back: the FIRST of the two did not hold. Of 3.69M PSA / CGC sales of $35+, 2.1%
+# are followed this way (median 13 days later, 97% by the same seller; $1,000+ sales: 3.2%); a third come back within 5%
+# of the first price, a fifth 15%+ lower ($1,000+: 30%). Such a first sale is left out of the row's standard price and
+# figures (graded_site.py), and when it was 15%+ above the sale that followed, the row carries the weak sign rl. A seller
+# who uses ONE stock photo for several copies under separate listings is read the same way: one sale too few is counted,
+# the price hardly moves. (The model's own history keeps every sale: taking them out there would use what was only
+# known later.) card-data data/graded/research notes/09, E149.
+RESOLD_DAYS, RESOLD_DROP = 60, 0.85
+
+
+def load_photos(photos_dir, page_of=None):
+    """card-data's photo store -> {page: {grader|grade: {"gh": {(minutes, cents): [next minutes, next price, same
+    seller 0 / 1]}, "it": {(minutes, cents): eBay item number}}}} - gh: the sales whose slab (photo) sold again within
+    RESOLD_DAYS; it: each sale's eBay listing, for the links. page_of maps a page id (matched-N and psa-N are one page)."""
+    fs = sorted(glob.glob(os.path.join(photos_dir, "base_*.jsonl.gz"))) + sorted(glob.glob(os.path.join(photos_dir, "*", "cl_photos_*.jsonl.gz")))
+    raw = {}
+    for f in fs:
+        with gzip.open(f, "rt", encoding="utf-8") as fh:
+            for line in fh:
+                r = json.loads(line)
+                pid = page_of(r.get("pid")) if page_of else r.get("pid")
+                P = raw.setdefault(pid, {})
+                for gk, L in (r.get("r") or {}).items():
+                    P.setdefault(gk, []).extend(L)
+    out = {}
+    for pid, P in raw.items():
+        O = {}
+        for gk, L in P.items():
+            L.sort(key=lambda x: (x[0], x[1]))
+            gh, it, last = {}, {}, {}
+            for m, p, ph, se, item in L:
+                k = (int(m), int(round(float(p) * 100)))
+                if item:
+                    it[k] = item
+                if not ph:
+                    continue
+                prev = last.get(ph)
+                if prev and m - prev[0] <= RESOLD_DAYS * 1440 and (item != prev[3] or not item):
+                    gh[prev[4]] = [int(m), float(p), 1 if se and se == prev[2] else 0]
+                last[ph] = (m, p, se, item, k)
+            if gh or it:
+                O[gk] = {"gh": gh, "it": it}
+        if O:
+            out[pid] = O
+    return out
+
+
 def sign_tier(signs):
     """2 = out of the recommendations (a strong sign, or two weak ones), 1 = a warning only, 0 = nothing."""
     codes = {s[0] for s in signs}
@@ -337,10 +396,14 @@ def sign_tier(signs):
     return 2 if weak >= 2 else 1 if weak else 0
 
 
-def window_sales(days, prices, kinds, end, span, n=SIGN_SALES):
-    """The window's sales, newest first, for a flagged row: [[YYYY-MM-DD, price, kind], ...] (kind 0 auction, 1 best
-    offer, 2 fixed price, 3 other)."""
+def window_sales(days, prices, kinds, end, span, n=SIGN_SALES, minutes=None, items=None):
+    """The window's sales, newest first, for a flagged row: [[YYYY-MM-DD, price, kind, eBay item number or ""], ...]
+    (kind 0 auction, 1 best offer, 2 fixed price, 3 other; the item from the photo store, for a link to the sale)."""
     lo = np.searchsorted(days, end - span + 1, side="left")
     hi = np.searchsorted(days, end, side="right")
-    return [[day_str(days[i]), round(float(prices[i]), 2), int(kinds[i]) if kinds is not None and len(kinds) > i else 3] for i in range(hi - 1, max(lo, hi - n) - 1, -1)]
+    out = []
+    for i in range(hi - 1, max(lo, hi - n) - 1, -1):
+        item = items.get((int(minutes[i]), int(round(float(prices[i]) * 100))), "") if items and minutes is not None else ""
+        out.append([day_str(days[i]), round(float(prices[i]), 2), int(kinds[i]) if kinds is not None and len(kinds) > i else 3, item])
+    return out
 
