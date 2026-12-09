@@ -41,7 +41,7 @@ const GTDEC = grLS('gtdec', {});
 const gtdSave = () => grSave('gtdec', GTDEC);
 const GT_SORT_CATS = ['Rarity', 'Finish', 'Special', 'Series', 'Era', 'Meaningless', 'Unidentified'];
 const gdash = '<td class="ctr"><span class="dim">-</span></td>';
-const GR_CL_IMG = s => !s ? '' : s.startsWith('fb:') ? 'https://firebasestorage.googleapis.com/v0/b/cardladder-71d53.appspot.com/o/' + s.slice(3) + '?alt=media'
+const GR_CL_IMG = s => !s || typeof s !== 'string' ? '' : s.startsWith('fb:') ? 'https://firebasestorage.googleapis.com/v0/b/cardladder-71d53.appspot.com/o/' + s.slice(3) + '?alt=media'
   : s.startsWith('eb:') ? 'https://i.ebayimg.com/images/g/' + s.slice(3) + '/s-l1600.jpg' : s.startsWith('u:') ? s.slice(2) : '';
 const grClUrl = pid => pid ? 'https://app.cardladder.com/profiles/' + encodeURIComponent(pid) : '';
 
@@ -251,15 +251,48 @@ function grRawRow(base) {                                   // a raw card in the
     null, null, null, null, null, null, null, null, null, null, true, '', 'raw', null, null, null, null, null,
     null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, false, ordOf(base) * 64];
 }
+/* THE PHONE VERSION (2026-12-09, Brett: on his iPhone the site opened in Chrome or Safari, "then after 20 secs i get the
+   error" - "A problem repeatedly occurred": the whole graded data is ~135 MB of JSON once unpacked and ~800 MB of the page's
+   memory, more than a phone lets a tab have). On a phone (PHONE, app.js) the page reads graded_m.bin instead: only the rows
+   with a Card Ladder standard price - what the graded Forecast pages list - and their cards without what only Review shows
+   (graded_site.write_phone). Review fetches the card in whole first (gdet/s<shard>.bin: the card and every row of it,
+   grDetail), so it shows everything. "Load everything" (localStorage gr-full) reads graded.bin on a phone too. */
+const GR_FULL = (() => { try { return localStorage.getItem('gr-full') === '1'; } catch (e) { return false; } })();
+const GR_DET = new Map(), GR_DET_FAIL = new Set();          // card id -> its whole entry being fetched; cards whose fetch failed
+const grIsFull = cid => { const c = GR.doc && GR.doc.cards[String(cid)]; return !GR.slim || !!(c && !c.sl); };
+const grShardOf = cid => { const c = GR.doc && GR.doc.cards[String(cid)]; return c && c.sh != null ? c.sh : ((GR.slim || {}).shm || {})[String(cid)]; };
+function grDetail(cid) {                                    // the phone version: put one card in whole (its full entry and every row)
+  cid = +cid;
+  if (grIsFull(cid)) return Promise.resolve(true);
+  if (GR_DET.has(cid)) return GR_DET.get(cid);
+  const p = (async () => {
+    const n = grShardOf(cid); if (n == null) throw new Error('this card has no graded data');
+    const res = await fetch('gdet/s' + n + '.bin?b=' + encodeURIComponent(GR.doc.built || ''));
+    if (!res.ok) throw new Error(res.status === 404 ? 'its detail file is not built yet' : 'HTTP ' + res.status);
+    const e = (await decryptGz(new Uint8Array(await res.arrayBuffer()), HKEY))[String(cid)];
+    if (!e) throw new Error('it is not in its detail file');
+    const d = GR.doc;
+    if (e.c) d.cards[String(cid)] = e.c;
+    const have = new Set(d.rows.filter(x => x[0] === cid).map(x => x[1]));
+    for (const x of e.rows || []) if (!have.has(x[1])) { d.rows.push(x); const r = grBuildRow(d, x); if (r) GR.rows.push(r); }
+    grRebuildCard(cid); GR.allRows = null;
+    return true;
+  })();
+  GR_DET.set(cid, p); p.catch(() => { GR_DET.delete(cid); GR_DET_FAIL.add(cid); });
+  return p;
+}
+function grSetFull(on) { try { if (on) localStorage.setItem('gr-full', '1'); else localStorage.removeItem('gr-full'); } catch (e) {} location.reload(); }
 async function grLoad() {
   if (GR.doc) return GR.doc;
   if (GR.loading) return GR.loading;
   GR.loading = (async () => {
     try {
       if (!HKEY) throw new Error('This page has no key for the graded data yet.');
-      const res = await fetch('graded.bin', {cache: 'no-store'});
+      let res = await fetch(PHONE && !GR_FULL ? 'graded_m.bin' : 'graded.bin', {cache: 'no-store'});
+      if (res.status === 404 && PHONE && !GR_FULL) res = await fetch('graded.bin', {cache: 'no-store'});   // a build from before the phone version
       if (!res.ok) throw new Error(res.status === 404 ? 'No graded data has been built yet.' : 'HTTP ' + res.status);
       GR.doc = await decryptGz(new Uint8Array(await res.arrayBuffer()), HKEY);
+      GR.slim = GR.doc.slim || null;
       GR.rows = grBuildRows(); GR.allRows = null; GR.err = null;
     } catch (e) { GR.err = e.message; GR.rows = []; }
     GR.loading = null; grNote(); return GR.doc;
@@ -735,8 +768,15 @@ function grNote() {
   const n = $('gm-note'); if (!n) return;
   grMeta();
   if (PCMODE === 'raw') { n.textContent = ''; return; }
-  n.innerHTML = GR.err ? '<span class="warn">' + esc(GR.err) + '</span>' : !GR.doc ? 'Loading the graded data…' : '';
+  n.innerHTML = GR.err ? '<span class="warn">' + esc(GR.err) + '</span>' : !GR.doc ? 'Loading the graded data…' : grPhoneNote();
 }
+function grPhoneNote() {                                    // the phone version's line (2026-12-09)
+  if (GR.slim) return 'Phone version: the ' + GR.rows.length.toLocaleString('en-US') + ' rows with a Card Ladder price, of ' + (GR.slim.rows || 0).toLocaleString('en-US') +
+    ' - the whole data is too big for a phone. Review loads a card in whole. <button type="button" class="linkbtn" id="gr-full-on" title="Read every row on this phone too - a phone may close the page">Load everything</button>';
+  if (PHONE && GR_FULL) return 'Everything loaded on a phone - if the page closes itself, <button type="button" class="linkbtn" id="gr-full-off">go back to the phone version</button>.';
+  return '';
+}
+document.addEventListener('click', e => { if (e.target.id === 'gr-full-on') grSetFull(true); else if (e.target.id === 'gr-full-off') grSetFull(false); });
 /* The line under the tabs (2026-10-29, Brett: "this part should change in the price chart only graded page ... it says 43
    thousand cards but only see 1000 graded so far"): in the graded and the both views it describes the graded data.
    Since 2026-10-30 every PriceCharting card with graded data has rows; the line says how far Card Ladder has got. */
@@ -745,7 +785,7 @@ function grMeta() {
   if (m.dataset.orig == null) m.dataset.orig = m.textContent;
   if (PCMODE === 'raw' || !GR.doc) { m.textContent = m.dataset.orig; return; }
   const nc = Object.keys(GR.doc.cards).length, nr = GR.rows.length, raw = (typeof DATA !== 'undefined' ? DATA.length : 0), k = GR.doc.cls, f = n => (n || 0).toLocaleString('en-US');
-  m.textContent = 'Graded data built ' + GR.doc.built + ' · ' + f(nr) + ' graded rows (one per card per PSA / CGC grade) on ' + f(nc) + ' cards' +
+  m.textContent = 'Graded data built ' + GR.doc.built + ' · ' + f(nr) + ' graded rows (one per card per PSA / CGC grade) on ' + f(nc) + ' cards' + (GR.slim ? ' (phone version, of ' + f(GR.slim.rows) + ' rows on ' + f(GR.slim.cards) + ' cards)' : '') +
     (k ? ' · Card Ladder read for ' + f(k.read) + ', pending ' + f(k.pending) + (k.nomatch ? ', no match ' + f(k.nomatch) : '') : ' matched to Card Ladder') +
     (PCMODE === 'all' ? ', with all ' + f(raw) + ' raw cards' : '') + ' · prices from PriceCharting and Card Ladder (USD)';
 }
@@ -863,6 +903,12 @@ async function grMarkCard(cid, val) {                       // Review: Same card
   return sent;
 }
 function grOpenReview(key) {
+  const cid0 = +String(key).split('|')[0];
+  if (GR.slim && !grIsFull(cid0) && !GR_DET_FAIL.has(cid0)) {   // the phone version: the card in whole first (grDetail)
+    $('btitle').textContent = 'Review'; $('bsub').textContent = ''; $('bbody').innerHTML = '<p class="dim">Loading this card’s details…</p>'; $('bov').classList.add('open');
+    grDetail(cid0).then(() => grOpenReview(key), e => { grOpenReview(key); const b = $('bsub'); if (b) b.insertAdjacentHTML('afterbegin', '<span class="warn">Could not load this card in whole (' + esc(e.message) + ') - pictures and population history are missing. </span>'); });
+    return;
+  }
   const r = grRowOfKey(key); if (!r) return;
   const c = (GR.doc.cards || {})[String(r[0])] || {}, cl = c.cl || [], base = idRow.get(r[0]) || [];
   const pcu = pcPicture(r[0]), pcPage = 'https://www.pricecharting.com/game/' + r[0];
@@ -1057,7 +1103,7 @@ let GT_SRC = grLS('gtr-src', 'cl');
 let GT_ZOOM = grLS('gtr-zoom', '24');
 async function grTrendData(cid) {
   if (GR.trend.has(cid)) return GR.trend.get(cid);
-  const c = (GR.doc && GR.doc.cards[String(cid)]) || {}, n = c.sh != null ? c.sh : Math.floor(cid / ((GR.doc && GR.doc.shard) || 300));
+  const n0 = grShardOf(cid), n = n0 != null ? n0 : Math.floor(cid / ((GR.doc && GR.doc.shard) || 300));
   const res = await fetch('gtrend/s' + n + '.bin', {cache: 'no-store'});
   if (!res.ok) throw new Error('No trend file for this card yet.');
   const all = await decryptGz(new Uint8Array(await res.arrayBuffer()), HKEY);
@@ -1237,6 +1283,7 @@ grShowMode();
 // it closes its sheet.
 async function grReviewOpen(key) {
   try { await grLoad(); } catch (e) {}
+  if (GR.slim) { try { await grDetail(+String(key).split('|')[0]); } catch (e) {} }   // the phone version: the card in whole, every grade
   if (!GR.rows || !grRowOfKey(key)) {
     const [c, g, k] = String(key).split('|');
     $('btitle').textContent = 'Not in the graded view';

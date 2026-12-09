@@ -42,6 +42,8 @@ Trend shards and the eBay live file use, so the page can read them):
   <out>/scanidx.bin       the scan-match index for the collector (2026-11-14): {t, gk, certs: {grader:cert: [pc id,
                           grade index or -1]}, words: {grader|name key: pc id, 0 = more than one}, rows: {pc id: [grade
                           indexes with figures]}} - scans.py matches the reads of Brett's scans with it
+  <out>/graded_m.bin      the phone version of graded.bin (write_phone, 2026-12-09): the rows with a Card Ladder standard
+  <out>/gdet/s<n>.bin     {pc id: {c: card, rows: [...]}} - a card in whole, fetched by Review on a phone (same shards as gtrend)
   <out>/graded_hist.bin   the graded Forecast History's replay (graded_forecast.build_hist): months, odds known then, candidates
   <out>/gtrend/s<n>.bin   {pc id: {cl: {gk: [[YYYY-MM, n, avg]]}, pc: {gk: [[YYYY-MM, price]]}, ps: {gk: [[YYYY-MM, n, Hodges-Lehmann]]},
                           pm: {grade_9_5 | grade_9 | grade_8 | grade_7: [first YYYY-MM, [price or null a month]]},
@@ -158,6 +160,58 @@ def money(v):
 
 def hist_key(pw):
     return hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), b"biotech-catalog-live-v1", 600_000)
+
+
+PHONE_DROP = ("pg", "by", "note")                          # Review-only card fields left out of the phone version
+
+
+def write_phone(out_dir, doc, key):
+    """THE PHONE VERSION (2026-12-09, Brett: on his iPhone the site opened, then "after 20 secs i get the error" - Safari's
+    "A problem repeatedly occurred": the graded data is ~135 MB of JSON once unpacked, ~800 MB of the page's memory, more
+    than a phone gives a tab). graded_m.bin = graded.bin with only the rows that have a Card Ladder standard price (x[24],
+    what the Forecast pages list) and only those rows' cards, each without what only Review shows (population history,
+    matcher's reasons, notes; Card Ladder's pictures as 1 = there is one) and with its cert fields cut to those rows'
+    grades; doc.slim = {rows, cards: the full counts, shm: {card id: trend shard} for the cards left out}. Review on a
+    phone first fetches gdet/s<shard>.bin = {card id: {c: the full card, rows: every row of it}} (the trend files' 300
+    cards a file) and puts that card in whole. The page picks the phone version on a phone (graded.js grLoad)."""
+    gk = doc["gk"]
+    rows = [x for x in doc["rows"] if len(x) > 24 and x[24] and x[24][0] is not None]
+    want = {}
+    for x in rows:
+        want.setdefault(str(x[0]), set()).add(gk[x[1]])
+    cards = {}
+    for cid, ks in want.items():
+        c0 = doc["cards"].get(cid)
+        if c0 is None:
+            continue
+        c = {k: v for k, v in c0.items() if k not in PHONE_DROP}
+        graders = {k.split("|")[0] for k in ks}
+        if c.get("imgs"):
+            c["imgs"] = {k: 1 for k in c["imgs"] if k in ks}
+        for f in ("clx", "clc", "certs"):
+            if c.get(f):
+                c[f] = {k: v for k, v in c[f].items() if k in ks}
+        if c.get("a"):
+            c["a"] = {g: v for g, v in c["a"].items() if g in graders}
+        c["sl"] = 1
+        cards[cid] = c
+    slim = dict(doc)
+    slim["rows"], slim["cards"] = rows, cards
+    slim["slim"] = {"rows": len(doc["rows"]), "cards": len(doc["cards"]),
+                    "shm": {cid: c.get("sh") for cid, c in doc["cards"].items() if cid not in cards and c.get("sh") is not None}}
+    n = write_enc(os.path.join(out_dir, "graded_m.bin"), slim, key)
+    det = {}
+    for cid, c in doc["cards"].items():
+        det.setdefault(c.get("sh", 0), {})[cid] = {"c": c, "rows": []}
+    for x in doc["rows"]:
+        c = doc["cards"].get(str(x[0])) or {}
+        det.setdefault(c.get("sh", 0), {}).setdefault(str(x[0]), {"c": None, "rows": []})["rows"].append(x)
+    nd = 0
+    for s, obj in det.items():
+        nd += write_enc(os.path.join(out_dir, "gdet", f"s{s}.bin"), obj, key)
+    print(f"graded: phone version graded_m.bin - {len(rows):,} of {len(doc['rows']):,} rows (the ones with a Card Ladder "
+          f"standard), {len(cards):,} of {len(doc['cards']):,} cards ({n / 1e3:.0f} KB gzip); {len(det)} detail file(s) for "
+          f"Review on a phone ({nd / 1e6:.1f} MB gzip in all)")
 
 
 def write_enc(path, obj, key):
@@ -1569,6 +1623,10 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
         print("graded: no SITE_PASSWORD - nothing written")
         return doc, trends
     n = write_enc(os.path.join(out_dir, "graded.bin"), doc, key)
+    try:
+        write_phone(out_dir, doc, key)                       # the phone version + Review's detail files (2026-12-09)
+    except Exception as e:                                   # noqa: BLE001
+        print("graded: phone version failed:", f"{type(e).__name__}: {e}")
     print(f"CL Cert pages: {len(cl_pg):,} certs read by Brett's reader; PC Cert vs CL Cert: {cl_cmp[0]:,} rows match, "
           f"{cl_cmp[1]:,} do not; {pc_list:,} PC Cert rows show a page from the cert list")
     print(f"CL Series / Era: {sum(ser_src.values()):,} cards with a Card Ladder page - series from the set table {ser_src['t']:,}, "

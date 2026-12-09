@@ -2,7 +2,8 @@ const DATA = __DATA__;
 const SETS = __SETS__;
 const SET_TOTALS = __SET_TOTALS__;        // printed set sizes from the Pokemon TCG dataset, matched at build time
 const GATE = __GATE__;
-const PAGE = 300;
+const PHONE = (() => { try { const u = navigator.userAgent || ''; return /iPhone|iPod|Android/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); } catch (e) { return false; } })();   // a phone or an iPad (2026-12-09: memory - graded.js grLoad)
+const PAGE = PHONE ? 100 : 300;                          // rows a table draws at a time (fewer on a phone: every cell is memory)
 const RANGE_COLS = [5, 6, 7, 8, 9, 10, 12, 13, 16, 18, 19, 20, 21, 22, 23];
 const RANGE_LABEL = {5: 'Sales/yr', 6: 'Ungraded $', 7: 'Δ7d %', 8: 'Δ30d %', 9: 'Range 90d %', 10: 'Vol. drift %', 12: 'Volatility %', 13: 'Slope %/mo', 16: 'PC sales', 18: 'eBay last mo', 19: 'eBay this mo', 20: 'Anchor $', 21: 'vs PC %', 22: 'Hits 30d', 23: 'Hit %'};
 const setIndex = new Map(SETS.map((s, i) => [s, i]));
@@ -1576,6 +1577,8 @@ function showTab(id) {
   if (id === 'fh') id = 'fc';                           // Forecast History is the Forecast tab's History button now
   if (!TABLES[id] && id !== 'al' && id !== 'fc' && id !== 'fv') id = 'pc';
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === id));
+  { const row = $('tabs'), b = row && row.querySelector('.tab.on');   // a phone's tab row slides: bring the open tab into view
+    if (b && row.scrollWidth > row.clientWidth) { const x = b.getBoundingClientRect(), y = row.getBoundingClientRect(); if (x.left < y.left || x.right > y.right) row.scrollLeft += x.left - y.left - 8; } }
   document.querySelectorAll('.panel').forEach(p => { p.hidden = p.id !== 'p-' + id; });
   if (id === 'fv') fvRender();                           // the Favorites tab draws its view from the stars as they stand now
   if (id === 'fc' && NAV.fc === 'raw' && NAV.rm === 'hi') setTimeout(() => { if (FH.doc) fhRender(); else loadForecastHist(); }, 0);   // raw History: the replay file is read on first sight (deferred: FH is declared further down)

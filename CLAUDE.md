@@ -4639,6 +4639,34 @@ and the site password once), and the old screen's two other jobs kept as small b
   still show one % - by design; the help (fcg_net / fcg_roi) says why and that the interval is how sure the middle is, not
   one slab's spread (the plan's Likely range is that). Tests: fraud/site t9.js; t_g60/t.js updated (t.v68.js = before).
 
+- **THE PHONE VERSION OF THE GRADED DATA, AND THE TAB ROW ON A PHONE (2026-12-09, g71).** Brett: on his iPhone, in Chrome
+  or Safari, the site opened and "after 20 secs" Safari said "A problem repeatedly occurred on .../#forecast/graded/
+  forecasting"; and hidden tabs came back after a refresh. CAUSE: graded.bin (19.6 MB gzip) unpacks to ~135 MB of JSON and
+  the live page held ~800 MB of JS heap with it (cards 84 MB of JSON - clx 21, a 14, pg 12, imgs 6 ...; 189,567 rows; built
+  rows 97 cells each; 147,698 DOM nodes): iOS kills the tab, reloads it, kills it again. The tab choice itself was saved
+  (localStorage tabs-hidden; his Mac's Chrome holds ["ec","er","al"]), but on the phone the page died, and the tab row ran
+  off the screen (the page 825 px wide on a 390 px phone, the Tabs button at x 744). FIX: graded_site.write_phone (after
+  graded.bin) writes graded_m.bin = only the rows with a Card Ladder standard (x[24] - what the graded Forecast pages list)
+  and their cards without Review-only fields (pg, by, note; imgs as 1 = a picture exists; clx / clc / certs / a cut to those
+  rows' grades), doc.slim = {rows, cards (the full counts), shm: {card id: trend shard} for cards left out}; and
+  gdet/s<sh>.bin = {card id: {c: the full card, rows: every row of it}} (the trend files' shards). PAGE: app.js PHONE (an
+  iPhone / iPod / Android user agent, or an iPad = Macintosh with touch points); PAGE = 100 on a phone (300 on a computer);
+  graded.js grLoad reads graded_m.bin on a phone (a 404 falls back to graded.bin), GR.slim; grDetail(cid) puts a card in whole
+  (the full card, its missing rows into GR.doc.rows / GR.rows, grRebuildCard) - grOpenReview shows "Loading this card's
+  details…" first (a failure opens Review with what it has and a warning), and the iPhone app's #review route
+  (grReviewOpen) does it before looking for the row; grShardOf (slim.shm) finds the trend file of a card left out; the note
+  under the graded buttons says "Phone version: the N rows with a Card Ladder price, of M" with "Load everything"
+  (localStorage gr-full = 1, then a reload; "go back to the phone version" undoes it) and the meta line says it too;
+  GR_CL_IMG takes only strings. style.css @media (max-width:700px): the tab row on one line that slides sideways, Tabs /
+  Phone app / README first, the Tabs list position:fixed under the row; showTab slides the open tab into view. MEASURED
+  (Chromium as an iPhone 13; half the cards, SUB=2): JS heap 98 MB with the phone version against 245 MB with everything
+  (graded_m.bin 3.7 of 9.8 MB gzip, 19,623 of 85,643 rows, 5,331 of 8,434 cards; 33 detail files 9.5 MB gzip in all); so on
+  the live data about 7.5 MB gzip and ~40,000 rows. Not tried on a real iPhone (Safari publishes no limit). THE SANDBOX
+  CAN NO LONGER BUILD ALL CARDS: mk.py data without SUB is killed at 7 GB (exit 137); use SUB=2 or 4 (mk.py OUT= writes to
+  another folder). Tests: fraud/site t11.js (computer: the whole data; phone: phone version, 100 rows drawn, Review puts a
+  card in whole, #review on a card left out, its trend, the note, hidden tabs after a reload, Load everything and back),
+  m2.js (the memory), shot11.js (the tab row at phone size).
+
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the
   fixtures with no network and no git; the jsdom refresh test (test_refresh.js in the harness) needs

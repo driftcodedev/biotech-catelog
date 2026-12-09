@@ -889,3 +889,12 @@ input.fcr-px:focus, input.fcr-d:focus { border-color:var(--link); outline:none; 
 #fhg .fh-nameed button { margin-left:4px; color:var(--fg); }
 #fhg td.fh-who { white-space:normal; min-width:300px; }      /* the date, the show name and the buttons wrap rather than widen the table */
 #fhg td.fh-who .fh-act, #fhg td.fh-who .fh-nameed { white-space:nowrap; }
+/* The tab row on a phone (2026-12-09, Brett opening the site on his iPhone): one line that slides sideways, each tab's name
+   on one line, the Tabs / Phone app / README buttons first (in reach without sliding); the Tabs list opens below the row. */
+@media (max-width: 700px) {
+  .tabs { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; padding:8px 8px 0; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab { flex:none; white-space:nowrap; padding:8px 12px; }
+  .tools { order:-1; flex:none; flex-wrap:nowrap; gap:10px; margin-left:0; padding-right:10px; }
+  .tabsmenu { position:fixed; top:52px; right:8px; left:auto; max-height:70vh; overflow:auto; }
+}
