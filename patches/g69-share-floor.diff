@@ -1,0 +1,141 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index cb5f56f..9a008b5 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -4609,6 +4609,15 @@ and the site password once), and the old screen's two other jobs kept as small b
+   the read's own sale added once, a link row, a read without pictures, no read), t5.js (the index with PSA's sales),
+   t1-t6 again; scans.parse_read over all 56,639 real pages; t_rf/test_dear.py + test_behind.py (the two slices, the
+   caps, nobody lost, the old order with the caps at 0).
++- **"AT MOST PER CARD" TAKES ANY SHARE FROM 0.1% (2026-12-08, g69).** Brett set it to 1% on $20,000 and the plan still
++  bought 42 slabs averaging $476: fcgInputs clamped the share to 5% at least (and the box said min 5), so 1% was read as
++  5% = $1,000 a slab. Now 0.1%-100% (graded_fc.js fcgInputs, FCG_IN keeps a tenth; body.html fcg-share min 0.1 step any;
++  the phone's "At most per slab" SET_LIM share [0.1, 100], its - / + in steps of 1 under 5%; sw.js ssc-v34). fcgAllocate
++  counts the slabs that clear the bar but cost more than the share (FCG.dear) and the summary says so ("N slabs ... cost
++  more than 1% of the capital ($200) and get no money"; with none bought: "Nothing to buy: every slab that clears your bar
++  costs more than ..."). On the local test data: $20,000 at 1% -> 162 slabs, none over $200, 2,080 kept out by the share.
++  NOT CHANGED: the raw cards' Forecasting box (raw_fc.js rfc-share) and the old raw page's (fc-share) still stop at 5%.
++  Test: fraud/site t8.js.
+ 
+ ## Testing before pushing
+ - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the
+diff --git a/page/app/app.js b/page/app/app.js
+index 4799481..9cc3632 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -72,7 +72,7 @@ const gkShort = gk => !gk ? '?' : gk.endsWith('pristine') ? '10P' : gk.endsWith(
+ const titleCase = s => String(s || '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+ // numbers typed in Show's boxes are kept as typed ("10,000") and read as numbers where used
+ // the four stepped-or-typed boxes of Show: their limits [low, high, decimals], how they read, how a typed number is kept
+-const SET_LIM = {under: [0, 60, 1], bar: [5, 85, 1], share: [5, 100, 1], minSales: [0, 999, 0], minRoi: [0, 500, 1], minNet: [0, 100000, 0]};   // the bar stops at the chance's cap (85%); minRoi (%) / minNet ($): the minimum per slab, 0 = none
++const SET_LIM = {under: [0, 60, 1], bar: [5, 85, 1], share: [0.1, 100, 1], minSales: [0, 999, 0], minRoi: [0, 500, 1], minNet: [0, 100000, 0]};   // the bar stops at the chance's cap (85%); minRoi (%) / minNet ($): the minimum per slab, 0 = none
+ const setClamp = (k, n) => { const L = SET_LIM[k], f = Math.pow(10, L[2]); return Math.max(L[0], Math.min(L[1], Math.round(n * f) / f)); };
+ const setTxt = k => { const v = +S.settings[k] || 0; return k === 'minSales' ? String(Math.round(v)) : k === 'minNet' ? '$' + Math.round(v) : (k === 'under' ? v.toFixed(1) : String(Math.round(v * 10) / 10)) + '%'; };
+ const numSet = k => { const n = parseFloat(String(S.settings[k]).replace(/[$,\s]/g, '')); return isFinite(n) ? n : 0; };
+@@ -2278,7 +2278,10 @@ async function act(a, ds, el) {
+     case 'bump': {
+       const k = ds.k, d = +ds.d, step = {under: 0.5, bar: 5, share: 5, minSales: 1, minRoi: 5, minNet: 5}[k];
+       if (!step) break;
+-      s[k] = setClamp(k, (+s[k] || 0) + d * step); save(); planChanged(k); break;
++      const cur = +s[k] || 0;
++      let nv = cur + d * step;
++      if (k === 'share' && (cur < 5 || (cur <= 5 && d < 0))) nv = d > 0 ? Math.floor(cur) + 1 : Math.ceil(cur) - 1;   // under 5%: steps of 1 (any share from 0.1%, 2026-12-08)
++      s[k] = setClamp(k, nv); save(); planChanged(k); break;
+     }
+     case 'savetok': { const v = (document.querySelector('[data-in="psaTok"]') || {}).value || ''; if (!v.trim()) return toast('Paste the token first.'); LS.set(PSA_TOKEN, v.trim()); const d = psaDay(); d.stop = 0; LS.set(PSA_DAY, d);
+       slabsArr().forEach(x => { if (!x.demo && x.look === 'manual' && ['token', 'badtoken'].includes(x.lookWhy)) x.look = 'queued'; }); pumpLookups(); toast('PSA token saved on this phone.'); break; }
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 0968432..732bf45 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -2,7 +2,7 @@
+    opens it at once. The app's own files: the copy on the phone first, a newer one fetched behind it for the next start.
+    The card data (data.bin) and the slabs' own sales (certsales.bin): the network when it answers within 6 seconds, else
+    the copy on the phone. */
+-const CACHE = 'ssc-v33';
++const CACHE = 'ssc-v34';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+diff --git a/page/body.html b/page/body.html
+index a71ef6b..f9d4739 100644
+--- a/page/body.html
++++ b/page/body.html
+@@ -702,7 +702,7 @@
+     <div class="dim fcg-disc-note" id="fcg-disc-note"></div>
+     <div class="al-row"><span class="lab">eBay Shipping Fee<button class="help" data-h="fcg_ship">?</button></span><span><span class="unit">$</span><input type="number" id="fcg-ship" min="0" step="0.1" value="5.2"></span></div>
+     <div class="al-row"><span class="lab">Card price between<button class="help" data-h="fcg_price">?</button></span><span><span class="unit">$</span><input type="number" id="fcg-pmin" min="0" step="5" value="50"> <span class="dim">and</span> <span class="unit">$</span><input type="number" id="fcg-pmax" min="0" step="50" value="5000"></span></div>
+-    <div class="al-row"><span class="lab">At most per card<button class="help" data-h="fcg_share">?</button></span><span><input type="number" id="fcg-share" min="5" max="100" step="5" value="20"><span class="unit">%</span><span class="dim"> of the capital</span></span></div>
++    <div class="al-row"><span class="lab">At most per card<button class="help" data-h="fcg_share">?</button></span><span><input type="number" id="fcg-share" min="0.1" max="100" step="any" value="20"><span class="unit">%</span><span class="dim"> of the capital</span></span></div>
+     <div class="al-row"><span class="lab" style="flex:1 1 auto">Buy only slabs with a chance of at least<button class="help" data-h="fcg_conf">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minp" min="0" max="85" step="5" value="50"><span class="unit">%</span></span></div>
+     <div class="al-row"><span class="lab" style="flex:1 1 auto">Min predicted ROI per slab<button class="help" data-h="fcg_min">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minroi" min="0" step="5" value="0"><span class="unit">%</span></span></div>
+     <div class="al-row"><span class="lab" style="flex:1 1 auto">Min predicted net per slab<button class="help" data-h="fcg_min">?</button></span><span style="flex-wrap:nowrap"><span class="unit">$</span><input type="number" id="fcg-minnet" min="0" step="5" value="0"></span></div>
+diff --git a/page/graded_fc.js b/page/graded_fc.js
+index de2a76b..7199918 100644
+--- a/page/graded_fc.js
++++ b/page/graded_fc.js
+@@ -132,7 +132,7 @@ const fcgBuy = (std, d, ship) => std == null ? null : std * (1 - d) - ship;
+ function fcgInputs() {
+   const n = (id, dflt) => { const v = parseFloat($(id).value); return isNaN(v) ? dflt : v; };
+   return {cap: Math.max(0, n('fcg-cap', 1000)), h: (v => isNaN(v) ? 3 : Math.min(6, Math.max(0, v)))(parseInt($('fcg-h').value, 10)), disc: Math.min(0.6, Math.max(0, (+FCG_IN.disc || 0) / 100)),
+-          ship: Math.max(0, n('fcg-ship', 5.2)), pmin: Math.max(0, n('fcg-pmin', 50)), pmax: Math.max(0, n('fcg-pmax', 5000)), share: Math.min(1, Math.max(0.05, n('fcg-share', 20) / 100)),
++          ship: Math.max(0, n('fcg-ship', 5.2)), pmin: Math.max(0, n('fcg-pmin', 50)), pmax: Math.max(0, n('fcg-pmax', 5000)), share: Math.min(1, Math.max(0.001, n('fcg-share', 20) / 100)),
+           minp: Math.min(0.85, Math.max(0, n('fcg-minp', 50) / 100)), minroi: Math.max(0, n('fcg-minroi', 0)) / 100, minnet: Math.max(0, n('fcg-minnet', 0)), minsales: Math.max(0, Math.round(n('fcg-minsales', 5))),
+           copies: Math.min(5, Math.max(1, Math.round(n('fcg-copies', 1)))), gate: $('fcg-gate').checked};
+ }
+@@ -316,16 +316,17 @@ function fcgAllocate(view) {
+   const I = FCG.I, D = fcgDoc();
+   FCG.rows.forEach(r => { r.fcQ = 0; r.fcDup = null; });
+   FCG.gated = !!(D && I.gate && fcgLevel(D) === 'red');
+-  let left = I.cap, dup = 0;
++  let left = I.cap, dup = 0, dear = 0;
+   const elig = view.filter(r => r.fcP != null && r.fcP / 100 >= I.minp && r.fcB > 0 && fcgRowMinOk(r, I) && !fcgSus(r)).sort(fcgOrderMoney), seen = new Map();
+   if (!FCG.gated) elig.forEach(r => {
+     const k = fcgLineKey(r), first = seen.get(k);
+     if (first) { r.fcDup = first; if (first.fcQ > 0) dup++; return; }
+     seen.set(k, r);
++    if (r.fcB > I.cap * I.share) { dear++; return; }      // dearer than the per-card share: no money (THE SHARE, 2026-12-08)
+     let q = Math.min(Math.floor(I.cap * I.share / r.fcB), I.copies, Math.floor(left / r.fcB));
+     if (q > 0) { r.fcQ = q; left -= q * r.fcB; }
+   });
+-  FCG.picks = elig.filter(r => r.fcQ > 0); FCG.spent = I.cap - left; FCG.elig = elig.length; FCG.dup = dup;
++  FCG.picks = elig.filter(r => r.fcQ > 0); FCG.spent = I.cap - left; FCG.elig = elig.length; FCG.dup = dup; FCG.dear = dear;
+   FCG.mc = D && FCG.picks.length ? fcgBasket(D, FCG.picks, I, FCG.fee) : null;
+ }
+ // the basket: a market draw shared by every pick plus each pick's own (the raw tab's copula); each pick at its own % under
+@@ -357,6 +358,7 @@ function fcgBasket(D, picks, I, fee, n, tab) {
+ }
+ const fcgPct = (v, nd = 1) => v == null ? '' : (v > 0 ? '+' : '') + (v * 100).toFixed(nd) + '%';
+ const fcgDiscWord = d => (Math.round(d * 1000) / 10).toString() + '%';
++const fcgSharePct = x => (Math.round(x * 1000) / 10).toLocaleString('en-US') + '%';
+ function fcgSummary() {
+   const box = $('fcg-summary'); if (!box) return;
+   const D = fcgDoc(), I = FCG.I || fcgInputs(), mc = FCG.mc, unit = fcgUnit(I.h);
+@@ -366,8 +368,10 @@ function fcgSummary() {
+   const n = FCG.picks.length, copies = FCG.picks.reduce((s, r) => s + r.fcQ, 0);
+   let s = '';
+   if (FCG.gated) s = '<p><b>Nothing to buy: the graded market is red</b> (its index is ' + fcgPct(D.level.vs12) + ' against the average of its 12 months before) and “Buy only when the market is green or amber” is on. ' + (FCG.elig ? FCG.elig + ' slab' + (FCG.elig > 1 ? 's' : '') + ' would clear your bar anyway - the list is in buy order; switch it off to see the plan.' : '') + '</p>';
++  else if (!n && FCG.dear) s = '<p><b>Nothing to buy: every slab that clears your bar costs more than ' + fcgSharePct(I.share) + ' of the capital (' + fmtMoneyPlain(I.cap * I.share) + ')</b> - “At most per card”. Raise it, or the capital.</p>';
+   else if (!n) s = '<p><b>No slab clears your bar</b> (' + Math.round(I.minp * 100) + '% chance of a profit' + (fcgMinOn(I) ? ', ' + fcgMinWord(I) : '') + ', ' + fcgDiscWord(I.disc) + ' under, ' + (I.h ? 'a ' + I.h + '-month hold' : 'no hold') + ') among the rows on view. Lower the bar' + (fcgMinOn(I) ? ' or your minimum' : '') + ', buy deeper under, or hold longer.</p>';
+   else s = '<p>Spend <b>' + fmtMoneyPlain(FCG.spent) + '</b> of ' + fmtMoneyPlain(I.cap) + ' on <b>' + n + ' slab' + (n > 1 ? 's' : '') + '</b> (' + copies + (copies === 1 ? ' copy' : ' copies') + '), each bought ' + fcgDiscWord(I.disc) + ' under its standard price (Card Ladder’s) less the shipping, ' + (I.h ? 'hold ' + unit + ', sell on eBay at Card Ladder’s price then' : 'sold on eBay the same day at Card Ladder’s price (no hold: no price move)') + '. Every listed slab is assumed for sale; the green rows are the buys.</p>';
++  if (!FCG.gated && FCG.dear && n) s += '<p class="dim">' + FCG.dear.toLocaleString('en-US') + ' slab' + (FCG.dear === 1 ? '' : 's') + ' that clear' + (FCG.dear === 1 ? 's' : '') + ' your bar cost' + (FCG.dear === 1 ? 's' : '') + ' more than ' + fcgSharePct(I.share) + ' of the capital (' + fmtMoneyPlain(I.cap * I.share) + ') and get' + (FCG.dear === 1 ? 's' : '') + ' no money - “At most per card” keeps ' + (FCG.dear === 1 ? 'it' : 'them') + ' out.' + (FCG.spent < I.cap * 0.9 ? ' That is why ' + fmtMoneyPlain(I.cap - FCG.spent) + ' is left unspent; a larger share lets them in.' : '') + '</p>';
+   if (!FCG.gated && n && FCG.dup) s += '<p class="dim">' + FCG.dup + (FCG.dup === 1 ? ' listed row is' : ' listed rows are') + ' a second PriceCharting name for a Card Ladder line already in the plan (= under QTY): the line is one slab and is bought once.</p>';
+   s += '<div class="stats fc-stats">' +
+     '<div class="stat"><div class="k">Expected net profit</div><div class="v">' + (mc ? fcMoney(mc.mean) + (FCG.spent > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '" title="the expected net on all the money: the buy prices plus the shipping">' + fcgPct(mc.mean / (FCG.spent + copies * I.ship)) + '</span>' : '') : '-') + '</div><div class="d">the green slabs’ Net added up, after fees and shipping</div></div>' +
+@@ -631,7 +635,7 @@ function fcgInputsPaint() {
+ }
+ function fcgChanged() {
+   const I = fcgInputs(), dv = parseFloat($('fcg-disc').value), m = fcgMode();
+-  Object.assign(FCG_IN, {cap: I.cap, h: I.h, ship: I.ship, pmin: I.pmin, pmax: I.pmax, share: Math.round(I.share * 100), minp: Math.round(I.minp * 100), minroi: Math.round(I.minroi * 1000) / 10, minnet: I.minnet, minsales: I.minsales, copies: I.copies, gate: I.gate});
++  Object.assign(FCG_IN, {cap: I.cap, h: I.h, ship: I.ship, pmin: I.pmin, pmax: I.pmax, share: Math.round(I.share * 1000) / 10, minp: Math.round(I.minp * 100), minroi: Math.round(I.minroi * 1000) / 10, minnet: I.minnet, minsales: I.minsales, copies: I.copies, gate: I.gate});
+   if (!isNaN(dv) && m !== 'pl') FCG_IN[m === 'rc' ? 'rdisc' : 'disc'] = Math.round(Math.min(60, Math.max(0, dv)) * 10) / 10;
+   if (FCG_SYNC) {                                          // a synced box changed by hand is yours again
+     for (const k of Object.keys(FCG_SYNC.vals)) if (FCG_IN[k] !== FCG_SYNC.vals[k]) delete FCG_SYNC.vals[k];
+@@ -724,7 +728,7 @@ Object.assign(HELP, {
+   fcg_disc: {t: '% Under The Standard Grade Price', f: 'Buy price = standard price x (1 - this) - the eBay Shipping Fee', m: 'How far under the standard price (Card Ladder\'s: the middle of the grade\'s sales in the 30 days to the card\'s read, else 60 or 90) you pay the vendor. 14.1% by default: eBay\'s fee, so a slab bought 14.1% under whose price does not move nets $0 - the profit is the move over the hold, and anything you buy deeper under. The market box\'s last column follows this box.', e: 'Standard $200, 14.1% under, $5.20 shipping: pay at most $166.60.'},
+   fcg_ship: {t: 'eBay Shipping Fee', f: 'what one sale costs to ship (label and supplies); $5.20 by default', m: 'Taken off the Buy price (what to pay the vendor) and paid again as the label when the slab sells, so it cancels out in Net: Net and Chance depend on the % under, the Buy price and ROI on the shipping too. The "Fees assumed" figure shows it.', e: 'Shipping $6 instead of $5.20: every Buy price drops 80 cents.'},
+   fcg_price: {t: 'Card price between', f: 'only slabs whose standard price (Card Ladder\'s) is inside this range are listed', m: 'The band narrows the listing and the plan, on Forecasting, Recording and Purchases alike (a bought slab by the price it was bought at; its money stays spent). $50 to $5,000 by default.', e: '$100 to $1,000: the cheaper and the dearer slabs leave the list.'},
+-  fcg_share: {t: 'At most per card', f: 'copies of one slab x buy price stays under this share of the capital', m: 'Spreads the money over many slabs, as the raw tab does: picks are nearly independent, so twenty slabs are far safer than two.', e: '20% of $1,000: no single slab gets more than $200.'},
++  fcg_share: {t: 'At most per card', f: 'copies of one slab x buy price stays under this share of the capital', m: 'Spreads the money over many slabs, as the raw tab does: picks are nearly independent, so twenty slabs are far safer than two.', e: '20% of $1,000: no single slab gets more than $200. 1% of $20,000: $200 - every slab dearer than that gets no money. Any share from 0.1% to 100%.'},
+   fcg_copies: {t: 'Copies per card', f: 'the most copies of one slab the plan buys (1-5)', m: 'One by default, as the raw tab.', e: '2: the plan may buy two PSA 10s of the same card.'},
+   fcg_gate: {t: 'Buy only when the market is green or amber', f: 'on (the default): nothing is bought while the graded market is red', m: 'Red = the graded index (the box below) is at or below the average of its 12 months before. Since 2022 slabs bought in red months lost money on average at every hold, whatever the line; in amber months the lines that pass the rules and the older eras were the dependable ones; green months were the best. Off: the plan buys in a red market too, with the red months\' odds.', e: 'Red market, switch on: every Buy is 0 and the summary says why.'},
+   fcg_picks: {t: 'What to buy (graded)', f: 'every slab Card Ladder prices in your price band (each card at each PSA and CGC grade), assumed for sale, the best predicted return on the money first (among the slabs that clear your chance bar and minimums); the light green rows are the buys', m: 'The buttons above the table are the PriceCharting tab\'s (Grading, the word buttons, Flags, Unsure, PC Cert read, CL read, CL To PC Match), with settings of their own shared by Forecasting, Recording and Purchases (graded) - the search and the filter chips too; Filters… and Columns… and the headers work as on the other tabs; Columns… also lists every PriceCharting graded column but the eBay ones (off until you tick them), and which columns show is one choice for Forecasting, Recording, Purchases and the slab lists on History. The plan follows the rows on view: filter the list and the money goes to what is left. The summary\'s expected net is the green slabs\' Net added up; its range and chance are for the whole basket (a simulation that draws each slab\'s outcome from the history of its kind of line). A Card Ladder line is bought once: when two PriceCharting names are matched to one Card Ladder page, their rows at a grade show the same Card Ladder price - the second one stays on the list with = under QTY and gets no money.', e: 'Grading: PSA 10 only - the plan buys only PSA 10s.'},
