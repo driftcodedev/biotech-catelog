@@ -703,13 +703,15 @@
     <div class="al-row"><span class="lab">eBay Shipping Fee<button class="help" data-h="fcg_ship">?</button></span><span><span class="unit">$</span><input type="number" id="fcg-ship" min="0" step="0.1" value="5.2"></span></div>
     <div class="al-row"><span class="lab">Card price between<button class="help" data-h="fcg_price">?</button></span><span><span class="unit">$</span><input type="number" id="fcg-pmin" min="0" step="5" value="50"> <span class="dim">and</span> <span class="unit">$</span><input type="number" id="fcg-pmax" min="0" step="50" value="5000"></span></div>
     <div class="al-row"><span class="lab">At most per card<button class="help" data-h="fcg_share">?</button></span><span><input type="number" id="fcg-share" min="0.1" max="100" step="any" value="20"><span class="unit">%</span><span class="dim"> of the capital</span></span></div>
-    <div class="al-row"><span class="lab" style="flex:1 1 auto">Buy only slabs with a chance of at least<button class="help" data-h="fcg_conf">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minp" min="0" max="85" step="5" value="50"><span class="unit">%</span></span></div>
+    <div class="al-row"><span class="lab" style="flex:1 1 auto">Buy only slabs with a chance of profit of at least<button class="help" data-h="fcg_conf">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minp" min="0" max="85" step="5" value="50"><span class="unit">%</span></span></div>
     <div class="al-row"><span class="lab" style="flex:1 1 auto">Min predicted ROI per slab<button class="help" data-h="fcg_min">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minroi" min="0" step="5" value="0"><span class="unit">%</span></span></div>
     <div class="al-row"><span class="lab" style="flex:1 1 auto">Min predicted net per slab<button class="help" data-h="fcg_min">?</button></span><span style="flex-wrap:nowrap"><span class="unit">$</span><input type="number" id="fcg-minnet" min="0" step="5" value="0"></span></div>
     <div class="al-row"><span class="lab" style="flex:1 1 auto">Min Card Ladder sales last month<button class="help" data-h="fcg_minsales">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minsales" min="0" step="1" value="5"></span></div>
     <div class="al-row"><span class="lab">Copies per card<button class="help" data-h="fcg_copies">?</button></span><span><input type="number" id="fcg-copies" min="1" max="5" step="1" value="1"><span class="dim"> at most</span></span></div>
     <label class="al-check"><input type="checkbox" id="fcg-gate" checked> Buy only when the market is green or amber<button class="help" data-h="fcg_gate">?</button></label>
-    <div class="al-actions fcg-syncrow"><button class="al-save" id="fcg-sync" title="Copy the phone app's Your Plan into these boxes (capital, hold, % under, shipping, the share, the bar, the gate) - until midnight">Sync from phone</button><button class="help" data-h="fcg_sync">?</button></div>
+    <div class="al-row"><span class="lab">Buy first<button class="help" data-h="fcg_order">?</button></span><span><select id="fcg-order"><option value="money" selected>Most money</option><option value="chance">Best chance of profit</option></select></span></div>
+    <div class="al-row"><span class="lab">Range covers<button class="help" data-h="fcg_rng">?</button></span><span><select id="fcg-rng"><option value="60">60%</option><option value="70">70%</option><option value="75">75%</option><option value="80">80%</option><option value="85">85%</option><option value="90" selected>90%</option><option value="95">95%</option></select><span class="dim"> did at least the low end</span></span></div>
+    <div class="al-actions fcg-syncrow"><button class="al-save" id="fcg-sync" title="Copy the phone app's Your Plan into these boxes (capital, hold, % under, shipping, the share, the bar, the minimums, the gate, Buy first, Range covers) - until midnight">Sync from phone</button><button class="help" data-h="fcg_sync">?</button></div>
     <div class="al-status" id="fcg-sync-note"></div>
     <div class="al-actions fcg-only-pl"><button class="al-save" id="fcp-record" title="Save these purchased slabs, with the settings of the moment, to History › Recorded Purchases">Record Purchases</button><button class="help" data-h="fcp_record">?</button></div>
     <div class="al-status fcg-only-pl" id="fcp-status"></div>
@@ -720,6 +722,10 @@
     <button type="button" class="actbtn fc-unfold fcg-unfold" id="fcg-unfold" hidden title="Show the inputs again">&#9656; Inputs</button>
     <h3>What to buy<button class="help" data-h="fcg_picks">?</button></h3>
     <div id="fcg-summary" class="al-now"></div>
+    <details class="fcg-check" id="fcg-check"><summary>How the model did<button class="help" data-h="fcg_check">?</button><span class="dim fcg-check-sum" id="fcg-check-sum"></span></summary>
+      <div class="fcg-check-ctl"><label>The last <input type="number" id="fcg-check-n" min="3" max="60" step="1" value="30"> months</label><span class="dim" id="fcg-check-run"></span></div>
+      <div id="fcg-check-body"></div>
+    </details>
     <div class="gmode fcg-gmode" id="fcg-gmode"><button type="button" class="gm2" id="fcg-gm-grades" title="Which grades and graders to list (this page's own ticks)">Grading <span id="fcg-gm-gn"></span> &#9662;</button><span class="gterms" id="fcg-gm-terms" hidden></span></div>
     <div class="controls">
       <input type="search" id="q-fcg" placeholder="Search card, set or grade&hellip; (e.g. charizard psa 10)">
@@ -741,7 +747,7 @@
     <th data-k="fcS" class="num">Standard Price<span class="s">⇅</span><button class="help" data-h="fcg_std">?</button></th>
     <th data-k="fcB" class="num">Buy Price<span class="s">⇅</span><button class="help" data-h="fcg_buy">?</button></th>
     <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th>
-    <th data-k="fcP" class="num">Chance (this slab)<span class="s">⇅</span><button class="help" data-h="fcg_chance">?</button></th>
+    <th data-k="fcP" class="num">Chance of profit (this slab)<span class="s">⇅</span><button class="help" data-h="fcg_chance">?</button></th>
     <th data-k="fcBB" class="num">Best to Buy<span class="s">⇅</span><button class="help" data-h="fcg_bb">?</button></th>
     <th data-k="fcBC" class="num">Best Chance<span class="s">⇅</span><button class="help" data-h="fcg_bc">?</button></th>
     <th data-k="fcQ" class="num">QTY<span class="s">⇅</span><button class="help" data-h="fcg_qty">?</button></th>
@@ -779,7 +785,7 @@
     <th data-k="fcD" class="num">% Under (CL)<span class="s">⇅</span><button class="help" data-h="fcr_disc">?</button></th>
     <th data-k="fcPx" class="num">Buy Price<span class="s">⇅</span><button class="help" data-h="fcr_buy">?</button></th>
     <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th>
-    <th data-k="fcP" class="num">Chance (this slab)<span class="s">⇅</span><button class="help" data-h="fcg_chance">?</button></th>
+    <th data-k="fcP" class="num">Chance of profit (this slab)<span class="s">⇅</span><button class="help" data-h="fcg_chance">?</button></th>
     <th data-k="fcBB" class="num">Best to Buy<span class="s">⇅</span><button class="help" data-h="fcg_bb">?</button></th>
     <th data-k="fcBC" class="num">Best Chance<span class="s">⇅</span><button class="help" data-h="fcg_bc">?</button></th>
     <th data-k="fcQ" class="num">QTY<span class="s">⇅</span><button class="help" data-h="fcr_qty">?</button></th>
@@ -818,7 +824,7 @@
     <th data-k="fcD" class="num">% Under Paid (CL)<span class="s">⇅</span><button class="help" data-h="fcp_disc">?</button></th>
     <th data-k="fcPx" class="num">Price Paid<span class="s">⇅</span><button class="help" data-h="fcp_paid">?</button></th>
     <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th>
-    <th data-k="fcP" class="num">Chance (this slab)<span class="s">⇅</span><button class="help" data-h="fcg_chance">?</button></th>
+    <th data-k="fcP" class="num">Chance of profit (this slab)<span class="s">⇅</span><button class="help" data-h="fcg_chance">?</button></th>
     <th data-k="fcQ" class="num">QTY<span class="s">⇅</span><button class="help" data-h="fcr_qty">?</button></th>
     <th data-k="fcN" class="num">Net<span class="s">⇅</span><button class="help" data-h="fcr_net">?</button></th>
     <th data-k="fcR" class="num">ROI %<span class="s">⇅</span><button class="help" data-h="fcg_roi">?</button></th>
@@ -842,7 +848,7 @@
   <div class="controls fhg-ctl"><input type="search" id="q-fhg" hidden><select id="set-fhg" hidden><option value=""></option></select><span class="count" id="count-fhg"></span><span class="dim" id="fhg-run"></span></div>
   <div class="ranges" id="ranges-fhg"><button class="reset" id="reset-fhg" hidden>Reset filters</button></div>
   <div class="wrap fhg-wrap"><table class="wide fhgt">
-  <thead><tr class="grp"><th colspan="2"></th><th colspan="3" class="band">Predicted</th><th colspan="2" class="band">Actual</th></tr><tr><th class="rn" title="Row number in the current sort">Row</th><th data-k="m">Month<span class="s">⇅</span></th><th data-k="pn" class="num" title="the plan's expected net that month: the average of its basket, after eBay's fee and the shipping">Net<span class="s">⇅</span></th><th data-k="pr" class="num" title="the predicted net on the money spent">ROI<span class="s">⇅</span></th><th data-k="lo" class="num" title="the likely range of the net: the 10th to the 90th percentile">Range<span class="s">⇅</span></th><th data-k="an" class="num" title="what the slabs made when the hold was up, at Card Ladder's price then, after eBay's fee and the shipping; in range or outside the predicted range">Net<span class="s">⇅</span></th><th data-k="ar" class="num" title="the actual net on the money spent">ROI<span class="s">⇅</span></th></tr></thead>
+  <thead><tr class="grp"><th colspan="2"></th><th colspan="2" class="band">Predicted</th><th colspan="2" class="band">Actual</th></tr><tr><th class="rn" title="Row number in the current sort">Row</th><th data-k="m">Month<span class="s">⇅</span></th><th data-k="pn" class="num" title="the plan's predicted net that month: its slabs' average outcomes added up, after eBay's fee and the shipping; under it, the plan's range (Range covers in Your plan)">Net<span class="s">⇅</span></th><th data-k="pr" class="num" title="the predicted net on the money spent; under it, the range on the same money">ROI<span class="s">⇅</span></th><th data-k="an" class="num" title="what the slabs made when the hold was up, at Card Ladder's price then, after eBay's fee and the shipping; above the top, in range, or below the low end">Net<span class="s">⇅</span></th><th data-k="ar" class="num" title="the actual net on the money spent">ROI<span class="s">⇅</span></th></tr></thead>
   <tbody id="rows-fhg"></tbody></table></div>
   <button class="more" id="more-fhg" hidden>Show more</button>
   </div>
@@ -853,7 +859,7 @@
   <p class="fh-archnote" id="fhr-archnote" hidden><b>Archive</b> · the records you set aside. <b>Restore</b> puts one back on the list; <b>Delete forever</b> takes it off for good. <button type="button" class="fh-archback" data-w="rec">Back to the list</button></p>
   <div class="ranges" id="ranges-fhr"><button class="reset" id="reset-fhr" hidden>Reset filters</button></div>
   <div class="wrap fhg-wrap"><table class="wide fhgt fhrt">
-  <thead><tr class="grp"><th colspan="2"></th><th colspan="3" class="band">Predicted</th><th colspan="2" class="band">Actual</th></tr><tr><th class="rn" title="Row number in the current sort">Row</th><th data-k="t">Recorded<span class="s">⇅</span></th><th data-k="pn" class="num" title="the expected net of the slabs bought, for the hold shown, with the odds of the day it was recorded">Net<span class="s">⇅</span></th><th data-k="pr" class="num" title="the predicted net on the money spent">ROI<span class="s">⇅</span></th><th data-k="lo" class="num" title="the likely range of the net: the 10th to the 90th percentile">Range<span class="s">⇅</span></th><th data-k="an" class="num" title="what the slabs would have made sold at Card Ladder's price when the hold is up, less what was paid; in range or outside">Net<span class="s">⇅</span></th><th data-k="ar" class="num" title="the actual net on the money spent">ROI<span class="s">⇅</span></th></tr></thead>
+  <thead><tr class="grp"><th colspan="2"></th><th colspan="2" class="band">Predicted</th><th colspan="2" class="band">Actual</th></tr><tr><th class="rn" title="Row number in the current sort">Row</th><th data-k="t">Recorded<span class="s">⇅</span></th><th data-k="pn" class="num" title="the predicted net of the slabs bought, for the hold shown, with the odds of the day it was recorded; under it, its range">Net<span class="s">⇅</span></th><th data-k="pr" class="num" title="the predicted net on the money spent; under it, the range on the same money">ROI<span class="s">⇅</span></th><th data-k="an" class="num" title="what the slabs would have made sold at Card Ladder's price when the hold is up, less what was paid; above the top, in range, or below the low end">Net<span class="s">⇅</span></th><th data-k="ar" class="num" title="the actual net on the money spent">ROI<span class="s">⇅</span></th></tr></thead>
   <tbody id="rows-fhr"></tbody></table></div>
   <button class="more" id="more-fhr" hidden>Show more</button>
   <p class="dim" id="fhr-none"></p>
@@ -866,7 +872,7 @@
   <div class="fhs-key" id="fhs-key" hidden></div>
   <div class="ranges" id="ranges-fhs"><button class="reset" id="reset-fhs" hidden>Reset filters</button></div>
   <div class="wrap fhg-wrap"><table class="wide fhgt fhst">
-  <thead><tr class="grp"><th colspan="2"></th><th colspan="3" class="band">Predicted</th><th colspan="2" class="band">Actual</th></tr><tr><th class="rn" title="Row number in the current sort">Row</th><th data-k="t">Set<span class="s">⇅</span></th><th data-k="pn" class="num" title="the set's expected net in its average month: the basket of its slabs, after eBay's fee and the shipping">Net<span class="s">⇅</span></th><th data-k="pr" class="num" title="the predicted net on the money spent">ROI<span class="s">⇅</span></th><th data-k="lo" class="num" title="the likely range of the net: the 10th to the 90th percentile">Range<span class="s">⇅</span></th><th data-k="an" class="num" title="what the set made in its average month, at Card Ladder's price when the hold was up; how many months landed in the predicted range">Net<span class="s">⇅</span></th><th data-k="ar" class="num" title="the actual net on the money spent">ROI<span class="s">⇅</span></th></tr></thead>
+  <thead><tr class="grp"><th colspan="2"></th><th colspan="2" class="band">Predicted</th><th colspan="2" class="band">Actual</th></tr><tr><th class="rn" title="Row number in the current sort">Row</th><th data-k="t">Set<span class="s">⇅</span></th><th data-k="pn" class="num" title="the set's predicted net in its average month: the basket of its slabs, after eBay's fee and the shipping; under it, its range">Net<span class="s">⇅</span></th><th data-k="pr" class="num" title="the predicted net on the money spent; under it, the range on the same money">ROI<span class="s">⇅</span></th><th data-k="an" class="num" title="what the set made in its average month, at Card Ladder's price when the hold was up; how many months did at least the predicted low end">Net<span class="s">⇅</span></th><th data-k="ar" class="num" title="the actual net on the money spent">ROI<span class="s">⇅</span></th></tr></thead>
   <tbody id="rows-fhs"></tbody></table></div>
   <button class="more" id="more-fhs" hidden>Show more</button>
   <p class="dim" id="fhs-none"></p>

@@ -69,8 +69,9 @@ function fcrRows(kind) {
   // Recording opens best to buy first (2026-11-05, Brett: "marking no, moves its to the very bottom. marking yes leaves it
   // as is"): open and Yes rows in buy order, the slabs without a chance after them, the No rows last; Best to Buy and Best
   // Chance number the open and Yes rows
-  if (kind === 'rc') { out.sort((a, b) => (a.rec.pur === 0) - (b.rec.pur === 0) || fcgOrderMoney(a, b)); fcgPlaces(out.filter(r => r.rec.pur !== 0)); out.forEach(r => { if (r.rec.pur === 0) { r.fcBB = null; r.fcBC = null; r.fcBCn = 0; } }); }
-  else out.sort(fcgOrderMoney);
+  const ord = fcgOrderBy(I);   // Buy first in Your plan (2026-12-10): Most money or Best chance of profit
+  if (kind === 'rc') { out.sort((a, b) => (a.rec.pur === 0) - (b.rec.pur === 0) || ord(a, b)); fcgPlaces(out.filter(r => r.rec.pur !== 0)); out.forEach(r => { if (r.rec.pur === 0) { r.fcBB = null; r.fcBC = null; r.fcBCn = 0; } }); }
+  else out.sort(ord);
   FCR.rows[kind] = out; FCR.band = [I.pmin, I.pmax];
   return out;
 }
@@ -89,7 +90,7 @@ function fcrAllocate(view) {
   let left = I.cap - spent;
   all.forEach(r => { r.fcQ = r.rec.pur === 1 ? 1 : 0; });
   bought.forEach(r => { const k = r[0] + '|' + r[50]; used.set(k, (used.get(k) || 0) + 1); });
-  const elig = view.filter(r => r.rec.pur == null && r.fcP != null && r.fcP / 100 >= I.minp && r.fcB > 0 && fcgRowMinOk(r, I) && !fcgSus(r)).sort(fcgOrderMoney);   // a suspect price gets no money (fcgSus)   // the best predicted return on the money first (2026-12-08)   // the minimum ROI / net: the row stays, without money
+  const elig = view.filter(r => r.rec.pur == null && r.fcP != null && r.fcP / 100 >= I.minp && r.fcB > 0 && fcgRowMinOk(r, I) && !fcgSus(r)).sort(fcgOrderBy(I));   // a suspect price gets no money (fcgSus); the minimum ROI / net: the row stays, without money; Buy first's order (2026-12-10)
   if (!gated) for (const r of elig) {
     const k = r[0] + '|' + r[50];
     if ((used.get(k) || 0) >= I.copies || r.fcB > I.cap * I.share || r.fcB > left) continue;
@@ -112,8 +113,8 @@ const fcrStat = (k, v, d) => '<div class="stat"><div class="k">' + k + '</div><d
 const fcrOut = rows => rows.reduce((s, r) => s + (r.fcPx || 0) + (r.fcShip || 0), 0);
 function fcrStats(mc, spent, I, what, left, out) {
   return '<div class="stats fc-stats">' +
-    fcrStat('Predicted net profit<button class="help" data-h="fcg_net">?</button>', mc ? fcMoney(mc.mean) + ((out || spent) > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '" title="the predicted net on all the money: the prices plus the shipping">' + fcgPct(mc.mean / (out || spent)) + '</span>' : '') : '-', 'the Net of ' + what + ' added up (each slab’s middle outcome), after fees and shipping' + (mc && mc.cl != null ? '; confidence interval ' + fcMoney(mc.cl) + ' to ' + fcMoney(mc.ch) : '')) +
-    fcrStat('Likely range', mc ? fcMoney(mc.lo) + ' to ' + fcMoney(mc.hi) : '-', '10th to 90th percentile' + (mc ? '; median ' + fcMoney(mc.med) : '')) +
+    fcrStat('Predicted net profit<button class="help" data-h="fcg_net">?</button>', mc ? fcMoney(mc.mean) + ((out || spent) > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '" title="the predicted net on all the money: the prices plus the shipping">' + fcgPct(mc.mean / (out || spent)) + '</span>' : '') : '-', 'the average outcomes of ' + what + ' added up, after fees and shipping (each row shows its middle outcome)') +
+    fcrStat('Likely range<button class="help" data-h="fcg_rng">?</button>', mc ? fcMoney(mc.lo) + ' to ' + fcMoney(mc.hi) : '-', 'covers ' + Math.round((I.rng || 0.9) * 100) + '%: at least the low end in ' + Math.round((I.rng || 0.9) * 100) + '% of the draws' + (mc ? '; median ' + fcMoney(mc.med) : '')) +
     fcrStat('Chance the plan profits<button class="help" data-h="fcg_mc">?</button>', mc ? (mc.p * 100).toFixed(0) + '%' : '-', 'these slabs together, ' + (I.h ? 'held ' + fcgUnit(I.h) : 'sold the day bought (no hold)')) +
     fcrStat('Capital left', fmtMoneyPlain(Math.max(0, left[0])), left[1]) + '</div>';
 }
@@ -295,7 +296,7 @@ async function fcpRecord() {
   // a slab's 9th figure: its line's code today (fcgSigOf: cell, flags, tie-breaker) - the dip rank x 1000 in a record made before the model of 2026-11-23 (told apart by the record's model)
   const slabs = rows.map(r => [r[0], r[50], Math.round(r.fcD * 1000), r2(r.fcS), r2(r.fcSc), r2(r.fcPx), r.fcP == null ? null : Math.round(r.fcP * 10), r2(r.fcN), r.fcV == null ? null : r.fcV]);
   const spent = r2(rows.reduce((s, r) => s + (r.fcPx || 0), 0)), id = nextT(), n = Math.max(1, Math.ceil(slabs.length / FCP_PART));
-  const head = {h: I.h, cap: I.cap, disc: Math.round(((+FCG_IN.rdisc || 14.1) / 100) * 10000) / 10000, ship: I.ship, fee, month: D ? D.month : '', reg: D ? fcgLevel(D) : '', spent, model: D ? D.model : '', smp: rows.some(r => r.rec.smp) ? 1 : 0, holds};
+  const head = {h: I.h, cap: I.cap, disc: Math.round(((+FCG_IN.rdisc || 14.1) / 100) * 10000) / 10000, ship: I.ship, fee, month: D ? D.month : '', reg: D ? fcgLevel(D) : '', spent, model: D ? D.model : '', smp: rows.some(r => r.rec.smp) ? 1 : 0, holds, rng: Math.round(I.rng * 100)};   // rng: Range covers the holds' ranges were drawn at (2026-12-10; a record without it: 10% to 90%)
   say('Sending…');
   try {
     for (let k = 0; k < n; k++) await alSend(Object.assign({type: 'gplan', t: k ? nextT() : id, id, k, n, s: slabs.slice(k * FCP_PART, (k + 1) * FCP_PART)}, k ? {} : head));
@@ -311,7 +312,7 @@ fcrCounts();
 Object.assign(HELP, {
   fcr_picks: {t: 'What to buy (Recording)', f: 'every slab you recorded at the show, one row each, best to buy first; green = buy it; No rows at the bottom', m: 'The green rows are what the capital still buys: the capital less what the Yes rows cost, best to buy first among the open rows on view, at most the per-card share each and the copies per card, nothing while the gate is red - each at its own price (type the vendor’s price or % under in the row). A Yes takes its price off the capital and keeps its place; a No (the vendor wants more) sends the row to the bottom and gives its money to the next row. The filter buttons, Filters… and the boxes of the plan pane are shared with Forecasting and Purchases. Until scanning brings the slabs in, 50 sample rows show how it works (Remove samples takes them away).', e: '$1,000, three slabs marked Yes for $420: the green rows share the $580 left.'},
   fcr_qty: {t: 'QTY', f: '1: buy this slab (the green rows); a bought slab shows 1 too', m: 'Each row is one slab, so 1 or nothing: the capital left, the best predicted return on the money first (among the rows that clear your bar and minimums), the share and copies limits.', e: ''},
-  fcr_net: {t: 'Net (the middle outcome)', f: 'predicted net of the slab at its own % under: standard x ((1 + the middle return of lines like it) x (1 - eBay’s fee) - (1 - % under)); under it, the 90% confidence interval of that middle', m: 'After eBay’s fee, the shipping and what you pay; on Card Ladder’s standard price. The middle: half of such lines did better, half worse (it was the average until 2026-12-09). The range under it is how sure that middle is - the past months drawn again 200 times - not the spread of one slab’s result.', e: ''},
+  fcr_net: {t: 'Net (the middle outcome, and the slab’s range)', f: 'predicted net of the slab at its own % under: standard x ((1 + the middle return of lines like it) x (1 - eBay’s fee) - (1 - % under)); under it, the slab’s own range (Range covers in Your plan)', m: 'After eBay’s fee, the shipping and what you pay; on Card Ladder’s standard price. The middle: half of such lines did better, half worse (it was the average until 2026-12-09). The two numbers under it are where one slab of its kind landed: at Range covers 90%, 1 in 10 landed under the low end and 1 in 10 above the top (a win). Since 2026-12-10; from 2026-12-09 they were the confidence interval of the middle.', e: ''},
   fcr_purchased: {t: 'Purchased', f: 'Yes: you bought it; No: you did not (the vendor wanted more); neither: still open', m: 'Yes takes the price off the capital and puts the slab on Purchases, at what you paid; the row keeps its place. No greys the row, sends it to the very bottom and gives its money to the next row, so new rows may turn green. Click the lit button again to undo.', e: ''},
   fcp_picks: {t: 'What you bought (Purchases)', f: 'the slabs marked Yes on Recording, at what you paid', m: 'Each at the standard prices and shipping of the moment you marked it; its Price Paid and % Under Paid (CL) are linked (change one and the other follows). The summary is the basket: what it cost and what it is expected to make over the hold in the pane (a simulation drawing each slab from its group). Record Purchases keeps it on History.', e: ''},
   fcp_record: {t: 'Record Purchases', f: 'saves the slabs you bought, with the date, the hold and the other settings, to History › Recorded Purchases', m: 'Through the collector, so it is there on every device. It keeps each slab’s price paid and standard prices, and the odds of the day for all six holds; History scores each hold at Card Ladder’s price when it is up.', e: ''}

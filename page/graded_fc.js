@@ -44,11 +44,12 @@ const FCG_SEL_DEFAULT = ['psa|g10', 'psa|g9', 'psa|g8_5', 'psa|g8', 'psa|g7', 'p
   'cgc|g4_5', 'cgc|g4', 'cgc|g3_5', 'cgc|g3', 'cgc|g2_5', 'cgc|g2', 'cgc|g1_5', 'cgc|g1'];
 { const old = ['psa|g10', 'psa|g9', 'psa|g8', 'psa|g7', 'cgc|g9_5', 'cgc|g9', 'cgc|g8', 'cgc|g7'], sv = grLS('fcg-pcg-grades', null);
   if (Array.isArray(sv) && sv.length === old.length && old.every(k => sv.includes(k))) { try { localStorage.removeItem('fcg-pcg-grades'); } catch (e) {} } }
-const FCG_IN_DEFAULT = {cap: 1000, h: 3, disc: 14.1, rdisc: 14.1, ship: 5.2, pmin: 50, pmax: 5000, share: 20, minp: 50, minroi: 0, minnet: 0, minsales: 5, copies: 1, gate: true, fold: false};   // rdisc: Recording's % under for new rows; minroi (%) / minnet ($): the minimum per slab, 0 = none; minsales: Card Ladder sales last month (the phone's default, 5)
+const FCG_IN_DEFAULT = {cap: 1000, h: 3, disc: 14.1, rdisc: 14.1, ship: 5.2, pmin: 50, pmax: 5000, share: 20, minp: 50, minroi: 0, minnet: 0, minsales: 5, copies: 1, gate: true, order: 'money', rng: 90, fold: false};   // order: Buy first (money | chance); rng: Range covers, %; rdisc: Recording's % under for new rows; minroi (%) / minnet ($): the minimum per slab, 0 = none; minsales: Card Ladder sales last month (the phone's default, 5)
 // what a refresh keeps (2026-11-04, Brett: "Capital to spend" and "Hold" "should hold the modification ... even at the expense
 // of a page refresh"; every other box of the pane returns to its default on a refresh). Within a visit every box stays
-// shared by Forecasting, Recording, Planning and History. The fold (Hide) is not a box: it is kept too.
-const FCG_KEEP = ['cap', 'h', 'fold'];
+// shared by Forecasting, Recording, Planning and History. The fold (Hide) is not a box: it is kept too, and so are the two
+// choices of 2026-12-10, Buy first and Range covers (a way of reading the page, not a number of the plan).
+const FCG_KEEP = ['cap', 'h', 'fold', 'order', 'rng'];
 const fcgKept = () => { const sv = grLS('fcg-in', {}) || {}, o = {}; FCG_KEEP.forEach(k => { if (sv[k] !== undefined) o[k] = sv[k]; }); return o; };
 const FCG_IN = Object.assign({}, FCG_IN_DEFAULT, fcgKept());
 // SYNC FROM PHONE (2026-11-14, Brett: "would it be possible to change the website to have a sync from phone button and then to
@@ -57,7 +58,7 @@ const FCG_IN = Object.assign({}, FCG_IN_DEFAULT, fcgKept());
 // the bar, the gate); those boxes keep the phone's values through a refresh until midnight, then go back to what they
 // were. A synced box you change by hand is yours again at once. The phone's plan comes off the channel (scanPoll, at once)
 // or the collector's copy (scan.bin); every change here goes the other way ({type: 'gset', src: 'web'}).
-const FCG_SYNC_MAP = {capital: 'cap', hold: 'h', under: 'disc', ship: 'ship', bar: 'minp', share: 'share', gate: 'gate', minRoi: 'minroi', minNet: 'minnet', minSales: 'minsales'};
+const FCG_SYNC_MAP = {capital: 'cap', hold: 'h', under: 'disc', ship: 'ship', bar: 'minp', share: 'share', gate: 'gate', minRoi: 'minroi', minNet: 'minnet', minSales: 'minsales', order: 'order', rng: 'rng'};
 const fcgToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 let FCG_SYNC = (() => { const x = grLS('fcg-sync', null); return x && x.day === fcgToday() && x.vals ? x : null; })();
 if (FCG_SYNC) Object.assign(FCG_IN, FCG_SYNC.vals); else { try { localStorage.removeItem('fcg-sync'); } catch (e) {} }
@@ -134,7 +135,16 @@ const fcgNet = (std, r, d, fee) => std == null ? null : std * ((1 + r) * (1 - fe
    History's predictions) and the phone app. A slab of one kind still shows the same % as the others of its kind: the research
    could not tell them apart (line-level facts explained under 1% of the spread of results). */
 const fcgMid = (D, t) => t == null ? null : t.h0 ? (t.mean || 0) : fcgDraw(D, t, 0.5);
-const fcgMidCI = (D, t) => { if (!t || t.h0 || !t.lo || !t.hi) return null; const m = fcgMid(D, t); return [Math.min(m, fcgDraw(D, {q: t.lo}, 0.5)), Math.max(m, fcgDraw(D, {q: t.hi}, 0.5))]; };
+/* THE SLAB'S OWN RANGE (2026-12-10, g72; Brett: "i never asked that you integrate a/2, so we will probably have to remove that",
+   "the range should reflect the predictive math model", "two numbers would be best"). Under the Net and the ROI: where one slab
+   of its kind landed in the past - the low end is the (1 - c) point of the kind's past returns, the top the c point, with c =
+   Range covers in Your plan (90% by default: 1 slab in 10 landed under the low end, 8 inside, 1 above the top). Landing above
+   the top is a win, never a miss, so "covers 90%" = 90% did at least the low end. The figure on top stays the middle outcome.
+   It replaces the 90% confidence interval of the middle (2026-12-09), which said how sure the middle was, not where a slab
+   lands. Separate from the chance bar: the bar decides what is bought, the range only how wide a slab's result is drawn. */
+const fcgRng = (D, t, c) => !t || t.h0 ? null : [fcgDraw(D, t, 1 - c), fcgDraw(D, t, c)];
+const FCG_RNG_OPTS = [60, 70, 75, 80, 85, 90, 95];   // 5% steps: History's replay grids run 5% .. 95%
+const fcgRngWord = c => { const p = Math.round(c * 100); return p + '% did at least the low end (' + (100 - p) + '% landed under it, ' + (100 - p) + '% above the top)'; };
 const fcgBuy = (std, d, ship) => std == null ? null : std * (1 - d) - ship;
 // the plan pane's boxes: one pane for Forecasting, Recording and Planning (2026-11-04, Brett: shared "EXCEPT % under" - the
 // box shows Forecasting's own % under there, Recording's starting % for new rows there, and is not on Planning, whose
@@ -146,7 +156,9 @@ function fcgInputs() {
   return {cap: Math.max(0, n('fcg-cap', 1000)), h: (v => isNaN(v) ? 3 : Math.min(6, Math.max(0, v)))(parseInt($('fcg-h').value, 10)), disc: Math.min(0.6, Math.max(0, (+FCG_IN.disc || 0) / 100)),
           ship: Math.max(0, n('fcg-ship', 5.2)), pmin: Math.max(0, n('fcg-pmin', 50)), pmax: Math.max(0, n('fcg-pmax', 5000)), share: Math.min(1, Math.max(0.001, n('fcg-share', 20) / 100)),
           minp: Math.min(0.85, Math.max(0, n('fcg-minp', 50) / 100)), minroi: Math.max(0, n('fcg-minroi', 0)) / 100, minnet: Math.max(0, n('fcg-minnet', 0)), minsales: Math.max(0, Math.round(n('fcg-minsales', 5))),
-          copies: Math.min(5, Math.max(1, Math.round(n('fcg-copies', 1)))), gate: $('fcg-gate').checked};
+          copies: Math.min(5, Math.max(1, Math.round(n('fcg-copies', 1)))), gate: $('fcg-gate').checked,
+          order: $('fcg-order').value === 'chance' ? 'chance' : 'money',
+          rng: (v => FCG_RNG_OPTS.includes(v) ? v / 100 : 0.9)(parseInt($('fcg-rng').value, 10))};
 }
 // THE MINIMUM ROI AND NET PER SLAB (2026-11-23, Brett: "for the minimum net and ROI, that wouldn't be for the plan ... it would be card
 // specific. So if I say 10% that I would only want to see cards, that would give me 10% ROI. And if I have it set to 1 month hold,
@@ -260,9 +272,9 @@ function fcgCalc(r, std, pcRef, d, ship, D, I, fee) {
   r.fcS = std; r.fcSc = pcRef; r.fcD = d; r.fcB = fcgBuy(std, d, ship);
   r.fcPct = sg ? sg.tb : null; r.fcG = g; r.fcF = sg ? sg.f : 0; r.fcV = sg ? sg.v : null; r.fcT = t; r.fcQ = 0;   // fcPct: the tie-breaker (it was the dip rank); fcV: the line's code as filed
   r.fcP = ch ? Math.round(ch[0] * 1000) / 10 : null; r.fcPl = ch ? Math.round(ch[1] * 100) : null; r.fcPh = ch ? Math.round(ch[2] * 100) : null;
-  const mid = t ? fcgMid(D, t) : null, ci = t ? fcgMidCI(D, t) : null;
+  const mid = t ? fcgMid(D, t) : null, rg = t ? fcgRng(D, t, I.rng || 0.9) : null;   // the slab's own range (2026-12-10)
   r.fcN = t ? fcgNet(std, mid, d, fee) : null;
-  r.fcNl = ci ? fcgNet(std, ci[0], d, fee) : null; r.fcNh = ci ? fcgNet(std, ci[1], d, fee) : null;
+  r.fcNl = rg ? fcgNet(std, rg[0], d, fee) : null; r.fcNh = rg ? fcgNet(std, rg[1], d, fee) : null;
   // ROI ON ALL THE MONEY (2026-12-08, g62; Brett: "yes" to "count the $5.20 in the ROI"): Net / (the buy price + the shipping) =
   // Net / (std x (1 - % under)). It was Net / the buy price, which left the shipping out and flattered the cheap slabs (a $50
   // slab 24.1% under showed 15% where the money returns 13%). The ROI column, the minimum ROI, the plan's ROI.
@@ -286,6 +298,13 @@ const fcgOrder = (a, b) => (b.fcP == null ? -1 : Math.round(b.fcP)) - (a.fcP == 
    Vintage 10+ at 79% and +15% that day). */
 const fcgMoney = r => r.fcN != null && r.fcS > 0 && r.fcD != null && r.fcD < 1 ? r.fcN / (r.fcS * (1 - r.fcD)) : null;
 const fcgOrderMoney = (a, b) => { const x = fcgMoney(a), y = fcgMoney(b); return (y == null ? -1e9 : Math.round(y * 1000)) - (x == null ? -1e9 : Math.round(x * 1000)) || fcgOrder(a, b); };
+/* BUY FIRST (2026-12-10, g72; Brett: "in the control panel, I would like to be able to ... sort on the basis of either what is
+   most likely to make the most money, as well as being able to sort the best by the best chance ... so I can pick and choose"):
+   Your plan's "Buy first" chooses the order the money goes in - Most money (fcgOrderMoney, the default since 2026-12-08) or Best
+   chance of profit (fcgOrder: the Chance to the whole percent, then the tie-breaker, then the higher price - the order before
+   2026-12-08). Forecasting, Recording, Purchases' Best to Buy, History's replay and the phone app follow it. */
+const fcgOrderBy = I => I && I.order === 'chance' ? fcgOrder : fcgOrderMoney;
+const fcgOrderWord = I => I && I.order === 'chance' ? 'best chance of profit first' : 'most money first';
 // every row's figures, worked out again when the data, the rows or the plan's boxes change
 function fcgRows() {
   const D = fcgDoc(), I = fcgInputs(), fee = fcgFee();
@@ -302,7 +321,7 @@ function fcgRows() {
     if (sus !== FCG_SUS.on) continue;
     out.push(fcgCalc(r, std, pcRef, I.disc, I.ship, D, I, fee));
   }
-  out.sort(fcgOrderMoney);
+  out.sort(fcgOrderBy(I));
   fcgPlaces(out);
   FCG.nsus = nsus;
   FCG.rows = out; FCG.src = GR.rows; FCG.key = key; FCG.I = I; FCG.fee = fee; FCG.be = be;
@@ -333,7 +352,7 @@ function fcgAllocate(view) {
   FCG.rows.forEach(r => { r.fcQ = 0; r.fcDup = null; });
   FCG.gated = !!(D && I.gate && fcgLevel(D) === 'red');
   let left = I.cap, dup = 0, dear = 0;
-  const elig = view.filter(r => r.fcP != null && r.fcP / 100 >= I.minp && r.fcB > 0 && fcgRowMinOk(r, I) && !fcgSus(r)).sort(fcgOrderMoney), seen = new Map();
+  const elig = view.filter(r => r.fcP != null && r.fcP / 100 >= I.minp && r.fcB > 0 && fcgRowMinOk(r, I) && !fcgSus(r)).sort(fcgOrderBy(I)), seen = new Map();
   if (!FCG.gated) elig.forEach(r => {
     const k = fcgLineKey(r), first = seen.get(k);
     if (first) { r.fcDup = first; if (first.fcQ > 0) dup++; return; }
@@ -354,8 +373,8 @@ function fcgMonteCarlo(D, picks, I, fee, n = 2000, tab) {
   const wm = Math.sqrt(FC_RHO), wo = Math.sqrt(1 - FC_RHO), tot = new Float64Array(n);
   const T = tab || (r => r.fcT), P = picks.map(r => [r.fcQ, r.fcS, T(r), r.fcD != null ? r.fcD : I.disc]).filter(x => x[2] && x[1] != null);
   for (let k = 0; k < n; k++) { const zm = gauss(); let s = 0; for (const [q, std, t, d] of P) { const u = Math.min(0.9995, Math.max(0.0005, Phi(wm * zm + wo * gauss()))); s += q * fcgNet(std, fcgDraw(D, t, u), d, fee); } tot[k] = s; }
-  const a = Array.from(tot).sort((x, y) => x - y), at = p => a[Math.min(n - 1, Math.floor(p * n))];
-  return {lo: at(0.1), med: at(0.5), hi: at(0.9), mean: a.reduce((s, v) => s + v, 0) / n, p: Math.min(D.cap || FC_P_CAP, a.filter(v => v > 0).length / n)};
+  const a = Array.from(tot).sort((x, y) => x - y), at = p => a[Math.min(n - 1, Math.floor(p * n))], c = I && I.rng > 0.5 ? I.rng : 0.9;   // the range's ends: Range covers (graded, 2026-12-10); the raw tab 10% to 90%
+  return {lo: at(1 - c), med: at(0.5), hi: at(c), mean: a.reduce((s, v) => s + v, 0) / n, p: Math.min(D.cap || FC_P_CAP, a.filter(v => v > 0).length / n)};
 }
 // THE GRADED PAGES' BASKET (2026-12-08, Brett: "how is min card sale 6 a lower expected profit then min card sale 5. that
 // makes no sense" - at 5 the tile said $11,628, at 6 $12,331, though 5 allows every slab 6 does). The tile was the average
@@ -369,9 +388,10 @@ function fcgBasket(D, picks, I, fee, n, tab) {
   const mc = fcgMonteCarlo(D, picks, I, fee, n, tab); if (!mc) return mc;
   const T = tab || (r => r.fcT), P = picks.map(r => [r.fcQ, r.fcS, T(r), r.fcD != null ? r.fcD : I.disc]).filter(x => x[2] && x[1] != null);
   if (P.every(x => x[2].q || x[2].h0)) {
-    mc.sim = mc.mean; mc.mean = P.reduce((s, [q, std, t, d]) => s + q * fcgNet(std, fcgMid(D, t), d, fee), 0);   // the middle nets added up (2026-12-09)
-    const C = P.map(([q, std, t, d]) => [q, std, fcgMidCI(D, t), d]);
-    if (C.every(x => x[2])) { mc.cl = C.reduce((s, [q, std, c, d]) => s + q * fcgNet(std, c[0], d, fee), 0); mc.ch = C.reduce((s, [q, std, c, d]) => s + q * fcgNet(std, c[1], d, fee), 0); }
+    // THE PLAN'S TOTAL IS THE AVERAGE (2026-12-10, g72): each slab shows its middle outcome, but a plan of many slabs lands near
+    // the sum of their AVERAGE outcomes (a few big jumps among them lift the total), so the slabs' average nets are added up
+    // here - the kind's mean return, clipped to -80% .. +170% (from 2026-12-09 to 2026-12-10: the middle nets added up)
+    mc.sim = mc.mean; mc.mean = P.reduce((s, [q, std, t, d]) => s + q * fcgNet(std, t.mean || 0, d, fee), 0);
   }
   if (P.length && P.every(x => x[2].h0)) mc.p = mc.mean > 0 ? 1 : 0;   // no hold: nothing uncertain, so no 85% cap
   return mc;
@@ -389,13 +409,13 @@ function fcgSummary() {
   let s = '';
   if (FCG.gated) s = '<p><b>Nothing to buy: the graded market is red</b> (its index is ' + fcgPct(D.level.vs12) + ' against the average of its 12 months before) and “Buy only when the market is green or amber” is on. ' + (FCG.elig ? FCG.elig + ' slab' + (FCG.elig > 1 ? 's' : '') + ' would clear your bar anyway - the list is in buy order; switch it off to see the plan.' : '') + '</p>';
   else if (!n && FCG.dear) s = '<p><b>Nothing to buy: every slab that clears your bar costs more than ' + fcgSharePct(I.share) + ' of the capital (' + fmtMoneyPlain(I.cap * I.share) + ')</b> - “At most per card”. Raise it, or the capital.</p>';
-  else if (!n) s = '<p><b>No slab clears your bar</b> (' + Math.round(I.minp * 100) + '% chance of a profit' + (fcgMinOn(I) ? ', ' + fcgMinWord(I) : '') + ', ' + fcgDiscWord(I.disc) + ' under, ' + (I.h ? 'a ' + I.h + '-month hold' : 'no hold') + ') among the rows on view. Lower the bar' + (fcgMinOn(I) ? ' or your minimum' : '') + ', buy deeper under, or hold longer.</p>';
-  else s = '<p>Spend <b>' + fmtMoneyPlain(FCG.spent) + '</b> of ' + fmtMoneyPlain(I.cap) + ' on <b>' + n + ' slab' + (n > 1 ? 's' : '') + '</b> (' + copies + (copies === 1 ? ' copy' : ' copies') + '), each bought ' + fcgDiscWord(I.disc) + ' under its standard price (Card Ladder’s) less the shipping, ' + (I.h ? 'hold ' + unit + ', sell on eBay at Card Ladder’s price then' : 'sold on eBay the same day at Card Ladder’s price (no hold: no price move)') + '. Every listed slab is assumed for sale; the green rows are the buys.</p>';
+  else if (!n) s = '<p><b>No slab clears your bar</b> (' + Math.round(I.minp * 100) + '% chance of profit' + (fcgMinOn(I) ? ', ' + fcgMinWord(I) : '') + ', ' + fcgDiscWord(I.disc) + ' under, ' + (I.h ? 'a ' + I.h + '-month hold' : 'no hold') + ') among the rows on view. Lower the bar' + (fcgMinOn(I) ? ' or your minimum' : '') + ', buy deeper under, or hold longer.</p>';
+  else s = '<p>Spend <b>' + fmtMoneyPlain(FCG.spent) + '</b> of ' + fmtMoneyPlain(I.cap) + ' on <b>' + n + ' slab' + (n > 1 ? 's' : '') + '</b> (' + copies + (copies === 1 ? ' copy' : ' copies') + ', ' + fcgOrderWord(I) + '), each bought ' + fcgDiscWord(I.disc) + ' under its standard price (Card Ladder’s) less the shipping, ' + (I.h ? 'hold ' + unit + ', sell on eBay at Card Ladder’s price then' : 'sold on eBay the same day at Card Ladder’s price (no hold: no price move)') + '. Every listed slab is assumed for sale; the green rows are the buys.</p>';
   if (!FCG.gated && FCG.dear && n) s += '<p class="dim">' + FCG.dear.toLocaleString('en-US') + ' slab' + (FCG.dear === 1 ? '' : 's') + ' that clear' + (FCG.dear === 1 ? 's' : '') + ' your bar cost' + (FCG.dear === 1 ? 's' : '') + ' more than ' + fcgSharePct(I.share) + ' of the capital (' + fmtMoneyPlain(I.cap * I.share) + ') and get' + (FCG.dear === 1 ? 's' : '') + ' no money - “At most per card” keeps ' + (FCG.dear === 1 ? 'it' : 'them') + ' out.' + (FCG.spent < I.cap * 0.9 ? ' That is why ' + fmtMoneyPlain(I.cap - FCG.spent) + ' is left unspent; a larger share lets them in.' : '') + '</p>';
   if (!FCG.gated && n && FCG.dup) s += '<p class="dim">' + FCG.dup + (FCG.dup === 1 ? ' listed row is' : ' listed rows are') + ' a second PriceCharting name for a Card Ladder line already in the plan (= under QTY): the line is one slab and is bought once.</p>';
   s += '<div class="stats fc-stats">' +
-    '<div class="stat"><div class="k">Predicted net profit<button class="help" data-h="fcg_net">?</button></div><div class="v">' + (mc ? fcMoney(mc.mean) + (FCG.spent > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '" title="the predicted net on all the money: the buy prices plus the shipping">' + fcgPct(mc.mean / (FCG.spent + copies * I.ship)) + '</span>' : '') : '-') + '</div><div class="d">the green slabs’ Net added up (each slab’s middle outcome), after fees and shipping' + (mc && mc.cl != null ? '; confidence interval ' + fcMoney(mc.cl) + ' to ' + fcMoney(mc.ch) : '') + '</div></div>' +
-    '<div class="stat"><div class="k">Likely range</div><div class="v">' + (mc ? fcMoney(mc.lo) + ' to ' + fcMoney(mc.hi) : '-') + '</div><div class="d">10th to 90th percentile' + (mc ? '; median ' + fcMoney(mc.med) : '') + '</div></div>' +
+    '<div class="stat"><div class="k">Predicted net profit<button class="help" data-h="fcg_net">?</button></div><div class="v">' + (mc ? fcMoney(mc.mean) + (FCG.spent > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '" title="the predicted net on all the money: the buy prices plus the shipping">' + fcgPct(mc.mean / (FCG.spent + copies * I.ship)) + '</span>' : '') : '-') + '</div><div class="d">the green slabs’ average outcomes added up, after fees and shipping (each row shows its middle outcome)</div></div>' +
+    '<div class="stat"><div class="k">Likely range<button class="help" data-h="fcg_rng">?</button></div><div class="v">' + (mc ? fcMoney(mc.lo) + ' to ' + fcMoney(mc.hi) : '-') + '</div><div class="d">covers ' + Math.round((I.rng || 0.9) * 100) + '%: the plan did at least ' + (mc ? fcMoney(mc.lo) : 'the low end') + ' in ' + Math.round((I.rng || 0.9) * 100) + '% of the draws' + (mc ? '; median ' + fcMoney(mc.med) : '') + '</div></div>' +
     '<div class="stat"><div class="k">Chance the plan profits<button class="help" data-h="fcg_mc">?</button></div><div class="v">' + (mc ? (mc.p * 100).toFixed(0) + '%' : '-') + '</div><div class="d">the green slabs together, bought ' + fcgDiscWord(I.disc) + ' under</div></div>' +
     '<div class="stat"><div class="k">Fees assumed</div><div class="v">' + (FCG.fee * 100).toFixed(1) + '% + ' + fmtMoneyPlain(I.ship) + '</div><div class="d">eBay’s fee and your eBay Shipping Fee (in the buy price)</div></div></div>';
   if (fcgMinOn(I)) s += '<p class="dim fcg-minnote">Listed: only the slabs with ' + esc(fcgMinWord(I)) + (I.minroi > 0 || I.minnet > 0 ? ' (ROI and net ' + (I.h ? 'over ' + unit : 'with no hold') + ')' : '') + ' - the minimums in Your plan; 0 = none.' + (I.minroi > 0 || I.minnet > 0 ? ' A longer hold or buying deeper under lets more through.' : '') + '</p>';
@@ -436,7 +456,7 @@ function fcgMeta() {
   m.textContent = md === 'rc' ? 'Forecast · graded cards (PSA and CGC) · Recording: the slabs you recorded at a card show, best to buy first - green: buy it with the capital left; Yes: you bought it at your price; No: the vendor wanted more (it goes to the bottom)'
     : md === 'pl' ? 'Forecast · graded cards (PSA and CGC) · Purchases: the slabs you bought (marked Yes on Recording), what you paid and what they are expected to make; Record Purchases keeps them on History'
     : md === 'hi' ? 'Forecast · graded cards (PSA and CGC) · History: Forecasting Replay (the plan run on every month since 2022 with only what was known then), Recorded Purchases, and Pre-Sales Spotcheck (the green rows you sent, looked back)'
-    : 'Forecast · graded cards (PSA and CGC) · which slabs to buy at a vendor and sell on eBay, every slab Card Ladder prices assumed for sale; the Chance follows the market’s level (green / amber / red), the kind of line and the hold' + (D ? ' · ' + D.model : '');
+    : 'Forecast · graded cards (PSA and CGC) · which slabs to buy at a vendor and sell on eBay, every slab Card Ladder prices assumed for sale; the Chance of profit follows the market’s level (green / amber / red), the kind of line and the hold' + (D ? ' · ' + D.model : '');
 }
 // the cells
 const fcgM = v => v == null ? '<span class="dim">-</span>' : fmtMoney(v);
@@ -473,16 +493,16 @@ function fcgCells(r, I) {
     sold: fcg2(r[37] == null ? '<span class="dim">-</span>' : fmtInt(r[37]), pcSold, 'Card Ladder’s sales of this grade last month' + (r[81] != null ? ' (' + fmtInt(r[81]) + ' in the 12 months to its read)' : ''), 'PriceCharting’s recorded sales of this grade and grader last month' + (r[76] ? ' (an estimate: its list of sales does not reach back to the start of the month)' : '') + ' - reference', r),
     chance: fcgChanceCell(r, I),
     bb: r.fcBB == null ? '<td class="num"><span class="dim" title="No chance, so no place in the buy order">-</span></td>'
-      : '<td class="num" title="' + esc('Best to Buy: number ' + r.fcBB + ' in the buy order - the predicted return on the money it takes first (Net ÷ the price plus the shipping: ' + (fcgMoney(r) == null ? '-' : fcgPct(fcgMoney(r))) + '), then the Chance (to the whole percent), then the tie-breaker (the card’s other grades rose more than this one, a clean month of sales), then the higher price. The order the plan spends in; the green rows are the ones the money reaches.') + '"><b>' + r.fcBB + '</b></td>',
+      : '<td class="num" title="' + esc('Best to Buy: number ' + r.fcBB + ' in the buy order - ' + (I.order === 'chance' ? 'Buy first is on Best chance of profit: the Chance of profit (to the whole percent, ' + Math.round(r.fcP) + '% here) first, then the tie-breaker (the card’s other grades rose more than this one, a clean month of sales), then the higher price' : 'Buy first is on Most money: the predicted return on the money it takes first (Net ÷ the price plus the shipping: ' + (fcgMoney(r) == null ? '-' : fcgPct(fcgMoney(r))) + '), then the Chance of profit (to the whole percent), then the tie-breaker (the card’s other grades rose more than this one, a clean month of sales), then the higher price') + '. The order the plan spends in; the green rows are the ones the money reaches.') + '"><b>' + r.fcBB + '</b></td>',
     bc: r.fcBC == null ? '<td class="num"><span class="dim" title="No chance, so no place">-</span></td>'
       : '<td class="num" title="' + esc('Best Chance: place ' + r.fcBC + ' by Chance alone' + (r.fcBCn > 1 ? ', shared by ' + r.fcBCn + ' slabs at ' + Math.round(r.fcP) + '% (the model sees them as equally good)' : '')) + '">' + r.fcBC + (r.fcBCn > 1 ? '<span class="dim">=</span>' : '') + '</td>',
     qty: '<td class="num">' + (r.fcQ ? '<b>' + r.fcQ + '</b>' : r.fcDup ? '<span class="dim" title="' + esc('The same Card Ladder line as ' + (r.fcDup[1] || 'another row') + ' (two PriceCharting names on one Card Ladder page, the same grade): one slab, counted once' + (r.fcDup.fcQ > 0 ? ' - that row holds the buy' : '')) + '">=</span>' : '<span class="dim">—</span>') + '</td>',
-    net: fcg1(r.fcN == null ? '<span class="dim">-</span>' : fcgMoneyS(r.fcN) + fcgRngS(r.fcNl, r.fcNh, fcgMoneyS), 'Predicted net per copy: Card Ladder’s standard x ((1 + the middle return of lines like it at this market level) x (1 - eBay’s fee) - (1 - ' + fcgDiscWord(d) + ')), after eBay’s fee and the shipping. The middle: half of such lines did better, half worse.' + fcgCiTip(r.fcNl, r.fcNh, fcMoney2), r),
-    roi: fcg1(r.fcR == null ? '<span class="dim">-</span>' : fcgPct(r.fcR / 100) + fcgRngS(r.fcRl, r.fcRh, v => fcgPct(v / 100)), 'Net ÷ (buy price + shipping): the return on all the money the slab takes, over the hold, at the middle outcome of lines like it.' + fcgCiTip(r.fcRl, r.fcRh, v => fcgPct(v / 100)), r)};
+    net: fcg1(r.fcN == null ? '<span class="dim">-</span>' : fcgMoneyS(r.fcN) + fcgRngS(r.fcNl, r.fcNh, fcgMoneyS), 'Predicted net per copy: Card Ladder’s standard x ((1 + the middle return of lines like it at this market level) x (1 - eBay’s fee) - (1 - ' + fcgDiscWord(d) + ')), after eBay’s fee and the shipping. The middle: half of such lines did better, half worse.' + fcgRngTip(r.fcNl, r.fcNh, fcMoney2, I), r),
+    roi: fcg1(r.fcR == null ? '<span class="dim">-</span>' : fcgPct(r.fcR / 100) + fcgRngS(r.fcRl, r.fcRh, v => fcgPct(v / 100)), 'Net ÷ (buy price + shipping): the return on all the money the slab takes, over the hold, at the middle outcome of lines like it.' + fcgRngTip(r.fcRl, r.fcRh, v => fcgPct(v / 100), I), r)};
 }
-// the 90% confidence interval of the middle, under the Net and the ROI (as the Chance's range under the Chance)
+// the slab's own range, under the Net and the ROI (2026-12-10; Range covers in Your plan)
 const fcgRngS = (lo, hi, f) => lo == null || hi == null ? '' : '<span class="fcg-rng">' + f(lo) + ' to ' + f(hi) + '</span>';
-const fcgCiTip = (lo, hi, f) => lo == null || hi == null ? '' : ' Under it, the 90% confidence interval of that middle: with the kind’s past months drawn again 200 times, the middle fell between ' + f(lo) + ' and ' + f(hi) + ' (the same drawing as the Chance’s range). One slab’s own result spreads far wider: the Likely range of the plan shows that.';
+const fcgRngTip = (lo, hi, f, I) => lo == null || hi == null ? '' : ' Under it, the slab’s own range: of past slabs like it, ' + fcgRngWord((I && I.rng) || 0.9) + ' - here ' + f(lo) + ' to ' + f(hi) + '. Above the top is a win, not a miss. Range covers in Your plan sets how much it holds.';
 function fcgRow(r) {
   const x = fcgCells(r, FCG.I);
   return x.flag + x.review + x.name + x.grade + x.std + x.buy + x.sold + x.chance + x.bb + x.bc + x.qty + x.net + x.roi + fcgPcx(r).join('');
@@ -507,7 +527,7 @@ function fcgChanceCell(r, I) {
   if (r.fcP == null || !D) return '<td class="num"><span class="dim" title="' + esc(r.fcS == null ? 'No Card Ladder standard price for this grade: fewer than 3 sales in the 90 days to the card’s read' : 'No score for this line in this build of the graded data') + '">no score</span></td>';
   if (r.fcT && r.fcT.h0) return '<td class="num fcg-ch" title="' + esc('No hold: sold on eBay at Card Ladder’s price the day it is bought, so no price move. Bought ' + fcgDiscWord(d) + ' under, it nets ' + fcMoney2(r.fcN) + ' after eBay’s fee and the shipping (' + fcgPct(r.fcR / 100) + ' on the money it takes): ' + (r.fcP >= 100 ? 'a profit for certain, so 100%.' : 'no profit, so 0%.') + ' The 85% cap is for forecasts.') + '">' + r.fcP.toFixed(0) + '%<span class="fcg-rng">no hold</span></td>';
   const lv = fcgLevel(D), t = r.fcT, own = D.tables[I.h + '|' + lv + '|' + r.fcG] === t, fw = fcgFlagWords(r.fcF || 0), cap = Math.round(fcgCap(D) * 100);
-  const tip = 'This line: ' + (FCG_CELL_LONG[r.fcG] || 'not placed') + (fw.length ? ' - ' + fw.join('; ') : '') + '. How often such lines made money over ' + I.h + ' month' + (I.h > 1 ? 's' : '') + ' after ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month, 2022 on (' +
+  const tip = 'Chance of profit. This line: ' + (FCG_CELL_LONG[r.fcG] || 'not placed') + (fw.length ? ' - ' + fw.join('; ') : '') + '. How often such lines made money (broke even or better) over ' + I.h + ' month' + (I.h > 1 ? 's' : '') + ' after ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month, 2022 on (' +
     Number(t.n).toLocaleString('en-US') + ' cases in ' + t.nm + ' months' + (own ? '' : ': too few of its own kind, so this level’s seasoned PSA lines together') + '), bought the month after ' + fcgDiscWord(d) + ' under: ' + r.fcP.toFixed(0) + '%' + (Math.round(r.fcP) >= cap ? ' (the most shown)' : '') +
     '; with those months drawn again it ran from ' + r.fcPl + '% to ' + r.fcPh + '%.';
   return '<td class="num fcg-ch" title="' + esc(tip) + '">' + r.fcP.toFixed(0) + '%<span class="fcg-rng">' + (r.fcPl >= cap ? 'the most shown' : r.fcPl + '–' + r.fcPh) + '</span>' + ((r.fcF || 0) & FCG_F.ext ? '<span class="fcg-warn" title="' + esc(fcgExtTip(r.fcG)) + '">extended</span>' : '') + '</td>';
@@ -621,7 +641,7 @@ function fcgColsSeed(id) {                                 // the first time: th
 $('fcg').addEventListener('click', e => { const hb = e.target.closest('th.pcx button.help, .al-now button.help, .fcg-spotw button.help'); if (hb) { e.stopPropagation(); e.preventDefault(); openHelp(hb.dataset.h); } }, true);
 // the table: the PriceCharting tab's machinery (eyes, highlight, names, drag, Columns…, Filters…)
 const FCG_RANGES = ['fcS', 'fcSc', 'fcB', 16, 37, 'fcP', 'fcN', 'fcR'];
-const FCG_LABELS = {fcS: 'Standard CL $', fcSc: 'PC price $ (reference)', fcB: 'Buy price $', 16: 'Sold PC (last mo)', 37: 'Sold CL (last mo)', fcP: 'Chance %', fcN: 'Net $', fcR: 'ROI %'};
+const FCG_LABELS = {fcS: 'Standard CL $', fcSc: 'PC price $ (reference)', fcB: 'Buy price $', 16: 'Sold PC (last mo)', 37: 'Sold CL (last mo)', fcP: 'Chance of profit %', fcN: 'Net $', fcR: 'ROI %'};
 fcgAddPcHeads('#fcg-main', 'fcg');
 tables.fcg = makeTable('fcg', {rows: () => fcgRows(), noun: 'graded rows', ranges: FCG_RANGES, labels: FCG_LABELS, defaults: {}, root: '#fcg-main', name: 'Forecast · graded', onCols: h => fcgColsTake('fcg', h), inserted: [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 10, n: 2}],   // the + column went, Best to Buy / Best Chance came after Chance (2026-11-05): saved order / widths / highlights move with them
   fav: {s: 'pc', k: r => r[0], c: r => r[0]}, key: r => r[0] + '|' + r[50],
@@ -654,11 +674,12 @@ function fcgInputsPaint() {
   $('fcg-pmin').value = I.pmin; $('fcg-pmax').value = I.pmax; $('fcg-share').value = I.share; $('fcg-minp').value = I.minp;
   $('fcg-minroi').value = I.minroi; $('fcg-minnet').value = I.minnet; $('fcg-minsales').value = I.minsales;
   $('fcg-copies').value = I.copies; $('fcg-gate').checked = !!I.gate;
+  $('fcg-order').value = I.order === 'chance' ? 'chance' : 'money'; $('fcg-rng').value = String(FCG_RNG_OPTS.includes(+I.rng) ? +I.rng : 90);
   $('fcg').classList.toggle('folded', !!I.fold); document.querySelectorAll('#fcg .fcg-unfold').forEach(b => { b.hidden = !I.fold; });
 }
 function fcgChanged() {
   const I = fcgInputs(), dv = parseFloat($('fcg-disc').value), m = fcgMode();
-  Object.assign(FCG_IN, {cap: I.cap, h: I.h, ship: I.ship, pmin: I.pmin, pmax: I.pmax, share: Math.round(I.share * 1000) / 10, minp: Math.round(I.minp * 100), minroi: Math.round(I.minroi * 1000) / 10, minnet: I.minnet, minsales: I.minsales, copies: I.copies, gate: I.gate});
+  Object.assign(FCG_IN, {cap: I.cap, h: I.h, ship: I.ship, pmin: I.pmin, pmax: I.pmax, share: Math.round(I.share * 1000) / 10, minp: Math.round(I.minp * 100), minroi: Math.round(I.minroi * 1000) / 10, minnet: I.minnet, minsales: I.minsales, copies: I.copies, gate: I.gate, order: I.order, rng: Math.round(I.rng * 100)});
   if (!isNaN(dv) && m !== 'pl') FCG_IN[m === 'rc' ? 'rdisc' : 'disc'] = Math.round(Math.min(60, Math.max(0, dv)) * 10) / 10;
   if (FCG_SYNC) {                                          // a synced box changed by hand is yours again
     for (const k of Object.keys(FCG_SYNC.vals)) if (FCG_IN[k] !== FCG_SYNC.vals[k]) delete FCG_SYNC.vals[k];
@@ -673,7 +694,7 @@ function fcgChanged() {
 $('fcg-side').addEventListener('change', e => { if (e.target.closest('input, select')) fcgChanged(); });
 $('fcg-side').addEventListener('input', e => { if (e.target.type === 'number') { clearTimeout(FCG.tm); FCG.tm = setTimeout(fcgChanged, 400); } });
 function fcgPlanOut() {                                  // this pane's plan as the phone's Sync from website takes it
-  return {capital: FCG_IN.cap, hold: FCG_IN.h, under: FCG_IN.disc, ship: FCG_IN.ship, bar: FCG_IN.minp, share: FCG_IN.share, gate: !!FCG_IN.gate, minRoi: FCG_IN.minroi, minNet: FCG_IN.minnet, minSales: FCG_IN.minsales};
+  return {capital: FCG_IN.cap, hold: FCG_IN.h, under: FCG_IN.disc, ship: FCG_IN.ship, bar: FCG_IN.minp, share: FCG_IN.share, gate: !!FCG_IN.gate, minRoi: FCG_IN.minroi, minNet: FCG_IN.minnet, minSales: FCG_IN.minsales, order: FCG_IN.order === 'chance' ? 'chance' : 'money', rng: FCG_IN.rng};
 }
 function fcgGsetSoon(now) {                               // the website's plan to the collector, a moment after the last change
   clearTimeout(FCG.gsT);
@@ -692,7 +713,7 @@ async function fcgSyncFromPhone() {
   const ph = SCAN.sync.ph;
   if (!ph || !ph.v) { note.textContent = 'No plan from the phone yet: open the app, unlocked, and it sends its Your Plan (or change any box there).'; return; }
   const vals = {};
-  for (const [a, b] of Object.entries(FCG_SYNC_MAP)) if (ph.v[a] !== undefined && ph.v[a] !== null) vals[b] = b === 'gate' ? !!ph.v[a] : (b === 'h' ? Math.min(6, Math.max(0, Math.round(+ph.v[a]))) : +ph.v[a]);
+  for (const [a, b] of Object.entries(FCG_SYNC_MAP)) if (ph.v[a] !== undefined && ph.v[a] !== null) vals[b] = b === 'gate' ? !!ph.v[a] : b === 'order' ? (ph.v[a] === 'chance' ? 'chance' : 'money') : b === 'rng' ? (FCG_RNG_OPTS.includes(+ph.v[a]) ? +ph.v[a] : 90) : (b === 'h' ? Math.min(6, Math.max(0, Math.round(+ph.v[a]))) : +ph.v[a]);
   if (vals.disc !== undefined) vals.rdisc = vals.disc;
   const prev = FCG_SYNC ? FCG_SYNC.prev : fcgKept();
   FCG_SYNC = {day: fcgToday(), vals, prev, t: ph.t}; grSave('fcg-sync', FCG_SYNC);
@@ -762,8 +783,8 @@ Object.assign(HELP, {
   fcg_sold: {t: 'Sold (last month)', f: 'CL: Card Ladder\'s sales of the grade last month (hover: the 12 months to its read); PC: PriceCharting\'s recorded sales of the grade and grader last month - reference', m: 'How liquid the slab is - what you would sell against. A ~ marks PriceCharting\'s estimate (its list of sales does not reach back to the start of the month).', e: 'CL 12 / PC 9.'},
   fcg_hits: {t: 'Only Hits', f: 'on = only the green rows: the slabs the plan buys', m: 'One switch for Graded Forecasting and Recording (not on Purchases, where every row is bought). The plan is still worked out on every row the other filters and the boxes leave, best chance first; Only Hits then lists just its buys, and the count beside the search box says how many. The number on the button is the green rows at these settings.', e: '$1,000 at 14.1% under: Only Hits lists the 15 slabs the plan buys.'},
   fcg_qty: {t: 'QTY', f: 'how many copies the plan buys', m: 'Best to Buy order among the rows on view, only at or above your bar, never more than the copies per card or the per-card share, until the capital runs out; nothing while the market is red and the gate is on.', e: '1 on the first ten rows of a $1,000 plan.'},
-  fcg_net: {t: 'Net (the middle outcome)', f: 'predicted net per copy: Card Ladder\'s standard x ((1 + the middle return of lines like it) x (1 - eBay\'s fee) - (1 - % under)); under it, the 90% confidence interval of that middle', m: 'The middle outcome of lines of the same kind over the hold after a month at today\'s market level - half did better, half worse - after eBay\'s fee, the shipping and what you paid. Until 2026-12-09 this was the average, which a few big jumps pulled up (Classic / Mid Era thin lines, amber, 2 months: average +38.3%, middle +21.2%). Every slab of one kind shows the same % - the forecast gives one prediction per kind of line (the research could not tell slabs of a kind apart), so the dollars differ only by price. The small range under it is the confidence interval: the kind\'s past months drawn again 200 times, the 5% and 95% of the middle - how sure the figure is, the same drawing as the Chance\'s range. It is NOT the range of one slab\'s result, which spreads far wider (in the research a per-slab figure was off by about 22 points on a single trade): the plan\'s Likely range shows that. The Predicted net profit tile adds the green slabs\' middle Nets up, and the ends of their intervals.', e: 'CL $200, middle return +12% over 3 months, 14.1% under: +$20.61; confidence interval +8% to +15%: +$13.74 to +$25.77.'},
-  fcg_roi: {t: 'ROI % (the middle outcome)', f: 'Net ÷ (Buy price + shipping), over the hold; under it, the 90% confidence interval of that middle', m: 'What all the money the slab takes earns over the hold at the middle outcome of lines like it: the price you pay the vendor and the shipping you pay to send it on (since 2026-12-08; it was Net ÷ the buy price alone, which flattered the cheap slabs). At 14.1% under - the same as eBay\'s fee - the ROI is just the kind\'s middle move, whatever the slab costs. With no hold it is just what the % under leaves after eBay\'s fee and the shipping. The minimum ROI and net in Your plan, and the buy order, use this middle figure.', e: '+$20.61 on $166.60 paid and $5.20 shipping: +12.0% (confidence interval +8.0% to +15.0%).'}
+  fcg_net: {t: 'Net (the middle outcome, and the slab’s range)', f: 'predicted net per copy: Card Ladder\'s standard x ((1 + the middle return of lines like it) x (1 - eBay\'s fee) - (1 - % under)); under it, the slab\'s own range: the same with the return at the low and the top points of the kind\'s past returns (Range covers in Your plan)', m: 'The middle outcome of lines of the same kind over the hold after a month at today\'s market level - half did better, half worse - after eBay\'s fee, the shipping and what you paid. Every slab of one kind shows the same % - the forecast gives one prediction per kind of line (the research could not tell slabs of a kind apart), so the dollars differ only by price. The two numbers under it are THE SLAB\'S OWN RANGE (since 2026-12-10): where one slab of its kind landed in the past. With Range covers at 90% (Your plan), 1 in 10 landed under the low end, 8 in 10 inside and 1 in 10 above the top - and above the top is a win, not a miss, so 90% did at least the low end. Range covers 75% draws a narrower range that 75% did at least the bottom of. The range does not change what is bought (the chance bar does). The Predicted net profit tile adds the green slabs\' AVERAGE outcomes up: over many slabs the total lands near the sum of the averages, which a few big jumps lift above the sum of the middles. (From 2026-12-09 to 2026-12-10 the small figures were the confidence interval of the middle - how sure the middle was, not where a slab lands; before 2026-12-09 the Net was the average.)', e: 'CL $200, middle return +12% over 3 months, 14.1% under: +$20.61. Range covers 90%: the kind\'s 10% point -14%, its 90% point +51% -> −$24.07 to +$87.58.', now: () => { const I = fcgInputs(); return 'Range covers <b>' + Math.round(I.rng * 100) + '%</b>: ' + esc(fcgRngWord(I.rng)); }},
+  fcg_roi: {t: 'ROI % (the middle outcome, and the slab’s range)', f: 'Net ÷ (Buy price + shipping), over the hold; under it, the slab\'s own range on the same money', m: 'What all the money the slab takes earns over the hold at the middle outcome of lines like it: the price you pay the vendor and the shipping you pay to send it on (since 2026-12-08; it was Net ÷ the buy price alone, which flattered the cheap slabs). At 14.1% under - the same as eBay\'s fee - the ROI is just the kind\'s middle move, whatever the slab costs. With no hold it is just what the % under leaves after eBay\'s fee and the shipping. Under it, the slab\'s own range (Range covers in Your plan): the low end and the top of the Net, on the same money. The minimum ROI and net in Your plan, and the Most money order, use the middle figure.', e: '+$20.61 on $166.60 paid and $5.20 shipping: +12.0%; range −14.0% to +51.0%.'}
 });
 /* ---- the laid-out ? popups (2026-11-05, Brett: "the question mark explanations for these should be more descriptive and
    better and the formatting should look good"; renamed: Chance (this slab), Chance the plan profits, Buy only slabs with
@@ -797,8 +818,8 @@ Object.assign(HELP, {
     '- Card Ladder’s own sales (every platform), as of each card’s read. PriceCharting plays no part.'].join('\n'),
     now: () => { const D = fcgDoc(); if (!D) return ''; const L = D.level, col = L.now === 'green' ? ' class="up"' : L.now === 'red' ? ' class="down"' : ' style="color:#d97706"';
       return '<b' + col + '>' + L.now + '</b>: ' + fcgLevelWhy(L) + ' · index ' + fcgNowPct(L.vs12) + ' against its 12-month average · heat ' + (L.heat == null ? '-' : L.heat.toFixed(2)) + ' · ' + Number(L.n_pass || 0).toLocaleString('en-US') + ' of ' + Number(L.n_gated || 0).toLocaleString('en-US') + ' lines pass <span class="dim">(data month ' + esc(D.month || '') + ')</span>'; }},
-  fcg_chance: {t: 'Chance (this slab)', md: 1, m: [
-    '> How often lines like this one made money in the past: after a month at today’s market level, the same kind of line, held as long as your Hold, bought at your % under. The small figures under it are its range.',
+  fcg_chance: {t: 'Chance of profit (this slab)', md: 1, m: [
+    '> How often lines like this one made money (broke even or better) in the past: after a month at today’s market level, the same kind of line, held as long as your Hold, bought at your % under. The small figures under it are its range.',
     '## How it’s worked out',
     '1. **The market’s level** today: green, amber or red (see The market now).',
     '2. **The kind of line** the slab’s line is (the table below), and whether it is busy (10+ sales last month) or thin (3 to 9).',
@@ -849,15 +870,15 @@ Object.assign(HELP, {
     '   `net = Σ copies × standard × [(1 + return) × (1 − fee) − (1 − % under)]`',
     '4. **Read the 2,000 results:**',
     '- **Chance the plan profits:** the share above $0 (at most 85%).',
-    '- **Expected net profit** is not read from them: it is the slabs’ own predicted nets (the Net column × copies) added up, so it never moves with the draws and always matches the table.',
-    '- **Likely range:** the 10th to the 90th percentile, with the median.',
+    '- **Predicted net profit** is not read from them: it is the slabs’ AVERAGE outcomes (× copies) added up, so it never moves with the draws. Each row shows its middle outcome; over many slabs the total lands near the sum of the averages (since 2026-12-10).',
+    '- **Likely range:** the plan’s own range, as wide as Range covers in Your plan: at 90%, the 10th to the 90th percentile of the 2,000 results - the plan did at least its low end in 90% of them. With the median.',
     '## What it means',
     'The half-and-half mix makes slabs rise and fall together, like a real market: when it sours most picks lose at once. So more slabs raise this chance only up to a point, and it is not simply higher than each slab’s own chance.',
     '## Keep in mind',
     '- The 50% market share is borrowed from the raw tab; it wasn’t measured on graded cards.',
     '- The draws start from the same seed every time, so the same settings always give the same number - but any change to the list of slabs reshuffles them, and the range’s ends can move by a few percent for that reason alone.',
     '- A draw can land above +170% (the percentiles are used as they are), while a slab’s Net counts each past return between −80% and +170%. So the range’s top end is wider than the Net column alone would suggest.',
-    '- Chance (this slab) is the column; this is the whole plan.'].join('\n'),
+    '- Chance of profit (this slab) is the column; this is the whole plan.'].join('\n'),
     now: () => { const m = fcgMode(), A = m === 'rc' ? FCR.res.rc : m === 'pl' ? FCR.res.pl : null, mc = A ? A.mc : FCG.mc, n = m === 'fc' ? (FCG.picks || []).length : A ? (m === 'rc' ? A.boughtV.length + A.green.length : A.view.length) : 0;
       if (!mc) return 'no slabs to count on this page at these settings';
       return n + ' slab' + (n === 1 ? '' : 's') + ': chance <b>' + Math.round(mc.p * 100) + '%</b> · expected ' + fcMoney(mc.mean) + ' · likely ' + fcMoney(mc.lo) + ' to ' + fcMoney(mc.hi); }},
@@ -873,7 +894,7 @@ Object.assign(HELP, {
     '- **History › Forecasting Replay:** each past month’s plan buys only the slabs that cleared it that month.',
     '- **The phone app** has the same two boxes (Show tab); Sync from phone / Sync from website copy them.',
     '## Keep in mind',
-    '- The predicted Net is the middle of past cases like the slab (since 2026-12-09; it was the average, which a few big jumps pulled up): half of such slabs did worse. The range on History shows how wide that was.',
+    '- The predicted Net is the middle of past cases like the slab (since 2026-12-09; it was the average, which a few big jumps pulled up): half of such slabs did worse. The range under it shows how wide that was.',
     '- A slab with no chance (beyond history, no Card Ladder price) has no prediction and clears no minimum.'].join('\n'),
     e: 'Hold 1 month, minimum ROI 10%: maybe nothing is listed. Hold 3 months: the slabs predicted to make 10% or more over 3 months appear.',
     now: () => { const I = fcgInputs(); return fcgMinOn(I) ? 'now: ' + esc(fcgMinWord(I)) + (I.h ? ' over ' + fcgUnit(I.h) : ' with no hold') : 'now: no minimum'; }},
@@ -925,10 +946,10 @@ Object.assign(HELP, {
     '- A line with few sales has a noisy monthly price, so its reading (extended, still falling) means less, and a slab of it may take longer to sell.',
     '- The replay only ever picks lines with 3+ sales in the month (it needs their price), so 1 to 3 changes nothing there.'].join('\n'),
     now: () => { const I = fcgInputs(); return I.minsales > 0 ? 'now: ' + I.minsales + '+ sales last month' : 'now: no minimum'; }},
-  fcg_conf: {t: 'Buy only slabs with a chance of at least …', md: 1, m: [
-    '> The bar: a slab gets money only when its Chance (this slab) is at least this. Slabs under it stay listed, in order, but aren’t green.',
+  fcg_conf: {t: 'Buy only slabs with a chance of profit of at least …', md: 1, m: [
+    '> The bar: a slab gets money only when its Chance of profit (this slab) is at least this. Slabs under it stay listed, in order, but aren’t green. It is the chance of breaking even or better - not of any target ROI, and not connected to Range covers.',
     '## How the plan spends',
-    '1. **Order the slabs on view** best to buy first: the predicted return on the money each takes (Net ÷ price plus shipping), then the Chance (to the whole percent), then the tie-breaker, then the higher price. That order is the Best to Buy column.',
+    '1. **Order the slabs on view** best to buy first, as Buy first in Your plan says: **Most money** - the predicted return on the money each takes (Net ÷ price plus shipping), then the Chance of profit (to the whole percent), then the tie-breaker, then the higher price; or **Best chance of profit** - the Chance of profit first, then the tie-breaker, then the higher price. That order is the Best to Buy column.',
     '2. **Skip what doesn’t qualify:** a Chance under the bar, a predicted ROI or net under your minimum, fewer Card Ladder sales last month than your minimum, or no buy price.',
     '3. **Decide the copies** of each one that does: the smallest of',
     '   `(capital × per-card share) ÷ buy price`',
@@ -943,12 +964,12 @@ Object.assign(HELP, {
     '- On Recording each row has its own % under, so a vendor’s price can lift a slab over the bar.'].join('\n'),
     now: () => { const I = fcgInputs(); return 'bar <b>' + Math.round(I.minp * 100) + '%</b> · on Forecasting ' + Number(FCG.elig || 0).toLocaleString('en-US') + ' slab' + (FCG.elig === 1 ? '' : 's') + ' on view clear it' + (FCG.gated ? ', but the gate is red: nothing is bought' : '; the plan buys ' + (FCG.picks || []).length); }},
   fcg_bb: {t: 'Best to Buy', md: 1, m: [
-    '> The slab’s place in the buy order: 1 is the slab the plan would spend on first.',
-    '## How it’s worked out',
+    '> The slab’s place in the buy order: 1 is the slab the plan would spend on first. Buy first in Your plan chooses the order: Most money (below) or Best chance of profit (the Chance of profit to the whole percent first, then the tie-breaker, then the higher price - Best Chance’s order with its ties broken).',
+    '## How it’s worked out (Most money, the default)',
     '1. **Every slab with a chance** on the page (Forecasting: inside your price band; Recording: every open and Yes row) is put in order:',
     '- the highest predicted return on the money it takes first, to 0.1%:',
     '   `return = Net ÷ (price paid + shipping)`',
-    '- then the higher Chance (this slab), to the whole percent',
+    '- then the higher Chance of profit (this slab), to the whole percent',
     '- then the higher tie-breaker',
     '- then the higher price',
     '## Why the return and not the dollars',
@@ -966,21 +987,51 @@ Object.assign(HELP, {
     '- Until 2026-11-23 the order inside a Chance was the deeper dip first; that did not hold up from a price one could really pay. Until 2026-12-08 the Chance came first and the return was not in the order.'].join('\n'),
     now: () => { const r = (FCG.rows || []).find(x => x.fcBB === 1); return r ? 'number 1 on Forecasting: <b>' + esc(r[1]) + '</b> ' + esc(r[25]) + ', return ' + fcgPct(fcgMoney(r)) + ' at a chance of ' + Math.round(r.fcP) + '%' : ''; }},
   fcg_bc: {t: 'Best Chance', md: 1, m: [
-    '> The slab’s place by Chance (this slab) alone. Slabs with the same chance share the place, shown with “=”.',
+    '> The slab’s place by Chance of profit (this slab) alone. Slabs with the same chance share the place, shown with “=”.',
     '## How it’s worked out',
     '1. **Order by Chance**, to the whole percent, highest first.',
     '2. **Ties share a place:** if five slabs are at 62% and they come first, all five are 1=, and the next slab is 6.',
     '## What it means',
     'It shows honestly how many slabs the model sees as equally good: every slab of the same kind of line at the same % under. Many ties at the top mean the choice among them comes from something else: the tie-breaker, the price, or what you know about the card.',
     '## Keep in mind',
-    '- Best to Buy goes by the predicted return first and breaks the ties (the chance, the tie-breaker, the higher price); this column goes by the chance alone.',
+    '- Best to Buy follows Buy first (Most money: the predicted return first; Best chance of profit: the chance first) and breaks the ties; this column goes by the chance alone.',
     '- Like Best to Buy, it ignores the filters and the capital, and follows the Hold and the % under.'].join('\n'),
     now: () => { const r = (FCG.rows || []).find(x => x.fcBC === 1); return r ? 'the top chance on Forecasting is <b>' + Math.round(r.fcP) + '%</b>, shared by ' + r.fcBCn + ' slab' + (r.fcBCn === 1 ? '' : 's') : ''; }},
+  fcg_order: {t: 'Buy first', md: 1, m: [
+    '> Which slabs the money goes to first. The chance bar, the minimums, the share and the gate still decide which slabs may be bought at all; this only decides the order among them.',
+    '## The two orders',
+    '| Buy first | Order |',
+    '|---|---|',
+    '| **Most money** (the default) | the predicted return on the money each slab takes (Net ÷ price plus shipping), then the Chance of profit (to the whole percent), then the tie-breaker, then the higher price |',
+    '| **Best chance of profit** | the Chance of profit (to the whole percent), then the tie-breaker, then the higher price |',
+    '## When they differ',
+    'They part when a kind of line with a lower chance is predicted a higher return: Most money buys it first, Best chance of profit buys the surer kind first. With a capital that buys every slab that clears the bar, the two orders buy the same slabs.',
+    '## Where it acts',
+    '- Forecasting (the green rows and Best to Buy), Recording (the green rows), Purchases’ Best to Buy, History’s replay (each past month’s plan) and How the model did - so you can see which order did better.',
+    '- The phone app has the same choice (Show tab); Sync from phone / Sync from website copy it.',
+    '- Kept through a refresh in this browser.'].join('\n'),
+    now: () => 'now: <b>' + (fcgInputs().order === 'chance' ? 'Best chance of profit' : 'Most money') + '</b>'},
+  fcg_rng: {t: 'Range covers', md: 1, m: [
+    '> How much the range under each Net and ROI holds: at 90%, 90% of past slabs like it did at least the low end.',
+    '## How it’s worked out',
+    '1. Each slab’s kind of line has a list of past returns (the history behind its Chance of profit).',
+    '2. **The low end** is the point that (100 − covers)% of them landed under; **the top** the point that (100 − covers)% landed above.',
+    '   `90%: low end = the 10th percentile, top = the 90th`',
+    '3. Each is turned into dollars like the Net: `standard × ((1 + return) × (1 − fee) − (1 − % under))`.',
+    '## How to read it',
+    '- Below the low end is the miss the range allows for: 1 slab in 10 at 90%.',
+    '- Above the top is a win, never a miss.',
+    '- A higher figure draws a wider range (95%: the low end is lower); a lower one a narrower range that is missed more often.',
+    '## Where it acts',
+    '- Under every Net and ROI on Forecasting, Recording and Purchases, the plan’s Likely range, History’s predicted ranges, How the model did (at or above the low end) and the phone app.',
+    '- It does not change what is bought: the chance bar does.',
+    '- The steps are 5% because History’s replay keeps its grids in 5% steps.'].join('\n'),
+    now: () => { const I = fcgInputs(); return 'now: <b>' + Math.round(I.rng * 100) + '%</b> - ' + esc(fcgRngWord(I.rng)); }},
   fcg_sync: {t: 'Sync from phone', md: 1, m: [
     '> Copies the phone app’s Your Plan into these boxes, so this page plans with the same numbers the phone used at the show.',
     '## What is copied',
-    '- Capital, Hold, % under (Forecasting’s and Recording’s), the shipping, the share a slab may take, the chance bar and the market gate.',
-    '- The price band and the copies are the website’s own; the phone’s minimum sales last month has no box here yet.',
+    '- Capital, Hold, % under (Forecasting’s and Recording’s), the shipping, the share a slab may take, the chance bar, the minimum ROI, net and Card Ladder sales, the market gate, Buy first and Range covers.',
+    '- The price band and the copies are the website’s own.',
     '## How long',
     '- The copied boxes keep the phone’s values through a refresh until midnight, then go back to what they were.',
     '- A copied box you change by hand is yours again at once.',

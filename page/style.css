@@ -851,7 +851,7 @@ input.fcr-px:focus, input.fcr-d:focus { border-color:var(--link); outline:none; 
 #fhg tr.open .fh-tw::before { content:'\25BE'; color:var(--link); }
 #fhg tr.open > td .fh-sub { font-weight:400; }
 .fh-mark { font-size:11px; font-weight:400; }
-#fhg table.fhd, #fhc-pop table.fhd { border-collapse:collapse; font-size:13px; margin:4px 0 8px; width:auto; }
+#fhg table.fhd, #fhc-pop table.fhd, .fcg-check table.fhd { border-collapse:collapse; font-size:13px; margin:4px 0 8px; width:auto; }
 .fhd th, .fhd td { padding:5px 10px; border-bottom:1px solid var(--line); white-space:nowrap; text-align:left; }
 .fhd th.num, .fhd td.num { text-align:right; }
 .fhd thead th { background:var(--head); font-weight:600; position:static; cursor:default; }
@@ -898,3 +898,25 @@ input.fcr-px:focus, input.fcr-d:focus { border-color:var(--link); outline:none; 
   .tools { order:-1; flex:none; flex-wrap:nowrap; gap:10px; margin-left:0; padding-right:10px; }
   .tabsmenu { position:fixed; top:52px; right:8px; left:auto; max-height:70vh; overflow:auto; }
 }
+
+/* How the model did (2026-12-10, g72): above graded Forecasting's listings, History's replay over the last N months */
+.fcg-check { margin:8px 0 10px; border:1px solid var(--line); border-radius:8px; padding:6px 12px 8px; }
+.fcg-check > summary { cursor:pointer; font-weight:600; font-size:14px; padding:2px 0; }
+.fcg-check .fcg-check-sum { font-weight:400; margin-left:6px; font-size:13px; }
+.fcg-check-ctl { margin:6px 0 2px; font-size:13px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+.fcg-check-ctl input { width:64px; }
+.fcg-check .fc-stats { grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); }
+.fcg-check .fc-stats .stat .v { font-size:16px; }
+.fcg-check .fck-note { font-size:12px; margin:6px 0 8px; }
+.fcg-check .fck-wrap { max-height:440px; overflow:auto; }
+.fcg-check .fck-t thead th { position:sticky; top:0; z-index:1; }
+.fcg-check .fck-t tr.grp th { position:static; }
+.fcg-check .fck-t tr.fck-has { cursor:pointer; }
+.fcg-check .fck-t tr.fck-has:hover > td { background:color-mix(in srgb, var(--link) 6%, transparent); }
+.fcg-check .fh-sub { font-size:12px; font-weight:400; }
+.fcg-check .fh-tw::before { content:'\25B8'; display:inline-block; width:14px; color:var(--muted); }
+.fcg-check tr.fck-row:not(.fck-has) .fh-tw::before { content:''; }
+.fcg-check tr.open .fh-tw::before { content:'\25BE'; color:var(--link); }
+.fcg-check tr.fhx > td { white-space:normal; background:color-mix(in srgb, var(--link) 5%, transparent); padding:6px 10px 12px; }
+.fcg-check tr.fhx table { margin:4px 0 6px; font-size:12px; }
+.fcg-check tr.fhx .fhd td { font-weight:400; }

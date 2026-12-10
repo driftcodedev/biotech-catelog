@@ -1979,6 +1979,8 @@ def gplan_record(v, msg, t, kind="gplan"):
                     "disc": round(float(msg.get("disc") or 0), 4), "ship": round(float(msg.get("ship") or 0), 2), "fee": round(float(msg.get("fee") or 0), 4),
                     "month": str(msg.get("month") or "")[:7], "reg": str(msg.get("reg") or "")[:8], "spent": round(float(msg.get("spent") or 0), 2),
                     "model": str(msg.get("model") or "")[:80], "smp": 1 if msg.get("smp") else 0, "holds": holds}
+            if msg.get("rng"):                               # Range covers (%) the holds' ranges were drawn at (2026-12-10); none = 10% to 90%
+                head["rng"] = max(50, min(99, int(round(float(msg.get("rng"))))))
             if kind == "gplan" and msg.get("name"):         # the phone's Record purchases names its record (2026-11-18: Show's name by default)
                 head["name"] = str(msg.get("name"))[:80]
             if kind == "gspot":
@@ -2008,10 +2010,10 @@ def gplan_record(v, msg, t, kind="gplan"):
 # ---------------- Your Plan, phone <-> website (Brett, 2026-11-14) ----------------
 # "would it be possible to change the website to have a sync from phone button and then to have the mobile app have a sync
 # from website button?" Each side sends its Your Plan whenever a box changes ({type: 'gset', t, src: 'ph' | 'web', v:
-# {capital, hold, under, ship, bar, share, gate, minSales}}); the newest of each side is kept here and published in
+# {capital, hold, under, ship, bar, share, gate, minSales, minRoi, minNet, rng, order}}); the newest of each side is kept here and published in
 # scan.bin (sync). The other side's Sync button reads the channel itself first (the message is there at once) and falls
 # back on this copy. Nothing is ever changed on either side until its own button is pressed.
-GSET_KEYS = ("capital", "hold", "under", "ship", "bar", "share", "gate", "minSales")
+GSET_KEYS = ("capital", "hold", "under", "ship", "bar", "share", "gate", "minSales", "minRoi", "minNet", "rng", "order")   # rng: Range covers (%), order: Buy first ('money' | 'chance') - 2026-12-10
 
 
 def gset_record(v, msg, t):
@@ -2023,7 +2025,7 @@ def gset_record(v, msg, t):
         if k not in GSET_KEYS:
             continue
         try:
-            vals[k] = bool(x) if k == "gate" else round(float(x), 4)
+            vals[k] = bool(x) if k == "gate" else ("chance" if x == "chance" else "money") if k == "order" else round(float(x), 4)
         except (TypeError, ValueError):
             continue
     if vals:

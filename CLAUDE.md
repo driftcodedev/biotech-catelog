@@ -4666,6 +4666,42 @@ and the site password once), and the old screen's two other jobs kept as small b
   another folder). Tests: fraud/site t11.js (computer: the whole data; phone: phone version, 100 rows drawn, Review puts a
   card in whole, #review on a card left out, its trend, the note, hidden tabs after a reload, Load everything and back),
   m2.js (the memory), shot11.js (the tab row at phone size).
+- **CHANCE OF PROFIT, THE SLAB'S OWN RANGE, BUY FIRST, HOW THE MODEL DID (2026-12-10, g72; graded side and the phone app - the raw
+  tab untouched).** Brett, after several rounds of questions ("i never asked that you integrate a/2, so we will probably have to remove
+  that"; "the range should reflect the predictive math model"; "rather having predicted value and predicted range column for price and
+  roi, we could simply have them as one column"; "two numbers would be best"; "I type in 30 ... how successful the model was across
+  those previous months"; "in the control panel ... sort on the basis of either what is most likely to make the most money, as well
+  as ... the best chance"; "incorporate these changes into the iPhone app"). (1) "Chance" is "Chance of profit" everywhere on the
+  graded pages and the phone (column "Chance of profit (this slab)", the bar "Buy only slabs with a chance of profit of at least"); it
+  is unchanged in meaning (the share of the kind's past cases at break-even or better; its small range under it stays). (2) THE
+  SLAB'S OWN RANGE replaces the confidence interval of the middle (g70): under each Net and ROI, the low end = the (1 - c) point of
+  the kind's past returns, the top = the c point, c = Your plan's new "Range covers" (#fcg-rng: 60/70/75/80/85/90/95%, default 90 -
+  5% steps because History's replay grids are 5% steps; graded_fc.js fcgRng / FCG_RNG_OPTS / fcgRngWord / fcgRngTip; fcgMidCI is
+  gone). Above the top is a win, never a miss; "covers 90%" = 90% did at least the low end. The figure on top stays the middle
+  (fcgMid). (3) THE PLAN'S TOTAL IS THE AVERAGE: fcgBasket's mean = the slabs' t.mean nets added up (the kind's mean return,
+  clipped -80%..+170%), mc.cl / mc.ch are gone; fcgMonteCarlo's lo / hi are at 1 - I.rng / I.rng (I without rng, the raw tab: 10% /
+  90%). The Likely range tile says "covers N%". (4) BUY FIRST (#fcg-order: Most money = fcgOrderMoney, the default; Best chance of
+  profit = fcgOrder, the order before 2026-12-08): fcgOrderBy(I) in fcgRows, fcgAllocate, graded_rec.js (Recording / Purchases
+  sort and money), History's replay (fhgPlan's sort by S.order), the phone (plan()). fcgOrderWord in the summary and History's
+  note. Order and range are kept through a refresh (FCG_KEEP) and in the sync (FCG_SYNC_MAP / fcgPlanOut / the phone's PLAN_KEYS +
+  planOut; collector GSET_KEYS now also keeps minRoi, minNet, rng, order - it had been dropping minRoi / minNet). (5) HISTORY: four
+  cells (fhCells: Predicted Net and ROI each with its range under it - P.base = the money spent -, Actual Net with "above the top" /
+  "in range" / "below", Actual ROI); the Range columns (data-k lo) are gone (FHT_NEW 'merged-2026-12-10' resets saved layouts);
+  fhStats' fourth box = "Actual at or above the predicted low end"; fhLook / fhrDetail / fhsSet ranges at fhRngC(); fhgCell sets
+  c.atAbove / c.above (c.inside gone). Record Purchases now sends rng (the collector keeps head.rng); a record without it shows
+  "recorded before Dec 10: range 10-90%". (6) HOW THE MODEL DID (graded_fh.js FCK / fckStats / fcgCheckPaint; body.html
+  details#fcg-check between #fcg-summary and #fcg-gmode on Forecasting, open by default on a computer, closed at first on a phone, fcg-check-open / fcg-check-n in
+  localStorage): History's replay cells (FHG.cells - the same plans as Forecasting Replay at the pane's settings and hold, 1 month
+  for No hold) over the last N decision months (3-60, default 30): plans at or above their low end (of the months with a result;
+  above the top counted apart), slabs at or above their own low end, Chance of profit checked (share of bought slabs that made a
+  profit vs the average stated chance), predicted -> actual average month; counts of red / no-buy / still-holding / no-price months
+  and the * months; the month list opens to its slabs (fhgRow / fhgDetail). fcgSummary is wrapped to repaint it; fhgRun and fhgLoad
+  call it at their end. (7) THE PHONE (page/app/app.js; sw.js ssc-v36): settings order / rng (Show: two segmented rows), rngOf /
+  rngC, plan() order, basket() mean = the average and lo / hi at rng, the slab sheet's range ("covers N%"), the labels, Record
+  purchases' rng, and its own "How the model did" card on the Buys tab (HMD / hmdLoad fetches ../graded_hist.bin with the app's
+  key, hmdPlan / hmdBasket / hmdRun = graded_fh.js fhgPlan / fhgCell with Show's plan, every grade, the file's $50-$5,000, one copy;
+  on the test data the phone and the website gave the same counts at the same plan). Tests: fraud/site t12.js (new), t9.js updated;
+  t_g60/t.js, t3.js, t4.js updated (old copies *.v71.js).
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the
