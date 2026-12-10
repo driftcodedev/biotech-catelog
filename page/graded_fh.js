@@ -564,6 +564,7 @@ async function scanFileLoad(force) {                      // scan.bin once a min
     SCAN.file = f; (f.reads || []).forEach(scanPut);
     for (const [k, x] of Object.entries(f.sync || {})) if (x && (!SCAN.sync[k] || x.t > SCAN.sync[k].t)) SCAN.sync[k] = x;
     const st = Math.max(f.spots_t || 0, (LIVE.data && LIVE.data.gspots && LIVE.data.gspots.t) || 0);
+    (f.sellers || []).forEach(sellerWebPut);
     if (st !== SCAN.spotsT) { const sp = await scanLive('spots.bin', b + '_' + st); SCAN.spots = sp.recs || []; SCAN.spotsT = st; SCAN.rev++; }
   } catch (e) { /* not published yet, or offline: the next minute tries again */ }
 }
@@ -581,6 +582,7 @@ async function scanPoll() {                               // the channel: the re
       if (!await crypto.subtle.verify('HMAC', ch.key, hexBytes(env.s), enc.encode(env.m))) continue;
       const m = JSON.parse(env.m);
       if (m.type === 'reads') (m.r || []).forEach(scanPut);
+      else if (m.type === 'seller' && m.r) sellerWebPut(m.r);
       else if (m.type === 'gset' && (m.src === 'ph' || m.src === 'web')) { if (!SCAN.sync[m.src] || m.t > SCAN.sync[m.src].t) SCAN.sync[m.src] = {t: m.t, v: m.v || {}}; }
       else if (m.type === 'gspot') {                      // a set's parts as they were sent; a phone set shows once all are in
         const id = +m.id, P = SCAN.phone.get(id) || {n: Math.max(1, +m.n || 1), parts: {}, rec: null};
@@ -1130,4 +1132,94 @@ Object.assign(HELP, {
     '- Only cards with Card Ladder history can be picked in a past month, so a card with a short record simply does not enter the early months.',
     '- Click a month for its slabs; a slab’s name opens its months one by one.'].join('\n'),
     now: () => { if (!FHG.doc || !FHG.cells || FHG.todo) return 'the replay is loading'; const o = fckStats(), k = o.months.length; return 'the last ' + o.N + ' months: ' + (k ? '<b>' + o.at + ' of ' + k + '</b> plans at or above their low end, ' + o.sAt + ' of ' + o.slabs + ' slabs' : 'no plan with a result'); }}
+});
+
+/* ---- THE EBAY SELLER CHECK ON THE WEBSITE (2026-12-10, Brett: "We can probably add it to the website as well ... wherever you think
+   is best"). "Check a seller" beside the graded Forecast pages' README: type a show vendor's eBay username (and, if you like, the
+   slab's price); the collector asks eBay (seller_check.py: GetUser and GetFeedback with your eBay sign-in, the seller's live
+   listings) and judges the account against a big-time seller of graded Pokemon slabs - Trusted / Be careful / Not trusted, with a
+   reason for each fact. The answer comes back on the scan topic in seconds; every check (the phone's too) is kept on the collector
+   (scan.bin: the last 60) and listed here. ---- */
+const SELW = {map: new Map(), wait: null};
+const SELW_WORD = {green: 'Trusted seller', amber: 'Be careful', red: 'Not trusted', unknown: 'Could not check'};
+const SELW_CLS = {green: 'up', amber: 'amber', red: 'down', unknown: 'dim', info: 'dim'};
+function sellerWebPut(r) {
+  if (!r || !r.u) return;
+  const k = String(r.u).toLowerCase(), o = SELW.map.get(k), W = SELW.wait;
+  const mine = W && String(W.u).toLowerCase() === k && (r.n === W.n || (r.t || 0) >= W.t0);
+  if (o && (o.t || 0) > (r.t || 0) && !mine) return;
+  SELW.map.set(k, r);
+  if (mine) { SELW.wait = null; SELW.show = k; }
+  if ($('bov').classList.contains('open') && $('selw-form')) sellerWebPaint();
+}
+function sellerWebHtml(r) {
+  const f = r.f || {}, prof = 'https://www.ebay.com/usr/' + encodeURIComponent(f.name || r.u);
+  return '<div class="selw-res selw-' + esc(r.v) + '"><div class="selw-head"><b class="' + SELW_CLS[r.v] + '">' + esc(SELW_WORD[r.v] || r.v) + '</b> <span>' + esc(f.name || r.u) + '</span>' +
+    '<span class="dim"> · checked ' + esc(new Date(r.t).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})) + (r.cached ? ' (from the record)' : '') + (r.p ? ' · for a ' + fmtMoneyPlain(r.p) + ' slab' : '') + '</span></div>' +
+    '<ul class="selw-why">' + (r.why || []).map(w => '<li class="selw-' + esc(w[0]) + '">' + esc(w[1]) + '</li>').join('') + '</ul>' + (r.err ? '<p class="dim">' + esc(r.err) + '</p>' : '') +
+    '<p><b>Is it really their account?</b> Ask them to open the eBay app, signed in, and show you this profile - anyone can name a big seller. <a href="' + esc(prof) + '" target="_blank" rel="noopener">Open the profile on eBay</a></p>' +
+    '<p class="dim">This checks the seller, not the slab: compare each slab with the grader’s photo of its cert, check the label and the case, and pay by credit card where you can (a fake can be disputed; cash and Zelle give nothing back).</p></div>';
+}
+function sellerWebPaint() {
+  const res = $('selw-out'), list = $('selw-list'), btn = $('selw-go'); if (!res) return;
+  const W = SELW.wait, cur = SELW.show ? SELW.map.get(SELW.show) : null;
+  btn.disabled = !!W; btn.textContent = W ? 'Checking…' : 'Check';
+  res.innerHTML = W ? '<p class="dim">Asking eBay through your collector… usually 15–40 seconds.</p>' : cur ? sellerWebHtml(cur) : '';
+  const all = [...SELW.map.values()].sort((a, b) => (b.t || 0) - (a.t || 0));
+  list.innerHTML = all.length ? '<h4>Checked lately <span class="dim">(here and on the phone)</span></h4><div class="selw-rows">' + all.map(r => '<button type="button" class="selw-row" data-u="' + esc(String(r.u).toLowerCase()) + '"><b class="' + SELW_CLS[r.v] + '">' + esc(SELW_WORD[r.v] || r.v) + '</b> ' + esc((r.f || {}).name || r.u) +
+    '<span class="dim"> · ' + esc(new Date(r.t).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})) + ((r.f || {}).score != null ? ' · ' + Number(r.f.score).toLocaleString('en-US') + ' ratings' : '') + '</span></button>').join('') + '</div>' : '';
+}
+async function sellerWebAsk(force) {
+  const u = String($('selw-u').value || '').trim().replace(/^@/, ''), p = Math.max(0, parseFloat($('selw-p').value) || 0);
+  if (!/^[A-Za-z0-9._\-*@]{2,64}$/.test(u)) { $('selw-out').innerHTML = '<p class="warn">Type the eBay username: letters, numbers and . _ - * only, no spaces.</p>'; return; }
+  if (!HKEY) { $('selw-out').innerHTML = '<p class="warn">This page has no key for the collector.</p>'; return; }
+  const n = Math.random().toString(36).slice(2, 10);
+  SELW.wait = {u, n, t0: Date.now(), until: Date.now() + 90000}; SELW.show = u.toLowerCase(); sellerWebPaint();
+  try { await alSend({type: 'seller', t: nextT(), u, n, p: Math.round(p), src: 'web', force: force ? 1 : 0}); }
+  catch (e) { SELW.wait = null; sellerWebPaint(); $('selw-out').innerHTML = '<p class="warn">Could not reach the collector’s channel (' + esc(e.message) + ').</p>'; return; }
+  const step = async () => {
+    if (!SELW.wait || SELW.wait.n !== n) return;
+    if (Date.now() > SELW.wait.until) { SELW.wait = null; sellerWebPaint(); $('selw-out').innerHTML = '<p class="warn">No answer from the collector yet - it may be busy; try again in a minute.</p>'; return; }
+    try { await scanPoll(); } catch (e) { /* the next try */ }
+    if (SELW.wait && SELW.wait.n === n) setTimeout(step, 3000);
+  };
+  setTimeout(step, 2500);
+}
+function sellerWebOpen() {
+  $('btitle').textContent = 'Check an eBay seller';
+  $('bsub').innerHTML = 'For a vendor at a show. A dealer selling graded slabs for $1,000+ is almost always a big eBay seller too: type their eBay username and the collector asks eBay - ratings, % positive, years, recent seller feedback, live Pokemon listings - and says whether it looks like a real dealer.';
+  $('bbody').innerHTML = '<div class="selw" id="selw-form"><div class="selw-in"><input type="text" id="selw-u" placeholder="Their eBay username" autocomplete="off" spellcheck="false"><span class="dim">slab price $</span><input type="number" id="selw-p" min="0" step="50" placeholder="optional"><button type="button" class="actbtn" id="selw-go">Check</button><button type="button" class="linkbtn" id="selw-again" title="Ask eBay again even if it was checked in the last 6 hours">Check again now</button><button class="help" data-h="g_seller">?</button></div>' +
+    '<div id="selw-out"></div><div id="selw-list"></div></div>';
+  $('bov').classList.add('open');
+  sellerWebPaint();
+  $('selw-go').addEventListener('click', () => sellerWebAsk(false));
+  $('selw-again').addEventListener('click', () => sellerWebAsk(true));
+  $('selw-u').addEventListener('keydown', e => { if (e.key === 'Enter') sellerWebAsk(false); });
+  $('selw-list').addEventListener('click', e => { const b = e.target.closest('.selw-row'); if (!b) return; SELW.show = b.dataset.u; const r = SELW.map.get(b.dataset.u); if (r) $('selw-u').value = (r.f || {}).name || r.u; sellerWebPaint(); });
+  $('selw-u').focus();
+  scanFileLoad(true).then(() => { if ($('selw-form')) sellerWebPaint(); }).catch(() => {});
+}
+$('fcg-seller').addEventListener('click', sellerWebOpen);
+Object.assign(HELP, {
+  g_seller: {t: 'Check a seller', md: 1, m: [
+    '> Is the vendor in front of you a real, established eBay seller of graded cards? A dealer selling $1,000+ slabs in person almost always sells on eBay too - a missing or thin account at that level is itself a warning.',
+    '## What is asked',
+    '- **eBay’s record of the account** (its official API, with your eBay sign-in on the collector): ratings, % positive, member since, good standing, a recent change of username, Top Rated, an eBay Store.',
+    '- **Its feedback as a seller:** the newest 200 - how many in the last 12 months, negatives, and (where eBay names the item) how many were Pokemon and graded slabs.',
+    '- **Its live listings:** Pokemon card singles listed now, and how many are graded slabs.',
+    '## How it is judged (a big-time seller, not an average person)',
+    '| Fact | Not trusted | Be careful | Fine |',
+    '|---|---|---|---|',
+    '| Ratings | under 100 | 100 - 499 (under 1,000 for a $2,000+ slab) | 500+ (1,000+ for a $2,000+ slab) |',
+    '| % positive | under 98% | 98 - 99.4% | 99.5%+ |',
+    '| Account age | under 1 year | 1 - 3 years | 3+ years |',
+    '| Username changed | in the last 90 days | in the last year | - |',
+    '| Seller feedback, 12 months | none | under 50 | 50+ |',
+    '| Pokemon on eBay | - | none listed and none among recent sales | listed or sold |',
+    'Also: not in good standing / suspended / brand new = Not trusted; private feedback, 3+ negatives in 30 days, or over 2% negatives this year = Be careful. Any Not trusted fact makes the verdict Not trusted; else any Be careful makes it Be careful; else Trusted seller.',
+    '## Keep in mind',
+    '- **It checks an account, not a person.** Anyone can say a big seller’s name: ask them to open the eBay app, signed in, and show you the profile.',
+    '- **It checks the seller, not the slab.** An honest dealer can have bought a fake. Compare the slab with the grader’s photo of its cert (PSA and CGC show one for newer certs), look at the label’s hologram and the case’s edges, and pay by credit card where you can.',
+    '- The figures are judgement, not measured on fraud cases. eBay’s own bar for Top Rated is 100 sales a year and few defects.',
+    '- A name checked in the last 6 hours is answered from the record (Check again now asks eBay again); at most 30 checks an hour. The phone app has the same check on each table.'].join('\n')}
 });

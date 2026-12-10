@@ -920,3 +920,18 @@ input.fcr-px:focus, input.fcr-d:focus { border-color:var(--link); outline:none; 
 .fcg-check tr.fhx > td { white-space:normal; background:color-mix(in srgb, var(--link) 5%, transparent); padding:6px 10px 12px; }
 .fcg-check tr.fhx table { margin:4px 0 6px; font-size:12px; }
 .fcg-check tr.fhx .fhd td { font-weight:400; }
+
+/* Check a seller (2026-12-10): the pop-up on the graded Forecast pages */
+.selw-in { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:4px 0 10px; }
+.selw-in #selw-u { flex:1 1 220px; min-width:180px; padding:7px 10px; font-size:15px; }
+.selw-in #selw-p { width:100px; padding:7px 8px; }
+.selw-res { border-left:4px solid var(--line); padding:4px 0 4px 12px; margin:6px 0 12px; }
+.selw-res.selw-green { border-color:#16a34a; } .selw-res.selw-amber { border-color:#d97706; } .selw-res.selw-red { border-color:#dc2626; }
+.selw-head { font-size:15px; margin-bottom:4px; } .selw-head b { font-size:17px; margin-right:4px; }
+.selw .amber { color:#d97706; }
+.selw-why { margin:4px 0 8px; padding-left:18px; }
+.selw-why li { margin:2px 0; } .selw-why li::marker { font-size:15px; }
+.selw-why li.selw-red::marker { color:#dc2626; } .selw-why li.selw-amber::marker { color:#d97706; } .selw-why li.selw-green::marker { color:#16a34a; } .selw-why li.selw-info::marker { color:var(--muted); }
+.selw-rows { display:flex; flex-direction:column; gap:4px; max-height:260px; overflow:auto; }
+.selw-row { text-align:left; font:inherit; font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:none; color:inherit; cursor:pointer; }
+.selw-row:hover { background:color-mix(in srgb, var(--link) 6%, transparent); }

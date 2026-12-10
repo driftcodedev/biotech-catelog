@@ -4705,6 +4705,39 @@ and the site password once), and the old screen's two other jobs kept as small b
   g73 (the same day, found on the live site at Brett's $2e20 capital): FCG.spent and fhgPlan's spent are the buys ADDED UP, not
   capital - money left - at a capital of 1e20 the subtraction lost the cents (spent $0, the replay box's predicted ROI +998%).
   Test fraud/site t13.js. The raw tab still subtracts (app.js FC.spent, raw_fc.js RFC.spent) - untouched.
+- **THE EBAY SELLER CHECK AND "REAL OR FAKE?" (2026-12-10, g74; Brett asked how to protect against a fake slab carrying a real
+  cert's barcode, then: "keep in mind we're not treating this as an average person, but rather a big-time seller ... These are
+  people who most likely have eBay accounts and who have a lot of sales"; "add it to the website as well ... wherever you think is
+  best. And then ... the phone app where I enter the username for their eBay account. And then it'll tell me whether or not
+  they're trusted or not ... a description for why. I like the credit card idea. I like your other recommendations").
+  seller_check.py (new, top level; its docstring and RULES hold the design): {type 'seller', t, u, n (nonce), p (the slab's price
+  or 0), src ph | web, force} on the signed main channel -> enqueue (v["seller_q"], name cleaned, NAME_RE, deduped) -> tick() in
+  collector.fast_tick (every 15 s; 2 a tick, 30 an hour, a name checked within 6 h answered from the record unless force) ->
+  check(): eBay's OFFICIAL APIs only - GetUser + GetFeedback (FeedbackReceivedAsSeller, newest 200) through Brett's eBay sign-in
+  (account.user_token, X-EBAY-API-IAF-TOKEN; skipped when account.linked() is false) and a Browse search of the seller's live
+  Pokemon singles (category 183454, filter sellers:{name}, the app token); judge() against a BIG SELLER of graded slabs: red =
+  missing / suspended / closed account, not in good standing, eBay's new-account flag, under 100 ratings, under 98%, under a year old, renamed in the last 90 days, no seller
+  feedback in 12 months; amber = under 500 ratings (1,000 for a $2,000+ slab), under 99.5%, under 3 years, renamed within a year,
+  fewer than 50 seller feedbacks in 12 months, 3+ negatives in 30 days or 2%+ negative, nothing Pokemon live or in recent sales,
+  feedback private (score from the listings then); green notes for Top Rated, a Store, graded slabs among sales / listings ->
+  v "green" Trusted seller / "amber" Be careful / "red" Not trusted, a [level, text] per fact. The answer goes out at once on
+  <channel>-scr (scan_post("seller", r=...)) and stays in v["sellers"] (last 60) published in scan.bin (fast_tick's sig has
+  seller_t), so both devices see every check. The public log says "Seller check: <verdict> (N reasons)" - NEVER the name. The
+  figures are judgement, not measured; real eBay answers were not seen before the first use (no eBay call from the sandbox):
+  GetUser may withhold the score (-99) - the listings' score stands in; an account eBay does not know comes back red.
+  PHONE (app.js, sw.js ssc-v37): a table's "Vendor's eBay username" box (t.ebay) + Check (sellerBox / sellerAsk: p = the
+  dearest slab on the table; waits up to 90 s polling readsPoll every 3 s; answers kept by name in localStorage ssc-sellers,
+  sellerPut from scan.bin and the channel); the result card (sellerResultHtml: verdict, reasons with coloured dots, "Is it
+  really their account?" - ask them to open the eBay app signed in and show this profile - the profile link
+  ebay.com/usr/<name>, "This checks the seller, not the slab"); the tables list shows the tag. A slab's sheet opens with
+  "Real or fake?" (realCard): the table's seller verdict (see why -> the table), a red flag when the vendor's price is 35%+
+  under the standard (amber 25%+), the grader's own photo (the read's pictures below, else the cert link), a checklist kept on
+  the slab (sl.chk: holo, the case, the label print, the photo, UV; "see" PSA only) and "Pay by credit card (not Zelle, cash
+  app or a wire): a card payment can be disputed if the slab turns out fake". The sheet keeps its scroll when re-drawn.
+  WEBSITE: "Check a seller" beside README on the graded Forecast pages (#fcg-seller, graded_fh.js sellerWebOpen in #bov: name,
+  price, Check / Check again, the result, "Checked lately" from scan.bin; help g_seller). Tests: g72/ut/test_seller.py (judge's
+  rules on made-up accounts, enqueue, the cache / force / hour cap, a result under 2.5 KB), fraud/site t14.js (both UIs with
+  the answer played back signed on the scan topic).
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the

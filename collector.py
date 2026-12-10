@@ -57,6 +57,7 @@ import scans                                                 # Slab Show Scanner
 import clcerts                                               # scan-results/cardladder -> card-data cert_pages, once a day (2026-11-17)
 import pp_pop                                                # PSA's population history from PokemonPrice.com -> card-data data/graded (2026-11-20)
 import gasks                                                 # eBay's open graded listings, the asks, for the price checks (2026-12-09)
+import seller_check                                          # the eBay seller check of a show vendor, asked from the phone or the website (2026-12-10)
 
 # ---------------- layout ----------------
 BASE = os.environ.get("COLLECTOR_HOME", "/opt/pokemon-collector")
@@ -1642,6 +1643,8 @@ def read_requests(state, cat=None, cards=None):
             scans.clear(v, msg, t)
         elif msg.get("type") == "gset":                              # Your Plan of the phone or the website, for the other's Sync button (2026-11-14)
             gset_record(v, msg, t)
+        elif msg.get("type") == "seller":                            # an eBay seller check (seller_check.py, 2026-12-10)
+            seller_check.enqueue(v, msg)
         elif msg.get("type") == "read" and msg.get("i"):            # Review pressed on a listing with an incomplete eBay record
             q = v.setdefault("site_read_q", [])
             if str(msg["i"])[:60] not in q:
@@ -1759,6 +1762,11 @@ def fast_tick(state, cat, counters):
     v = state.setdefault("vps", {})
     read_requests(state, cat, counters.get("_cards"))
     try:
+        for r in seller_check.tick(state, log):              # eBay seller checks asked over the channel: the answer at once on the scan topic
+            scan_post("seller", r=r)
+    except Exception as e:
+        log(f"Seller check: {str(e)[:200]}")
+    try:
         scans.flush(v)                                       # the phone app's slabs on to card-data's scans.csv (scans.py)
     except Exception as e:
         log(f"Scans: {str(e)[:200]}")
@@ -1783,7 +1791,7 @@ def fast_tick(state, cat, counters):
     if v.get("scan_cleared_t", 0) and v.get("scan_cleared_t") != v.get("scan_cleared_sent"):
         v["scan_cleared_sent"] = v["scan_cleared_t"]
         scan_post("cleared", asked=v.get("scan_clear_t", 0), done=v["scan_cleared_t"])
-    sig = (v.get("sr_rev", 0), v.get("gspot_t", 0), v.get("gset_t", 0), v.get("scan_clear_t", 0), v.get("scan_cleared_t", 0),
+    sig = (v.get("sr_rev", 0), v.get("gspot_t", 0), v.get("gset_t", 0), v.get("scan_clear_t", 0), v.get("scan_cleared_t", 0), v.get("seller_t", 0),
            bool(v.get("sr_ok")), v.get("sr_err", ""), v.get("sr_pub", ""))
     if sig == v.get("fast_sig") or DRY_RUN or push_running():
         return
@@ -1809,7 +1817,7 @@ def scan_file(v):
     return {"t": int(time.time() * 1000), "reads": [scans.compact(r) for r in (v.get("scan_reads") or {}).values()],
             "key": {"pub": v.get("sr_pub") or "", "ok": bool(v.get("sr_ok")), "err": v.get("sr_err", "")},
             "clear": {"asked": v.get("scan_clear_t", 0), "done": v.get("scan_cleared_t", 0)},
-            "sync": v.get("gsets") or {}, "spots_t": v.get("gspot_t", 0)}
+            "sync": v.get("gsets") or {}, "spots_t": v.get("gspot_t", 0), "sellers": v.get("sellers") or []}
 
 
 def forecast_fees(cfg):

@@ -230,3 +230,8 @@ button.rvb.diff{color:var(--rd);border-color:var(--rd)}
 .hmdm{display:block;width:100%;background:none;border:0;padding:4px 0;color:var(--tx);text-align:left;font:inherit;font-size:14px;cursor:pointer}
 .hmdm:disabled{cursor:default;opacity:.75}
 .hmdslabs{display:flex;flex-direction:column;gap:5px;padding:2px 0 8px 10px;color:#C8D1DB}
+/* Real or fake? - the slab checklist (2026-12-10) */
+.chkrow{display:flex;gap:10px;align-items:flex-start;width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:10px;padding:9px 10px;color:var(--tx);text-align:left;font:inherit;font-size:13px;line-height:1.35;cursor:pointer}
+.chkrow.on{border-color:#24603F;background:rgba(61,214,140,.08)}
+.chkbox{flex:none;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--mu);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--grt)}
+.chkrow.on .chkbox{border-color:var(--grt)}

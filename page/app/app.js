@@ -516,6 +516,7 @@ async function readsFile(force) {                        // scan.bin, once a min
     (f.reads || []).forEach(r => { if (readPut(r)) ch = true; });
     for (const [k, x] of Object.entries(f.sync || {})) if (x && (!READS.sync[k] || x.t > READS.sync[k].t)) READS.sync[k] = x;
     if (f.clear && f.clear.done > READS.clearDone) READS.clearDone = f.clear.done;
+    (f.sellers || []).forEach(r => { if (sellerPut(r)) ch = true; });
     return ch;
   } catch (e) { return false; }
 }
@@ -533,6 +534,7 @@ async function readsPoll() {                              // the channel: new re
       if (!await crypto.subtle.verify('HMAC', ch.key, hexBytes(env.s), enc.encode(env.m))) continue;
       const m = JSON.parse(env.m);
       if (m.type === 'reads') (m.r || []).forEach(r => { if (readPut(r)) got = true; });
+      else if (m.type === 'seller' && m.r) { if (sellerPut(m.r)) got = true; }
       else if (m.type === 'gset' && m.src === 'web') { if (!READS.sync.web || m.t > READS.sync.web.t) READS.sync.web = {t: m.t, v: m.v || {}}; }
       else if (m.type === 'cleared') { if ((m.done || 0) > READS.clearDone) { READS.clearDone = m.done; if (LS.get('ssc-clear-asked', 0) && m.done >= LS.get('ssc-clear-asked', 0)) { LS.del('ssc-clear-asked'); toast('scans.csv emptied for the new show.'); } } }
     } catch (e) { continue; }
@@ -1940,7 +1942,7 @@ function tablesHtml() {
   const cards = ts.map(t => {
     const os = P.all.filter(o => o.sl.t === t.id), best = os.reduce((m, o) => Math.max(m, o.x.chance || 0), 0);
     return '<button class="tcard" data-a="table" data-id="' + esc(t.id) + '"><div class="spread"><span class="h2">Table ' + t.n + '</span><span class="small muted">' + hhmm(t.at) + '</span></div>' +
-      '<span class="muted small">' + esc(t.vendor || 'No vendor name') + '</span><div class="stats"><span class="stat"><b>' + os.length + '</b> slabs</span>' +
+      '<span class="muted small">' + esc(t.vendor || 'No vendor name') + (t.ebay ? ' · eBay ' + esc(t.ebay) + ' ' + sellerTag(sellerOf(t.ebay)) : '') + '</span><div class="stats"><span class="stat"><b>' + os.length + '</b> slabs</span>' +
       '<span class="stat"><b>' + os.filter(o => P.picks[o.sl.id]).length + '</b> to buy</span><span class="stat">best <b>' + (os.length && best ? pctS(best) : '-') + '</b></span>' +
       '<span class="stat"><b>' + os.filter(o => o.sl.st !== 'new').length + '</b> asked</span></div></button>';
   }).join('');
@@ -1957,6 +1959,7 @@ function tableHtml() {
   return '<div class="stack"><button class="back" data-a="back">' + ICON.back + 'Tables</button>' +
     '<div class="spread"><h1 class="h1">Table ' + T.n + '</h1><span class="muted small">' + hhmm(T.at) + '</span></div>' +
     '<label class="field"><span class="label">Vendor or booth</span><input class="input" type="text" placeholder="Optional" value="' + esc(T.vendor) + '" data-in="tableVendor"></label>' +
+    sellerBox(T) +
     (lk.length ? '<div class="card stack" style="gap:0"><div class="spread"><span class="label">Cert links · scans.csv</span><span class="small muted">' + lk.length + ' slab' + (lk.length === 1 ? '' : 's') + ', as scanned</span></div>' + lk.map(linkRowHtml).join('') +
       '<p class="note" style="margin:8px 0 0">Not looked up (Show › Look slabs up is off). Each link goes to card-data’s scans.csv once.</p></div>' : '') +
     '<div class="stats"><span class="stat"><b>' + (os.length + lk.length) + '</b> slabs</span><span class="stat"><b>' + here.length + '</b> in your buys</span><span class="stat"><b>' + money(here.reduce((a, o) => a + o.x.pay, 0)) + '</b> to spend here</span></div>' +
@@ -2069,7 +2072,10 @@ function renderSheet() {
     '<span class="rsub">' + esc(x.sub) + (x.gk ? ' · ' + esc(gkLabel(x.gk)) : '') + '</span><span class="rsub">Table ' + (t.n || '?') + (t.vendor ? ' · ' + esc(t.vendor) : '') + ' · read ' + hhmm(sl.at) + ' · ' + esc((sl.grader || x.grader || '').toUpperCase() + ' ' + sl.cert) + '</span></div>' +
     '<button class="xbtn" data-a="close" aria-label="Close">' + ICON.x + '</button></div>';
   const body = UI.view === 'review' ? reviewHtml(sl, x) : UI.view === 'search' ? searchHtml(sl, x) : slabHtml(sl, x);
+  const ob = $('sbody'), keep = ob && box.dataset.sl === sl.id + '|' + UI.view ? ob.scrollTop : 0;
+  box.dataset.sl = sl.id + '|' + UI.view;
   box.innerHTML = '<div class="sheetwrap" data-a="closebg"><div class="sheet" role="dialog" aria-label="Slab">' + head + '<div class="sbody" id="sbody">' + body + '</div></div></div>';
+  if (keep) { const nb = $('sbody'); if (nb) nb.scrollTop = keep; }
 }
 function kpisHtml(x) {
   return '<div class="kpi"><div class="label">CL price</div><div class="v">' + money(x.std) + '</div><div class="s">' + (x.std == null ? 'no Card Ladder price' : (x.down ? gkLabel(x.down) + ' ↓ (its own line is thin) · ' : '') + (x.n || '?') + ' sales, ' + (x.win || '30 days')) + '</div></div>' +
@@ -2125,7 +2131,7 @@ function slabHtml(sl, x) {
     (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder sales a year</span><span class="v">' + x.n12 + '</span></div>' : '') + '</div>' +
     (NATIVE && !sl.demo && identified(sl) ? nativeReviewHtml(sl, x)
       : identified(sl) || sl.demo ? '<button class="btn" data-a="review">Review: is it the right card?' + (!sl.demo && sl.look === 'check' ? ' <span class="tag t-check">Check it</span>' : '') + '</button>' : '') +
-    graderCard(sl) + pkCard(sl, x) + csCard(sl, x) + lineCard(sl, x) +
+    realCard(sl, x) + graderCard(sl) + pkCard(sl, x) + csCard(sl, x) + lineCard(sl, x) +
     '<button class="linkbtn" style="color:var(--rdt);align-self:flex-start" data-a="remove">Remove this slab from the table</button>';
 }
 // the price check on a slab's sheet: why its price is suspect (or only worth a look), and the way to count it anyway
@@ -2300,6 +2306,9 @@ async function act(a, ds, el) {
     case 'gate': s.gate = !s.gate; save(); planChanged('gate'); break;
     case 'order': s.order = ds.v === 'chance' ? 'chance' : 'money'; save(); planChanged('order'); break;
     case 'rng': s.rng = RNG_OPTS.includes(+ds.v) ? +ds.v : 90; save(); planChanged('rng'); break;
+    case 'sellercheck': { const T = tableOf(UI.openTable); if (T) sellerAsk(T, !!ds.force); break; }
+    case 'sellerslab': if (sl) { UI.sheet = null; UI.tab = 'tables'; UI.openTable = sl.t; } break;
+    case 'chk': if (sl) { sl.chk = sl.chk || {}; if (sl.chk[ds.v]) delete sl.chk[ds.v]; else sl.chk[ds.v] = 1; save(); } break;
     case 'hmd': HMD.on = !HMD.on; LS.set(HMD_OPEN, HMD.on); if (HMD.on && !HMD.doc) hmdLoad(); break;
     case 'hmdm': if (HMD.open.has(ds.v)) HMD.open.delete(ds.v); else HMD.open.add(ds.v); break;
     case 'lookup': s.lookup = !s.lookup; save(); if (s.lookup) pumpLookups(); break;
@@ -2342,6 +2351,7 @@ document.addEventListener('input', e => {
   const sl = UI.sheet ? S.slabs[UI.sheet] : null, v = el.value;
   if (k === 'draftVendor') UI.draftVendor = v;
   else if (k === 'tableVendor') { const t = tableOf(UI.openTable); if (t) { t.vendor = v; save(); } }
+  else if (k === 'tableEbay') { const t = tableOf(UI.openTable); if (t) { t.ebay = v.trim().replace(/^@/, ''); save(); } }
   else if (k === 'addCert') UI.addCert = v;
   else if (k === 'tdist') UI.tdist = v;
   else if (k === 'tnote') UI.tnote = v;
@@ -2492,4 +2502,87 @@ function hmdHtml() {
     '<p class="note" style="margin:0">Your plan on Show as it is now (' + (+S.settings.hold ? o.h + '-month hold' : '1-month hold: No hold has nothing to look back on') + ', ' + (o.P.order === 'chance' ? 'best chance of profit first' : 'most money first') + ', range covers ' + c100 + '%), every grade, $50–$5,000, one copy a slab: each month the slabs the model picked knowing only what was known then, bought the month after, sold the hold later. ' +
     [o.red ? o.red + ' red month' + (o.red > 1 ? 's' : '') + ' (no plan)' : '', o.none ? o.none + ' with nothing that cleared your plan' : '', o.pend ? o.pend + ' still holding' : '', o.first ? o.first + ' marked * used the whole period’s odds (hindsight)' : ''].filter(Boolean).join(' · ') + '. The market levels and rules were chosen on these months: read it as an upper bound. The same months as the website’s History.</p>' +
     '<div class="hmdlist">' + rows + '</div></div>';
+}
+
+/* ---------------- THE EBAY SELLER CHECK AND "REAL OR FAKE?" (2026-12-10, Brett: "if I were to come across a vendor and he's selling a
+   graded card for $2,000, I could ask for their eBay account ... keep in mind we're not treating this as an average person, but
+   rather a big-time seller"; "I like the credit card idea. I like your other recommendations") ----------------
+   On a table: the vendor's eBay username and a Check button. The question goes over the signed channel ({type: 'seller', u, n,
+   p: the dearest slab on the table}); the collector asks eBay (seller_check.py: GetUser and GetFeedback with your eBay sign-in, the
+   seller's live listings) and judges the account against a big-time seller of graded Pokemon slabs: Trusted / Be careful / Not
+   trusted, with a reason for each fact. The answer comes back on the scan topic in seconds (and in scan.bin, so the website has it
+   too); kept on this phone by name. On a slab's sheet, "Real or fake?" puts the checks together: the vendor's eBay verdict, a price
+   far under the market, the grader's photo, the slab itself (a checklist kept on the slab), and paying by credit card. */
+const SELLER_STORE = 'ssc-sellers';
+const SELLERS = LS.get(SELLER_STORE, {}) || {};
+const SELLER_WORD = {green: 'Trusted seller', amber: 'Be careful', red: 'Not trusted', unknown: 'Could not check'};
+const SELLER_COLOR = {green: 'var(--grt)', amber: '#F7CB72', red: 'var(--rdt)', unknown: 'var(--mu)', info: 'var(--mu)'};
+let SELLER_WAIT = null;
+const sellerOf = u => u ? SELLERS[String(u).toLowerCase()] || null : null;
+function sellerPut(r) {
+  if (!r || !r.u) return false;
+  const k = String(r.u).toLowerCase(), o = SELLERS[k];
+  if (o && (o.t || 0) > (r.t || 0) && !(SELLER_WAIT && r.n && r.n === SELLER_WAIT.n)) return false;
+  if (o && JSON.stringify(o) === JSON.stringify(r)) return false;
+  SELLERS[k] = r; const ks = Object.keys(SELLERS); if (ks.length > 80) ks.sort((a, b) => (SELLERS[a].t || 0) - (SELLERS[b].t || 0)).slice(0, ks.length - 80).forEach(x => delete SELLERS[x]);
+  LS.set(SELLER_STORE, SELLERS);
+  if (SELLER_WAIT && String(SELLER_WAIT.u).toLowerCase() === k && (!r.n || r.n === SELLER_WAIT.n || (r.t || 0) >= SELLER_WAIT.t0)) SELLER_WAIT = null;
+  return true;
+}
+const sellerTag = r => !r ? '' : '<span style="color:' + SELLER_COLOR[r.v] + ';font-weight:600">' + esc(SELLER_WORD[r.v] || r.v) + '</span>';
+async function sellerAsk(T, force) {
+  const u = String(T.ebay || '').trim().replace(/^@/, '');
+  if (!/^[A-Za-z0-9._\-*@]{2,64}$/.test(u)) return toast('Type the vendor’s eBay username (letters, numbers, . _ - *).');
+  if (!KEY) return toast('Unlock the app first (Show tab): the check goes through your collector.');
+  const P = plan(), dear = P.all.filter(o => o.sl.t === T.id).reduce((m, o) => Math.max(m, o.x.hasVendor && o.x.pay ? o.x.pay : o.x.std || 0), 0);
+  const n = Math.random().toString(36).slice(2, 10);
+  SELLER_WAIT = {u, n, t0: Date.now(), until: Date.now() + 90000};
+  render();
+  try { await alSend({type: 'seller', t: nextT(), u, n, p: Math.round(dear), src: 'ph', force: force ? 1 : 0}); }
+  catch (e) { SELLER_WAIT = null; render(); return toast('Not sent (no signal?) - try again.'); }
+  const step = async () => {
+    if (!SELLER_WAIT || SELLER_WAIT.n !== n) { render(); return; }
+    if (Date.now() > SELLER_WAIT.until) { SELLER_WAIT = null; render(); return toast('No answer from the collector yet - it may be busy; try again in a minute.'); }
+    try { if (await readsPoll()) readsSave(); } catch (e) { /* the next try */ }
+    if (!SELLER_WAIT || SELLER_WAIT.n !== n) { render(); return; }
+    setTimeout(step, 3000);
+  };
+  setTimeout(step, 2500);
+}
+function sellerResultHtml(r, u) {
+  if (!r) return '';
+  const f = r.f || {}, prof = 'https://www.ebay.com/usr/' + encodeURIComponent(f.name || u || r.u);
+  const why = (r.why || []).map(w => '<div class="small" style="display:flex;gap:6px;align-items:flex-start"><span style="color:' + (SELLER_COLOR[w[0]] || 'var(--mu)') + ';flex:none">●</span><span>' + esc(w[1]) + '</span></div>').join('');
+  const age = r.t ? Math.round((Date.now() - r.t) / 60000) : null;
+  return '<div class="stack" style="gap:6px;border-left:3px solid ' + SELLER_COLOR[r.v] + ';padding-left:10px">' +
+    '<div class="spread"><span style="font:700 17px \'Space Grotesk\',Inter,sans-serif;color:' + SELLER_COLOR[r.v] + '">' + esc(SELLER_WORD[r.v] || r.v) + '</span><span class="small muted">' + (age == null ? '' : age < 2 ? 'just now' : age < 120 ? age + ' min ago' : Math.round(age / 60) + ' h ago') + (r.cached ? ' (from the record)' : '') + '</span></div>' +
+    why + (r.err ? '<div class="small muted">' + esc(r.err) + '</div>' : '') +
+    '<div class="small"><b>Is it really their account?</b> Ask them to open the eBay app, signed in, and show you this profile - anyone can name a big seller. <a href="' + esc(prof) + '" target="_blank" rel="noopener">Open the profile on eBay</a></div>' +
+    '<div class="small muted">This checks the seller, not the slab: still compare each slab with the grader’s photo (the slab’s sheet, Real or fake?).</div></div>';
+}
+function sellerBox(T) {
+  const r = sellerOf(T.ebay), waiting = SELLER_WAIT && T.ebay && String(SELLER_WAIT.u).toLowerCase() === String(T.ebay).toLowerCase();
+  return '<div class="card stack" style="gap:8px"><span class="label">Vendor’s eBay account</span>' +
+    '<div style="display:flex;gap:8px"><input class="input" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Their eBay username" value="' + esc(T.ebay || '') + '" data-in="tableEbay" aria-label="Vendor’s eBay username">' +
+    '<button class="btn primary" data-a="sellercheck"' + (waiting ? ' disabled' : '') + '>' + (waiting ? 'Checking…' : 'Check') + '</button></div>' +
+    (waiting ? '<div class="note" style="margin:0">Asking eBay through your collector… usually 15–40 seconds.</div>' : '') +
+    (r && !waiting ? sellerResultHtml(r, T.ebay) + '<button class="linkbtn" style="align-self:flex-start" data-a="sellercheck" data-force="1">Check again now</button>' : '') +
+    (!r && !waiting ? '<p class="note" style="margin:0">A vendor selling $1,000+ slabs is almost always a big eBay seller. Ask for their username: the check reads eBay’s record (ratings, % positive, years, recent sales, live Pokemon listings) and says whether it looks like a real dealer.</p>' : '') + '</div>';
+}
+const REAL_CHECKS = [['holo', 'The hologram shifts color when you tilt it (PSA: on the label; CGC: the foil on the back)'], ['see', 'PSA: hold the label up to a light - you can read the print on its back side through it'],
+  ['case', 'The case edges are clean: no cloudiness (frosting), cracks or glue, and the case doesn’t flex'], ['print', 'The label print is sharp, the fonts look right, and the label style fits the case'],
+  ['photo', 'The card matches the grader’s photo: the same centering, corners and marks'], ['uv', 'Under a UV light the security marks glow (if you carry one)']];
+function realCard(sl, x) {
+  if (sl.demo || !sl.cert) return '';
+  const T = tableOf(sl.t) || {}, r = sellerOf(T.ebay), g = String(sl.grader || '').toUpperCase(), chk = sl.chk || {};
+  const items = REAL_CHECKS.filter(c => !(c[0] === 'see' && g !== 'PSA')), done = items.filter(c => chk[c[0]]).length;
+  const rd = READS.map.get(sl.grader + ':' + sl.cert), pics = !!(rd && rd.im && rd.im.length);
+  const under = x.hasVendor && x.std && x.d != null ? x.d : null, lvl = under == null ? null : under >= 0.35 ? 'red' : under >= 0.25 ? 'amber' : null;
+  const firstBad = r && (r.why || []).find(w => w[0] === r.v);
+  return '<div class="card stack" style="gap:8px"><div class="spread"><span class="label">Real or fake?</span><span class="small muted">' + done + ' of ' + items.length + ' checked</span></div>' +
+    '<div class="small"><b>The seller:</b> ' + (r ? sellerTag(r) + (firstBad && r.v !== 'green' ? ' - ' + esc(firstBad[1]) : '') : 'not checked yet') + ' <button class="linkbtn" data-a="sellerslab">' + (r ? 'see why' : 'check the vendor’s eBay account') + '</button></div>' +
+    (lvl ? '<div class="small" style="color:' + SELLER_COLOR[lvl] + '"><b>The price:</b> the vendor’s price is ' + Math.round(under * 100) + '% under Card Ladder’s. Deals this deep are the most common sign of a fake label, a swapped card or another problem - check this slab twice.</div>' : '') +
+    '<div class="small"><b>The grader’s photo:</b> ' + (pics ? g + '’s own picture of this cert is below - hold the slab beside it.' : '<a href="' + esc(scanLink(sl.grader, sl.cert)) + '" target="_blank" rel="noopener">Open ' + g + '’s page for cert ' + esc(sl.cert) + '</a> and compare its photo with the slab in your hand.') + ' A fake label carries a real cert number, so the number alone proves little; every card is one of a kind (centering, corners, marks), so the photo is the real test. Older certs have no photo: then compare the label with the record.</div>' +
+    '<div class="stack" style="gap:4px">' + items.map(c => '<button class="chkrow' + (chk[c[0]] ? ' on' : '') + '" data-a="chk" data-v="' + c[0] + '"><span class="chkbox">' + (chk[c[0]] ? '✓' : '') + '</span><span>' + esc(c[1]) + '</span></button>').join('') + '</div>' +
+    '<div class="small muted"><b>Pay by credit card</b> where the vendor takes it: a slab that turns out fake can be disputed with your card; cash and Zelle give nothing back. Get a receipt with the vendor’s name and booth.</div></div>';
 }
