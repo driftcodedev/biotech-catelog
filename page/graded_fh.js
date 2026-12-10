@@ -103,7 +103,8 @@ function fhgPlan(mi, h, S) {
   const gated = !!(S.gate && !doc.up[mi]), elig = rows.filter(r => r.p >= S.minp);
   let left = S.cap;
   if (!gated) for (const r of elig) { const q = Math.min(Math.floor(S.cap * S.share / r.buy), S.copies, Math.floor(left / r.buy)); if (q > 0) { r.q = q; left -= q * r.buy; } }
-  return {picks: elig.filter(r => r.q > 0), spent: S.cap - left, gated, best: rows.reduce((b, r) => Math.max(b, r.p), 0), n: rows.length};
+  const picks = elig.filter(r => r.q > 0);   // spent added up, not capital - money left (a very large capital lost the cents: +998% predicted ROI, 2026-12-10)
+  return {picks, spent: picks.reduce((s, r) => s + r.q * r.buy, 0), gated, best: rows.reduce((b, r) => Math.max(b, r.p), 0), n: rows.length};
 }
 // a hold decided in month mi is over when the month it is sold in is complete: bought the month after, sold h months on
 const fhgDone = (mi, h) => mi + 1 + h <= FHG.doc.months.length - 1;

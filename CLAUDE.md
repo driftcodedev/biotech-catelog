@@ -4702,6 +4702,9 @@ and the site password once), and the old screen's two other jobs kept as small b
   key, hmdPlan / hmdBasket / hmdRun = graded_fh.js fhgPlan / fhgCell with Show's plan, every grade, the file's $50-$5,000, one copy;
   on the test data the phone and the website gave the same counts at the same plan). Tests: fraud/site t12.js (new), t9.js updated;
   t_g60/t.js, t3.js, t4.js updated (old copies *.v71.js).
+  g73 (the same day, found on the live site at Brett's $2e20 capital): FCG.spent and fhgPlan's spent are the buys ADDED UP, not
+  capital - money left - at a capital of 1e20 the subtraction lost the cents (spent $0, the replay box's predicted ROI +998%).
+  Test fraud/site t13.js. The raw tab still subtracts (app.js FC.spent, raw_fc.js RFC.spent) - untouched.
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the

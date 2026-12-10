@@ -361,7 +361,8 @@ function fcgAllocate(view) {
     let q = Math.min(Math.floor(I.cap * I.share / r.fcB), I.copies, Math.floor(left / r.fcB));
     if (q > 0) { r.fcQ = q; left -= q * r.fcB; }
   });
-  FCG.picks = elig.filter(r => r.fcQ > 0); FCG.spent = I.cap - left; FCG.elig = elig.length; FCG.dup = dup; FCG.dear = dear;
+  FCG.picks = elig.filter(r => r.fcQ > 0); FCG.spent = FCG.picks.reduce((s, r) => s + r.fcQ * r.fcB, 0);   // added up, not capital - money left: a very large capital (1e20) lost the cents and showed $0 spent (2026-12-10)
+  FCG.elig = elig.length; FCG.dup = dup; FCG.dear = dear;
   FCG.mc = D && FCG.picks.length ? fcgBasket(D, FCG.picks, I, FCG.fee) : null;
 }
 // the basket: a market draw shared by every pick plus each pick's own (the raw tab's copula); each pick at its own % under
