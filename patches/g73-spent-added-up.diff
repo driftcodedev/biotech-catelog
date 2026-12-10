@@ -1,0 +1,42 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index eb59391..8a6b867 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -4702,6 +4702,9 @@ and the site password once), and the old screen's two other jobs kept as small b
+   key, hmdPlan / hmdBasket / hmdRun = graded_fh.js fhgPlan / fhgCell with Show's plan, every grade, the file's $50-$5,000, one copy;
+   on the test data the phone and the website gave the same counts at the same plan). Tests: fraud/site t12.js (new), t9.js updated;
+   t_g60/t.js, t3.js, t4.js updated (old copies *.v71.js).
++  g73 (the same day, found on the live site at Brett's $2e20 capital): FCG.spent and fhgPlan's spent are the buys ADDED UP, not
++  capital - money left - at a capital of 1e20 the subtraction lost the cents (spent $0, the replay box's predicted ROI +998%).
++  Test fraud/site t13.js. The raw tab still subtracts (app.js FC.spent, raw_fc.js RFC.spent) - untouched.
+ 
+ ## Testing before pushing
+ - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the
+diff --git a/page/graded_fc.js b/page/graded_fc.js
+index b8b2b27..620fed7 100644
+--- a/page/graded_fc.js
++++ b/page/graded_fc.js
+@@ -361,7 +361,8 @@ function fcgAllocate(view) {
+     let q = Math.min(Math.floor(I.cap * I.share / r.fcB), I.copies, Math.floor(left / r.fcB));
+     if (q > 0) { r.fcQ = q; left -= q * r.fcB; }
+   });
+-  FCG.picks = elig.filter(r => r.fcQ > 0); FCG.spent = I.cap - left; FCG.elig = elig.length; FCG.dup = dup; FCG.dear = dear;
++  FCG.picks = elig.filter(r => r.fcQ > 0); FCG.spent = FCG.picks.reduce((s, r) => s + r.fcQ * r.fcB, 0);   // added up, not capital - money left: a very large capital (1e20) lost the cents and showed $0 spent (2026-12-10)
++  FCG.elig = elig.length; FCG.dup = dup; FCG.dear = dear;
+   FCG.mc = D && FCG.picks.length ? fcgBasket(D, FCG.picks, I, FCG.fee) : null;
+ }
+ // the basket: a market draw shared by every pick plus each pick's own (the raw tab's copula); each pick at its own % under
+diff --git a/page/graded_fh.js b/page/graded_fh.js
+index 854f0ec..3cdc3ee 100644
+--- a/page/graded_fh.js
++++ b/page/graded_fh.js
+@@ -103,7 +103,8 @@ function fhgPlan(mi, h, S) {
+   const gated = !!(S.gate && !doc.up[mi]), elig = rows.filter(r => r.p >= S.minp);
+   let left = S.cap;
+   if (!gated) for (const r of elig) { const q = Math.min(Math.floor(S.cap * S.share / r.buy), S.copies, Math.floor(left / r.buy)); if (q > 0) { r.q = q; left -= q * r.buy; } }
+-  return {picks: elig.filter(r => r.q > 0), spent: S.cap - left, gated, best: rows.reduce((b, r) => Math.max(b, r.p), 0), n: rows.length};
++  const picks = elig.filter(r => r.q > 0);   // spent added up, not capital - money left (a very large capital lost the cents: +998% predicted ROI, 2026-12-10)
++  return {picks, spent: picks.reduce((s, r) => s + r.q * r.buy, 0), gated, best: rows.reduce((b, r) => Math.max(b, r.p), 0), n: rows.length};
+ }
+ // a hold decided in month mi is over when the month it is sold in is complete: bought the month after, sold h months on
+ const fhgDone = (mi, h) => mi + 1 + h <= FHG.doc.months.length - 1;
