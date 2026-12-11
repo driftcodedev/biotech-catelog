@@ -4738,6 +4738,19 @@ and the site password once), and the old screen's two other jobs kept as small b
   price, Check / Check again, the result, "Checked lately" from scan.bin; help g_seller). Tests: g72/ut/test_seller.py (judge's
   rules on made-up accounts, enqueue, the cache / force / hour cap, a result under 2.5 KB), fraud/site t14.js (both UIs with
   the answer played back signed on the scan topic).
+  g75 (2026-12-11, Brett: "The small '80-85' under each Chance ... if you think it is best to remove it then please proceed"): the
+  CHANCE'S OWN RANGE IS NO LONGER SHOWN - not under the Chance cell (Forecasting / Recording / Purchases; "the most shown"
+  stays in the tooltip when a chance sits at the 85% cap), not in its tooltip ("with those months drawn again it ran from ..."),
+  not beside each kind in The market now's table or the fcg_chance help's live line, not on the phone's Line card (", range
+  70-78%"; sw.js ssc-v38). The help's step 6 (The range) went; step 5 points to How the model did (Chance of profit, checked),
+  which is the check on the chances. Still computed and unused: r.fcPl / r.fcPh (fcgChance3), the phone's x.lo / x.hi. The Net and
+  ROI ranges (Range covers) are untouched. THE CHANCE BAR, MEASURED the night before (replay, open months, holds 1-3; a group = one
+  kind of line in one month, 5+ slabs): groups shown under 55% made money about half the time (under 40%: 22 of 58; 40-49%: 42 of
+  72; 50-54%: 13 of 28), from 55% up eight or nine in ten (55-59%: 34 of 42; 60-69%: 133 of 151; 70-79%: 163 of 181; 80-85%: 178
+  of 193); at $5,000 / $20,000 the plan is the same slabs at any bar from 40 to 60 (the money runs out on the top of the list
+  first) and a bar of 75-80 only sits out months. Brett was told 55% (60% for 1-month holds) and asked whether the built-in
+  default (FCG_IN_DEFAULT.minp 50, the phone's DEFAULTS.bar 50) should become 55 - NOT changed until he says. Test fraud/site
+  t15.js.
 
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the

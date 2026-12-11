@@ -2145,7 +2145,7 @@ function pkCard(sl, x) {
     (x.pk[0] >= 2 ? '<button class="btn" data-a="pkok">' + (sus ? 'Price looks fine - count it' : 'Leave it out again') + '</button>' : '') + '</div>';
 }
 // the slab's line as the model reads it (it was the dip rank until the model of 2026-11-23): the kind of line, its warnings,
-// the chance's range and the market's level
+// and the market's level (the chance's range went 2026-12-11, as on the website)
 function lineCard(sl, x) {
   if (sl.demo) return '<div class="card stack" style="gap:6px"><span class="label">Line</span><span style="font-weight:600">Sample slab</span><span class="small muted">A sample has no Card Ladder line: its chance is made up for the demo.</span></div>';
   const fc = D && D.fc, lv = levelOf(fc);
@@ -2156,7 +2156,7 @@ function lineCard(sl, x) {
   const fw = flagWords(x.flags || 0), ext = (x.flags || 0) & 1;
   return '<div class="card stack" style="gap:6px"><span class="label">Line</span><span style="font-weight:600">' + esc(CELL_WORD[x.cell] || '-') + (ext ? ' <span class="flag">extended</span>' : '') + '</span>' +
     '<span class="small muted">' + esc(CELL_NOTE[x.cell] || '') + (fw.length ? ' Now: ' + esc(fw.join('; ')) + '.' : '') + '</span>' +
-    (x.chance != null ? '<span class="small muted">Chance of profit ' + pctS(x.chance) + (x.lo != null && x.hi != null ? ', range ' + Math.round(x.lo * 100) + '–' + Math.round(x.hi * 100) + '%' : '') + (lv ? ': how often such lines made money after ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month, 2022 on' : '') + '. No chance is shown above ' + Math.round(capOf(fc) * 100) + '%.</span>' : '') + '</div>';
+    (x.chance != null ? '<span class="small muted">Chance of profit ' + pctS(x.chance) + (lv ? ': how often such lines made money after ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month, 2022 on' : '') + '. No chance is shown above ' + Math.round(capOf(fc) * 100) + '%.</span>' : '') + '</div>';
 }
 // inside the iPhone app: the website's own Review button (its look, its same / not-the-same colours), and beside it the two
 // jobs the old Review screen did that the website's cannot - confirming PSA's best guess, and picking another card
