@@ -29,7 +29,10 @@
    it counts comes back to addScan (sscNativeIn); Test mode opens the native app's own test screen; and on a slab's sheet
    "Review: is it the right card?" gives way to the website's own blue Review button, which opens the website's Review
    of that card and grade (Brett: "remove that part and replace it with the review button that we have on the site"),
-   with "Yes, this card / No - find it" and "Wrong card? Find the right one" kept as small buttons beside it. */
+   with "Yes, this card / No - find it" and "Wrong card? Find the right one" kept as small buttons beside it.
+   THE ANDROID APP (2026-12-16, a9): the same, for the Pixel - its ScanActivity shows this page and answers the same
+   messages (NATIVE below); a recording is filmed by the main camera's full sensor and read by this page's own finder +
+   zxing inside the app, the shutter chosen from the light and the size of the codes. */
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -38,7 +41,9 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
-const NATIVE = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.sscNative) || null;   // inside the iPhone app
+// inside the iPhone app - or the Android app (its ScanActivity hands the page the object SscAndroid: the same messages, as one line of JSON)
+const NATIVE = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.sscNative) ||
+  (window.SscAndroid && typeof window.SscAndroid.post === 'function' ? {postMessage: o => window.SscAndroid.post(JSON.stringify(o))} : null);
 function nativePost(o) { try { NATIVE.postMessage(o); } catch (e) {} }
 const FEE = 0.1325 * 1.065;                 // eBay's final value fee with the buyer tax on it (the website's 14.11%)
 const FC_RHO = 0.5, FC_P_CAP = 0.85;        // the website's basket: the market's share of a pick's swings; no chance above 85% (95% until the model of 2026-11-23)
