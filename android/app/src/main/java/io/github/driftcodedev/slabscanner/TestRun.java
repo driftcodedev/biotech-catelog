@@ -466,79 +466,95 @@ final class TestRun {
         return o;
     }
 
-    void write(android.content.Context ctx, OutputStream os, Motion motion, JSONObject cameraReport, Share.Progress progress) throws Exception {
+    /**
+     * One part of the test's file. Part 0 holds the four JSON files and then as many of the kept frames as fit under
+     * "budget" bytes; a later part (…-more1.zip) holds the next frames. A part stays small enough to be attached in a
+     * chat. Returns how many frames this part took.
+     */
+    int write(android.content.Context ctx, Share.Counting os, Motion motion, JSONObject cameraReport, int part, int fromFrame, long budget, Share.Progress progress) throws Exception {
         ZipOutputStream zip = new ZipOutputStream(os);
         zip.setLevel(Deflater.DEFAULT_COMPRESSION);
-
-        zip.putNextEntry(new ZipEntry("report.json"));
-        zip.write(report(ctx, motion).toString(1).getBytes(StandardCharsets.UTF_8));
-        zip.closeEntry();
-
-        zip.putNextEntry(new ZipEntry("frames.json"));
-        BufferedWriter w = new BufferedWriter(new OutputStreamWriter(zip, StandardCharsets.UTF_8), 1 << 16);
-        w.write("{\"what\":\"One row for every frame the camera gave during the test; reads: the codes found in each frame that was read.\",\n\"fields\":");
-        w.write(new JSONArray(fieldNames()).toString());
-        w.write(",\n\"fieldNotes\":");
-        JSONArray notes = new JSONArray();
-        for (String s : FIELDS) if (!s.isEmpty()) notes.put(s);
-        w.write(notes.toString());
-        w.write(",\n\"rows\":[");
-        List<Rec> fr;
-        synchronized (frames) {
-            fr = new ArrayList<>(frames);
-        }
-        for (int i = 0; i < fr.size(); i++) {
-            w.write(i == 0 ? "\n" : ",\n");
-            w.write(row(fr.get(i)).toString());
-        }
-        w.write("\n],\n\"readFields\":\"row (index into rows), then for each code: its index in report.json codes.list, x0, y0, x1, y1, x2, y2, x3, y3 (the corners, dots of the full picture)\",\n\"reads\":[");
-        boolean first = true;
-        for (int i = 0; i < fr.size(); i++) {
-            Rec r = fr.get(i);
-            if (r.codeIdx == null || r.codeIdx.length == 0) continue;
-            JSONArray a = new JSONArray();
-            a.put(i);
-            for (int k = 0; k < r.codeIdx.length; k++) {
-                JSONArray c = new JSONArray();
-                c.put(r.codeIdx[k]);
-                for (int v : r.corners[k]) c.put(v);
-                a.put(c);
-            }
-            w.write(first ? "\n" : ",\n");
-            first = false;
-            w.write(a.toString());
-        }
-        w.write("\n]}\n");
-        w.flush();
-        zip.closeEntry();
-
-        zip.putNextEntry(new ZipEntry("motion.json"));
-        w = new BufferedWriter(new OutputStreamWriter(zip, StandardCharsets.UTF_8), 1 << 16);
-        if (motion != null) motion.write(w, realT0);
-        else w.write("{}");
-        w.flush();
-        zip.closeEntry();
-
-        zip.putNextEntry(new ZipEntry("camera.json"));
-        JSONObject cam = new JSONObject();
-        cam.put("asked", wantText);
-        cam.put("firstFrame", firstResult == null ? JSONObject.NULL : firstResult);
-        cam.put("lastFrame", lastResult == null ? JSONObject.NULL : lastResult);
-        cam.put("firstFrameBoundLens", firstPhys == null ? JSONObject.NULL : firstPhys);
-        cam.put("lastFrameBoundLens", lastPhys == null ? JSONObject.NULL : lastPhys);
-        cam.put("phone", cameraReport == null ? JSONObject.NULL : cameraReport);
-        zip.write(cam.toString(1).getBytes(StandardCharsets.UTF_8));
-        zip.closeEntry();
-
-        zip.setLevel(Deflater.BEST_SPEED);
         List<File> ks;
         synchronized (kept) {
             ks = new ArrayList<>(kept);
         }
+        if (part == 0) {
+            zip.putNextEntry(new ZipEntry("report.json"));
+            JSONObject rep = report(ctx, motion);
+            JSONArray names = new JSONArray();
+            for (File k : ks) names.put(k.getName());
+            rep.put("keptFrames", names);
+            rep.put("keptFramesNote", "the frames that did not fit in this file are in the files named ...-more1.zip, -more2.zip beside it");
+            zip.write(rep.toString(1).getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+
+            zip.putNextEntry(new ZipEntry("frames.json"));
+            BufferedWriter w = new BufferedWriter(new OutputStreamWriter(zip, StandardCharsets.UTF_8), 1 << 16);
+            w.write("{\"what\":\"One row for every frame the camera gave during the test; reads: the codes found in each frame that was read.\",\n\"fields\":");
+            w.write(new JSONArray(fieldNames()).toString());
+            w.write(",\n\"fieldNotes\":");
+            JSONArray notes = new JSONArray();
+            for (String s : FIELDS) if (!s.isEmpty()) notes.put(s);
+            w.write(notes.toString());
+            w.write(",\n\"rows\":[");
+            List<Rec> fr;
+            synchronized (frames) {
+                fr = new ArrayList<>(frames);
+            }
+            for (int i = 0; i < fr.size(); i++) {
+                w.write(i == 0 ? "\n" : ",\n");
+                w.write(row(fr.get(i)).toString());
+            }
+            w.write("\n],\n\"readFields\":\"row (index into rows), then for each code: its index in report.json codes.list, x0, y0, x1, y1, x2, y2, x3, y3 (the corners, dots of the full picture)\",\n\"reads\":[");
+            boolean first = true;
+            for (int i = 0; i < fr.size(); i++) {
+                Rec r = fr.get(i);
+                if (r.codeIdx == null || r.codeIdx.length == 0) continue;
+                JSONArray a = new JSONArray();
+                a.put(i);
+                for (int k = 0; k < r.codeIdx.length; k++) {
+                    JSONArray c = new JSONArray();
+                    c.put(r.codeIdx[k]);
+                    for (int v : r.corners[k]) c.put(v);
+                    a.put(c);
+                }
+                w.write(first ? "\n" : ",\n");
+                first = false;
+                w.write(a.toString());
+            }
+            w.write("\n]}\n");
+            w.flush();
+            zip.closeEntry();
+
+            zip.putNextEntry(new ZipEntry("motion.json"));
+            w = new BufferedWriter(new OutputStreamWriter(zip, StandardCharsets.UTF_8), 1 << 16);
+            if (motion != null) motion.write(w, realT0);
+            else w.write("{}");
+            w.flush();
+            zip.closeEntry();
+
+            zip.putNextEntry(new ZipEntry("camera.json"));
+            JSONObject cam = new JSONObject();
+            cam.put("asked", wantText);
+            cam.put("firstFrame", firstResult == null ? JSONObject.NULL : firstResult);
+            cam.put("lastFrame", lastResult == null ? JSONObject.NULL : lastResult);
+            cam.put("firstFrameBoundLens", firstPhys == null ? JSONObject.NULL : firstPhys);
+            cam.put("lastFrameBoundLens", lastPhys == null ? JSONObject.NULL : lastPhys);
+            cam.put("phone", cameraReport == null ? JSONObject.NULL : cameraReport);
+            zip.write(cam.toString(1).getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.flush();
+        }
+
+        zip.setLevel(Deflater.BEST_SPEED);
         byte[] buf = new byte[1 << 16];
-        int done = 0;
-        for (File k : ks) {
-            if (progress != null) progress.at("Packing frame " + (++done) + " of " + ks.size());
+        int took = 0;
+        for (int at = fromFrame; at < ks.size(); at++) {
+            File k = ks.get(at);
+            // a frame packs to somewhat over half its size at worst: stop before the part outgrows its budget
+            if (took > 0 && os.count + k.length() * 6 / 10 > budget) break;
+            if (progress != null) progress.at("Packing frame " + (at + 1) + " of " + ks.size());
+            took++;
             if (!k.exists()) continue;
             zip.putNextEntry(new ZipEntry(k.getName()));
             try (InputStream in = new FileInputStream(k)) {
@@ -546,9 +562,11 @@ final class TestRun {
                 while ((n = in.read(buf)) > 0) zip.write(buf, 0, n);
             }
             zip.closeEntry();
+            zip.flush();
         }
         zip.finish();
         zip.flush();
+        return took;
     }
 
     void deleteKept() {

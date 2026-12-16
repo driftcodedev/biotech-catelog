@@ -32,7 +32,7 @@ final class TestPlan {
         long[] shutterSteps;            // a shutter sweep: each of these in turn (0 = the phone's own)
         int stepMs;
         boolean free;                   // the switches are the user's
-        int keep = 4;                   // frames kept losslessly
+        int keep = 2;                   // frames kept losslessly (each is 12 MB before packing: few, so the files stay small)
     }
 
     static long sh(int oneOver) {
@@ -65,7 +65,7 @@ final class TestPlan {
         t.lens = TELE;
         t.focus = Cam.FOCUS_SWEEP;
         t.seconds = 12;
-        t.keep = 6;
+        t.keep = 5;
         p.add(t);
 
         t = new Test();
@@ -97,7 +97,7 @@ final class TestPlan {
         t.what = "Set the switches below as you like, type what you did in the note, tap Record and tap Stop when done (it stops by itself after a minute).";
         t.free = true;
         t.seconds = 0;
-        t.keep = 6;
+        t.keep = 3;
         p.add(t);
         return p;
     }

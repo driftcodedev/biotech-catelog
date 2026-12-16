@@ -104,7 +104,9 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
     private long[] keepAt = new long[0];
     private int keepIdx;
     private TestRun lastRun;
-    private Uri lastUri;
+    private final ArrayList<Uri> lastUris = new ArrayList<>();
+    /** A part of a test's file stays under this size, so it can be attached in a chat. */
+    private static final long PART_BYTES = 24L * 1024 * 1024;
 
     private final Object recLock = new Object();
     private final LinkedHashMap<Long, TestRun.Rec> recent = new LinkedHashMap<Long, TestRun.Rec>() {
@@ -228,7 +230,8 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         LinearLayout sends = row();
         send = small("Send this test");
         send.setOnClickListener(v -> {
-            if (lastUri != null) Share.send(this, lastUri, "application/zip", "Send the test data");
+            if (lastUris.size() == 1) Share.send(this, lastUris.get(0), "application/zip", "Send the test data");
+            else if (lastUris.size() > 1) Share.sendMany(this, new ArrayList<>(lastUris), "application/zip", "Send the test data");
         });
         sendAll = small("Send all test files");
         sendAll.setOnClickListener(v -> sendAllFiles());
@@ -699,9 +702,10 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
 
     private void save(final TestRun r) {
         String err = null;
-        Uri uri = null;
-        final long[] bytes = {0};
-        String name = "slab-android-" + BuildConfig.SLAB_VERSION + String.format(Locale.US, "-t%02d-", r.number) + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date(r.wallStart)) + ".zip";
+        final ArrayList<Uri> uris = new ArrayList<>();
+        final ArrayList<String> names = new ArrayList<>();
+        final ArrayList<Long> sizes = new ArrayList<>();
+        String base = "slab-android-" + BuildConfig.SLAB_VERSION + String.format(Locale.US, "-t%02d-", r.number) + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date(r.wallStart));
         try {
             for (int k = 0; k < 40 && (statsPending.get() > 0 || diskPending.get() > 0 || readers.busy() > 0); k++) Thread.sleep(100);
             Thread.sleep(150);
@@ -709,28 +713,46 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
                 Collections.sort(r.frames, (a, b) -> Long.compare(a.ts, b.ts));
             }
             final JSONObject camReport = CamInfo.json(this);
-            uri = Share.save(this, name, "application/zip", os -> {
-                Share.Counting c = new Share.Counting(os);
-                r.write(this, c, motion, camReport, s -> ui.post(() -> result.setText(s)));
-                c.flush();
-                bytes[0] = c.count;
-            });
+            int from = 0, part = 0, total = r.kept.size();
+            do {
+                final int f0 = from, p = part;
+                final int[] took = {0};
+                final long[] bytes = {0};
+                String nm = base + (part == 0 ? "" : "-more" + part) + ".zip";
+                Uri u = Share.save(this, nm, "application/zip", os -> {
+                    Share.Counting c = new Share.Counting(os);
+                    took[0] = r.write(this, c, motion, camReport, p, f0, PART_BYTES, s -> ui.post(() -> result.setText(s)));
+                    c.flush();
+                    bytes[0] = c.count;
+                });
+                uris.add(u);
+                names.add(nm);
+                sizes.add(bytes[0]);
+                from += Math.max(took[0], part == 0 ? 0 : 1);
+                part++;
+            } while (from < total && part < 10);
         } catch (Throwable e) {
             err = String.valueOf(e);
         }
         r.deleteKept();
-        final Uri u = uri;
-        final String e2 = err, nm = name;
+        final String e2 = err;
         ui.post(() -> {
             run = null;
             lastRun = r;
             state = IDLE;
-            if (u != null) {
-                lastUri = u;
-                remember(u, nm, bytes[0]);
-                result.setText(r.summary() + "\nSaved: Downloads/SlabScanner/" + nm + String.format(Locale.US, " (%.1f MB)", bytes[0] / 1048576.0));
-                if (testIdx < plan.size() - 1 && !plan.get(testIdx).free) pick(testIdx + 1);
-            } else result.setText(r.summary() + "\nTHE FILE COULD NOT BE SAVED: " + e2);
+            StringBuilder sb = new StringBuilder(r.summary());
+            if (!uris.isEmpty()) {
+                lastUris.clear();
+                lastUris.addAll(uris);
+                sb.append("\nSaved in Downloads/SlabScanner:");
+                for (int k = 0; k < uris.size(); k++) {
+                    remember(uris.get(k), names.get(k), sizes.get(k));
+                    sb.append("\n  ").append(names.get(k)).append(String.format(Locale.US, " (%.1f MB)", sizes.get(k) / 1048576.0));
+                }
+            }
+            if (e2 != null) sb.append("\nA FILE COULD NOT BE SAVED: ").append(e2);
+            result.setText(sb);
+            if (e2 == null && testIdx < plan.size() - 1 && !plan.get(testIdx).free) pick(testIdx + 1);
             paintRec();
             refreshSend();
         });
@@ -759,7 +781,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             for (int i = 0; i < n; i++) bytes += a.getJSONArray(i).getLong(2);
         } catch (Throwable ignored) {
         }
-        send.setEnabled(lastUri != null);
+        send.setEnabled(!lastUris.isEmpty());
         sendAll.setEnabled(n > 0);
         sendAll.setText(n > 0 ? String.format(Locale.US, "Send all %d files (%.0f MB)", n, bytes / 1048576.0) : "Send all test files");
     }
