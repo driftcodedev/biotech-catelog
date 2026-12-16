@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.io.Writer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * The phone's motion sensors, as fast as each one goes, each reading with its own time stamp. On a Pixel the camera's
@@ -177,8 +176,12 @@ final class Motion implements SensorEventListener {
                 for (int i = 0; i < t.n; i++) {
                     sb.setLength(0);
                     if (i > 0) sb.append(',');
-                    sb.append('[').append(String.format(Locale.US, "%.2f", (t.t[i] - t0) / 1e6));
-                    for (int k = 0; k < t.dims; k++) sb.append(',').append(num(t.v[i * t.dims + k]));
+                    sb.append('[');
+                    fixed(sb, (t.t[i] - t0) / 1e6, 2);
+                    for (int k = 0; k < t.dims; k++) {
+                        sb.append(',');
+                        fixed(sb, t.v[i * t.dims + k], 4);
+                    }
                     sb.append(']');
                     w.write(sb.toString());
                 }
@@ -188,10 +191,28 @@ final class Motion implements SensorEventListener {
         w.write("\n]}\n");
     }
 
-    private static String num(float f) {
-        if (Float.isNaN(f) || Float.isInfinite(f)) return "null";
-        if (f == Math.rint(f) && Math.abs(f) < 1e6) return String.valueOf((long) f);
-        return String.format(Locale.US, "%.4f", f);
+    /** A number with at most "decimals" decimals, written without String.format (a test has 100,000s of them). */
+    static void fixed(StringBuilder sb, double v, int decimals) {
+        if (Double.isNaN(v) || Double.isInfinite(v) || Math.abs(v) > 1e15) {
+            sb.append("null");
+            return;
+        }
+        long scale = 1;
+        for (int i = 0; i < decimals; i++) scale *= 10;
+        long r = Math.round(v * scale);
+        if (r < 0) {
+            sb.append('-');
+            r = -r;
+        }
+        sb.append(r / scale);
+        long frac = r % scale;
+        if (frac == 0) return;
+        sb.append('.');
+        String s = Long.toString(frac);
+        for (int i = s.length(); i < decimals; i++) sb.append('0');
+        int end = s.length();
+        while (end > 0 && s.charAt(end - 1) == '0') end--;
+        sb.append(s, 0, end);
     }
 
     private static String esc(String s) {

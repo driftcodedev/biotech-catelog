@@ -143,7 +143,7 @@ final class Cam {
     private Set<String> settable = new HashSet<>(), settablePhys = new HashSet<>();
     private Want want = new Want(), running;
     private Info info;
-    private boolean bound, triedUnbound, configuring, physKeys, closed = true;
+    private boolean bound, triedUnbound, configuring, physKeys, noManual, closed = true;
     private int frameN;
 
     // the light loop
@@ -543,8 +543,12 @@ final class Cam {
             Range<Long> er = active.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE);
             Range<Integer> ir = active.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE);
             // a fixed shutter starts only once the phone's own exposure has been seen for a moment: its brightness is the aim
-            boolean manual = w.shutterNs > 0 && er != null && ir != null && light > 0 && refMean > 0 && autoFrames >= WARM_FRAMES
-                    && has(logical.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES), CaptureRequest.CONTROL_AE_MODE_OFF);
+            boolean can = er != null && ir != null && has(logical.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES), CaptureRequest.CONTROL_AE_MODE_OFF);
+            if (w.shutterNs > 0 && !can && !noManual) {
+                noManual = true;
+                note("shutter-impossible", "this camera does not let an app set the shutter");
+            }
+            boolean manual = w.shutterNs > 0 && can && light > 0 && refMean > 0 && autoFrames >= WARM_FRAMES;
             if (manual) {
                 long exp = Math.max(er.getLower(), Math.min(er.getUpper(), w.shutterNs));
                 double need = light / (exp / 1e9);
@@ -677,7 +681,7 @@ final class Cam {
             if (autoExposure) {
                 refMean = refMean < 0 ? mean : (refMean * 7 + mean) / 8;
                 autoFrames++;
-                if (want.shutterNs > 0 && askedIso < 0 && autoFrames >= WARM_FRAMES && light > 0) request();    // now the fixed shutter can start
+                if (want.shutterNs > 0 && askedIso < 0 && !noManual && autoFrames >= WARM_FRAMES && light > 0 && refMean > 0) request();    // now the fixed shutter can start
                 return;
             }
             if (want.shutterNs <= 0 || refMean <= 0 || light <= 0 || mean <= 0) return;
