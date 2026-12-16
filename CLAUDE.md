@@ -4752,6 +4752,75 @@ and the site password once), and the old screen's two other jobs kept as small b
   default (FCG_IN_DEFAULT.minp 50, the phone's DEFAULTS.bar 50) should become 55 - NOT changed until he says. Test fraud/site
   t15.js.
 
+## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
+Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
+the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
+this app to record all of the data". Built the same evening. NOTHING OF IT HAS RUN ON A PHONE HERE (no Android device or
+emulator on this side): the first run on his Pixel is the test - read his first files and messages with that in mind.
+- WHERE: android/ (Gradle project, plain Java on the Android framework, no AndroidX / Kotlin / Compose in our own code;
+  app id io.github.driftcodedev.slabscanner; minSdk 29, target / compile 35; AGP 8.7.3, Gradle 8.11.1, JDK 17).
+  The one library: Google's ML Kit barcode reader (com.google.mlkit:barcode-scanning:17.3.0, model packed in), touched
+  only by GoogleReader.java. arm64 only (abiFilters). The version is slabVersion in android/app/build.gradle (a1) -
+  raise it with every build that changes what the app does; it is in every file name and report.
+- HOW IT IS BUILT AND INSTALLED: .github/workflows/android.yml ("Android app": a push to main under android/, or
+  dispatch) builds on GitHub, publishes slab-scanner.apk on the release tagged "android" -
+  https://github.com/driftcodedev/biotech-catelog/releases/download/android/slab-scanner.apk (public; Brett opens the link
+  on the Pixel, Install / Update) - and force-pushes build.log + status.json {run, status, commit, at, apkBytes,
+  apkSha256} to the one-commit branch android-build (`git fetch origin android-build; git show FETCH_HEAD:status.json`
+  / `:build.log`). About a minute a build. THE SIGNING KEY was made by the first build and is kept in the PRIVATE repo
+  card-data, tools/android/slabscanner.keystore (checked out with the existing secret DATA_REPO_TOKEN); every build
+  signs with it, so an update installs over the app - if that file is lost, the app must be removed from the phone
+  before a new one installs. versionCode = the workflow's run number. The workflow file went in through the signed-in
+  Chrome's upload page (the only route for workflow files); everything under android/ is pushed from the sandbox
+  (`git push origin HEAD:main` works there; gh does not).
+- CHECKING HERE BEFORE A PUSH: the sandbox cannot reach Google's Maven or the Android SDK (the proxy refuses them), so
+  there is no Gradle build here. $S/android/check.sh type-checks every Java file but GoogleReader.java against
+  android.jar of API 35 (a sparse clone of github.com/Sable/android-platforms, android-35/android.jar) with javac
+  -source 8, a stand-in LambdaMetafactory and stand-ins for BuildConfig and GoogleReader ($S/android/stub). Write Java 8
+  level code and only the framework's API; GoogleReader.java is compiled for the first time on GitHub, so keep it tiny.
+  Pure-Java pieces (FrameStats, Certs, Motion.fixed) are run on the JVM here (android/jt in the scratchpad): the
+  picture's movement is measured to a dot on shifted made-up pictures, 2.5 ms a 12-megapixel frame.
+- a0 (MainActivity, CamInfo, Share, App): the camera report - every key the phone gives for every camera and physical
+  lens, sizes and rates, sensors - as a page ("Copy this page") and a file ("Send the camera report",
+  Downloads/SlabScanner/slab-android-a0-camera-<time>.json). A crash is written to files/last-crash.txt and shown on
+  the first screen at the next start.
+- a1 (TestActivity + Cam, Frame, FrameStats, Motion, Readers, GoogleReader, Certs, TestPlan, TestRun): THE TEST RECORDER.
+  Cam (Camera2): opens the combined back camera; "Auto" lets the phone choose the lens for the zoom (each frame says
+  which, LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID), a named lens BINDS the preview and the 12 MP grey picture to that
+  physical lens (OutputConfiguration.setPhysicalCameraId; refused -> the combined camera zoomed to that lens, noted);
+  shutter by hand = AE off with a LIGHT LOOP of our own (light = ISO x seconds the phone's own exposure settled on; with
+  a fixed shutter ISO = light / shutter, corrected gently toward the brightness the phone's exposure had; it waits 12
+  frames of the phone's own exposure first; Android has no "no slower than" as the iPhone has); focus automatic / held
+  / swept (25 positions far -> nearest, 300 ms each, then the sharpest held; the sharpness by position is an event);
+  lamp; "least clean-up" (noise reduction minimal / off, edge off). Every frame: the grey plane copied into a pooled
+  buffer (8 x 12 MB), FrameStats on EVERY frame (Laplacian sharpness of a 512 patch where the codes were, mean change,
+  brightness mean / 1% / 99%, blown-out per mille, the picture's shift by column / row sums), then two reader threads
+  (Readers): Google's reader on the whole frame (W), four quarters (Q), nine pieces (N) in turn - which of the three a
+  12 MP frame needs is one of the questions. A slab number (Certs.certOf = the web app's and iPhone app's rule)
+  counts at 2 frames (ITF 3); the printed sheets' 400 numbers are in Certs.SHEETS, so a test says how many it read right
+  and how many are on no sheet. Motion: gyroscope, accelerometer, gravity, linear acceleration, rotation vectors,
+  magnetometer, light, pressure, proximity at SENSOR_DELAY_FASTEST (HIGH_SAMPLING_RATE_SENSORS), time-stamped on the
+  frames' clock. TestPlan a1, 8 tests that set every switch themselves (3-2-1, record, stop, save, next): 1x lens
+  12 in; 2x at 2 ft (phone chooses); 5x at 2 ft (phone chooses: which lens, does it focus); 5x lens alone at 2 ft with a
+  focus sweep; 5x lens alone at 3 ft with a shutter sweep (auto, 1/60 ... 1/2000, 2.5 s each); 5x lens alone 3 ft moving
+  at 1/500; 5x lens alone 4 ft; his choice (the switches are his).
+- THE FILES (TestRun; Downloads/SlabScanner via MediaStore, no permission needed): slab-android-a1-tNN-<date>-<time>.zip
+  = report.json (totals, every code with its place on the sheet, reading by way W / Q / N, events), frames.json (52
+  fields a frame - "fields" / "fieldNotes" say what each is - and the codes of each frame read with their corners),
+  motion.json, camera.json (the camera report + everything the camera reported for the first and last frame), and
+  frames as the camera gave them: frame-NN-<ms>ms-<W>x<H>.y8d = the grey plane row by row, each byte as its difference
+  from the byte to its left (first byte of a row as it is, modulo 256: a running sum along each row gives the picture
+  back). A PART STAYS UNDER 24 MB (so Brett can attach it in the chat from the Pixel: + > Files > Downloads >
+  SlabScanner; the chat's limit is 30 MB a file): frames that do not fit go into ...-more1.zip, -more2.zip. A bigger
+  binary cannot come through the Google Drive connector (it returns base64 into the conversation); the other route is
+  Drive -> downloaded on the Mac into ~/scan-test.
+- NOT BUILT YET: our own reader in the app (page/app's finder.js + zxing in a WebView fed by the camera - on the
+  iPhone it read more than Apple's in every frame; the kept frames let it be run here on the Pixel's dots first);
+  the real scanner (a WebView on page/app with a bridge, as the iPhone app's WebApp.swift / sscNative); video.
+- OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
+  an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
+  forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.
+
 ## Testing before pushing
 - `collector.py --dry-run --once` (with COLLECTOR_HOME pointing at a scratch folder) runs one loop cycle on the
   fixtures with no network and no git; the jsdom refresh test (test_refresh.js in the harness) needs
