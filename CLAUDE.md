@@ -4909,6 +4909,42 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   0.035-0.07 rad/s is 3-7 dots of the full sensor uncorrected - the test must not fail on blur. He was also asked for ONE
   50-megapixel photo from the Pixel's own Camera app at 2.5 ft: the ceiling of what that sensor resolves, and the
   answer even if the raw mode should not open.
+- a5'S FILES: THE FULL SENSOR READS WHERE 12 MP READS NOTHING (2026-12-16 02:26-02:28 UTC, tests 1-3 whole, test 4 only
+  its first part; Brett: "I can only add 20 attachments at most ... Make sure that it's not more than 20 attachments
+  next time" - a test with three raw frames was 4-5 files, so the round was 15+; and "please wait for the next build
+  until I've sent the picture" - the 50 MP Camera-app photo, to be sent when asked for). THE MODE WORKS: the session
+  opened with the screen, 8160 x 6128 RAW10 at 25.7 frames a second, none lost, 10 ms a frame to copy and add up, heat
+  status 0 (the sensor 40 -> 47 C, the battery 28 -> 35 C over four tests in three minutes: watch it on long runs). THE
+  RAW FRAME IS QUAD-BAYER, NOT A PLAIN BAYER: 2 x 2 dots of one colour (rows 0-1: G G B B, rows 2-3: R R G G), black
+  level 64 of 1023 = 16 OF 255 (camera.json's 256 is of the 12-bit 4095; the frame's own dynamicBlackLevel says 64), on
+  white paper green 2.1 times red and 1.9 times blue. A GREY PICTURE AT THE FULL SIZE: (dot - 16) x its colour's gain
+  (taken from the paper itself: bright 4 x 4 cells, median green / red and green / blue) - black print on white paper
+  is colourless, so every dot is then a grey sample. A BUG THIS SHOWED: Cam.java's tone table takes 64 off (not 16) and
+  adds up 2 x 2 dots without the gains, so the phone's own picture in this mode (screen, view-*.jpg, what Google's
+  reader got) is too dark and chequered; the kept raw frames are untouched. TO FIX IN THE NEXT BUILD. OUR READER
+  (finder.js + zxing under Node, 0.5-1.0 s a 50 MP frame here) ON ONE FRAME, right codes / wrong, sheet 2 whole and
+  part of sheet 8 in view; by the codes' size the phone was 19, 23 and 29 inches away at the tape's 24, 30 and 36 (the
+  tape runs from the sheet's FAR edge; tilt 28-38 degrees from straight down):
+    tape 2 ft   own shutter 1/30 ISO 87: 3 (taken while the phone turned 0.36 rad/s and the lens refocused)
+                1/250 ISO 500: 17, smoothed 38     1/500 ISO 1053: 2, smoothed 33     (12 MP: 2, 7, 13)
+    tape 2.5 ft 1/30 ISO 85: 47 (43 of sheet 2's 50)   1/250 ISO 615: 27, smoothed 43   1/500 ISO 1235: 8, smoothed 30
+                (12 MP: 0, 1, 0)
+    tape 3 ft   1/30 ISO 82: 33     1/250 ISO 500: 19, smoothed 20     1/500 ISO 1109: 9, smoothed 9     (12 MP: 0, 0, 0)
+  No wrong number among the sure and strong readings of any unsmoothed frame. "Smoothed" = a 2 x 2 mean or a Gaussian of
+  0.7 dots before reading (the better of the two): GRAIN, not blur, is what the fast shutter costs in his room (the
+  paper's grain 5 of 215 at ISO 85, 14 at ISO 500-600, 18 at ISO 1100-1300); smoothing hurts the clean 1/30 frame (47 ->
+  34) and a Gaussian of 1.0 dots once made a wrong reading STRONG (6250188380), so smoothing must follow the ISO and
+  two witnesses stay the rule. His room is dim (1/30 at ISO 85 at f/1.68, the phone's light sensor 55-160 lux); a show
+  hall should allow 1/125-1/250 at a few hundred ISO. THE OTHER LIMIT IS DEPTH OF FIELD: in every frame the misses on
+  sheet 2 are the rows at its near edge (focus sat an inch or two behind the middle) - the lens opening is 4.1 mm, so a
+  point 4% nearer or farther than the focus is already smeared over one thin bar; a deep case seen at an angle will
+  want the focus stepped through its depth, frame by frame (not built, not yet measured). Google's reader read nothing
+  in any of the four tests. Vendor values in this mode: the laser distance and the stabilizer's path come back EMPTY,
+  the subject distance and sensor temperature are there. He held the phone upright, so the SHORT side of the picture
+  ran along the row of sheets (21 in wide at 19 in, two sheets); sideways it would be 33 in at 23 in. Tools (the
+  session's $S/px/an, to be written again from this note if gone): full.py (quarters -> mosaic: per row a running sum
+  of every second byte, modulo 256), grey.py (the grey picture, and its 2 x 2 mean as the 12 MP comparison), den.py
+  (smoothed copies, the grain), own5.py (read.js on each, scored against app.js TEST_SHEETS), crop.py.
 - NOT BUILT YET: our own reader in the app (page/app's finder.js + zxing in a WebView fed by the camera - on the
   iPhone it read more than Apple's in every frame; the kept frames let it be run here on the Pixel's dots first);
   the real scanner (a WebView on page/app with a bridge, as the iPhone app's WebApp.swift / sscNative); video.
