@@ -5056,6 +5056,8 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   at his speed? is 1/2000 past what the light allows?), once against twice smoothed at 1/2000, whether the exposure
   holds (white 340-660), how many were counted of 200 in 30 s. Then the scanner's shutter rule (probably: as fast as
   the grain allows, by the light), other light, glare, and the real scanner.
+  BUILT: run 13 (commit 5d6ce59, 03:40 UTC) at the first try; the APK downloaded here and checked (sha as status.json,
+  version a7 and the new texts in the code).
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.
