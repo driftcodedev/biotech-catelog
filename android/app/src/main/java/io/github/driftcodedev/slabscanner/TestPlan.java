@@ -19,9 +19,11 @@ import java.util.List;
  *
  * a3, ROUND 1b - THE FULL SENSOR: the main camera gives an app its whole 50-megapixel sensor as a raw picture, 24 a
  * second (Cam's full mode): 1x's field with, on paper, twice the detail - 1.6 dots a thin bar at 2 ft, 1.3 at 2.5,
- * 1.1 at 3. IS THE DETAIL REAL, AND HOW FAR DOES IT READ? Three still recordings at 2, 2.5 and 3 ft, two raw frames kept
- * from each (in quarters); they are read afterwards with our own reader - the phone's on-screen count (Google's reader
- * on the 12-megapixel picture) will be near nothing and does not matter.
+ * 1.1 at 3. IS THE DETAIL REAL, AND HOW FAR DOES IT READ? Three still recordings at 2, 2.5 and 3 ft; in each the
+ * shutter goes the phone's own -> 1/250 -> 1/500 (three seconds each) and one raw frame is kept from each step (in
+ * quarters, taken at a moment the gyroscope finds the phone still); they are read afterwards with our own reader - the
+ * phone's on-screen count (Google's reader on the 12-megapixel picture) will be near nothing and does not matter.
+ * (a4 / a5 added data to every file and the app's own update; the plan is a3's with the shutter steps.)
  */
 final class TestPlan {
     static final String AUTO = "auto", WIDE = "wide", TELE = "tele", ULTRA = "ultra";
@@ -75,11 +77,15 @@ final class TestPlan {
     private static Test fullTest(String feet, String inches) {
         Test t = new Test();
         t.name = feet + ", full sensor";
-        t.what = SETUP + "Hold the phone " + feet + " from the TOP edge of the sheets (tape measure toward the phone), the sheets in the middle of the picture, and keep as still as you can for 6 seconds. The count on the screen will be near zero - these pictures are read afterwards.";
+        t.what = SETUP + "Hold the phone " + feet + " from the TOP edge of the sheets (tape measure toward the phone), the sheets in the middle of the picture, and keep as still as you can for 9 seconds. The shutter changes twice (a beep each time; the picture may grow grainier). The count on the screen will be near zero - these pictures are read afterwards.";
         t.full = true;
-        t.seconds = 6;
+        // the phone's own exposure here is 1/30-1/120 s: slow enough for a hand's tremble to cost the full sensor its
+        // detail. So three shutters, a raw frame from each: the phone's own, 1/250, 1/500.
+        t.shutterSteps = new long[]{0, sh(250), sh(500)};
+        t.stepMs = 3000;
+        t.seconds = 9;
         t.keep = 1;
-        t.fulls = 2;
+        t.fulls = 3;
         t.inches = inches;
         return t;
     }

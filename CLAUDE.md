@@ -4893,6 +4893,22 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   phone's own sensors too - the light sensor on the BACK (com.google.sensor.rear_light: the light the camera looks at),
   the colour sensor, the motion chip's temperature. STILL NOT COLLECTED, told to him: what OUR reader makes of every
   frame (every box it finds with its grey line - the data its decoder is tuned on); that needs our reader in the app.
+- a5 (same evening; Brett: "it is weird to me that I have to click a link to install it every time. Where with my
+  iPhone, you could just install it for me"): THE APP UPDATES ITSELF (Updater.java, the first screen). It asks
+  raw.githubusercontent.com/.../android-build/status.json for the newest build's number; when higher than its own
+  (BuildConfig.SLAB_BUILD = the workflow's run number) an "Update to build N" button shows; a tap downloads the release's
+  file straight into an Android install session (PackageInstaller), checks its SHA-256 against status.json's, and
+  commits - Android asks him to confirm (the first time also to allow Slab Scanner to install apps), and refuses any
+  file not signed with the app's key. Permissions INTERNET and REQUEST_INSTALL_PACKAGES; MainActivity is singleTop and
+  takes Android's answer in onNewIntent. The link is needed ONCE more (to get a5 on); after that: open the app, tap
+  Update. (There is no equivalent of the iPhone route here: that was Xcode on his Mac pushing to the phone at one click;
+  Android's would be adb from the Mac, which needs developer mode on the phone and tools on the Mac.) ALSO IN a5: the
+  full-sensor tests step the shutter - the phone's own, 1/250, 1/500, three seconds each (9 s a test) - with ONE raw
+  frame from each step, taken at a still moment (the gyroscope under 0.025 rad/s within 0.6 s, else under 0.05 within
+  1.2 s, else at once; event "full-frame-asked"): round 1's exposures were 1/30-1/120 s, where a hand's tremble of
+  0.035-0.07 rad/s is 3-7 dots of the full sensor uncorrected - the test must not fail on blur. He was also asked for ONE
+  50-megapixel photo from the Pixel's own Camera app at 2.5 ft: the ceiling of what that sensor resolves, and the
+  answer even if the raw mode should not open.
 - NOT BUILT YET: our own reader in the app (page/app's finder.js + zxing in a WebView fed by the camera - on the
   iPhone it read more than Apple's in every frame; the kept frames let it be run here on the Pixel's dots first);
   the real scanner (a WebView on page/app with a bridge, as the iPhone app's WebApp.swift / sscNative); video.

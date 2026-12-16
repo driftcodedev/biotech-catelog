@@ -662,7 +662,8 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         ui.post(phoneLogger);
         if (want.full) {
             int fulls = Math.max(1, t.fulls);
-            for (int k = 0; k < fulls; k++) ui.postDelayed(grabber, t.seconds > 0 ? (long) (len * 1000L * (k + 1) / (fulls + 1.0)) + 300 : 3000 + 5000L * k);
+            if (t.steps() > 0) for (int k = 0; k < t.steps(); k++) ui.postDelayed(grabber, (long) (t.stepMs * (k + 0.5)));      // one from each step, once it has settled
+            else for (int k = 0; k < fulls; k++) ui.postDelayed(grabber, t.seconds > 0 ? (long) (len * 1000L * (k + 1) / (fulls + 1.0)) + 300 : 3000 + 5000L * k);
         }
         ui.postDelayed(ender, len * 1000L);
     }
@@ -721,9 +722,25 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
     };
 
     /** Full-sensor tests: ask the camera to keep its next raw picture whole. */
-    private final Runnable grabber = () -> {
-        Cam c = cam;
-        if (c != null && state == RECORDING) c.grabFull();
+    private final Runnable grabber = new Runnable() {
+        int waited;
+
+        @Override
+        public void run() {
+            Cam c = cam;
+            if (c == null || state != RECORDING) return;
+            // at a still moment: the gyroscope under 0.025 rad/s within 0.6 s, else under 0.05 within 1.2 s, else now
+            float turn = motion.turn;
+            if (waited < 40 && turn > (waited < 20 ? 0.025f : 0.05f)) {
+                waited++;
+                ui.postDelayed(this, 30);
+                return;
+            }
+            TestRun r = run;
+            if (r != null) r.event(SystemClock.elapsedRealtimeNanos(), "full-frame-asked", String.format(Locale.US, "after waiting %d ms for a still moment; turning %.3f rad/s", waited * 30, turn));
+            waited = 0;
+            c.grabFull();
+        }
     };
 
     private void stopRun(String why) {

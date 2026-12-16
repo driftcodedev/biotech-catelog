@@ -34,7 +34,10 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private TextView page;
+    private TextView page, upText;
+    private Button upButton;
+    private volatile Updater.Latest latest;
+    private boolean updating;
     private String pageText = "";
 
     int dp(float v) {
@@ -65,6 +68,21 @@ public class MainActivity extends Activity {
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         sub.setPadding(0, dp(6), 0, dp(14));
         col.addView(sub);
+
+        // the app's own update: "Build 12 is ready" and a button, when GitHub has a newer build than this one
+        upText = new TextView(this);
+        upText.setTextColor(Color.rgb(140, 190, 255));
+        upText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        upText.setText("This is build " + BuildConfig.SLAB_BUILD + ". Looking for a newer one…");
+        upText.setPadding(0, 0, 0, dp(6));
+        upText.setOnClickListener(v -> checkUpdate());
+        col.addView(upText);
+        upButton = button("Update the app");
+        upButton.setVisibility(View.GONE);
+        upButton.setOnClickListener(v -> doUpdate());
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+        ulp.bottomMargin = dp(10);
+        col.addView(upButton, ulp);
 
         Button test = button("Test the scanner");
         test.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
@@ -97,6 +115,7 @@ public class MainActivity extends Activity {
 
         setContentView(scroll);
         fill();
+        answer(getIntent());
     }
 
     Button button(String text) {
@@ -161,10 +180,89 @@ public class MainActivity extends Activity {
         }, "report").start();
     }
 
+    // --------------------------------------------------------------------------------------------- the app's update
+
+    private void checkUpdate() {
+        if (updating) return;
+        new Thread(() -> {
+            String text;
+            Updater.Latest l = null;
+            try {
+                l = Updater.latest();
+                int own = Updater.ownBuild();
+                if (l.run > own && "success".equals(l.status)) text = "Build " + l.run + " is ready (this is build " + own + ").";
+                else text = "This is build " + BuildConfig.SLAB_BUILD + " - the newest. (Tap to look again.)";
+            } catch (Throwable e) {
+                text = "This is build " + BuildConfig.SLAB_BUILD + ". Could not look for a newer one (no signal?). Tap to try again.";
+            }
+            final Updater.Latest fl = l;
+            final String ft = text;
+            ui.post(() -> {
+                if (updating) return;
+                latest = fl;
+                upText.setText(ft);
+                boolean newer = fl != null && fl.run > Updater.ownBuild() && "success".equals(fl.status);
+                upButton.setText(newer ? "Update to build " + fl.run : "Update the app");
+                upButton.setVisibility(newer ? View.VISIBLE : View.GONE);
+            });
+        }, "update-check").start();
+    }
+
+    private void doUpdate() {
+        final Updater.Latest l = latest;
+        if (l == null || updating) return;
+        updating = true;
+        upButton.setEnabled(false);
+        upText.setText("Downloading build " + l.run + "…");
+        new Thread(() -> {
+            String err = null;
+            try {
+                Updater.install(this, l, s -> ui.post(() -> upText.setText(s)));
+            } catch (Throwable e) {
+                err = String.valueOf(e.getMessage() == null ? e : e.getMessage());
+            }
+            final String fe = err;
+            ui.post(() -> {
+                updating = false;
+                upButton.setEnabled(true);
+                if (fe != null) upText.setText("The update did not go through: " + fe + " (Tap the button to try again.)");
+                else upText.setText("Android is asking to install build " + l.run + " - tap Update / Install there.");
+            });
+        }, "update").start();
+    }
+
+    /** Android's answer to the install: it wants the user's confirmation, or it is done, or it failed. */
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        answer(intent);
+    }
+
+    private void answer(android.content.Intent intent) {
+        if (intent == null || !Updater.ACTION.equals(intent.getAction())) return;
+        int status = intent.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -99);
+        if (status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            try {
+                android.content.Intent confirm = intent.getParcelableExtra(android.content.Intent.EXTRA_INTENT);
+                if (confirm != null) startActivity(confirm);
+            } catch (Throwable e) {
+                upText.setText("Android could not show its install question: " + e);
+            }
+        } else if (status == android.content.pm.PackageInstaller.STATUS_SUCCESS) {
+            upText.setText("Updated.");
+        } else if (status != -99) {
+            String msg = intent.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE);
+            upText.setText("The update did not install" + (msg == null ? "" : ": " + msg) + " (status " + status + "). Tap the button to try again.");
+            upButton.setEnabled(true);
+        }
+        intent.setAction(null);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         View v = getWindow().getDecorView();
         v.setKeepScreenOn(true);
+        checkUpdate();
     }
 }

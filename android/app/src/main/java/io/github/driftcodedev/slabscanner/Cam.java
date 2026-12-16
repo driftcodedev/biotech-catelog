@@ -666,7 +666,7 @@ final class Cam {
                 set(b, CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
                 set(b, CaptureRequest.SENSOR_EXPOSURE_TIME, exp);
                 set(b, CaptureRequest.SENSOR_SENSITIVITY, iso);
-                set(b, CaptureRequest.SENSOR_FRAME_DURATION, Math.max(exp, 33333333L));
+                set(b, CaptureRequest.SENSOR_FRAME_DURATION, Math.max(exp, running.full ? 41666667L : 33333333L));
                 if (br != null) set(b, CaptureRequest.CONTROL_POST_RAW_SENSITIVITY_BOOST, boost);
             } else {
                 askedIso = -1;
