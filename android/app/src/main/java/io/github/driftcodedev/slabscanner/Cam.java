@@ -399,6 +399,10 @@ final class Cam {
         }
     }
 
+    private static boolean has2(int[] a, int v) {
+        return has(a, v);
+    }
+
     private static boolean has(int[] a, int v) {
         if (a != null) for (int x : a) if (x == v) return true;
         return false;
@@ -715,6 +719,10 @@ final class Cam {
                 set(b, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON);
             if (has(logical.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_OIS_DATA_MODES), CaptureRequest.STATISTICS_OIS_DATA_MODE_ON))
                 set(b, CaptureRequest.STATISTICS_OIS_DATA_MODE, CaptureRequest.STATISTICS_OIS_DATA_MODE_ON);
+
+            // the lens's shading map with every frame's report: what flattens a raw picture's brightness and colour across the field
+            if (has2(logical.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_LENS_SHADING_MAP_MODES), CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE_ON))
+                set(b, CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE, CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE_ON);
 
             session.setRepeatingRequest(b.build(), capture, null);
             if (w.focus == FOCUS_SWEEP && sweepStep < 0) startSweep();

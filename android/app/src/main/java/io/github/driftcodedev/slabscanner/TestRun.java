@@ -33,6 +33,8 @@ import java.util.zip.ZipOutputStream;
  *   motion.json   the motion sensors, every reading with its time on the frames' clock;
  *   camera.json   what the phone says of all its cameras (the camera report), what was asked of the camera, and
  *                 everything the camera reported for the test's first and last frame, key by key;
+ *   results.json  the same full report of the camera twice a second through the test (nothing it says is lost);
+ *   view-NN-<ms>ms.jpg   a small picture (a quarter of the size each way) of what the camera saw, once a second;
  *   frame-NN-<ms>ms-<W>x<H>.y8d   a few frames exactly as the camera gave them: the grey plane, one byte a dot, W bytes
  *                 a row, H rows, no header, each byte stored as its difference from the byte to its left (the row's
  *                 first as it is; modulo 256: a running sum along each row gives the picture back) - to be read again
@@ -75,7 +77,31 @@ final class TestRun {
         String keptAs;
         int step = -1;              // the plan's step (a shutter sweep) the frame was taken in
         float inches = -1;          // the distance by the codes' size
+        Object[] vend;              // what the camera adds of its own (VENDOR, in that order), as it gave it
     }
+
+    /**
+     * Values the Pixel's camera reports with every frame beyond Android's standard list (found in round 1's files), by
+     * the names the camera gives them: its laser range finder, its own estimate of the subject's distance, whether it
+     * finds the subject too near, the sensor's temperature, the room lights' flicker, the lens stabilizer's angle at
+     * seven moments of the frame, the sensor's binning, its motion statistics. A phone that lacks one reports nothing.
+     */
+    static final String[] VENDOR = {
+            "com.google.pixel.experimental2024.afTofTargetDistancesMeter",
+            "com.google.pixel.experimental2024.afEstimatedObjectDistanceDiopter",
+            "com.google.internal.afObjectDistanceRangeDiopter",
+            "com.google.pixel.experimental2018.af.bObjectTooClose",
+            "com.google.internal.floatCISTemperature",
+            "com.google.pixel.experimental2020.flickerFrequencyHighRes",
+            "com.google.pixel.experimental2024.OisAngleTimestamps",
+            "com.google.pixel.experimental2024.OisXAnglesDegree",
+            "com.google.pixel.experimental2024.OisYAnglesDegree",
+            "com.google.pixel.experimental2025.sensorBinningFactor",
+            "com.google.pixel.experimental2017.stats.camera_motion_x",
+            "com.google.pixel.experimental2017.stats.camera_motion_y",
+            "com.google.pixel.experimental2017.stats.subject_motion"
+    };
+    static final int V_LASER = 0, V_OIS_T = 6;
 
     static final String[] FIELDS = {
             "ms: the camera's time for the frame, milliseconds since the test began",
@@ -129,7 +155,20 @@ final class TestRun {
             "newCounted: slab numbers that reached their count with this frame",
             "inches: the distance by the codes' size (PSA's code is 17.5 mm long, CGC's 18.4), an estimate",
             "keptAs: the lossless file of this frame",
-            "step: the step of the test's sweep the frame was taken in"
+            "step: the step of the test's sweep the frame was taken in",
+            "laserMeters: the camera's laser range finder as it reports it (on the Pixel 11 Pro three numbers, the 2nd and 3rd distances in metres)",
+            "subjectDiopters: the camera's own estimate of the subject's distance, 1 / metres",
+            "subjectRangeDiopters: the camera's range for it",
+            "tooClose: 1 = the camera finds the subject too near to focus",
+            "sensorTempC: the camera sensor's temperature",
+            "flickerHz: the room lights' flicker as the camera measures it",
+            "oisUs: when the lens stabilizer's readings of this frame were taken, microseconds from the frame's time stamp",
+            "oisXDeg, oisYDeg: the stabilizer's angle at each of those moments, degrees",
+            "",
+            "binning: the sensor's binning as the camera reports it",
+            "cameraMotionX, cameraMotionY, subjectMotion: the camera's own motion statistics",
+            "",
+            ""
     };
 
     static final class Code {
@@ -156,6 +195,12 @@ final class TestRun {
     final JSONArray events = new JSONArray();
     final List<File> kept = Collections.synchronizedList(new ArrayList<File>());
     /** A test with steps (a zoom ladder, a shutter sweep): the steps' names, and the slab numbers read in each (guarded by codes). */
+    /** Everything the camera reported, key by key, twice a second: {ms, all, lens}. */
+    final List<JSONObject> dumps = Collections.synchronizedList(new ArrayList<JSONObject>());
+    /** The phone every two seconds: [ms, heat status, heat headroom, battery degrees, battery microamps, app memory MB, native memory MB]. */
+    final JSONArray phoneLog = new JSONArray();
+    /** A small picture of what the camera saw, once a second: {name, JPEG bytes}. */
+    final List<Object[]> views = Collections.synchronizedList(new ArrayList<Object[]>());
     final List<String> stepNames = new ArrayList<>();
     final Map<Integer, java.util.Set<String>> stepCodes = new java.util.HashMap<>();
     Cam.Info info;
@@ -341,6 +386,20 @@ final class TestRun {
         a.put(nf(r.inches, 1));
         a.put(r.keptAs == null ? JSONObject.NULL : r.keptAs);
         a.put(nn(r.step));
+        for (int k = 0; k < VENDOR.length; k++) {
+            Object v = r.vend == null ? null : r.vend[k];
+            try {
+                if (v == null) a.put(JSONObject.NULL);
+                else if (k == V_OIS_T && v instanceof long[]) {
+                    JSONArray t = new JSONArray();
+                    for (long x : (long[]) v) t.put((x - r.ts) / 1000);
+                    a.put(t);
+                } else if (v.getClass().isArray() && java.lang.reflect.Array.getLength(v) == 1) a.put(CamInfo.val(java.lang.reflect.Array.get(v, 0)));
+                else a.put(CamInfo.val(v));
+            } catch (Throwable e) {
+                a.put(JSONObject.NULL);
+            }
+        }
         return a;
     }
 
@@ -519,11 +578,15 @@ final class TestRun {
         ph.put("batteryDegreesStartEnd", new JSONArray().put(batteryTempStart).put(batteryTempEnd));
         if (motion != null) ph.put("motionSensors", motion.rates(t0, t1));
         o.put("duringTheTest", ph);
+        synchronized (phoneLog) {
+            o.put("phoneLog", new JSONArray(phoneLog.toString()));
+        }
+        o.put("phoneLogFields", "ms since the test began, heat status (0 none .. 4 critical), heat headroom (1.0 = the phone would slow down within 10 s), battery degrees C, battery current microamps (negative = draining), app memory MB, native memory MB");
         o.put("eventFields", "ms since the test began, what, detail");
         synchronized (events) {
             o.put("events", new JSONArray(events.toString()));
         }
-        o.put("files", "frames.json: every frame; motion.json: the motion sensors; camera.json: the phone's cameras and the camera's full report of the first and last frame; frame-*.y8d: frames as the camera gave them (grey, one byte a dot, row by row, each byte as its difference from the byte to its left, modulo 256); full-*.y8m: the full sensor's raw picture in four quarters (top 8 bits of each dot, in the sensor's colour pattern, each byte as its difference from the byte two to its left, modulo 256)");
+        o.put("files", "frames.json: every frame; results.json: everything the camera reported, key by key, twice a second; view-*.jpg: a small picture of what the camera saw, once a second; motion.json: the motion sensors; camera.json: the phone's cameras and the camera's full report of the first and last frame; frame-*.y8d: frames as the camera gave them (grey, one byte a dot, row by row, each byte as its difference from the byte to its left, modulo 256); full-*.y8m: the full sensor's raw picture in four quarters (top 8 bits of each dot, in the sensor's colour pattern, each byte as its difference from the byte two to its left, modulo 256)");
         return o;
     }
 
@@ -604,6 +667,32 @@ final class TestRun {
             cam.put("phone", cameraReport == null ? JSONObject.NULL : cameraReport);
             zip.write(cam.toString(1).getBytes(StandardCharsets.UTF_8));
             zip.closeEntry();
+
+            zip.putNextEntry(new ZipEntry("results.json"));
+            w = new BufferedWriter(new OutputStreamWriter(zip, StandardCharsets.UTF_8), 1 << 16);
+            w.write("{\"what\":\"Everything the camera reported for a frame, key by key (Android's names; com.google.* are the Pixel's own), twice a second. ms = the frame's time since the test began; all = the camera's report; lens = the bound lens's own report when there is one.\",\n\"dumps\":[");
+            List<JSONObject> ds;
+            synchronized (dumps) {
+                ds = new ArrayList<>(dumps);
+            }
+            for (int i = 0; i < ds.size(); i++) {
+                w.write(i == 0 ? "\n" : ",\n");
+                w.write(ds.get(i).toString());
+            }
+            w.write("\n]}\n");
+            w.flush();
+            zip.closeEntry();
+
+            zip.setLevel(Deflater.NO_COMPRESSION);
+            List<Object[]> vs;
+            synchronized (views) {
+                vs = new ArrayList<>(views);
+            }
+            for (Object[] v : vs) {
+                zip.putNextEntry(new ZipEntry((String) v[0]));
+                zip.write((byte[]) v[1]);
+                zip.closeEntry();
+            }
             zip.flush();
         }
 

@@ -63,6 +63,18 @@ final class Motion implements SensorEventListener {
         add(Sensor.TYPE_LIGHT, "light", 1);
         add(Sensor.TYPE_PRESSURE, "pressure", 1);
         add(Sensor.TYPE_PROXIMITY, "proximity", 1);
+        // the phone's own extra sensors, where it has them (the Pixel 11 Pro: a light sensor on the BACK - what the
+        // camera looks at -, a colour sensor, the motion chip's temperature); their values are kept as they come
+        try {
+            for (Sensor s : sm.getSensorList(Sensor.TYPE_ALL)) {
+                String t = s.getStringType();
+                if (t == null) continue;
+                if (t.equals("com.google.sensor.rear_light")) tracks.add(new Track(s, "rearLight", 6));
+                else if (t.equals("com.google.sensor.color")) tracks.add(new Track(s, "colour", 6));
+                else if (t.equals("com.google.sensor.gyro_temperature")) tracks.add(new Track(s, "motionChipTemperature", 1));
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private void add(int type, String name, int dims) {
@@ -138,7 +150,7 @@ final class Motion implements SensorEventListener {
                     t.v = java.util.Arrays.copyOf(t.v, t.n * 2 * t.dims);
                 }
                 t.t[t.n] = e.timestamp;
-                for (int i = 0; i < t.dims; i++) t.v[t.n * t.dims + i] = i < e.values.length ? e.values[i] : 0;
+                for (int i = 0; i < t.dims; i++) t.v[t.n * t.dims + i] = i < e.values.length ? e.values[i] : Float.NaN;
                 t.n++;
             }
             break;
@@ -165,7 +177,7 @@ final class Motion implements SensorEventListener {
      * and rows [milliseconds since the test began, values...]. Times are on the clock the camera's frames use.
      */
     void write(Writer w, long t0) throws IOException {
-        w.write("{\"what\":\"The phone's motion sensors during the test. rows: [ms since the test began (the camera frames' clock), values]. gyroscope rad/s; accelerometer, gravity, linearAcceleration m/s2; rotation vectors x,y,z,w; magnetometer microtesla; light lux; pressure hPa; proximity cm. Axes: x to the phone's right, y to its top, z out of the screen.\",\n\"sensors\":[");
+        w.write("{\"what\":\"The phone's motion sensors during the test. rows: [ms since the test began (the camera frames' clock), values]. gyroscope rad/s; accelerometer, gravity, linearAcceleration m/s2; rotation vectors x,y,z,w; magnetometer microtesla; light lux (the sensor on the FRONT); pressure hPa; proximity cm; rearLight, colour, motionChipTemperature: the phone's own sensors, values as they come (null = not given). Axes: x to the phone's right, y to its top, z out of the screen.\",\n\"sensors\":[");
         boolean first = true;
         for (Track t : tracks) {
             synchronized (t) {

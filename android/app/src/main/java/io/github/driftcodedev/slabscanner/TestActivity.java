@@ -117,6 +117,8 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
     };
     private volatile TestRun.Rec last;
     private volatile CaptureResult lastTotal, lastPhys;
+    private volatile java.util.Map<String, CaptureResult.Key<?>> vendorKeys;
+    private long lastDumpTs, lastViewTs;
     private volatile long clockOffset;          // arrival time minus the frame's stamp, smallest seen
     private volatile int patchX = -1, patchY = -1;
     private volatile float liveInches = -1;
@@ -655,6 +657,9 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         big.setText("");
         paintRec();
         if (t.steps() > 0) ui.postDelayed(stepper, t.stepMs);
+        lastDumpTs = 0;
+        lastViewTs = 0;
+        ui.post(phoneLogger);
         if (want.full) {
             int fulls = Math.max(1, t.fulls);
             for (int k = 0; k < fulls; k++) ui.postDelayed(grabber, t.seconds > 0 ? (long) (len * 1000L * (k + 1) / (fulls + 1.0)) + 300 : 3000 + 5000L * k);
@@ -687,6 +692,34 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
 
     private final Runnable ender = () -> stopRun("the test's time was up");
 
+    /** Every two seconds of a test: how hot the phone is, what it draws, how much memory the app holds. */
+    private final Runnable phoneLogger = new Runnable() {
+        @Override
+        public void run() {
+            TestRun r = run;
+            if (state != RECORDING || r == null) return;
+            try {
+                JSONArray a = new JSONArray();
+                a.put((SystemClock.elapsedRealtimeNanos() - r.realT0) / 1000000);
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                a.put(pm == null ? -1 : pm.getCurrentThermalStatus());
+                float head = pm != null && Build.VERSION.SDK_INT >= 30 ? pm.getThermalHeadroom(10) : Float.NaN;
+                a.put(Float.isNaN(head) ? JSONObject.NULL : (Object) (Math.round(head * 1000) / 1000.0));
+                a.put((double) battery()[1]);
+                BatteryManager bm = (BatteryManager) getSystemService(Context.BATTERY_SERVICE);
+                a.put(bm == null ? 0 : bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW));
+                Runtime rt = Runtime.getRuntime();
+                a.put((rt.totalMemory() - rt.freeMemory()) / 1048576);
+                a.put(android.os.Debug.getNativeHeapAllocatedSize() / 1048576);
+                synchronized (r.phoneLog) {
+                    r.phoneLog.put(a);
+                }
+            } catch (Throwable ignored) {
+            }
+            ui.postDelayed(this, 2000);
+        }
+    };
+
     /** Full-sensor tests: ask the camera to keep its next raw picture whole. */
     private final Runnable grabber = () -> {
         Cam c = cam;
@@ -699,6 +732,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         ui.removeCallbacks(ender);
         ui.removeCallbacks(stepper);
         ui.removeCallbacks(grabber);
+        ui.removeCallbacks(phoneLogger);
         long now = SystemClock.elapsedRealtimeNanos();
         r.event(now, "stop", why);
         recOn = false;
@@ -888,6 +922,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
     public void opened(Cam.Info i) {
         info = i;
         problem = "";
+        vendorKeys = null;
         stats.forget();
         TestRun r = run;
         if (r != null && recOn) {
@@ -983,13 +1018,56 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             }
         } catch (Throwable ignored) {
         }
+        try {
+            java.util.Map<String, CaptureResult.Key<?>> vk = vendorKeys;
+            if (vk == null) {                                   // the camera's own keys, found by name among what it reports
+                vk = new java.util.HashMap<>();
+                for (CaptureResult.Key<?> k : r.getKeys()) for (String name : TestRun.VENDOR) if (name.equals(k.getName())) vk.put(name, k);
+                if (phys != null) for (CaptureResult.Key<?> k : phys.getKeys()) for (String name : TestRun.VENDOR) if (name.equals(k.getName()) && !vk.containsKey(name)) vk.put(name, k);
+                vendorKeys = vk;
+            }
+            if (!vk.isEmpty()) {
+                Object[] own = new Object[TestRun.VENDOR.length];
+                for (int k = 0; k < own.length; k++) {
+                    CaptureResult.Key<?> key = vk.get(TestRun.VENDOR[k]);
+                    if (key == null) continue;
+                    Object x = null;
+                    try {
+                        x = s.get(key);
+                    } catch (Throwable ignored) {
+                    }
+                    if (x == null && s != r) {
+                        try {
+                            x = r.get(key);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                    own[k] = x;
+                }
+                rec.vend = own;
+            }
+        } catch (Throwable ignored) {
+        }
         rec.haveResult = true;
         lastTotal = r;
         lastPhys = phys;
         TestRun rr = run;
-        if (rr != null && recOn && rr.firstResult == null && ts >= rr.t0) {
-            rr.firstResult = dump(r);
-            rr.firstPhys = dump(phys);
+        if (rr != null && recOn && ts >= rr.t0) {
+            if (rr.firstResult == null) {
+                rr.firstResult = dump(r);
+                rr.firstPhys = dump(phys);
+            }
+            if (ts - lastDumpTs >= 500000000L && rr.dumps.size() < 240) {      // everything the camera says, twice a second
+                lastDumpTs = ts;
+                try {
+                    JSONObject d = new JSONObject();
+                    d.put("ms", (ts - rr.t0) / 1000000);
+                    d.put("all", dump(r));
+                    if (phys != null) d.put("lens", dump(phys));
+                    rr.dumps.add(d);
+                } catch (Throwable ignored) {
+                }
+            }
         }
     }
 
@@ -1147,6 +1225,23 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
                 diskPending.decrementAndGet();
             }
         }
+        if (r != null && recOn && run == r && f.ts >= r.t0 && f.ts - lastViewTs >= 1000000000L && r.views.size() < 90) {
+            lastViewTs = f.ts;
+            try {
+                // what the camera saw, small (every 4th dot each way), as a JPEG: to see where the phone was aimed through the test
+                int vw = (f.w / 4) & ~1, vh = (f.h / 4) & ~1;
+                byte[] nv = new byte[vw * vh * 3 / 2];
+                for (int y = 0; y < vh; y++) {
+                    int at = (y * 4 + 1) * f.stride + 1, to = y * vw;
+                    for (int x = 0; x < vw; x++, at += 4) nv[to + x] = f.y[at];
+                }
+                java.util.Arrays.fill(nv, vw * vh, nv.length, (byte) 128);
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(160000);
+                new android.graphics.YuvImage(nv, android.graphics.ImageFormat.NV21, vw, vh, null).compressToJpeg(new android.graphics.Rect(0, 0, vw, vh), 80, bo);
+                r.views.add(new Object[]{String.format(Locale.US, "view-%02d-%dms.jpg", r.views.size() + 1, (f.ts - r.t0) / 1000000), bo.toByteArray()});
+            } catch (Throwable ignored) {
+            }
+        }
         readers.offer(f, keep);
         last = rec;
     }
@@ -1295,6 +1390,12 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
                     if (l.blown > 4) sb.append(" · glare ").append(l.blown / 10.0).append('%');
                     if (l.moved) sb.append(String.format(Locale.US, " · moving %.0f", Math.hypot(l.dx, l.dy) * Math.max(1, camFps)));
                     if (l.tilt >= 0) sb.append(String.format(Locale.US, " · tilt %.0f°", l.tilt));
+                    try {
+                        Object lz = l.vend == null ? null : l.vend[TestRun.V_LASER];
+                        if (lz instanceof float[] && ((float[]) lz).length >= 3 && ((float[]) lz)[1] > 0)
+                            sb.append(String.format(Locale.US, " · laser %.0f-%.0f in", ((float[]) lz)[1] * 39.37f, ((float[]) lz)[2] * 39.37f));
+                    } catch (Throwable ignored) {
+                    }
                 }
                 sb.append('\n').append("last read (").append(liveKind == 0 ? '-' : liveKind).append(", ").append(liveReadMs).append(" ms): ").append(liveCerts).append(" slab numbers");
                 if (liveFound > liveCerts) sb.append(" + ").append(liveFound - liveCerts).append(" other");
@@ -1339,6 +1440,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             ui.removeCallbacks(ender);
             ui.removeCallbacks(stepper);
             ui.removeCallbacks(grabber);
+            ui.removeCallbacks(phoneLogger);
             ui.removeCallbacks(count);
             recOn = false;
             TestRun r = run;

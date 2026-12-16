@@ -4877,6 +4877,22 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   have everything in view read with no zoom and no aiming. If yes: our reader on the raw picture (find the codes in the
   added-up picture, read them in the full one). If no: the long lens bound by hand (it focuses from 1 ft) and a pan.
   The raw arithmetic was checked on the JVM on made-up data (android/jt/T4.java in the scratchpad).
+- a4 = MORE DATA IN EVERY TEST'S FILE (same evening, before he ran a3; Brett: "are we able to collect all of the data that
+  we need? Is there any other data that we could possibly collect to assist us in building this barcode scanner? If yes,
+  then please add them"). The plan is a3's (the full sensor at 2, 2.5, 3 ft). Added, all found in round 1's own files:
+  (1) with EVERY frame the Pixel's own values, taken by name from what the camera reports (TestRun.VENDOR; 13 more
+  fields at the end of a frames.json row): the LASER range finder (afTofTargetDistancesMeter - three numbers, the 2nd and
+  3rd metres; also on the screen as "laser 28-31 in"), the camera's own estimate of the subject's distance and its range,
+  "too close", the sensor's temperature, the lights' flicker in Hz, the lens stabilizer's angle at seven moments of the
+  frame (with their times), the binning, its motion statistics; (2) results.json: EVERYTHING the camera reports, key by
+  key, twice a second (so a value nobody thought of is still there) - with the lens shading map switched on in every
+  request (what flattens a raw picture's brightness and colour across the field); (3) view-NN-<ms>ms.jpg: a quarter-size
+  picture of what the camera saw, once a second (round 1's aim onto the gap between sheets was only found in the kept
+  frames); (4) report.json phoneLog: heat status and headroom, battery degrees and current, app and native memory every
+  two seconds (the full sensor at 24 a second is the heaviest thing asked of the phone so far); (5) motion.json: the
+  phone's own sensors too - the light sensor on the BACK (com.google.sensor.rear_light: the light the camera looks at),
+  the colour sensor, the motion chip's temperature. STILL NOT COLLECTED, told to him: what OUR reader makes of every
+  frame (every box it finds with its grey line - the data its decoder is tuned on); that needs our reader in the app.
 - NOT BUILT YET: our own reader in the app (page/app's finder.js + zxing in a WebView fed by the camera - on the
   iPhone it read more than Apple's in every frame; the kept frames let it be run here on the Pixel's dots first);
   the real scanner (a WebView on page/app with a bridge, as the iPhone app's WebApp.swift / sscNative); video.
