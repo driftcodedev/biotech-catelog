@@ -5111,6 +5111,8 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   new way against old on 40+ pictures a test; glare (codes under the patch - the reader has nothing for it yet);
   counted of 200 in dim and bright light. Then: the scanner itself (the rule running all the time - the light
   measured again as it changes, not only at a test's start -, the WebView on page/app with a bridge).
+  BUILT: run 14 (commit 2cb384e, 04:13 UTC) at the first try; the APK downloaded here and checked (sha as
+  status.json; its finder.js is page/app's new one, reader-worker.js and reader.html the new ones, version a8).
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.
