@@ -188,7 +188,10 @@ final class Cam {
     private int bindTry;                // binding to a lens: 0 the screen's picture and the read one, 1 the read one only, 2 given up
     private int fullTry;                // the full sensor: 0 with the screen's picture, 1 without it
     private boolean screenOn = true;    // the session has the screen's picture in it
-    private volatile boolean holdAsked;
+    private volatile boolean holdAsked, holdForce;
+    private volatile boolean holdOk = true;     // the picture is not smeared beyond reading just now (the sink says: holdOk())
+    volatile int smearSkipped;                  // raw pictures asked for and not copied because of that
+    private volatile long autoUntilMs;          // until then the phone's own exposure runs, though a shutter is fixed (meter())
     private final Hold hold = new Hold();
     private byte[] rowA, rowB;
     private volatile Raw.Tone tone;             // full-sensor mode: how the raw picture becomes grey (measured on the picture, Raw.java)
@@ -476,6 +479,36 @@ final class Cam {
         holdAsked = true;
     }
 
+    /** ...the next one whatever its smear (a frame kept for the file). */
+    void wantHoldAnyway() {
+        holdForce = true;
+        holdAsked = true;
+    }
+
+    /** From the stats thread, every frame: false while the picture moves too far during its exposure to be read. */
+    void holdOk(boolean ok) {
+        holdOk = ok;
+    }
+
+    /**
+     * With a fixed shutter: let the phone's own exposure run for a moment and take its measure of the light afresh
+     * (the fixed shutter's sensitivity starts from it). Called while a test counts down - the phone is aimed by then;
+     * the measure from when the screen opened may have been of the floor.
+     */
+    void meter(final int ms) {
+        final Handler h = camH;
+        if (h == null) return;
+        h.post(() -> {
+            if (closed || session == null || want.shutterNs <= 0) return;
+            autoUntilMs = android.os.SystemClock.elapsedRealtime() + ms;
+            note("metering", "the phone's own exposure for " + ms + " ms");
+            request();
+            h.postDelayed(() -> {
+                if (!closed && session != null) request();
+            }, ms + 30);
+        });
+    }
+
     /** The sensitivity of the last frame the camera reported (-1 before the first). */
     int lastIso() {
         return lastIso;
@@ -685,7 +718,7 @@ final class Cam {
                 noManual = true;
                 note("shutter-impossible", "this camera does not let an app set the shutter");
             }
-            boolean manual = w.shutterNs > 0 && can && light > 0 && refMean > 0 && autoFrames >= WARM_FRAMES;
+            boolean manual = w.shutterNs > 0 && can && light > 0 && refMean > 0 && autoFrames >= WARM_FRAMES && android.os.SystemClock.elapsedRealtime() >= autoUntilMs;
             if (manual) {
                 long exp = Math.max(er.getLower(), Math.min(er.getUpper(), w.shutterNs));
                 double need = light / (exp / 1e9);
@@ -841,10 +874,11 @@ final class Cam {
             if (autoExposure) {
                 refMean = refMean < 0 ? mean : (refMean * 7 + mean) / 8;
                 autoFrames++;
-                if (want.shutterNs > 0 && askedIso < 0 && !noManual && autoFrames >= WARM_FRAMES && light > 0 && refMean > 0) request();    // now the fixed shutter can start
+                if (want.shutterNs > 0 && askedIso < 0 && !noManual && autoFrames >= WARM_FRAMES && light > 0 && refMean > 0 && android.os.SystemClock.elapsedRealtime() >= autoUntilMs) request();    // now the fixed shutter can start
                 return;
             }
             if (want.shutterNs <= 0 || refMean <= 0 || light <= 0 || mean <= 0) return;
+            if (running != null && running.full) return;       // the full sensor's exposure goes by the raw picture's white (whiteServo)
             long now = android.os.SystemClock.elapsedRealtime();
             if (now - lastLoopMs < 300) return;
             // only judge frames taken with what was asked for
@@ -855,6 +889,34 @@ final class Cam {
             ratio = Math.max(0.5, Math.min(2.0, ratio));
             light *= Math.pow(ratio, 0.6);
             if (autoLight > 0) light = Math.max(autoLight / 4, Math.min(autoLight * 4, light));
+            lastLoopMs = now;
+            request();
+        });
+    }
+
+    /**
+     * Full-sensor mode with a fixed shutter: the sensitivity follows the RAW picture's white level (frames thread ->
+     * camera thread). The grey picture cannot be used for it there: it is made from the raw one by dividing by that very
+     * white (Raw), so its mean says nothing of the exposure - a6's loop went by it and ran away, to a quarter of the
+     * light wanted in one test (white 124 of 959, the 1/250 step dark) and four times in another (white 959: blown).
+     * White on a raw picture the phone's own exposure took reads 430-600. Down quickly when it nears the top, up
+     * slowly when it is low and there is enough bright in view to judge by; never under a third of, nor more than 1.6
+     * times, what the phone's own exposure last asked for (it is asked afresh while a test counts down: meter()).
+     */
+    private void whiteServo(final float white, final int cells) {
+        Handler h = camH;
+        if (h == null || askedIso <= 0) return;
+        h.post(() -> {
+            if (closed || session == null || running == null || !running.full || want.shutterNs <= 0 || askedIso <= 0 || light <= 0) return;
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (now - lastLoopMs < 240) return;
+            if (lastIso > 0 && Math.abs(lastIso - askedIso) > askedIso * 0.08) return;      // not yet a frame taken with what was asked
+            double f = white > 780 ? 0.7 : white > 660 ? 0.87 : white < 340 && cells >= 1500 && !atMax ? 1.07 : 1;
+            if (f == 1) return;
+            double was = light;
+            light *= f;
+            if (autoLight > 0) light = Math.max(autoLight / 3, Math.min(autoLight * 1.6, light));
+            if (light == was) return;
             lastLoopMs = now;
             request();
         });
@@ -958,13 +1020,18 @@ final class Cam {
             Integer cfa = logical == null ? null : logical.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
             if (t == null) t = Raw.assumed(black10, cfa == null ? 2 : cfa, true, awbR, awbB);
             boolean take = holdAsked && hold.free() && have >= (h - 1) * stride + rowBytes;
-            if (take || n % 12 == 0 || !t.measured) {
+            if (take && !holdOk && !holdForce) {             // smeared beyond reading: not worth the copy, nor the reader's time
+                take = false;
+                smearSkipped++;
+            }
+            if (take || n % (askedIso > 0 ? 6 : 12) == 0 || !t.measured) {
                 try {
                     t = Raw.measure(buf, w, h, stride, black10, awbR, awbB, t);
                 } catch (Throwable e) {
                     if (++lost <= 3) note("tone-failed", String.valueOf(e));
                 }
                 tone = t;
+                if (t.measured) whiteServo(t.white, t.cells);
             }
             if (take) {
                 if (hold.buf == null || hold.buf.capacity() < have) hold.buf = ByteBuffer.allocateDirect(have);
@@ -983,6 +1050,7 @@ final class Cam {
                 hold.expNs = lastExpNs;
                 hold.tone = t;
                 holdAsked = false;
+                holdForce = false;
                 hold.retain();
             }
             Frame f = pool.take(ow * oh);

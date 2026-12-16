@@ -5008,6 +5008,54 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   also empties the list of files to send ("Send all" then holds this round only; the old files stay in Downloads).
   STILL OPEN: the real scanner (a WebView on page/app with a bridge, as the iPhone app's WebApp.swift / sscNative);
   focus stepped through a deep case; find on the added-up picture and cut at full size (speed); video.
+- a6'S FILES, ROUND 2 (2026-12-16 ~03:10 UTC, ten zips, build 12; Brett: "Please stop with the your choice test"): OUR
+  READER RUNS ON THE PHONE AND COUNTS WHILE HE MOVES - AT A FAST SHUTTER. Its four threads were up 0.37 s after the
+  screen opened. On the kept still frame the phone read 33 right codes and the build machine 32 from the same raw dots:
+  the pipeline on the phone is the one tested here. Counted (two sightings; none wrong in any test; nine wrong sightings
+  in 321 pictures, two of them class B, none seen twice): held still at 2.5 ft 49 (one sheet and its neighbours' edges
+  in view), 40 of them by 1.4 s; MOVING along the four sheets (200 codes) at 2.5 ft 173, at 2 ft 176, at 3 ft 128;
+  "your choice" (3 ft, stillish) 38. Time: 2.5 pictures a second - a picture ~600 ms: copy and cut 35 ms a piece, hand
+  to the page 86, grey to four bytes 24, read 105 (find 50, grey-line 34).
+  HIS SPEED: the picture moves 1,000-2,700 dots of the full sensor a second while he walks the phone along (median
+  1,000-1,200, a tenth of the time over 2,200-2,700). A picture is smeared by speed x shutter: at 1/30-1/125 s that is
+  8-35 dots and 9% of such pictures had any code. Right codes a picture by smear (dots): 0-1: 20 as it is / 32
+  smoothed; 1-2: 12 / 28; 3-5: ~12; 5-8: 8 / 3; over 8: ~1. Even "held still" at 1/30 a picture smeared over 2.5 dots
+  read 3-7 codes where one under 1.5 read 33-41. AT 1/500 s WITH SMOOTHING a picture gave 19 / 36 / 27 right codes
+  (2.5 / 2 / 3 ft) against 4 / 6 / 9 as it is - the grain of a fast shutter in his room (1/30 s at ISO 71-90 is what
+  the phone's own exposure takes there) is the cost, and the 2 x 2 mean pays it.
+  TWO FAULTS OF a6 spoiled the 1/250 steps: (1) THE FIXED SHUTTER'S EXPOSURE RAN AWAY - Cam's loop holds the grey
+  picture's mean at what the phone's own exposure gave, and a6 made the grey picture by dividing by the raw picture's
+  own white, so its mean no longer says anything of the exposure: white 108-209 of 959 (dark) in two tests' 1/250
+  step, 959 (blown out, ISO to 2,962) in the third; (2) smoothing went by ISO >= 250, and a dark picture at a low ISO
+  number is as grainy as a bright one at a high one. HEAT: battery 26.7 -> 37.5 C over the round, thermal status 1
+  from the third test's end; pictures a second 2.8 -> 1.85 -> 1.4, a piece's read 73 -> 119 -> 200 ms.
+  OFFLINE on the twelve kept windows: the app's 2 x 2 mean was best or equal best of six smoothings (1/500 windows: as
+  it is 11 / 7 / 3 right codes, 2 x 2 mean 34 / 38 / 11, 3 x 3 added up 32 / 38 / 10, 3 x 3 mean 31 / 35 / 4).
+  GRAIN (Raw.measure, new): the spread of the four green dots of a cell on white paper, as a share of white - 0.025
+  at 1/30 ISO 85, 0.045-0.048 at 1/120, 0.064-0.073 at 1/250, 0.080-0.093 at 1/500 in his room; smoothing helps from
+  about 0.035 (it cost the clean frame 32 -> 27). With grain ADDED to the clean frame (a simulation): at 0.085 as it
+  is 13 / once 26 / twice 16; 0.12 (about 1/1000): 0 / 24 / 12; 0.17 (about 1/2000): 0 / 8 / 15; 0.24: 0 / 0 / 3.
+  Analysis tools in the session's scratchpad (px/an/ours.py one line a picture, win.py the kept windows).
+- a7 (2026-12-16), ROUND 3: HOW FAST A SHUTTER WHILE MOVING. (1) Smoothing goes by the picture's GRAIN:
+  OurReader.SMOOTH_GRAIN 0.035 -> Raw.tile level 1 (the 2 x 2 mean), SMOOTH_HEAVY 0.145 -> level 2 (that mean twice: a
+  3 x 3 mean weighted to the middle; exact against a plain version on a real frame, jt/T9, 17 ms a piece); a test's
+  SMOOTH_COMPARE reads every other heavy-grain picture at level 1 so the two are compared on real pictures (the 0.145
+  comes from the simulation only). RFrame.level; ours.json pictures carry smooth 0 / 1 / 2, grain and white. (2) A
+  fixed shutter's exposure in full-sensor mode follows the RAW picture's white (Cam.whiteServo: x0.7 over 780, x0.87
+  over 660, x1.07 under 340, never under a third of nor over 1.6 times what the phone's own exposure last asked for;
+  the tone is measured every 6th frame then); the mean loop is off there; Cam.meter(900) lets the phone's own exposure
+  run during a test's countdown, when the phone is aimed. NOTE: the post-raw sensitivity boost does not reach a raw
+  picture - past the sensor's top ISO the raw picture is simply darker and grainier (the tone evens it). (3) A
+  picture that moved over SMEAR_MAX 6 full-sensor dots during its exposure (the shift between two frames x 2 x
+  exposure / frame time) is not copied nor read (Cam.holdOk; report picturesNotReadForSmear); a frame kept for the
+  file is taken whatever its smear (wantHoldAnyway). (4) TestPlan a7: THREE tests, "2.5 / 3 / 2 feet, moving", 30 s
+  each, shutter 1/500 -> 1/1000 -> 1/2000 (10 s each, a beep), one raw window kept a step, two files a test = 6
+  attachments; NO "Your choice" test (the switches are hidden when no test is free; after the last test the screen
+  says to tap Send all files). Checked here: compile, T9 (the levels), T6 (hand-out, the level rule), T5 / T8.
+  WHAT ROUND 3 SHOULD SAY: right codes a picture at each shutter against smear and grain (is 1/1000 better than 1/500
+  at his speed? is 1/2000 past what the light allows?), once against twice smoothed at 1/2000, whether the exposure
+  holds (white 340-660), how many were counted of 200 in 30 s. Then the scanner's shutter rule (probably: as fast as
+  the grain allows, by the light), other light, glare, and the real scanner.
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.

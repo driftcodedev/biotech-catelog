@@ -47,11 +47,12 @@ final class Raw {
         final float[] level = new float[3];             // what red, green, blue read on white (10-bit, less black)
         float white;                                    // green on white paper (10-bit, less black)
         float gr = 1, gb = 1;                           // green / red, green / blue
+        float grain = -1;                               // the noise of one dot on white, as a share of white (-1: not measured)
         int black = 64, cfa = 2, cells;
         boolean quad = true, measured;
 
         String text() {
-            return String.format(Locale.US, "%s pattern %d, black %d, white %.0f, gains R %.3f B %.3f, %s (%d cells)", quad ? "quad" : "plain", cfa, black, white, gr, gb, measured ? "measured" : "assumed", cells);
+            return String.format(Locale.US, "%s pattern %d, black %d, white %.0f, gains R %.3f B %.3f, grain %.3f, %s (%d cells)", quad ? "quad" : "plain", cfa, black, white, gr, gb, grain, measured ? "measured" : "assumed", cells);
         }
 
         int colour(int py, int px) {
@@ -151,6 +152,7 @@ final class Raw {
             t.gr = before.gr;
             t.gb = before.gb;
             t.white = before.white;
+            t.grain = before.grain;
             t.measured = false;
             t.build();
             return t;
@@ -204,6 +206,36 @@ final class Raw {
         t.gb = gb;
         // the brightest percent of the cells' brightest dots is green on white with a little grain on top
         t.white = Math.max(24, p99 - black);
+        // GRAIN: on white paper four green dots side by side should read alike; how far apart they are is the sensor's
+        // noise (the middle value over the bright cells, so print and edges do not count). The spread of four samples
+        // is 2.06 times their noise.
+        int[] gp = new int[4];
+        int ng = 0;
+        for (int k = 0; k < 16 && ng < 4; k++) if (t.colour(k >> 2, k & 3) == G) gp[ng++] = k;
+        if (ng == 4) {
+            int[] rh = new int[1024];
+            int rn = 0;
+            for (int c = 0; c < total; c++) {
+                if (mx[c] < thr || mx[c] >= 1000) continue;
+                int o = c * 16, lo = 1023, hi = 0;
+                for (int k = 0; k < 4; k++) {
+                    int v = cell[o + gp[k]];
+                    if (v < lo) lo = v;
+                    if (v > hi) hi = v;
+                }
+                rh[hi - lo]++;
+                rn++;
+            }
+            int half = rn / 2, a2 = 0, med = 0;
+            for (int v = 0; v < 1024; v++) {
+                a2 += rh[v];
+                if (a2 > half) {
+                    med = v;
+                    break;
+                }
+            }
+            t.grain = (float) ((med + 0.5) / 2.06 / Math.max(1.0, lv[G]));
+        }
         t.measured = true;
         t.build();
         return t;
@@ -234,27 +266,56 @@ final class Raw {
     /**
      * A piece of the picture at its full size as grey: tw x th dots from (x0, y0) - x0, y0 and tw multiples of 4 - into
      * out from "off" on, one byte a dot. hold: the raw bytes (read through a copy of the buffer's position, so several
-     * threads may cut pieces of one picture at once).
+     * threads may cut pieces of one picture at once). smooth: 0 as it is; 1 every dot the mean of itself and its right,
+     * lower and lower-right neighbours; 2 that mean taken twice (a 3 x 3 mean weighted to the middle) - for the grain
+     * of the fastest shutters (a clean frame with grain added to 0.17 of white: 8 codes at 1, 15 at 2; at 0.12: 24 and
+     * 12 - so 2 only where the grain is heavy).
      */
-    static void tile(ByteBuffer hold, int w, int h, int stride, int x0, int y0, int tw, int th, Tone t, boolean smooth, byte[] out, int off) {
+    static void tile(ByteBuffer hold, int w, int h, int stride, int x0, int y0, int tw, int th, Tone t, int smooth, byte[] out, int off) {
         ByteBuffer b = hold.duplicate();
         int groups = tw / 4, rowBytes = groups * 5;
         byte[] raw = new byte[rowBytes];
-        short[] cur = new short[tw + 1], nxt = new short[tw + 1];
-        if (smooth) row(b, stride, x0, y0, groups, rowBytes, raw, t, cur);
+        short[] cur = new short[tw + 2], nxt = new short[tw + 2];
+        if (smooth == 0) {
+            for (int y = 0; y < th; y++) {
+                int o = off + y * tw;
+                row(b, stride, x0, y0 + y, groups, rowBytes, raw, t, cur);
+                for (int x = 0; x < tw; x++) out[o + x] = GAM[cur[x]];
+            }
+            return;
+        }
+        row(b, stride, x0, y0, groups, rowBytes, raw, t, cur);
+        if (smooth == 1) {
+            for (int y = 0; y < th; y++) {
+                int yy = y0 + y, o = off + y * tw;
+                if (yy + 1 < h) row(b, stride, x0, yy + 1, groups, rowBytes, raw, t, nxt);
+                else System.arraycopy(cur, 0, nxt, 0, tw + 2);
+                for (int x = 0; x < tw; x++) out[o + x] = GAM[(cur[x] + cur[x + 1] + nxt[x] + nxt[x + 1] + 2) >> 2];
+                short[] s = cur;
+                cur = nxt;
+                nxt = s;
+            }
+            return;
+        }
+        // twice: s0[x] = the sum of the 2 x 2 dots at (x, row), s1 the same one row down; a dot = the mean of 2 x 2 such sums
+        short[] thr = new short[tw + 2];
+        int[] s0 = new int[tw + 1], s1 = new int[tw + 1];
+        if (y0 + 1 < h) row(b, stride, x0, y0 + 1, groups, rowBytes, raw, t, nxt);
+        else System.arraycopy(cur, 0, nxt, 0, tw + 2);
+        for (int x = 0; x <= tw; x++) s0[x] = cur[x] + cur[x + 1] + nxt[x] + nxt[x + 1];
         for (int y = 0; y < th; y++) {
             int yy = y0 + y, o = off + y * tw;
-            if (!smooth) {
-                row(b, stride, x0, yy, groups, rowBytes, raw, t, cur);
-                for (int x = 0; x < tw; x++) out[o + x] = GAM[cur[x]];
-                continue;
-            }
-            if (yy + 1 < h) row(b, stride, x0, yy + 1, groups, rowBytes, raw, t, nxt);
-            else System.arraycopy(cur, 0, nxt, 0, tw + 1);
-            for (int x = 0; x < tw; x++) out[o + x] = GAM[(cur[x] + cur[x + 1] + nxt[x] + nxt[x + 1] + 2) >> 2];
+            if (yy + 2 < h) row(b, stride, x0, yy + 2, groups, rowBytes, raw, t, thr);
+            else System.arraycopy(nxt, 0, thr, 0, tw + 2);
+            for (int x = 0; x <= tw; x++) s1[x] = nxt[x] + nxt[x + 1] + thr[x] + thr[x + 1];
+            for (int x = 0; x < tw; x++) out[o + x] = GAM[(s0[x] + s0[x + 1] + s1[x] + s1[x + 1] + 8) >> 4];
             short[] s = cur;
             cur = nxt;
-            nxt = s;
+            nxt = thr;
+            thr = s;
+            int[] q = s0;
+            s0 = s1;
+            s1 = q;
         }
     }
 
@@ -272,6 +333,7 @@ final class Raw {
             line[x + 3] = l3[((raw[i + 3] & 255) << 2) | (low >> 6)];
         }
         line[groups * 4] = line[groups * 4 - 1];
+        line[groups * 4 + 1] = line[groups * 4 - 1];
     }
 
     /** The pieces a w x h picture is read in: {x0, y0} of each, and their size - cols x rows pieces overlapping by "over" dots. */

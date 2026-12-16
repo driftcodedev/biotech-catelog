@@ -55,9 +55,22 @@ import java.util.concurrent.ConcurrentHashMap;
 final class OurReader {
     static final String HOST = "appassets.androidplatform.net";
     static final int COLS = 3, ROWS = 2, OVER = 320, HEAD = 32;
-    /** from this sensitivity on a picture is smoothed (Raw.tile): measured on the frames of 2026-12-16 */
-    static final int SMOOTH_ISO = 250;
-    static final int SMOOTH_NEVER = 0, SMOOTH_BY_ISO = 1, SMOOTH_EVERY_OTHER = 2;
+    /**
+     * A picture is smoothed (Raw.tile) when its grain - the noise of one dot on white, as a share of white, measured on
+     * the picture itself (Raw.measure) - is at least this. On Brett's frames: grain 0.025 (1/30 s in his room) read
+     * better as it was (46 codes against 39 smoothed), 0.046 and up (1/125 s and faster) read better smoothed (9 -> 15,
+     * 10 -> 24, at 0.08-0.09: 11 -> 34, 7 -> 38). The grain follows the light caught, not the ISO number: a6 went by the
+     * ISO (250) and so left dark pictures at a low ISO unsmoothed.
+     */
+    static final float SMOOTH_GRAIN = 0.035f;
+    /**
+     * ...and smoothed TWICE (Raw.tile's 2) from this grain on: the fastest shutters in a dim room. From a clean frame
+     * with grain added: at 0.12 once read 24 codes and twice 12, at 0.17 once 8 and twice 15, at 0.24 none and 3.
+     * (Simulated; a7's tests compare the two on real pictures: SMOOTH_COMPARE smooths every other heavy-grain picture
+     * once and the rest twice.)
+     */
+    static final float SMOOTH_HEAVY = 0.145f;
+    static final int SMOOTH_NEVER = 0, SMOOTH_AUTO = 1, SMOOTH_COMPARE = 2;
 
     interface Out {
         /** a reader thread or the answering thread: one picture is through - every piece answered, or given up on after 6 s */
@@ -85,8 +98,10 @@ final class OurReader {
 
     static final class RFrame {
         int seq, n, iso, w, h;
+        float grain = -1, white = -1;
         long ts, expNs, heldNs, firstNs, doneNs;
         boolean smooth, delivered;
+        int level;                  // 0 as it is, 1 smoothed, 2 smoothed twice
         String tone;
         Piece[] pieces;
         int handed, answered;
@@ -100,7 +115,7 @@ final class OurReader {
     private ViewGroup parent;
     private volatile boolean stopped = true, feed;
     private volatile Cam cam;
-    volatile int smoothMode = SMOOTH_BY_ISO;
+    volatile int smoothMode = SMOOTH_AUTO;
     /** at least this long from one picture's start to the next: 0 while a test records; longer while the screen only waits (four threads reading without pause heat the phone) */
     volatile int gapMs = 1200;
     private volatile long lastStartMs;
@@ -304,7 +319,10 @@ final class OurReader {
             f.h = h.h;
             f.heldNs = SystemClock.elapsedRealtimeNanos();
             int sm = smoothMode;
-            f.smooth = h.iso >= SMOOTH_ISO && (sm == SMOOTH_BY_ISO || sm == SMOOTH_EVERY_OTHER && (f.seq & 1) == 1);
+            f.grain = h.tone == null ? -1 : h.tone.grain;
+            f.white = h.tone == null ? -1 : h.tone.white;
+            f.level = sm == SMOOTH_NEVER || f.grain < SMOOTH_GRAIN ? 0 : f.grain < SMOOTH_HEAVY ? 1 : sm == SMOOTH_COMPARE && (f.seq & 1) == 0 ? 1 : 2;
+            f.smooth = f.level > 0;
             f.tone = h.tone == null ? "" : h.tone.text();
             int[] size = new int[2];
             int[][] at = Raw.grid(h.w, h.h, COLS, ROWS, OVER, size);
@@ -404,7 +422,7 @@ final class OurReader {
         try {
             if (b == null) b = new byte[need];
             long t0 = System.nanoTime();
-            Raw.tile(h.buf, h.w, h.h, h.stride, pc.x0, pc.y0, pc.w, pc.h, h.tone, f.smooth, b, HEAD);
+            Raw.tile(h.buf, h.w, h.h, h.stride, pc.x0, pc.y0, pc.w, pc.h, h.tone, f.level, b, HEAD);
             pc.makeMs = (int) ((System.nanoTime() - t0) / 1000000);
             put(b, 0, pc.id);
             put(b, 4, pc.w);

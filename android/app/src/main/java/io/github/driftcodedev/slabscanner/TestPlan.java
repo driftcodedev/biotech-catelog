@@ -37,6 +37,19 @@ import java.util.List;
  * when the sensitivity is high - so one recording says which shutter and whether smoothing reads most while moving.
  * From each step one window of the raw picture is kept (a quarter of the sensor around the codes), to try changes to
  * the reader on moving frames afterwards. Four tests, two files each: well under the chat's twenty attachments.
+ *
+ * a6's FILES: the reader works on the phone (2.5 pictures a second; on the kept frame it read 33 codes where the build
+ * machine read 32) and counted 173, 176 and 128 of the four sheets' 200 codes in the three moving tests, none wrong.
+ * HE MOVES 1,000-2,700 dots of the full sensor a second: a picture taken at 1/30-1/125 s is smeared over 8-35 dots and
+ * reads nothing (9% of such pictures had any code); at 1/500 s with smoothing a picture gave 19, 36 and 27 right codes
+ * on average at 2.5, 2 and 3 ft (4, 6 and 9 unsmoothed). Two faults of a6 spoiled the 1/250 steps: the fixed shutter's
+ * exposure ran away (it judged by the grey picture, which a6 had made independent of the exposure), and smoothing went
+ * by the ISO number instead of the grain. And Brett: "Please stop with the your choice test."
+ *
+ * a7, ROUND 3 - HOW FAST A SHUTTER WHILE MOVING: three moving tests (2.5, 3 and 2 ft), the shutter 1/500 -> 1/1000 ->
+ * 1/2000, ten seconds each; the exposure of a fixed shutter now follows the raw picture's white, the light is measured
+ * afresh during the countdown, every grainy picture is smoothed, a picture smeared over 6 dots is not read. One raw
+ * window is kept from each step. No "Your choice" test. Three tests, two files each.
  */
 final class TestPlan {
     static final String AUTO = "auto", WIDE = "wide", TELE = "tele", ULTRA = "ultra";
@@ -51,7 +64,7 @@ final class TestPlan {
         boolean full;                   // the full sensor (Cam's full mode): the main camera's 50-megapixel raw picture, 1x
         int fulls = 1;                  // raw pictures kept from a full-sensor test (with steps: one a step)
         boolean window;                 // ...as one window of a quarter of the sensor around the codes, not the whole picture
-        int smooth = OurReader.SMOOTH_BY_ISO;   // our reader: smooth the picture when the sensitivity is high / every other such picture / never
+        int smooth = OurReader.SMOOTH_AUTO;     // our reader: smooth a picture when it is grainy / every other such picture / never
         int seconds = 10;               // 0 = until Stop (60 s at most)
         long[] shutterSteps;            // a shutter sweep: each of these in turn (0 = the phone's own)
         float[] zoomSteps;              // a zoom ladder: each of these in turn
@@ -114,25 +127,32 @@ final class TestPlan {
         t.keep = 0;
         t.fulls = 4;
         t.window = true;
-        t.smooth = OurReader.SMOOTH_EVERY_OTHER;
+        t.smooth = OurReader.SMOOTH_COMPARE;
+        t.inches = inches;
+        return t;
+    }
+
+    private static Test fast(String feet, String inches) {
+        Test t = new Test();
+        t.name = feet + ", moving";
+        t.what = SETUP2 + "Start " + feet + " from the TOP edge of the sheets (tape measure toward the phone), then move the phone along the sheets and back the way you would along a case at a show, at your usual speed, and keep going for the whole 30 seconds. The shutter changes every 10 seconds (a beep each time): nothing for you to do. The big number is what our reader has counted.";
+        t.full = true;
+        t.shutterSteps = new long[]{sh(500), sh(1000), sh(2000)};
+        t.stepMs = 10000;
+        t.seconds = 30;
+        t.keep = 0;
+        t.fulls = 3;
+        t.window = true;
+        t.smooth = OurReader.SMOOTH_COMPARE;
         t.inches = inches;
         return t;
     }
 
     static List<Test> plan() {
         List<Test> p = new ArrayList<>();
-        p.add(still("2.5 feet", "30"));
-        p.add(moving("2.5 feet", "30"));
-        p.add(moving("2 feet", "24"));
-        p.add(moving("3 feet", "36"));
-
-        Test t = new Test();
-        t.name = "Your choice";
-        t.what = "Set the switches below as you like, type what you did in the note, tap Record and tap Stop when done (it stops by itself after a minute).";
-        t.free = true;
-        t.seconds = 0;
-        t.keep = 1;
-        p.add(t);
+        p.add(fast("2.5 feet", "30"));
+        p.add(fast("3 feet", "36"));
+        p.add(fast("2 feet", "24"));
         return p;
     }
 

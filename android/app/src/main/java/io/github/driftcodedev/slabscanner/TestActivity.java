@@ -115,6 +115,12 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
     /** A part of a test's file stays under this size, so it can be attached in a chat. */
     private static final long PART_BYTES = 26L * 1024 * 1024;
     private static final int OUR_THREADS = 4, PICK_PHOTO = 71;
+    /**
+     * A picture that moved further than this many dots of the full sensor while it was taken is not handed to our
+     * reader. a6's moving tests: smeared 8 dots and more, 9% of the pictures had any code (1 right code a picture);
+     * 5-8 dots: 3-8 codes; under 2 dots: 12-32.
+     */
+    private static final float SMEAR_MAX = 6f;
 
     private final Object recLock = new Object();
     private final LinkedHashMap<Long, TestRun.Rec> recent = new LinkedHashMap<Long, TestRun.Rec>() {
@@ -137,9 +143,12 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
     private OurReader ours;
     private FrameLayout stage;
     private volatile boolean keepNextHold;
+    private int smearAtStart;
     private final AtomicInteger oursFrames = new AtomicInteger();
     private volatile int oursRight, oursOther, oursWholeMs = -1, oursPieceMs = -1, oursIso;
     private volatile boolean oursSmooth;
+    private volatile float oursGrain = -1;
+    private volatile int oursLevel;
     private volatile int[] oursCentre;          // the middle of the codes our reader last read, dots of the full sensor
     private long rateAt;
     private boolean resumed, surfaceReady, camOn;
@@ -332,6 +341,13 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         help.setPadding(0, dp(8), 0, 0);
         col.addView(help);
 
+        boolean anyFree = false;
+        for (TestPlan.Test t : plan) anyFree |= t.free;
+        if (!anyFree) {                      // every test sets the switches itself: they are only in the way
+            sh2.setVisibility(View.GONE);
+            switches.setVisibility(View.GONE);
+            help.setVisibility(View.GONE);
+        }
         setContentView(root);
         motion = new Motion(this);
         readers = new Readers(this);
@@ -618,6 +634,9 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             state = COUNTDOWN;
             countdown = 3;
             result.setText("");
+            TestPlan.Test tp = plan.get(testIdx);
+            Cam c = cam;
+            if (c != null && (want.shutterNs > 0 || tp.shutterSteps != null)) c.meter(900);     // the light afresh, now that the phone is aimed
             paintRec();
             ui.post(count);
         } else if (state == COUNTDOWN) {
@@ -682,7 +701,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         for (int k = 0; k < t.steps(); k++) r.stepNames.add(t.stepName(k));
         OurReader o = ours;
         if (o != null) {
-            o.smoothMode = t.free ? OurReader.SMOOTH_BY_ISO : t.smooth;
+            o.smoothMode = t.free ? OurReader.SMOOTH_AUTO : t.smooth;
             r.ourOn = want.full && i != null && i.full && o.ready();
             r.ourThreads = o.threads;
             r.ourAgent = o.agent;
@@ -691,8 +710,9 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             if (r.ourOn) o.feed(cam, true);
         }
         keepNextHold = false;
+        smearAtStart = cam.smearSkipped;
         motion.begin();
-        r.event(now, "start", r.wantText + (want.full ? " · our reader: " + r.ourState + (r.ourOn ? (t.smooth == OurReader.SMOOTH_EVERY_OTHER && !t.free ? ", every other picture smoothed from ISO " : ", smoothed from ISO ") + OurReader.SMOOTH_ISO : "") : ""));
+        r.event(now, "start", r.wantText + (want.full ? " · our reader: " + r.ourState + (r.ourOn ? ", pictures smoothed from grain " + OurReader.SMOOTH_GRAIN + ", twice from " + OurReader.SMOOTH_HEAVY + (t.smooth == OurReader.SMOOTH_COMPARE && !t.free ? " (every other of those once, to compare)" : "") + "; a picture smeared over " + SMEAR_MAX + " dots is not read" : "") : ""));
         run = r;
         recOn = true;
         state = RECORDING;
@@ -785,7 +805,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             if (r != null) r.event(SystemClock.elapsedRealtimeNanos(), "full-frame-asked", String.format(Locale.US, moving ? "as it comes (turning %2$.3f rad/s)" : "after waiting %d ms for a still moment; turning %.3f rad/s", waited * 30, turn));
             waited = 0;
             keepNextHold = true;        // the next raw picture copied - the reader's next one, when it runs - is also written out
-            c.wantHold();
+            c.wantHoldAnyway();
         }
     };
 
@@ -813,6 +833,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         r.batteryTempEnd = b[1];
         r.lastResult = dump(lastTotal);
         r.lastPhys = dump(lastPhys);
+        if (cam != null) r.smearSkipped = cam.smearSkipped - smearAtStart;
         if (ours != null) {
             synchronized (ours.log) {
                 r.ourLog = new ArrayList<>(ours.log);
@@ -885,6 +906,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
                 }
             }
             if (e2 != null) sb.append("\nA FILE COULD NOT BE SAVED: ").append(e2);
+            if (e2 == null && testIdx == plan.size() - 1) sb.append("\nThat was the last test: tap “Send all files”.");
             result.setText(sb);
             if (e2 == null && testIdx < plan.size() - 1 && !plan.get(testIdx).free) pick(testIdx + 1);
             paintRec();
@@ -1279,6 +1301,13 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         rec.statMs = (int) ((System.nanoTime() - s0) / 1000000);
         Cam c = cam;
         if (c != null && rec.haveResult && rec.aeMode >= 0) c.measured(rec.mean, rec.sharp, rec.focus, rec.aeMode != CaptureResult.CONTROL_AE_MODE_OFF);
+        Cam.Info fi = info;
+        if (c != null && fi != null && fi.full) {
+            // how far the picture moves during its exposure, in dots of the full sensor (the shift between two frames is in the added-up picture's dots)
+            long fn = rec.frameNs > 0 ? rec.frameNs : 41666667L;
+            double smear = rec.expNs > 0 && !Float.isNaN(rec.dx) && !Float.isNaN(rec.dy) ? Math.hypot(rec.dx, rec.dy) * 2 * rec.expNs / fn : 0;
+            c.holdOk(smear <= SMEAR_MAX);
+        }
         boolean keep = false;
         if (r != null && recOn && run == r && f.ts >= r.t0 && keepIdx < keepAt.length && (f.ts - r.t0) / 1000000 >= keepAt[keepIdx]) {
             keepIdx++;
@@ -1590,6 +1619,8 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         oursOther = other;
         oursIso = f.iso;
         oursSmooth = f.smooth;
+        oursGrain = f.grain;
+        oursLevel = f.level;
         oursWholeMs = f.doneNs > 0 && f.firstNs > 0 ? (int) ((f.doneNs - f.firstNs) / 1000000) : -1;
         oursPieceMs = np > 0 ? pieceMs / np : -1;
         if (newly > 0 && tone != null) {
@@ -1644,7 +1675,8 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
                     if (oursWholeMs >= 0) sb.append(String.format(Locale.US, " (%d ms a picture, %d a piece)", oursWholeMs, oursPieceMs));
                     sb.append(": ").append(oursRight).append(" on the sheets");
                     if (oursOther > 0) sb.append(" + ").append(oursOther).append(" other");
-                    if (oursSmooth) sb.append(" · smoothed");
+                    if (oursGrain >= 0) sb.append(String.format(Locale.US, " · grain %.3f", oursGrain));
+                    if (oursLevel > 0) sb.append(oursLevel > 1 ? " smoothed twice" : " smoothed");
                 } else {
                     if (i.full) sb.append('\n').append("our reader is not up").append(o == null || o.lastError.isEmpty() ? " yet" : ": " + o.lastError);
                     sb.append('\n').append("last read (").append(liveKind == 0 ? '-' : liveKind).append(", ").append(liveReadMs).append(" ms): ").append(liveCerts).append(" slab numbers");
