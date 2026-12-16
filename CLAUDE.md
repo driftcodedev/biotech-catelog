@@ -5002,6 +5002,10 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   he moves along the sheets as at a show while the shutter goes own -> 1/125 -> 1/250 -> 1/500 (10 s each, a beep),
   every other picture smoothed from ISO 250 (SMOOTH_EVERY_OTHER), one raw window kept a step; 5 your choice. Two files
   a test: 8 + the photo's = 9 attachments (his limit is 20; a5's round was 15 for three tests).
+  BUILT: run 11 (commit db1037f, 14.8 MB) at the first try; the APK was downloaded here (the release link answers
+  through the session's proxy) and checked: assets finder.js, scan-worker.js, zxing/reader.js, zxing/zxing_reader.wasm
+  byte for byte page/app's, reader.html and reader-worker.js in, OurReader and Raw in the code. Run 12: a new version
+  also empties the list of files to send ("Send all" then holds this round only; the old files stay in Downloads).
   STILL OPEN: the real scanner (a WebView on page/app with a bridge, as the iPhone app's WebApp.swift / sscNative);
   focus stepped through a deep case; find on the added-up picture and cut at full size (speed); video.
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to

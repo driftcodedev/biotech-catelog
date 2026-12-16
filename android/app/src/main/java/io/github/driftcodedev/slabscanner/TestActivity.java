@@ -340,7 +340,9 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             tone = new ToneGenerator(AudioManager.STREAM_MUSIC, 50);
         } catch (Throwable ignored) {
         }
-        if (!BuildConfig.SLAB_VERSION.equals(prefs().getString("plan", ""))) prefs().edit().putString("plan", BuildConfig.SLAB_VERSION).putInt("test", 0).apply();
+        // a new version: its plan from the first test, and an empty list of files to send (the files of the rounds before
+        // stay in Downloads/SlabScanner; "Send all" must hold this round's only - a chat takes twenty attachments)
+        if (!BuildConfig.SLAB_VERSION.equals(prefs().getString("plan", ""))) prefs().edit().putString("plan", BuildConfig.SLAB_VERSION).putInt("test", 0).remove("files").apply();
         testIdx = Math.max(0, Math.min(plan.size() - 1, prefs().getInt("test", 0)));
         pick(testIdx);
         refreshSend();
