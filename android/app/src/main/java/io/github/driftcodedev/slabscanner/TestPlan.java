@@ -135,9 +135,42 @@ final class TestPlan {
             double tFree = light / ISO_FREE, tMost = light / ISO_MOST;
             t = tFree <= tSmear ? tFree : Math.max(tSmear, tMost);
         }
+        return nearest(t);
+    }
+
+    /** The one of STOPS nearest to so many seconds. */
+    static long nearest(double seconds) {
+        return sh(STOPS[index(seconds)]);
+    }
+
+    private static int index(double seconds) {
         int best = 0;
-        for (int k = 1; k < STOPS.length; k++) if (Math.abs(Math.log(t * STOPS[k])) < Math.abs(Math.log(t * STOPS[best]))) best = k;
-        return sh(STOPS[best]);
+        for (int k = 1; k < STOPS.length; k++) if (Math.abs(Math.log(seconds * STOPS[k])) < Math.abs(Math.log(seconds * STOPS[best]))) best = k;
+        return best;
+    }
+
+    /** How many half stops b is faster than a (slower: negative). */
+    static int stopsBetween(long a, long b) {
+        return index(b / 1e9) - index(a / 1e9);
+    }
+
+    /**
+     * LOW LIGHT: even at ISO_MOST the shutter would be LOW times slower than the smear allows - a scan while moving
+     * reads next to nothing whatever is chosen (round 4's dim room, light 23.9 against 2.3-2.7 usual: 15 codes
+     * counted in 30 s; the rule's 1/180 s at ISO 4,300 gave 4 a picture, a stop faster or slower none). The scanner
+     * then takes the clean shutter still() and says to hold still over each group.
+     */
+    static final double LOW = 1.6, ISO_STILL = 2000;
+
+    static boolean lowLight(double light, float codeLen) {
+        if (light <= 0) return false;
+        double bar = (codeLen > 60 ? codeLen : 180) / 95.0;
+        return light / ISO_MOST > LOW * SMEAR * bar / SPEED;
+    }
+
+    /** The shutter for a phone held still in low light: the one that needs ISO_STILL (grain 0.11), not slower than 1/60 s. */
+    static long still(double light) {
+        return nearest(light / ISO_STILL);
     }
 
     /** The shutter so many half stops faster (slower: negative) than one of STOPS. */

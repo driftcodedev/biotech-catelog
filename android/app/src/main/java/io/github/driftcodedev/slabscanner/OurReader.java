@@ -93,6 +93,15 @@ final class OurReader {
      * numbers a test and no time, and no wrong number gets past one point.
      */
     static final float B_FIT = 0.90f, B_LEAD = 0.20f;
+    /**
+     * SMALL CODES (the scanner tells how long the codes it reads are: codeLen; the tests leave it 0). Under SMALL_LEN
+     * dots a thin bar is about 1.6 dots or less and smoothing takes the bars with the grain. Round 4's three windows
+     * from a true 3 ft (a bar 1.4-1.5 dots), right codes: at grain 0.11 smoothed once 7 (found the new way), NOT
+     * smoothed and found the new way 11; at grain 0.15 smoothed twice - what build 15 did - 1, once 6, not at all 4;
+     * at grain 0.08 all the same (11-14). So a small code's picture is cut unsmoothed from FIND_GRAIN to SMALL_HEAVY
+     * and smoothed once above it, never twice.
+     */
+    static final float SMALL_LEN = 155f, SMALL_HEAVY = 0.13f;
     /** NEVER: every picture as it is. AUTO: the new way. COMPARE: pictures by turns the old way (a7's: 'A') and the new ('B'). */
     static final int SMOOTH_NEVER = 0, SMOOTH_AUTO = 1, SMOOTH_COMPARE = 2;
 
@@ -145,6 +154,8 @@ final class OurReader {
     private volatile boolean stopped = true, feed;
     private volatile Cam cam;
     volatile int smoothMode = SMOOTH_AUTO;
+    /** how long the codes being read are in the picture, dots (0: not known) - the scanner sets it */
+    volatile float codeLen;
     /** at least this long from one picture's start to the next: 0 while a test records; longer while the screen only waits (four threads reading without pause heat the phone) */
     volatile int gapMs = 1200;
     private volatile long lastStartMs;
@@ -351,7 +362,9 @@ final class OurReader {
             f.grain = h.tone == null ? -1 : h.tone.grain;
             f.white = h.tone == null ? -1 : h.tone.white;
             boolean grainy = sm != SMOOTH_NEVER && f.grain >= FIND_GRAIN;
-            f.level = sm == SMOOTH_NEVER || f.grain < SMOOTH_GRAIN ? 0 : f.grain < SMOOTH_HEAVY ? 1 : 2;
+            float cl = codeLen;
+            boolean small = cl > 60 && cl < SMALL_LEN;
+            f.level = sm == SMOOTH_NEVER || f.grain < SMOOTH_GRAIN ? 0 : small ? (f.grain < FIND_GRAIN || f.grain >= SMALL_HEAVY ? 1 : 0) : f.grain < SMOOTH_HEAVY ? 1 : 2;
             f.rule = sm == SMOOTH_COMPARE && (f.seq & 1) == 0 ? 'A' : 'B';
             f.same = !grainy;
             f.find = grainy && f.rule == 'B' ? 1 : 0;

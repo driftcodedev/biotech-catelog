@@ -29,8 +29,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The first screen: the way into the test recorder (TestActivity, a1), and the camera report (a0) - what the phone says
- * of its cameras and sensors (CamInfo), as a short page and, whole, as a file.
+ * The first screen: the way into the scanner itself (ScanActivity, a9) and the test recorder (TestActivity, a1), the
+ * app's own update, and the camera report (a0) - what the phone says of its cameras and sensors (CamInfo), as a short
+ * page and, whole, as a file.
  */
 public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -56,14 +57,14 @@ public class MainActivity extends Activity {
         scroll.addView(col, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView title = new TextView(this);
-        title.setText("Slab Scanner · test build " + BuildConfig.SLAB_VERSION);
+        title.setText("Slab Scanner · build " + BuildConfig.SLAB_BUILD + " (" + BuildConfig.SLAB_VERSION + ")");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         col.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("“Test the scanner” opens the camera with the tests to run. Below: what this phone says of its cameras (“Send the camera report” hands the whole list over as a file).");
+        sub.setText("“Open the scanner” is the app: your show, the tables, and Record with this phone's camera. “Test the scanner” opens the camera with the tests. Below: what this phone says of its cameras.");
         sub.setTextColor(Color.rgb(170, 176, 186));
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         sub.setPadding(0, dp(6), 0, dp(14));
@@ -84,8 +85,15 @@ public class MainActivity extends Activity {
         ulp.bottomMargin = dp(10);
         col.addView(upButton, ulp);
 
+        Button open = button("Open the scanner");
+        open.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        open.setOnClickListener(v -> startActivity(new android.content.Intent(this, ScanActivity.class)));
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(68));
+        olp.bottomMargin = dp(10);
+        col.addView(open, olp);
+
         Button test = button("Test the scanner");
-        test.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        test.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         test.setOnClickListener(v -> startActivity(new android.content.Intent(this, TestActivity.class)));
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58));
         tlp.bottomMargin = dp(10);

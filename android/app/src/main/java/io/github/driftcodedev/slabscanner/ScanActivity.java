@@ -1,0 +1,818 @@
+package io.github.driftcodedev.slabscanner;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Typeface;
+import android.hardware.camera2.CaptureResult;
+import android.hardware.camera2.TotalCaptureResult;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Size;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * THE SCANNER ITSELF (a9, 2026-12-16): the website's phone app in a web view - the same app as on the iPhone, with its
+ * Show, Scan, tables and slab sheets - and, behind its Record button, this phone's own camera and reader.
+ *
+ * HOW THE TWO TALK. The page finds itself inside the app by the object "SscAndroid" (page/app/app.js: NATIVE) and then
+ * behaves as in the iPhone app: Record posts {cmd: "scanStart", title} and the camera screen below opens; every slab
+ * number the app COUNTS goes back as sscNativeIn.read(text, kind), one it takes back as sscNativeIn.unread; the page
+ * sends its list of the slabs read ({cmd: "feed"}) for the camera screen to show; Stop calls sscNativeIn.stop(), the
+ * page ends its recording and posts {cmd: "scanStop"}. {cmd: "test"} opens the test recorder (TestActivity), {cmd:
+ * "review"} the website's own Review of a card in a second web view over the app.
+ *
+ * WHAT READS. The four test rounds settled it: the main camera's full sensor (50 megapixels raw, 1x: 2x's detail with
+ * 1x's view, no aiming), our own reader on every picture it can take (OurReader: about 2.5 a second), the shutter by
+ * rule from the light and the size of the codes (TestPlan.policy), grainy pictures read the new way, and a number
+ * counted by points with one place holding one code (Counter). Counted at 2 and 2.5 ft while moving: 160-184 of 200
+ * printed codes in 30 s, none wrong; at a true 3 ft (the codes 30-33 in from the lens, a thin bar 1.4 dots) 76.
+ *
+ * THE SHUTTER WHILE SCANNING. The phone's own exposure runs for the first second (that is the measure of the light);
+ * then the rule's shutter, the sensitivity following the raw picture's white (Cam.whiteServo). When nothing has been
+ * read for a while the light is measured again (Cam.meter). IN LOW LIGHT - where even ISO 5,000 would leave the
+ * shutter much slower than the smear allows (his dim room, a tenth of his usual light: 15 codes counted while moving)
+ * - a slow, clean shutter is taken instead and the screen says to hold still over each group.
+ */
+public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, SurfaceHolder.Callback {
+    static final String SITE = "https://driftcodedev.github.io/biotech-catelog/";
+    static final String APP_URL = SITE + "app/";
+    private static final int THREADS = 4, PICK_FILE = 72;
+    /** the codes are small from here: under this length (dots of the full sensor) a thin bar is under 1.6 dots */
+    private static final float SMALL_LEN = 150f;
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private FrameLayout root, scan, review;
+    private WebView web, reviewWeb;
+    private SurfaceView surface;
+    private Overlay overlay;
+    private TextView title, clock, count, hint, status, reviewTitle;
+    private LinearLayout feedBox;
+    private Button stop;
+    private ToneGenerator tone;
+    private ValueCallback<Uri[]> filePick;
+
+    private Cam cam;
+    private OurReader ours;
+    private Cam.Want want = new Cam.Want();
+    private volatile Cam.Info info;
+    private ExecutorService statsX;
+    private final AtomicInteger statsPending = new AtomicInteger();
+    private final FrameStats stats = new FrameStats();
+    private Size pv;
+    private boolean resumed, surfaceReady, camOn, scanning, lowLight, asking;
+    private volatile boolean aeOn = true;
+    private volatile float focusNow = -1, codeLen;
+    private volatile long expNow, lastReadMs, camOpenedMs, lastMeterMs, lastShutterMs;
+    private volatile int isoNow, frameN;
+    private long scanStartMs;
+    private Counter counter = new Counter();
+    private int pictures, lastRight;
+    private float grainNow = -1;
+    private String problem = "", scanTitle = "";
+
+    int dp(float v) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    }
+
+    private TextView text(float sp, int color) {
+        TextView t = new TextView(this);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(color);
+        return t;
+    }
+
+    // --------------------------------------------------------------------------------------------------- the screen
+
+    @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(16, 18, 22));
+        root.setFitsSystemWindows(true);
+
+        web = new WebView(this);
+        setUp(web);
+        web.addJavascriptInterface(new Bridge(), "SscAndroid");
+        web.setWebChromeClient(chrome);
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // ---- the camera screen, over the page while a table is recorded
+        scan = new FrameLayout(this);
+        scan.setBackgroundColor(Color.BLACK);
+        scan.setClickable(true);
+        scan.setVisibility(View.GONE);
+        pv = Cam.previewSize(this);
+        int sw = getResources().getDisplayMetrics().widthPixels;
+        int pw = sw, ph = sw * 4 / 3;
+        surface = new SurfaceView(this);
+        surface.getHolder().setFixedSize(pv.getWidth(), pv.getHeight());
+        surface.getHolder().addCallback(this);
+        scan.addView(surface, new FrameLayout.LayoutParams(pw, ph, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        overlay = new Overlay(this);
+        scan.addView(overlay, new FrameLayout.LayoutParams(pw, ph, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setBackgroundColor(Color.argb(150, 0, 0, 0));
+        top.setPadding(dp(12), dp(8), dp(12), dp(8));
+        LinearLayout tl = new LinearLayout(this);
+        tl.setOrientation(LinearLayout.VERTICAL);
+        title = text(16, Color.WHITE);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        tl.addView(title);
+        clock = text(13, Color.rgb(255, 120, 120));
+        tl.addView(clock);
+        top.addView(tl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        count = text(34, Color.WHITE);
+        count.setTypeface(Typeface.DEFAULT_BOLD);
+        top.addView(count);
+        scan.addView(top, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+
+        hint = text(15, Color.rgb(20, 20, 20));
+        hint.setTypeface(Typeface.DEFAULT_BOLD);
+        hint.setBackgroundColor(Color.rgb(255, 214, 80));
+        hint.setPadding(dp(12), dp(8), dp(12), dp(8));
+        hint.setVisibility(View.GONE);
+        FrameLayout.LayoutParams hl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        hl.topMargin = dp(70);
+        scan.addView(hint, hl);
+
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setOrientation(LinearLayout.VERTICAL);
+        bottom.setBackgroundColor(Color.rgb(16, 18, 22));
+        bottom.setPadding(dp(12), dp(8), dp(12), dp(14));
+        status = text(11, Color.rgb(140, 148, 160));
+        status.setTypeface(Typeface.MONOSPACE);
+        bottom.addView(status);
+        feedBox = new LinearLayout(this);
+        feedBox.setOrientation(LinearLayout.VERTICAL);
+        feedBox.setPadding(0, dp(4), 0, dp(8));
+        bottom.addView(feedBox);
+        stop = new Button(this);
+        stop.setText("Stop");
+        stop.setAllCaps(false);
+        stop.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        stop.setOnClickListener(v -> askStop());
+        bottom.addView(stop, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)));
+        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        scan.addView(bottom, bl);
+        root.addView(scan, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // ---- the website's Review, over the app
+        review = new FrameLayout(this);
+        review.setBackgroundColor(Color.WHITE);
+        review.setClickable(true);
+        review.setVisibility(View.GONE);
+        LinearLayout rbar = new LinearLayout(this);
+        rbar.setOrientation(LinearLayout.HORIZONTAL);
+        rbar.setGravity(Gravity.CENTER_VERTICAL);
+        rbar.setBackgroundColor(Color.rgb(16, 18, 22));
+        rbar.setPadding(dp(12), dp(6), dp(8), dp(6));
+        reviewTitle = text(15, Color.WHITE);
+        reviewTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        reviewTitle.setSingleLine(true);
+        rbar.addView(reviewTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        Button done = new Button(this);
+        done.setText("Done");
+        done.setAllCaps(false);
+        done.setOnClickListener(v -> review.setVisibility(View.GONE));
+        rbar.addView(done);
+        review.addView(rbar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56), Gravity.TOP));
+        root.addView(review, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        setContentView(root);
+        try {
+            tone = new ToneGenerator(AudioManager.STREAM_MUSIC, 50);
+        } catch (Throwable ignored) {
+        }
+        ours = new OurReader(this, this);
+        ours.smoothMode = OurReader.SMOOTH_AUTO;
+        want.full = true;
+        want.focus = Cam.FOCUS_AUTO;
+        web.loadUrl(APP_URL);
+    }
+
+    /** the page's file boxes ("Read a video") */
+    private final WebChromeClient chrome = new WebChromeClient() {
+        @Override
+        public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+            if (filePick != null) filePick.onReceiveValue(null);
+            filePick = cb;
+            try {
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                String[] types = p == null ? null : p.getAcceptTypes();
+                i.setType(types != null && types.length > 0 && types[0] != null && types[0].contains("/") ? types[0] : "*/*");
+                startActivityForResult(i, PICK_FILE);
+            } catch (Throwable e) {
+                filePick = null;
+                return false;
+            }
+            return true;
+        }
+    };
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void setUp(WebView w) {
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setSupportMultipleWindows(false);
+        s.setAllowFileAccess(false);
+        w.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                String scheme = u.getScheme() == null ? "" : u.getScheme(), host = u.getHost() == null ? "" : u.getHost();
+                boolean mine = host.equals("driftcodedev.github.io") && String.valueOf(u.getPath()).startsWith("/biotech-catelog");
+                if (mine || scheme.equals("about") || scheme.equals("blob") || scheme.equals("data")) return false;
+                if (!req.isForMainFrame()) return false;
+                if (scheme.equals("http") || scheme.equals("https") || scheme.equals("mailto") || scheme.equals("tel")) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, u));     // every other link: the phone's browser
+                    } catch (Throwable ignored) {
+                    }
+                }
+                return true;
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                // the pages' process ended (the phone took its memory, or it crashed): a web view cannot be used again - make it anew
+                ui.post(() -> pageGone(v));
+                return true;
+            }
+        });
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
+    private void pageGone(WebView v) {
+        try {
+            if (v == reviewWeb) {
+                review.removeView(v);
+                review.setVisibility(View.GONE);
+                reviewWeb = null;
+                v.destroy();
+                return;
+            }
+            if (v != web) return;
+            if (scanning) closeScanner();
+            int at = root.indexOfChild(web);
+            root.removeView(web);
+            web.destroy();
+            web = new WebView(this);
+            setUp(web);
+            web.addJavascriptInterface(new Bridge(), "SscAndroid");
+            web.setWebChromeClient(chrome);
+            root.addView(web, Math.max(0, at), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            web.loadUrl(APP_URL);
+            Toast.makeText(this, "The app's page was restarted.", Toast.LENGTH_LONG).show();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ----------------------------------------------------------------------------------------------- page -> app
+
+    private final class Bridge {
+        @JavascriptInterface
+        public void post(final String json) {
+            ui.post(() -> {
+                try {
+                    JSONObject o = new JSONObject(json);
+                    String cmd = o.optString("cmd");
+                    if ("scanStart".equals(cmd)) openScanner(o.optString("title"));
+                    else if ("scanStop".equals(cmd)) closeScanner();
+                    else if ("feed".equals(cmd)) showFeed(o);
+                    else if ("test".equals(cmd)) {
+                        if (!scanning) startActivity(new Intent(ScanActivity.this, TestActivity.class));
+                    } else if ("review".equals(cmd)) openReview(o.optString("cid"), o.optString("gk"), o.optString("name"));
+                } catch (Throwable ignored) {
+                }
+            });
+        }
+
+        /** which app this is (the page may show it) */
+        @JavascriptInterface
+        public String version() {
+            return BuildConfig.SLAB_VERSION + " build " + BuildConfig.SLAB_BUILD;
+        }
+    }
+
+    private void js(String code) {
+        try {
+            web.evaluateJavascript(code, null);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void openScanner(String t) {
+        if (scanning) return;
+        scanning = true;
+        scanTitle = t == null ? "" : t;
+        counter = new Counter();
+        pictures = 0;
+        lastRight = 0;
+        codeLen = 0;
+        lowLight = false;
+        problem = "";
+        scanStartMs = SystemClock.elapsedRealtime();
+        lastReadMs = scanStartMs;
+        title.setText(scanTitle);
+        count.setText("0");
+        clock.setText("REC 0:00");
+        hint.setVisibility(View.GONE);
+        status.setText("opening the camera…");
+        feedBox.removeAllViews();
+        synchronized (overlay.boxes) {
+            overlay.boxes.clear();
+        }
+        scan.setVisibility(View.VISIBLE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            asking = true;                  // (Android's question pauses the app: that must not end the recording)
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
+        }
+        maybeStart();
+        ui.removeCallbacks(tick);
+        ui.postDelayed(tick, 400);
+    }
+
+    /** Stop was tapped here: the page ends its recording (and then tells us to close). Should it not answer, close anyway. */
+    private void askStop() {
+        if (!scanning) return;
+        js("window.sscNativeIn&&sscNativeIn.stop()");
+        ui.postDelayed(this::closeScanner, 600);
+    }
+
+    private void closeScanner() {
+        if (!scanning) return;
+        scanning = false;
+        ui.removeCallbacks(tick);
+        halt();
+        scan.setVisibility(View.GONE);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private void showFeed(JSONObject o) {
+        if (!scanning) return;
+        count.setText(String.valueOf(o.optInt("n")));
+        feedBox.removeAllViews();
+        String dup = o.optString("dup");
+        if (!dup.isEmpty()) {
+            TextView d = text(13, Color.rgb(255, 214, 80));
+            d.setText(dup);
+            feedBox.addView(d);
+        }
+        JSONArray items = o.optJSONArray("items");
+        for (int k = 0; items != null && k < items.length() && k < 5; k++) {
+            JSONArray it = items.optJSONArray(k);
+            if (it == null) continue;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(0, dp(3), 0, dp(3));
+            TextView a = text(14, k == 0 ? Color.WHITE : Color.rgb(200, 205, 214));
+            a.setText("✓ " + it.optString(0));
+            a.setSingleLine(true);
+            row.addView(a, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            TextView b = text(14, Color.rgb(140, 200, 255));
+            b.setText(it.optString(1));
+            b.setPadding(dp(8), 0, 0, 0);
+            row.addView(b);
+            feedBox.addView(row);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ the Review
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void openReview(String cid, String gk, String name) {
+        if (cid.isEmpty() || gk.isEmpty() || scanning) return;
+        String[] g = gk.split("\\|");
+        if (g.length < 2) return;
+        String key = cid + "|" + g[0] + "|" + g[1], hash = "#review/" + cid + "/" + g[0] + "/" + g[1];
+        reviewTitle.setText(name == null || name.isEmpty() ? "Review" : name);
+        review.setVisibility(View.VISIBLE);
+        if (reviewWeb != null) {
+            // the website is open already: its Review straight away (or, while it still asks for its password, after that)
+            reviewWeb.evaluateJavascript("(typeof grReviewOpen === 'function') ? (grReviewOpen(" + JSONObject.quote(key) + "), 1) : (location.hash = " + JSONObject.quote(hash) + ", 0)", null);
+            return;
+        }
+        reviewWeb = new WebView(this);
+        setUp(reviewWeb);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        lp.topMargin = dp(56);
+        review.addView(reviewWeb, lp);
+        reviewWeb.loadUrl(SITE + hash);
+    }
+
+    // ------------------------------------------------------------------------------------------- camera and reader
+
+    private void maybeStart() {
+        if (camOn || !scanning || !resumed || !surfaceReady) return;
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return;
+        camOn = true;
+        info = null;
+        aeOn = true;
+        statsX = Executors.newSingleThreadExecutor();
+        statsPending.set(0);
+        stats.forget();
+        want = new Cam.Want();
+        want.full = true;
+        want.focus = Cam.FOCUS_AUTO;
+        want.shutterNs = 0;                 // the phone's own exposure first: it measures the light
+        camOpenedMs = 0;
+        lastMeterMs = 0;
+        lastShutterMs = 0;
+        ours.gapMs = 0;
+        ours.codeLen = 0;
+        ours.start(root, THREADS);
+        cam = new Cam(this, this);          // a fresh one each time: the one before may still be closing on its own thread
+        cam.start(surface.getHolder(), want);
+    }
+
+    private void halt() {
+        if (!camOn) return;
+        camOn = false;
+        try {
+            ours.stop();
+        } catch (Throwable ignored) {
+        }
+        try {
+            cam.stop();
+        } catch (Throwable ignored) {
+        }
+        try {
+            statsX.shutdown();
+        } catch (Throwable ignored) {
+        }
+        info = null;
+    }
+
+    @Override
+    public void opened(Cam.Info i) {
+        info = i;
+        camOpenedMs = SystemClock.elapsedRealtime();
+        stats.forget();
+        if (!i.full) problem = "This phone's camera gave no full-sensor picture: the scanner needs it.";
+        OurReader o = ours;
+        if (o != null) o.feed(cam, i.full);
+    }
+
+    @Override
+    public void failed(String why) {
+        problem = why;
+        ui.post(() -> Toast.makeText(this, why, Toast.LENGTH_LONG).show());
+    }
+
+    @Override
+    public void event(String what, String detail) {
+        if ("camera-setup-refused".equals(what) || "request-failed".equals(what)) problem = what + ": " + detail;
+    }
+
+    @Override
+    public void readerEvent(String what, String detail) {
+        if ("our-reader-gone".equals(what)) problem = detail;
+    }
+
+    @Override
+    public void result(TotalCaptureResult r, CaptureResult phys) {
+        Integer v = r.get(CaptureResult.CONTROL_AE_MODE);
+        if (v != null) aeOn = v != CaptureResult.CONTROL_AE_MODE_OFF;
+        Float f = r.get(CaptureResult.LENS_FOCUS_DISTANCE);
+        if (f != null) focusNow = f;
+        Long l = r.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+        if (l != null) expNow = l;
+        v = r.get(CaptureResult.SENSOR_SENSITIVITY);
+        if (v != null) isoNow = v;
+    }
+
+    /** frames thread: the added-up 12 MP picture of every frame. Every other one is measured (the camera's light loop needs it). */
+    @Override
+    public void image(long ts, int n, final Frame f) {
+        frameN = n;
+        if (f == null) return;
+        if ((n & 1) == 1 || statsPending.get() >= 1) {
+            f.release();
+            return;
+        }
+        statsPending.incrementAndGet();
+        final boolean ae = aeOn;
+        final float focus = focusNow;
+        try {
+            statsX.execute(() -> {
+                try {
+                    stats.measure(f.y, f.w, f.h, f.stride, -1, -1);
+                    Cam c = cam;
+                    if (c != null && camOn) c.measured(stats.mean, stats.sharp, focus, ae);
+                } catch (Throwable ignored) {
+                } finally {
+                    f.release();
+                    statsPending.decrementAndGet();
+                }
+            });
+        } catch (Throwable e) {                 // the screen is closing: the thread no longer takes work
+            f.release();
+            statsPending.decrementAndGet();
+        }
+    }
+
+    /** frames thread: a raw picture of the whole sensor, for the reader. */
+    @Override
+    public void held(Cam.Hold h) {
+        try {
+            OurReader o = ours;
+            if (o != null && scanning) o.offer(h);
+        } finally {
+            h.release();
+        }
+    }
+
+    /** a reader thread: one picture is through. */
+    @Override
+    public void frame(OurReader.RFrame f) {
+        if (!scanning) return;
+        final List<Counter.Seen> seen = new ArrayList<>();
+        final List<Float> lens = new ArrayList<>();
+        for (OurReader.Piece p : f.pieces) {
+            for (OurReader.Read x : p.reads) {
+                Counter.Seen s = new Counter.Seen();
+                s.text = x.text;
+                s.format = x.format;
+                s.cls = x.cls;
+                s.xy = x.xy;
+                seen.add(s);
+            }
+        }
+        final Counter.Result res;
+        int right = 0;
+        synchronized (this) {
+            res = counter.add(seen, SystemClock.elapsedRealtime() - scanStartMs);
+            pictures++;
+        }
+        for (Counter.Seen s : seen) {
+            if (s.code == null || s.code.cert == null) continue;
+            if (s.cls == 'A' || s.cls == 'B') {
+                right++;
+                if (s.len > 0) lens.add(s.len * (s.code.cert[0].equals("psa") ? 18.4f / 17.5f : 1f));      // as if every code were CGC's 18.4 mm
+            }
+            int[] half = new int[8];
+            for (int k = 0; k < 8; k++) half[k] = s.xy[k] / 2;          // the screen's boxes are drawn in the added-up picture's dots
+            overlay.add(half, s.code.counted ? Color.rgb(60, 230, 110) : Color.rgb(255, 210, 60));
+        }
+        if (lens.size() >= 3) {
+            Collections.sort(lens);
+            float m = lens.get(lens.size() / 2);
+            codeLen = codeLen > 0 ? codeLen * 0.4f + m * 0.6f : m;
+            ours.codeLen = codeLen;
+        }
+        if (right > 0) lastReadMs = SystemClock.elapsedRealtime();
+        final int fr = right;
+        final float grain = f.grain;
+        ui.post(() -> {
+            if (!scanning) return;
+            lastRight = fr;
+            grainNow = grain;
+            for (Counter.Code c : res.takenBack) js("window.sscNativeIn&&sscNativeIn.unread(" + JSONObject.quote(c.text) + "," + JSONObject.quote(c.format) + ")");
+            for (Counter.Code c : res.counted) js("window.sscNativeIn&&sscNativeIn.read(" + JSONObject.quote(c.text) + "," + JSONObject.quote(c.format) + ")");
+            if (!res.counted.isEmpty() && tone != null) {
+                try {
+                    tone.startTone(ToneGenerator.TONE_PROP_BEEP, 40);
+                } catch (Throwable ignored) {
+                }
+            }
+            overlay.postInvalidate();
+        });
+    }
+
+    // ----------------------------------------------------------------------------- the shutter, the clock, the hints
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            if (!scanning) return;
+            long now = SystemClock.elapsedRealtime();
+            long s = (now - scanStartMs) / 1000;
+            clock.setText(String.format(Locale.US, "REC %d:%02d", s / 60, s % 60));
+            Cam c = cam;
+            Cam.Info i = info;
+            if (camOn && c != null && i != null && i.full && camOpenedMs > 0) {
+                double light = c.lightNow();
+                float len = codeLen;
+                if (light > 0 && now - camOpenedMs > 900) {
+                    lowLight = TestPlan.lowLight(light, len);
+                    long ns = lowLight ? TestPlan.still(light) : TestPlan.policy(light, len);
+                    // a change of one step is taken only after a few seconds, a bigger one at once
+                    int steps = want.shutterNs <= 0 ? 99 : Math.abs(TestPlan.stopsBetween(want.shutterNs, ns));
+                    if (steps >= 2 || steps == 1 && now - lastShutterMs > 4000) {
+                        want.shutterNs = ns;
+                        lastShutterMs = now;
+                        c.apply(want);
+                    }
+                }
+                // nothing read for a while: the light may have changed - measure it again (the phone's own exposure for half a second)
+                if (want.shutterNs > 0 && now - lastReadMs > 5000 && now - lastMeterMs > 8000 && now - camOpenedMs > 3000) {
+                    lastMeterMs = now;
+                    c.meter(500);
+                }
+            }
+            String h = !problem.isEmpty() ? problem
+                    : lowLight ? "Low light: hold the phone still over each group of slabs."
+                    : codeLen > 60 && codeLen < SMALL_LEN ? "The codes are small from here: move a little closer."
+                    : "";
+            hint.setText(h);
+            hint.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
+            status.setText(i == null ? "opening the camera…" : String.format(Locale.US, "%s  ISO %d  %d read in the last picture  %d pictures%s%s", want.shutterNs > 0 ? CamInfo.shutter(expNow > 0 ? expNow : want.shutterNs) : "measuring the light", isoNow, lastRight, pictures, grainNow >= 0 ? String.format(Locale.US, "  grain %.2f", grainNow) : "", ours != null && !ours.ready() ? "  (the reader is starting)" : ""));
+            overlay.postInvalidate();
+            ui.postDelayed(this, 400);
+        }
+    };
+
+    /** The boxes of what was read, over the camera's picture. */
+    final class Overlay extends View {
+        final List<int[]> boxes = new ArrayList<>();       // x0..y3 (the added-up picture's dots), colour, until (ms, low 31 bits)
+        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path path = new Path();
+
+        Overlay(Context c) {
+            super(c);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(2));
+        }
+
+        void add(int[] xy, int color) {
+            int[] b = new int[10];
+            System.arraycopy(xy, 0, b, 0, 8);
+            b[8] = color;
+            b[9] = (int) ((SystemClock.elapsedRealtime() + 900) & 0x7fffffff);
+            synchronized (boxes) {
+                if (boxes.size() > 400) boxes.remove(0);
+                boxes.add(b);
+            }
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            Cam.Info i = info;
+            if (i == null || i.w <= 0 || i.h <= 0) return;
+            int now = (int) (SystemClock.elapsedRealtime() & 0x7fffffff);
+            float vw = getWidth(), vh = getHeight();
+            synchronized (boxes) {
+                for (int k = boxes.size() - 1; k >= 0; k--) if (boxes.get(k)[9] - now < 0) boxes.remove(k);
+                for (int[] b : boxes) {
+                    path.reset();
+                    for (int p = 0; p < 4; p++) {
+                        float x = b[2 * p], y = b[2 * p + 1], sx, sy;
+                        if (i.sensorOrientation == 270) {
+                            sx = y / i.h * vw;
+                            sy = (1 - x / i.w) * vh;
+                        } else {
+                            sx = (1 - y / i.h) * vw;
+                            sy = x / i.w * vh;
+                        }
+                        if (p == 0) path.moveTo(sx, sy);
+                        else path.lineTo(sx, sy);
+                    }
+                    path.close();
+                    paint.setColor(b[8]);
+                    c.drawPath(path, paint);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------- life cycle
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        web.onResume();
+        maybeStart();
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        if (scanning && !asking) {          // the app left the screen while a table was recorded: the recording ends
+            js("window.sscNativeIn&&sscNativeIn.stop()");
+            closeScanner();
+        }
+        halt();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        ui.removeCallbacksAndMessages(null);
+        try {
+            if (tone != null) tone.release();
+        } catch (Throwable ignored) {
+        }
+        try {
+            root.removeAllViews();
+            web.destroy();
+            if (reviewWeb != null) reviewWeb.destroy();
+        } catch (Throwable ignored) {
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (review.getVisibility() == View.VISIBLE) {
+            review.setVisibility(View.GONE);
+            return;
+        }
+        if (scanning) {
+            askStop();
+            return;
+        }
+        if (web.canGoBack()) {
+            web.goBack();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_FILE) return;
+        ValueCallback<Uri[]> cb = filePick;
+        filePick = null;
+        if (cb == null) return;
+        cb.onReceiveValue(result == RESULT_OK && data != null && data.getData() != null ? new Uri[]{data.getData()} : null);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        asking = false;
+        if (scanning && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            problem = "The scanner needs the camera: allow it in the phone's settings for Slab Scanner.";
+        }
+        maybeStart();
+    }
+
+    @Override
+    public void surfaceCreated(SurfaceHolder h) {
+    }
+
+    @Override
+    public void surfaceChanged(SurfaceHolder h, int format, int w, int hh) {
+        surfaceReady = true;
+        maybeStart();
+    }
+
+    @Override
+    public void surfaceDestroyed(SurfaceHolder h) {
+        surfaceReady = false;
+        halt();
+    }
+}

@@ -5116,6 +5116,63 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   BUILD 15, still a8: Brett - "I can do the same brightness and I can do dimmer. I can't do brighter." The
   "Brighter" test is out: FOUR tests (usual light 2.5 ft, usual light 3 ft, dimmer, glare), eight attachments. The
   rule in more light than his room (it then takes the faster shutter ISO 1,200 allows) waits for daylight or a show.
+- a8'S FILES, ROUND 4 (2026-12-16 04:26-04:29 UTC, six zips, build 15; Brett: "I can't do glare either" - so three
+  tests: usual light at 2.5 and 3 ft, dimmer). Counted in 30 s, none wrong: 161 / 76 / 15 of 200.
+  USUAL LIGHT, 2.5 ft (light 2.71 ISO-seconds, codes 171 dots long): the rule took 1/700 s (ISO 1,435, grain 0.094):
+  34.2 right codes a picture; a stop faster (1/1400, grain 0.128) 27.2; a stop slower (1/350) 19.1 (smear) - THE
+  RULE'S STEP READ MOST. THE NEW WAY AGAINST THE OLD, picture by picture: 39.3 against 29.0 at 1/700 (6 each), 33.2
+  against 21.2 at 1/1400 (12 each); in the dim room 5.6 against 2.5; at 3 ft no difference (4.8 / 5.2, 5.1 / 4.5).
+  It costs a piece 115-145 ms instead of 78-102 (three to four times the boxes pass the rows test). Kept.
+  USUAL LIGHT, "3 ft": this time he stood further - the codes 30-33 in from the lens (focus 1.20-1.33 dioptres, tilt
+  36-38 degrees, a thin bar 1.37-1.5 dots) where round 3's "3 ft" test had them at 24-27 in (a bar 1.75 dots; the
+  2.5 ft tests: 22-23 in). 5.0 right codes a picture at the rule's 1/1000, 4.7 at 1/2000 (smoothed twice: wrong for
+  small codes), 13.4 at 1/500. THE REACH OF 1x ON THE FULL SENSOR IS ABOUT 2.5 FT ON HIS TAPE; at a true 3 ft a third
+  to a half is counted. On that test's three windows: smoothed twice 1-5 right codes, once 6-14, cut UNSMOOTHED and
+  found the new way 4-13 (best at grain 0.11: 11 against 7) - small codes lose their bars to the smoothing.
+  DIMMER: a tenth of his usual light (light 23.9 ISO-seconds; the front sensor 10 lux against 189). The rule's 1/180
+  at ISO 4,300 (grain 0.20) 3.9 a picture, a stop faster (ISO 6,021 = the sensor's top, the raw picture darker, grain
+  0.30) and a stop slower (1/90: smeared) none. A moving scan does not work in that light.
+  ONE NEW STRONG MISREADING (sheet 8's 122863127 read as 12284212, fit 0.92, lead 0.19: past the stricter class).
+  True speed again 800-1,000 dots a second at the median (p90 1,650); the shift measure again 0.4 of it.
+  The battery went 28.9 -> 37.1 C over the three tests, pictures a second 2.43 -> 1.9.
+  HIS ZOOM QUESTION, answered: the main lens holds real detail up to 2x (the full sensor = 2x's detail at 1x's view,
+  which the app takes); past 2x zoom on it only enlarges (round 1, measured); the long lens is 4.39x, focuses from
+  300 mm, is chosen by the phone only from about 3 ft, and sees about one sheet (aiming). The tests he can do are
+  done ("I can do the same brightness and I can do dimmer. I can't do brighter", "I can't do glare either").
+- a9 (2026-12-16): THE SCANNER ITSELF. ScanActivity = the website's phone app (https://driftcodedev.github.io/
+  biotech-catelog/app/) in a web view + this phone's camera and reader behind its Record button - the iPhone app's
+  arrangement. THE BRIDGE: the web view hands the page the object SscAndroid (post(json), version()); page/app/app.js
+  NATIVE takes it when there is no window.webkit.messageHandlers.sscNative (patch g76, sw.js ssc-v39 - the ONLY change
+  to the page; tested in Chromium with a stand-in: scanStart / feed / scanStop posted, sscNativeIn.read with zxing's
+  format names "Code128" / "ITF" / "QRCode", unread, stop). Messages as on the iPhone: scanStart {title} opens the
+  camera screen (the table's name, REC clock, the page's count and its last five slabs, a hint line, Stop); the app
+  calls sscNativeIn.read(text, format) for every number it COUNTS and unread for one it takes back; Stop ->
+  sscNativeIn.stop() -> the page posts scanStop; "test" opens TestActivity; "review" {cid, gk, name} opens the
+  website at #review/<card>/<grader>/<grade> in a second web view under a Done bar (grReviewOpen when it is open
+  already). Links off the site open in the phone's browser; the page's file boxes work (onShowFileChooser); a web
+  view whose process died is made anew. MainActivity (the launcher still: the update button lives there) has "Open
+  the scanner" first.
+  WHAT READS: Cam in full-sensor mode, OurReader (4 threads, SMOOTH_AUTO = the new way), every other frame measured
+  for the camera's light loop. THE SHUTTER: the phone's own exposure for the first second, then TestPlan.policy(light,
+  code length) (a change of one half stop only after 4 s, more at once); nothing read for 5 s -> Cam.meter(500),
+  at most every 8 s. LOW LIGHT (TestPlan.lowLight: at ISO 5,000 the shutter would still be 1.6 times slower than the
+  smear's - light over ~10.7 ISO-seconds at 2.5 ft): the clean shutter TestPlan.still (ISO 2,000, 1/60 at slowest)
+  and the hint "Low light: hold the phone still over each group of slabs." Codes under 150 dots long: "The codes are
+  small from here: move a little closer." SMALL CODES in the reader (OurReader.codeLen, set by the scanner only;
+  SMALL_LEN 155, SMALL_HEAVY 0.13): cut unsmoothed from grain 0.095 to 0.13, once above, never twice.
+  WHEN A NUMBER COUNTS: Counter.java - the tests' points (A 2, B 1, C / D a half; 2 points, one not faint) and ONE
+  PLACE HOLDS ONE CODE while the phone moves: each reading notes its step from every other reading of the picture
+  (in lengths of the neighbour's code); two numbers at the same step (within 0.40) from the same neighbour, for two
+  neighbours - or read 0.40 apart or less in one picture - are rivals, unless ever read 0.80 apart in one picture; of
+  rivals only the one with the most points counts, a counted one is taken back when a rival has twice its points.
+  REPLAYED on every picture of rounds 2-4 (android/jt/T11 on px/an/dump.py's text; 763 pictures): the same 1,285
+  numbers counted as by points alone, none wrong, NO pair of right numbers taken for rivals, and every wrong number
+  that came more than once tied to its true code (62501915 - 6250671575, 158018902 - 143338902, 12284212 -
+  122863127, 28005589 - 28005519 ...). Each test replayed six times over (a three-minute scan): points alone count
+  two wrong numbers, the rule none, and holds no right one back.
+  NOT TRIED ON THE PHONE (nothing here can): the camera screen itself, the page inside Android's web view, the low-
+  light shutter, the re-metering. Not built: the long lens for 3 ft and beyond (Brett was asked whether he would
+  aim it), glare help, a lamp switch, the app opening straight into the scanner.
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.
