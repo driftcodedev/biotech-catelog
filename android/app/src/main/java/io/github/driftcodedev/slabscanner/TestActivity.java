@@ -1,0 +1,1288 @@
+package io.github.driftcodedev.slabscanner;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.hardware.camera2.CaptureResult;
+import android.hardware.camera2.TotalCaptureResult;
+import android.hardware.camera2.params.OisSample;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
+import android.net.Uri;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.text.InputType;
+import android.util.Pair;
+import android.util.Size;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * The test screen (a1): the camera's picture on top, the test to run under it.
+ *
+ * A test: the card says where to hold the phone; Record counts down from 3 (the camera is already set as the test
+ * wants), records for the test's length and stops; the file is saved in Downloads/SlabScanner and can be sent at once
+ * or with all the others at the end. While nothing is recorded the camera runs and reads all the same, so the numbers
+ * on the picture help to aim: the lens in use, the shutter and ISO, where the lens is focused, the sharpness, the
+ * codes in the last frame read and the distance their size gives.
+ *
+ * Who does what: Cam drives the camera; every frame goes frames thread -> the stats thread (FrameStats, the light
+ * loop's and the focus sweep's measure, the choice of frames kept losslessly) -> the reader threads (Readers) -> the
+ * tally here. One line a frame is kept in TestRun, which also writes the file.
+ */
+public class TestActivity extends Activity implements Cam.Sink, Readers.Out, SurfaceHolder.Callback {
+    private static final int IDLE = 0, COUNTDOWN = 1, RECORDING = 2, SAVING = 3;
+    private static final String[] SHUTTER_NAMES = {"Auto", "1/60", "1/125", "1/250", "1/500", "1/1000", "1/2000"};
+    private static final long[] SHUTTERS = {0, TestPlan.sh(60), TestPlan.sh(125), TestPlan.sh(250), TestPlan.sh(500), TestPlan.sh(1000), TestPlan.sh(2000)};
+    private static final float[] ZOOMS = {1f, 2f, 5f, 10f};
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private volatile Cam cam;
+    private Motion motion;
+    private Readers readers;
+    private final FrameStats stats = new FrameStats();
+    private ExecutorService statsX, diskX;
+    private final AtomicInteger statsPending = new AtomicInteger(), diskPending = new AtomicInteger();
+    private ToneGenerator tone;
+
+    private Cam.Want want = new Cam.Want();
+    private volatile Cam.Info info;
+    private List<CamInfo.Lens> lenses = new ArrayList<>();
+    private final List<String> lensNames = new ArrayList<>();
+    private List<TestPlan.Test> plan;
+    private int testIdx;
+    private volatile int state = IDLE;
+    private volatile TestRun run;
+    private volatile boolean recOn;
+    private volatile int curStep = -1;
+    private long[] keepAt = new long[0];
+    private int keepIdx;
+    private TestRun lastRun;
+    private Uri lastUri;
+
+    private final Object recLock = new Object();
+    private final LinkedHashMap<Long, TestRun.Rec> recent = new LinkedHashMap<Long, TestRun.Rec>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, TestRun.Rec> e) {
+            return size() > 240;
+        }
+    };
+    private volatile TestRun.Rec last;
+    private volatile CaptureResult lastTotal, lastPhys;
+    private volatile long clockOffset;          // arrival time minus the frame's stamp, smallest seen
+    private volatile int patchX = -1, patchY = -1;
+    private volatile float liveInches = -1;
+    private volatile int liveFound, liveCerts, liveReadMs;
+    private volatile char liveKind;
+    private final AtomicInteger camFrames = new AtomicInteger(), readFrames = new AtomicInteger(), notTaken = new AtomicInteger();
+    private float camFps, readFps;
+    private long rateAt;
+    private boolean resumed, surfaceReady, camOn;
+    private Size pv;
+    private String problem = "";
+    private long recStartMs;
+    private int countdown;
+
+    // views
+    private SurfaceView surface;
+    private Overlay overlay;
+    private TextView hud, big, title, what, setFor, result;
+    private Button rec, prev, next, send, sendAll;
+    private Seg segLens, segZoom, segShutter, segFocus, segLamp, segSize, segClean;
+    private EditText distance, note;
+    private LinearLayout switches;
+
+    int dp(float v) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    }
+
+    // ---------------------------------------------------------------------------------------------------- the screen
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        plan = TestPlan.plan();
+        try {
+            lenses = Cam.physicalLenses(this);
+            for (CamInfo.Lens l : lenses) {
+                float z = Cam.zoomOf(this, l);
+                lensNames.add((z < 0.8f ? String.format(Locale.US, "%.1fx", z) : Math.round(z) + "x") + " lens");
+            }
+        } catch (Throwable ignored) {
+        }
+        pv = Cam.previewSize(this);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.rgb(16, 18, 22));
+        root.setFitsSystemWindows(true);
+
+        int sw = getResources().getDisplayMetrics().widthPixels, sh = getResources().getDisplayMetrics().heightPixels;
+        int stageH = Math.min(sw * 4 / 3, sh * 58 / 100), stageW = stageH * 3 / 4;
+        FrameLayout stage = new FrameLayout(this);
+        stage.setBackgroundColor(Color.BLACK);
+        surface = new SurfaceView(this);
+        surface.getHolder().setFixedSize(pv.getWidth(), pv.getHeight());
+        surface.getHolder().addCallback(this);
+        stage.addView(surface, new FrameLayout.LayoutParams(stageW, stageH, Gravity.CENTER_HORIZONTAL));
+        overlay = new Overlay(this);
+        stage.addView(overlay, new FrameLayout.LayoutParams(stageW, stageH, Gravity.CENTER_HORIZONTAL));
+        hud = text(11, Color.WHITE);
+        hud.setTypeface(Typeface.MONOSPACE);
+        hud.setBackgroundColor(Color.argb(120, 0, 0, 0));
+        hud.setPadding(dp(6), dp(4), dp(6), dp(4));
+        stage.addView(hud, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        big = text(30, Color.WHITE);
+        big.setTypeface(Typeface.DEFAULT_BOLD);
+        big.setShadowLayer(8, 0, 0, Color.BLACK);
+        big.setGravity(Gravity.CENTER);
+        stage.addView(big, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        root.addView(stage, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, stageH));
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(12), dp(8), dp(12), dp(28));
+        scroll.addView(col);
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        LinearLayout head = row();
+        prev = small("◀");
+        prev.setOnClickListener(v -> pick(testIdx - 1));
+        next = small("▶");
+        next.setOnClickListener(v -> pick(testIdx + 1));
+        title = text(16, Color.WHITE);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        head.addView(prev, new LinearLayout.LayoutParams(dp(48), dp(40)));
+        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        head.addView(next, new LinearLayout.LayoutParams(dp(48), dp(40)));
+        col.addView(head);
+
+        what = text(14, Color.rgb(222, 226, 232));
+        what.setPadding(0, dp(4), 0, dp(4));
+        col.addView(what);
+        setFor = text(12, Color.rgb(140, 190, 255));
+        setFor.setPadding(0, 0, 0, dp(8));
+        col.addView(setFor);
+
+        rec = new Button(this);
+        rec.setAllCaps(false);
+        rec.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        rec.setTextColor(Color.WHITE);
+        rec.setOnClickListener(v -> tapRecord());
+        col.addView(rec, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)));
+
+        result = text(13, Color.rgb(200, 230, 200));
+        result.setPadding(0, dp(8), 0, dp(4));
+        result.setTextIsSelectable(true);
+        col.addView(result);
+
+        LinearLayout sends = row();
+        send = small("Send this test");
+        send.setOnClickListener(v -> {
+            if (lastUri != null) Share.send(this, lastUri, "application/zip", "Send the test data");
+        });
+        sendAll = small("Send all test files");
+        sendAll.setOnClickListener(v -> sendAllFiles());
+        sends.addView(send, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        lp.leftMargin = dp(8);
+        sends.addView(sendAll, lp);
+        col.addView(sends);
+        Button forget = small("Start a new list of test files");
+        forget.setOnClickListener(v -> {
+            prefs().edit().remove("files").apply();
+            refreshSend();
+            Toast.makeText(this, "The files stay in Downloads/SlabScanner; the list to send is empty again", Toast.LENGTH_LONG).show();
+        });
+        col.addView(forget);
+
+        LinearLayout meas = row();
+        meas.setPadding(0, dp(10), 0, 0);
+        distance = edit("Distance measured, inches", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        note = edit("Note (light, glass, what you did)", InputType.TYPE_CLASS_TEXT);
+        meas.addView(distance, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2));
+        meas.addView(note, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3));
+        col.addView(meas);
+
+        TextView sh2 = text(13, Color.rgb(170, 176, 186));
+        sh2.setText("The switches (a test sets them itself; they are yours in “Your choice”)");
+        sh2.setPadding(0, dp(14), 0, dp(4));
+        col.addView(sh2);
+        switches = new LinearLayout(this);
+        switches.setOrientation(LinearLayout.VERTICAL);
+        col.addView(switches);
+        List<String> ln = new ArrayList<>();
+        ln.add("Auto");
+        ln.addAll(lensNames);
+        segLens = seg("Lens", ln.toArray(new String[0]), i -> {
+            want.lens = i == 0 ? null : lenses.get(i - 1).id;
+            changed();
+        });
+        segZoom = seg("Zoom", new String[]{"1x", "2x", "5x", "10x"}, i -> {
+            want.zoom = ZOOMS[i];
+            changed();
+        });
+        segShutter = seg("Shutter", SHUTTER_NAMES, i -> {
+            want.shutterNs = SHUTTERS[i];
+            changed();
+        });
+        segFocus = seg("Focus", new String[]{"Auto", "Hold", "Sweep"}, i -> {
+            want.focus = i == 0 ? Cam.FOCUS_AUTO : i == 1 ? Cam.FOCUS_HOLD : Cam.FOCUS_SWEEP;
+            if (i == 2) want.sweepRun++;
+            changed();
+        });
+        segLamp = seg("Lamp", new String[]{"Off", "On"}, i -> {
+            want.lamp = i == 1;
+            changed();
+        });
+        segSize = seg("Picture", new String[]{"12 MP", "3 MP"}, i -> {
+            want.small = i == 1;
+            changed();
+        });
+        segClean = seg("Clean-up", new String[]{"The phone's", "The least"}, i -> {
+            want.minimal = i == 1;
+            changed();
+        });
+        TextView help = text(12, Color.rgb(140, 146, 156));
+        help.setText("Lens “Auto”: the phone picks the lens for the zoom. A named lens: the picture comes from that lens alone. Clean-up: how much the phone smooths and sharpens the picture itself. Hold: the focus stays where it is. Sweep: the focus runs from far to near once, then stays at the sharpest place.");
+        help.setPadding(0, dp(8), 0, 0);
+        col.addView(help);
+
+        setContentView(root);
+        motion = new Motion(this);
+        readers = new Readers(this);
+        try {
+            tone = new ToneGenerator(AudioManager.STREAM_MUSIC, 50);
+        } catch (Throwable ignored) {
+        }
+        testIdx = Math.max(0, Math.min(plan.size() - 1, prefs().getInt("test", 0)));
+        pick(testIdx);
+        refreshSend();
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
+        ui.post(tick);
+    }
+
+    private SharedPreferences prefs() {
+        return getSharedPreferences("slab", Context.MODE_PRIVATE);
+    }
+
+    private TextView text(int sp, int color) {
+        TextView t = new TextView(this);
+        t.setTextColor(color);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        return t;
+    }
+
+    private LinearLayout row() {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        return r;
+    }
+
+    private Button small(String s) {
+        Button b = new Button(this);
+        b.setText(s);
+        b.setAllCaps(false);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        return b;
+    }
+
+    private EditText edit(String hint, int type) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setInputType(type);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        e.setTextColor(Color.WHITE);
+        e.setHintTextColor(Color.rgb(120, 126, 136));
+        e.setSingleLine(true);
+        return e;
+    }
+
+    interface Pick {
+        void picked(int i);
+    }
+
+    /** A row of choices of which one is lit. */
+    final class Seg {
+        final List<TextView> items = new ArrayList<>();
+        int at;
+        boolean enabled = true;
+
+        void show(int i) {
+            at = i;
+            for (int k = 0; k < items.size(); k++) {
+                TextView t = items.get(k);
+                GradientDrawable g = new GradientDrawable();
+                g.setCornerRadius(dp(6));
+                g.setColor(k == i ? (enabled ? Color.rgb(52, 120, 246) : Color.rgb(60, 84, 130)) : Color.rgb(38, 42, 50));
+                t.setBackground(g);
+                t.setTextColor(k == i ? Color.WHITE : enabled ? Color.rgb(200, 204, 212) : Color.rgb(110, 114, 122));
+            }
+        }
+    }
+
+    private Seg seg(String label, String[] names, Pick p) {
+        LinearLayout r = row();
+        r.setPadding(0, dp(3), 0, dp(3));
+        TextView l = text(12, Color.rgb(170, 176, 186));
+        l.setText(label);
+        r.addView(l, new LinearLayout.LayoutParams(dp(62), ViewGroup.LayoutParams.WRAP_CONTENT));
+        final Seg s = new Seg();
+        for (int i = 0; i < names.length; i++) {
+            final int k = i;
+            TextView t = text(names.length > 5 ? 11 : 13, Color.WHITE);
+            t.setText(names[i]);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(dp(2), dp(9), dp(2), dp(9));
+            t.setOnClickListener(v -> {
+                if (!s.enabled || state != IDLE) return;
+                s.show(k);
+                p.picked(k);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            lp.leftMargin = dp(3);
+            r.addView(t, lp);
+            s.items.add(t);
+        }
+        s.show(0);
+        switches.addView(r);
+        return s;
+    }
+
+    /** Boxes round the codes of the last frames read, drawn over the picture. */
+    final class Overlay extends View {
+        final List<int[]> boxes = new ArrayList<>();       // x0..y3, colour, until (ms, low 31 bits)
+        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path path = new Path();
+
+        Overlay(Context c) {
+            super(c);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(2));
+        }
+
+        void add(int[] xy, int color) {
+            int[] b = new int[10];
+            System.arraycopy(xy, 0, b, 0, 8);
+            b[8] = color;
+            b[9] = (int) ((SystemClock.elapsedRealtime() + 900) & 0x7fffffff);
+            synchronized (boxes) {
+                if (boxes.size() > 400) boxes.remove(0);
+                boxes.add(b);
+            }
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            Cam.Info i = info;
+            if (i == null) return;
+            int now = (int) (SystemClock.elapsedRealtime() & 0x7fffffff);
+            float vw = getWidth(), vh = getHeight();
+            synchronized (boxes) {
+                for (int k = boxes.size() - 1; k >= 0; k--) if (boxes.get(k)[9] - now < 0) boxes.remove(k);
+                for (int[] b : boxes) {
+                    path.reset();
+                    for (int p = 0; p < 4; p++) {
+                        float x = b[2 * p], y = b[2 * p + 1], sx, sy;
+                        if (i.sensorOrientation == 270) {
+                            sx = y / i.h * vw;
+                            sy = (1 - x / i.w) * vh;
+                        } else {
+                            sx = (1 - y / i.h) * vw;
+                            sy = x / i.w * vh;
+                        }
+                        if (p == 0) path.moveTo(sx, sy);
+                        else path.lineTo(sx, sy);
+                    }
+                    path.close();
+                    paint.setColor(b[8]);
+                    c.drawPath(path, paint);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ the test shown
+
+    private String lensId(String sym) {
+        if (TestPlan.AUTO.equals(sym) || lenses.isEmpty()) return null;
+        CamInfo.Lens best = null;
+        float bz = 0;
+        for (CamInfo.Lens l : lenses) {
+            float z = Cam.zoomOf(this, l);
+            boolean better;
+            if (best == null) better = true;
+            else if (TestPlan.TELE.equals(sym)) better = z > bz;
+            else if (TestPlan.ULTRA.equals(sym)) better = z < bz;
+            else better = Math.abs(Math.log(z)) < Math.abs(Math.log(bz));
+            if (better) {
+                best = l;
+                bz = z;
+            }
+        }
+        return best == null ? null : best.id;
+    }
+
+    private String lensName(String id) {
+        if (id == null) return "the phone chooses";
+        for (int i = 0; i < lenses.size(); i++) if (lenses.get(i).id.equals(id)) return lensNames.get(i) + " alone (lens " + id + ")";
+        return "lens " + id;
+    }
+
+    /** What a planned test asks of the camera while it waits (a sweep starts only with the recording). */
+    private Cam.Want wantFor(TestPlan.Test t, boolean recording) {
+        Cam.Want w = new Cam.Want();
+        w.lens = lensId(t.lens);
+        w.zoom = t.zoom;
+        if (TestPlan.TELE.equals(t.lens) && w.lens == null) w.zoom = Math.max(w.zoom, 5f);     // a phone with no lens list: reach the long lens by zoom
+        w.shutterNs = t.shutterSteps != null ? t.shutterSteps[0] : t.shutterNs;
+        w.focus = t.focus == Cam.FOCUS_SWEEP && !recording ? Cam.FOCUS_AUTO : t.focus;
+        w.lamp = t.lamp;
+        w.small = t.small;
+        w.minimal = t.minimal;
+        w.sweepRun = want.sweepRun + (recording ? 1 : 0);
+        return w;
+    }
+
+    private String wantText(Cam.Want w, TestPlan.Test t) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("lens: ").append(lensName(w.lens)).append(String.format(Locale.US, " · zoom %.0fx", w.zoom));
+        if (t != null && t.shutterSteps != null) {
+            sb.append(" · shutter swept:");
+            for (long s : t.shutterSteps) sb.append(' ').append(s == 0 ? "auto" : CamInfo.shutter(s));
+        } else sb.append(" · shutter: ").append(TestPlan.shutterName(w.shutterNs));
+        int f = t != null ? t.focus : w.focus;
+        sb.append(" · focus: ").append(f == Cam.FOCUS_AUTO ? "automatic" : f == Cam.FOCUS_HOLD ? "held" : f == Cam.FOCUS_SWEEP ? "swept far to near" : "set");
+        sb.append(" · lamp ").append(w.lamp ? "on" : "off").append(w.small ? " · 3 MP" : " · 12 MP").append(w.minimal ? " · least clean-up" : "");
+        return sb.toString();
+    }
+
+    private void pick(int i) {
+        if (state != IDLE) return;
+        testIdx = Math.max(0, Math.min(plan.size() - 1, i));
+        prefs().edit().putInt("test", testIdx).apply();
+        TestPlan.Test t = plan.get(testIdx);
+        title.setText("Test " + (testIdx + 1) + " of " + plan.size() + ": " + t.name);
+        what.setText(t.what);
+        if (!t.free) {
+            int sr = want.sweepRun;
+            want = wantFor(t, false);
+            want.sweepRun = sr;
+        }
+        showWant(t);
+        if (camOn) cam.apply(want);
+        rec.setText(t.seconds > 0 ? "Record (" + t.seconds + " s)" : "Record");
+        paintRec();
+    }
+
+    private void showWant(TestPlan.Test t) {
+        setFor.setText(t.free ? "Yours to set: the switches below." : "Set for you: " + wantText(want, t));
+        boolean en = t.free;
+        for (Seg s : new Seg[]{segLens, segZoom, segShutter, segFocus, segLamp, segSize, segClean}) s.enabled = en;
+        int li = 0;
+        for (int k = 0; k < lenses.size(); k++) if (lenses.get(k).id.equals(want.lens)) li = k + 1;
+        segLens.show(li);
+        int zi = 0;
+        for (int k = 0; k < ZOOMS.length; k++) if (Math.abs(ZOOMS[k] - want.zoom) < 0.01f) zi = k;
+        segZoom.show(zi);
+        int si = 0;
+        for (int k = 0; k < SHUTTERS.length; k++) if (SHUTTERS[k] == want.shutterNs) si = k;
+        segShutter.show(si);
+        segFocus.show(t.focus == Cam.FOCUS_SWEEP || want.focus == Cam.FOCUS_SWEEP ? 2 : want.focus == Cam.FOCUS_HOLD ? 1 : 0);
+        segLamp.show(want.lamp ? 1 : 0);
+        segSize.show(want.small ? 1 : 0);
+        segClean.show(want.minimal ? 1 : 0);
+    }
+
+    /** A switch was touched (only in "Your choice"). */
+    private void changed() {
+        setFor.setText("Yours to set: " + wantText(want, null));
+        if (camOn) cam.apply(want);
+    }
+
+    private void paintRec() {
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(dp(10));
+        g.setColor(state == RECORDING ? Color.rgb(90, 96, 108) : state == IDLE ? Color.rgb(214, 48, 49) : Color.rgb(70, 74, 84));
+        rec.setBackground(g);
+        TestPlan.Test t = plan.get(testIdx);
+        rec.setText(state == RECORDING ? "Stop" : state == COUNTDOWN ? "Cancel" : state == SAVING ? "Saving…" : t.seconds > 0 ? "Record (" + t.seconds + " s)" : "Record");
+        rec.setEnabled(state != SAVING);
+        prev.setEnabled(state == IDLE && testIdx > 0);
+        next.setEnabled(state == IDLE && testIdx < plan.size() - 1);
+    }
+
+    // ----------------------------------------------------------------------------------------------- a test's course
+
+    private void tapRecord() {
+        if (state == IDLE) {
+            if (!camOn || info == null) {
+                Toast.makeText(this, problem.isEmpty() ? "The camera is not ready yet" : problem, Toast.LENGTH_LONG).show();
+                return;
+            }
+            state = COUNTDOWN;
+            countdown = 3;
+            result.setText("");
+            paintRec();
+            ui.post(count);
+        } else if (state == COUNTDOWN) {
+            ui.removeCallbacks(count);
+            state = IDLE;
+            big.setText("");
+            paintRec();
+        } else if (state == RECORDING) stopRun("stopped by hand");
+    }
+
+    private int waited;
+    private final Runnable count = new Runnable() {
+        @Override
+        public void run() {
+            if (state != COUNTDOWN) return;
+            if (countdown > 0) {
+                big.setText(String.valueOf(countdown));
+                countdown--;
+                waited = 0;
+                ui.postDelayed(this, 1000);
+                return;
+            }
+            Cam.Info i = info;
+            if ((i == null || !want.sameSetup(i.want)) && waited < 30) {       // the camera is still changing lens
+                waited++;
+                big.setText("…");
+                ui.postDelayed(this, 200);
+                return;
+            }
+            begin();
+        }
+    };
+
+    private void begin() {
+        TestPlan.Test t = plan.get(testIdx);
+        Cam.Info i = info;
+        long now = SystemClock.elapsedRealtimeNanos();
+        long camT0 = i != null && i.realtimeClock ? now : now - clockOffset;
+        TestRun r = new TestRun(t, testIdx + 1, plan.size(), camT0, now);
+        r.info = i;
+        if (!t.free) {
+            want = wantFor(t, true);
+            cam.apply(want);
+        } else if (want.focus == Cam.FOCUS_SWEEP) {
+            want.sweepRun++;
+            cam.apply(want);
+        }
+        r.wantText = wantText(want, t.free ? null : t);
+        r.lensName = lensName(want.lens);
+        r.thermalStart = thermal();
+        float[] b = battery();
+        r.batteryStart = (int) b[0];
+        r.batteryTempStart = b[1];
+        int len = t.seconds > 0 ? t.seconds : 60;
+        int keep = Math.max(1, t.keep);
+        keepAt = new long[keep];
+        if (t.seconds > 0) for (int k = 0; k < keep; k++) keepAt[k] = keep == 1 ? 1000 : 1000 + (long) ((len * 1000L - 1600) * k / (double) (keep - 1));
+        else for (int k = 0; k < keep; k++) keepAt[k] = 1000 + 4000L * k;
+        keepIdx = 0;
+        curStep = t.shutterSteps != null ? 0 : -1;
+        motion.begin();
+        r.event(now, "start", r.wantText);
+        run = r;
+        recOn = true;
+        state = RECORDING;
+        recStartMs = SystemClock.elapsedRealtime();
+        big.setText("");
+        paintRec();
+        if (t.shutterSteps != null) ui.postDelayed(stepper, t.stepMs);
+        ui.postDelayed(ender, len * 1000L);
+    }
+
+    private final Runnable stepper = new Runnable() {
+        @Override
+        public void run() {
+            TestPlan.Test t = plan.get(testIdx);
+            TestRun r = run;
+            if (state != RECORDING || r == null || t.shutterSteps == null) return;
+            int k = curStep + 1;
+            if (k >= t.shutterSteps.length) return;
+            curStep = k;
+            want.shutterNs = t.shutterSteps[k];
+            cam.apply(want);
+            r.event(SystemClock.elapsedRealtimeNanos(), "step", k + " shutter " + TestPlan.shutterName(want.shutterNs));
+            ui.postDelayed(this, t.stepMs);
+        }
+    };
+
+    private final Runnable ender = () -> stopRun("the test's time was up");
+
+    private void stopRun(String why) {
+        final TestRun r = run;
+        if (state != RECORDING || r == null) return;
+        ui.removeCallbacks(ender);
+        ui.removeCallbacks(stepper);
+        long now = SystemClock.elapsedRealtimeNanos();
+        r.event(now, "stop", why);
+        recOn = false;
+        Cam.Info i = info;
+        r.t1 = i != null && i.realtimeClock ? now : now - clockOffset;
+        motion.end();
+        state = SAVING;
+        r.distanceMeasured = distance.getText().toString().trim();
+        r.noteText = note.getText().toString().trim();
+        r.thermalEnd = thermal();
+        float[] b = battery();
+        r.batteryEnd = (int) b[0];
+        r.batteryTempEnd = b[1];
+        r.lastResult = dump(lastTotal);
+        r.lastPhys = dump(lastPhys);
+        paintRec();
+        big.setText("");
+        result.setText("Saving the test…");
+        // back to how the test waits (a sweep or a shutter step must not run on)
+        TestPlan.Test t = plan.get(testIdx);
+        if (!t.free) {
+            int sr = want.sweepRun;
+            want = wantFor(t, false);
+            want.sweepRun = sr;
+            cam.apply(want);
+        }
+        new Thread(() -> save(r), "save").start();
+    }
+
+    private void save(final TestRun r) {
+        String err = null;
+        Uri uri = null;
+        final long[] bytes = {0};
+        String name = "slab-android-" + BuildConfig.SLAB_VERSION + String.format(Locale.US, "-t%02d-", r.number) + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date(r.wallStart)) + ".zip";
+        try {
+            for (int k = 0; k < 40 && (statsPending.get() > 0 || diskPending.get() > 0 || readers.busy() > 0); k++) Thread.sleep(100);
+            Thread.sleep(150);
+            synchronized (r.frames) {
+                Collections.sort(r.frames, (a, b) -> Long.compare(a.ts, b.ts));
+            }
+            final JSONObject camReport = CamInfo.json(this);
+            uri = Share.save(this, name, "application/zip", os -> {
+                Share.Counting c = new Share.Counting(os);
+                r.write(this, c, motion, camReport, s -> ui.post(() -> result.setText(s)));
+                c.flush();
+                bytes[0] = c.count;
+            });
+        } catch (Throwable e) {
+            err = String.valueOf(e);
+        }
+        r.deleteKept();
+        final Uri u = uri;
+        final String e2 = err, nm = name;
+        ui.post(() -> {
+            run = null;
+            lastRun = r;
+            state = IDLE;
+            if (u != null) {
+                lastUri = u;
+                remember(u, nm, bytes[0]);
+                result.setText(r.summary() + "\nSaved: Downloads/SlabScanner/" + nm + String.format(Locale.US, " (%.1f MB)", bytes[0] / 1048576.0));
+                if (testIdx < plan.size() - 1 && !plan.get(testIdx).free) pick(testIdx + 1);
+            } else result.setText(r.summary() + "\nTHE FILE COULD NOT BE SAVED: " + e2);
+            paintRec();
+            refreshSend();
+        });
+    }
+
+    private void remember(Uri u, String name, long bytes) {
+        try {
+            JSONArray a = new JSONArray(prefs().getString("files", "[]"));
+            JSONArray e = new JSONArray();
+            e.put(u.toString());
+            e.put(name);
+            e.put(bytes);
+            a.put(e);
+            while (a.length() > 40) a.remove(0);
+            prefs().edit().putString("files", a.toString()).apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void refreshSend() {
+        int n = 0;
+        long bytes = 0;
+        try {
+            JSONArray a = new JSONArray(prefs().getString("files", "[]"));
+            n = a.length();
+            for (int i = 0; i < n; i++) bytes += a.getJSONArray(i).getLong(2);
+        } catch (Throwable ignored) {
+        }
+        send.setEnabled(lastUri != null);
+        sendAll.setEnabled(n > 0);
+        sendAll.setText(n > 0 ? String.format(Locale.US, "Send all %d files (%.0f MB)", n, bytes / 1048576.0) : "Send all test files");
+    }
+
+    private void sendAllFiles() {
+        try {
+            JSONArray a = new JSONArray(prefs().getString("files", "[]"));
+            ArrayList<Uri> uris = new ArrayList<>();
+            for (int i = 0; i < a.length(); i++) uris.add(Uri.parse(a.getJSONArray(i).getString(0)));
+            if (uris.isEmpty()) return;
+            if (uris.size() == 1) Share.send(this, uris.get(0), "application/zip", "Send the test data");
+            else Share.sendMany(this, uris, "application/zip", "Send all the test data");
+        } catch (Throwable e) {
+            Toast.makeText(this, "Could not send: " + e, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private int thermal() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            return pm == null ? -1 : pm.getCurrentThermalStatus();
+        } catch (Throwable e) {
+            return -1;
+        }
+    }
+
+    private float[] battery() {
+        try {
+            Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (b != null) return new float[]{b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10f};
+        } catch (Throwable ignored) {
+        }
+        return new float[]{-1, 0};
+    }
+
+    static JSONObject dump(CaptureResult r) {
+        if (r == null) return null;
+        JSONObject o = new JSONObject();
+        for (CaptureResult.Key<?> k : r.getKeys()) {
+            try {
+                o.put(k.getName(), CamInfo.val(r.get(k)));
+            } catch (Throwable e) {
+                try {
+                    o.put(k.getName(), "could not be read: " + e);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return o;
+    }
+
+    // ------------------------------------------------------------------------------------------ what the camera says
+
+    private TestRun.Rec recFor(long ts) {
+        synchronized (recLock) {
+            TestRun.Rec rec = recent.get(ts);
+            if (rec == null) {
+                rec = new TestRun.Rec();
+                rec.ts = ts;
+                rec.step = curStep;
+                recent.put(ts, rec);
+                TestRun r = run;
+                if (r != null && recOn && ts >= r.t0) r.frames.add(rec);
+            }
+            return rec;
+        }
+    }
+
+    private TestRun.Rec recOf(long ts) {
+        synchronized (recLock) {
+            return recent.get(ts);
+        }
+    }
+
+    @Override
+    public void opened(Cam.Info i) {
+        info = i;
+        problem = "";
+        stats.forget();
+        TestRun r = run;
+        if (r != null && recOn) {
+            r.info = i;
+            r.event(SystemClock.elapsedRealtimeNanos(), "camera-ready", i.w + "x" + i.h + (i.bound ? " lens " + i.lens : "") + (i.note.isEmpty() ? "" : " " + i.note));
+        }
+    }
+
+    @Override
+    public void failed(String why) {
+        problem = why;
+        ui.post(() -> Toast.makeText(this, why, Toast.LENGTH_LONG).show());
+    }
+
+    @Override
+    public void event(String what, String detail) {
+        TestRun r = run;
+        if (r != null && (recOn || state == SAVING)) r.event(SystemClock.elapsedRealtimeNanos(), what, detail);
+        if ("camera-setup-refused".equals(what) || "reader-failed".equals(what) || "request-failed".equals(what)) problem = what + ": " + detail;
+    }
+
+    @Override
+    public void result(TotalCaptureResult r, CaptureResult phys) {
+        Long ts = r.get(CaptureResult.SENSOR_TIMESTAMP);
+        if (ts == null) return;
+        TestRun.Rec rec = recFor(ts);
+        CaptureResult s = phys != null ? phys : r;
+        Long l = s.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+        if (l != null) rec.expNs = l;
+        l = s.get(CaptureResult.SENSOR_FRAME_DURATION);
+        if (l != null) rec.frameNs = l;
+        l = s.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW);
+        if (l != null) rec.skewNs = l;
+        Integer v = s.get(CaptureResult.SENSOR_SENSITIVITY);
+        if (v != null) rec.iso = v;
+        v = s.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST);
+        if (v != null) rec.boost = v;
+        v = r.get(CaptureResult.CONTROL_AE_MODE);
+        if (v != null) rec.aeMode = v;
+        v = r.get(CaptureResult.CONTROL_AF_MODE);
+        if (v != null) rec.afMode = v;
+        v = s.get(CaptureResult.LENS_STATE);
+        if (v != null) rec.lensState = v;
+        v = r.get(CaptureResult.CONTROL_AF_STATE);
+        if (v != null) rec.af = v;
+        v = r.get(CaptureResult.CONTROL_AE_STATE);
+        if (v != null) rec.ae = v;
+        v = r.get(CaptureResult.CONTROL_AWB_STATE);
+        if (v != null) rec.awb = v;
+        v = s.get(CaptureResult.STATISTICS_SCENE_FLICKER);
+        if (v != null) rec.flicker = v;
+        v = r.get(CaptureResult.FLASH_STATE);
+        if (v != null) rec.flash = v;
+        v = s.get(CaptureResult.LENS_OPTICAL_STABILIZATION_MODE);
+        if (v != null) rec.ois = v;
+        Float f = s.get(CaptureResult.LENS_FOCUS_DISTANCE);
+        if (f != null) rec.focus = f;
+        f = s.get(CaptureResult.LENS_FOCAL_LENGTH);
+        if (f != null) rec.focal = f;
+        f = s.get(CaptureResult.LENS_APERTURE);
+        if (f != null) rec.aperture = f;
+        if (Build.VERSION.SDK_INT >= 30) {
+            f = r.get(CaptureResult.CONTROL_ZOOM_RATIO);
+            if (f != null) rec.zoom = f;
+        }
+        try {
+            Pair<Float, Float> fr = s.get(CaptureResult.LENS_FOCUS_RANGE);
+            if (fr != null) {
+                rec.focusNear = fr.first;
+                rec.focusFar = fr.second;
+            }
+        } catch (Throwable ignored) {
+        }
+        Cam.Info i = info;
+        String act = r.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID);
+        rec.lens = i != null && i.bound ? i.lens : act;
+        rec.crop = Cam.rect(s.get(CaptureResult.SCALER_CROP_REGION));
+        try {
+            OisSample[] os = s.get(CaptureResult.STATISTICS_OIS_SAMPLES);
+            if (os != null) {
+                rec.oisN = os.length;
+                float x0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y0 = Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+                for (OisSample o : os) {
+                    x0 = Math.min(x0, o.getXshift());
+                    x1 = Math.max(x1, o.getXshift());
+                    y0 = Math.min(y0, o.getYshift());
+                    y1 = Math.max(y1, o.getYshift());
+                }
+                if (os.length > 0) {
+                    rec.oisX = x1 - x0;
+                    rec.oisY = y1 - y0;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        rec.haveResult = true;
+        lastTotal = r;
+        lastPhys = phys;
+        TestRun rr = run;
+        if (rr != null && recOn && rr.firstResult == null && ts >= rr.t0) {
+            rr.firstResult = dump(r);
+            rr.firstPhys = dump(phys);
+        }
+    }
+
+    @Override
+    public void image(long ts, int n, final Frame f) {
+        long now = SystemClock.elapsedRealtimeNanos();
+        long off = now - ts;
+        if (clockOffset == 0 || off < clockOffset) clockOffset = off;
+        camFrames.incrementAndGet();
+        final TestRun.Rec rec = recFor(ts);
+        rec.n = n;
+        rec.arrivedNs = now;
+        final TestRun r = run;
+        if (f == null || statsPending.get() >= 2) {
+            if (f != null) f.release();
+            notTaken.incrementAndGet();
+            if (r != null && recOn) r.dropped++;
+            return;
+        }
+        rec.copied = true;
+        statsPending.incrementAndGet();
+        try {
+            statsX.execute(() -> {
+                try {
+                    measure(f, rec, r);
+                } catch (Throwable ignored) {
+                } finally {
+                    f.release();
+                    statsPending.decrementAndGet();
+                }
+            });
+        } catch (Throwable e) {                 // the screen is closing: the thread no longer takes work
+            f.release();
+            statsPending.decrementAndGet();
+        }
+    }
+
+    /** stats thread: the frame's measures, the loops' food, the choice of frames kept, and on to the readers. */
+    private void measure(final Frame f, final TestRun.Rec rec, final TestRun r) {
+        long s0 = System.nanoTime();
+        stats.measure(f.y, f.w, f.h, f.stride, patchX, patchY);
+        rec.sharp = stats.sharp;
+        rec.edge = stats.edge;
+        rec.mean = stats.mean;
+        rec.p1 = stats.p1;
+        rec.p99 = stats.p99;
+        rec.blown = stats.blown;
+        rec.moved = stats.moved;
+        rec.dx = stats.dx;
+        rec.dy = stats.dy;
+        rec.fit = stats.fit;
+        rec.tilt = motion.tiltDegrees();
+        rec.turn = motion.turn;
+        rec.lux = motion.lux;
+        rec.statMs = (int) ((System.nanoTime() - s0) / 1000000);
+        Cam c = cam;
+        if (c != null && rec.haveResult && rec.aeMode >= 0) c.measured(rec.mean, rec.sharp, rec.focus, rec.aeMode != CaptureResult.CONTROL_AE_MODE_OFF);
+        boolean keep = false;
+        if (r != null && recOn && run == r && f.ts >= r.t0 && keepIdx < keepAt.length && (f.ts - r.t0) / 1000000 >= keepAt[keepIdx]) {
+            keepIdx++;
+            keep = true;
+        }
+        if (keep) {
+            f.keep();
+            diskPending.incrementAndGet();
+            final int k = keepIdx;
+            final Runnable job = () -> {
+                try {
+                    // .y8d: the grey plane row by row, each byte as its difference from the byte to its left (the row's
+                    // first byte as it is), modulo 256 - nothing is lost, and the zip packs it about a third smaller
+                    String name = String.format(Locale.US, "frame-%02d-%dms-%dx%d.y8d", k, (f.ts - r.t0) / 1000000, f.w, f.h);
+                    File file = new File(getCacheDir(), name);
+                    byte[] line = new byte[f.w];
+                    try (OutputStream o = new BufferedOutputStream(new FileOutputStream(file), 1 << 16)) {
+                        for (int row = 0; row < f.h; row++) {
+                            int at = row * f.stride;
+                            line[0] = f.y[at];
+                            for (int x = 1; x < f.w; x++) line[x] = (byte) (f.y[at + x] - f.y[at + x - 1]);
+                            o.write(line, 0, f.w);
+                        }
+                    }
+                    r.kept.add(file);
+                    rec.keptAs = name;
+                } catch (Throwable e) {
+                    r.event(SystemClock.elapsedRealtimeNanos(), "frame-not-kept", String.valueOf(e));
+                } finally {
+                    f.release();
+                    diskPending.decrementAndGet();
+                }
+            };
+            try {
+                diskX.execute(job);
+            } catch (Throwable e) {
+                f.release();
+                diskPending.decrementAndGet();
+            }
+        }
+        readers.offer(f, keep);
+        last = rec;
+    }
+
+    // ------------------------------------------------------------------------------------------- what the readers say
+
+    @Override
+    public void read(Readers.Result res) {
+        readFrames.incrementAndGet();
+        TestRun.Rec rec = recOf(res.ts);
+        Cam.Info i = info;
+        TestRun r = run;
+        boolean in = r != null && rec != null && res.ts >= r.t0 && (res.ts <= r.t1 || r.t1 == 0) && r.frames.contains(rec);
+        int certs = 0, newly = 0;
+        long sx = 0, sy = 0;
+        List<Float> lens = new ArrayList<>();
+        int[] idx = new int[res.hits.size()];
+        int[][] corners = new int[res.hits.size()][];
+        long ms = r == null ? 0 : (res.ts - r.t0) / 1000000;
+        for (int k = 0; k < res.hits.size(); k++) {
+            GoogleReader.Hit h = res.hits.get(k);
+            String[] cert = Certs.certOf(h.text, h.format);
+            float len = 0;
+            if (h.format == Certs.F_CODE128 || h.format == Certs.F_ITF) {
+                double a = Math.hypot(h.xy[2] - h.xy[0], h.xy[3] - h.xy[1]), b = Math.hypot(h.xy[4] - h.xy[2], h.xy[5] - h.xy[3]);
+                len = (float) Math.max(a, b);
+            }
+            boolean counted = false;
+            if (cert != null) {
+                certs++;
+                sx += (h.xy[0] + h.xy[4]) / 2;
+                sy += (h.xy[1] + h.xy[5]) / 2;
+                if (len > 0) lens.add(len * (cert[0].equals("psa") ? 18.4f / 17.5f : 1f));       // as if every code were CGC's 18.4 mm
+            }
+            if (in) {
+                synchronized (r.codes) {
+                    String key = h.format + ":" + h.text;
+                    TestRun.Code c = r.codes.get(key);
+                    if (c == null) {
+                        c = new TestRun.Code();
+                        c.text = cert != null ? cert[1] : h.text;
+                        c.format = h.format;
+                        c.kind = cert == null ? null : cert[0];
+                        c.sheet = cert == null ? -1 : Certs.sheetOf(cert[1]);
+                        c.index = r.codeList.size();
+                        c.firstMs = ms;
+                        r.codes.put(key, c);
+                        r.codeList.add(c);
+                    }
+                    c.frames++;
+                    if (res.kind == 'W') c.byW++;
+                    else if (res.kind == 'Q') c.byQ++;
+                    else c.byN++;
+                    if (len > 0) {
+                        c.minLen = Math.min(c.minLen, Math.round(len));
+                        c.maxLen = Math.max(c.maxLen, Math.round(len));
+                    }
+                    if (!c.counted && c.kind != null && c.frames >= (h.format == Certs.F_ITF ? 3 : 2)) {
+                        c.counted = true;
+                        c.countedMs = ms;
+                        newly++;
+                    }
+                    counted = c.counted;
+                    idx[k] = c.index;
+                    corners[k] = h.xy;
+                }
+            }
+            overlay.add(h.xy, cert == null ? Color.rgb(255, 90, 90) : counted || !in ? Color.rgb(60, 230, 110) : Color.rgb(255, 210, 60));
+        }
+        float inches = -1;
+        if (!lens.isEmpty() && i != null && i.focalMm > 0 && i.sensorWmm > 0) {
+            Collections.sort(lens);
+            float med = lens.get(lens.size() / 2);
+            float zf = i.bound ? 1f : rec != null && rec.zoom > 0 ? rec.zoom : want.zoom;
+            double fpx = i.focalMm * i.w / i.sensorWmm * zf;
+            inches = (float) (fpx * 18.4 / med / 25.4);
+        }
+        if (certs > 0) {
+            patchX = (int) (sx / certs);
+            patchY = (int) (sy / certs);
+        }
+        liveFound = res.hits.size();
+        liveCerts = certs;
+        liveReadMs = res.ms;
+        liveKind = res.kind;
+        if (inches > 0) liveInches = inches;
+        else if (certs == 0) liveInches = -1;
+        if (rec != null) {
+            rec.kind = res.kind;
+            rec.readMs = res.ms;
+            rec.copyMs = res.copyMs;
+            rec.reader = res.reader;
+            rec.found = res.hits.size();
+            rec.certs = certs;
+            rec.inches = inches;
+            rec.newCounted = newly;
+            if (in) {
+                rec.codeIdx = idx;
+                rec.corners = corners;
+            }
+        }
+        if (newly > 0 && tone != null) {
+            try {
+                tone.startTone(ToneGenerator.TONE_PROP_BEEP, 40);
+            } catch (Throwable ignored) {
+            }
+        }
+        overlay.postInvalidate();
+    }
+
+    // ----------------------------------------------------------------------------------------- the numbers on screen
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            long now = SystemClock.elapsedRealtime();
+            if (now - rateAt >= 1000) {
+                double secs = (now - rateAt) / 1000.0;
+                camFps = (float) (camFrames.getAndSet(0) / secs);
+                readFps = (float) (readFrames.getAndSet(0) / secs);
+                rateAt = now;
+            }
+            Cam.Info i = info;
+            TestRun.Rec l = last;
+            StringBuilder sb = new StringBuilder();
+            if (!camOn) sb.append(checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ? "Allow the camera to begin." : "Starting the camera…");
+            else if (i == null) sb.append("Setting the camera up…");
+            else {
+                String lens = l != null && l.lens != null ? l.lens : i.lens;
+                sb.append(i.bound ? "lens " + i.lens + " alone" : "auto, now lens " + (lens == null ? "?" : lens)).append(String.format(Locale.US, " · %dx%d · %.0f f/s · read %.1f/s", i.w, i.h, camFps, readFps));
+                if (l != null) {
+                    sb.append('\n').append(l.expNs > 0 ? CamInfo.shutter(l.expNs) : "?").append(" ISO ").append(l.iso > 0 ? String.valueOf(l.iso) : "?")
+                            .append(l.boost > 100 ? " +" + (l.boost - 100) + "%" : "").append(l.aeMode == 0 ? " (set)" : "");
+                    if (l.focus >= 0) sb.append(l.focus > 0.01f ? String.format(Locale.US, " · focus %.2f m", 1 / l.focus) : " · focus far").append(l.lensState == 1 ? " moving" : "").append(l.afMode == 0 ? " (set)" : "");
+                    if (l.zoom > 0) sb.append(String.format(Locale.US, " · %.1fx", l.zoom));
+                    sb.append('\n').append("sharp ").append(l.sharp).append(" · bright ").append(l.mean);
+                    if (l.blown > 4) sb.append(" · glare ").append(l.blown / 10.0).append('%');
+                    if (l.moved) sb.append(String.format(Locale.US, " · moving %.0f", Math.hypot(l.dx, l.dy) * Math.max(1, camFps)));
+                    if (l.tilt >= 0) sb.append(String.format(Locale.US, " · tilt %.0f°", l.tilt));
+                }
+                sb.append('\n').append("last read (").append(liveKind == 0 ? '-' : liveKind).append(", ").append(liveReadMs).append(" ms): ").append(liveCerts).append(" slab numbers");
+                if (liveFound > liveCerts) sb.append(" + ").append(liveFound - liveCerts).append(" other");
+                if (liveInches > 0) sb.append(String.format(Locale.US, " · about %.0f in", liveInches));
+                if (notTaken.get() > 0 && state == RECORDING) sb.append(" · behind");
+                if (!i.note.isEmpty()) sb.append('\n').append(i.note);
+            }
+            if (!problem.isEmpty()) sb.append('\n').append(problem);
+            hud.setText(sb);
+            TestRun r = run;
+            if (state == RECORDING && r != null) {
+                int[] t = r.tally();
+                TestPlan.Test tp = plan.get(testIdx);
+                double secs = (now - recStartMs) / 1000.0;
+                big.setText(String.format(Locale.US, "REC %.0f%s · %d", secs, tp.seconds > 0 ? " / " + tp.seconds : "", t[0]) + (t[2] > 0 ? " (" + t[2] + " off-sheet)" : ""));
+            }
+            ui.postDelayed(this, 250);
+        }
+    };
+
+    // ------------------------------------------------------------------------------------------------- coming, going
+
+    private void maybeStart() {
+        if (camOn || !resumed || !surfaceReady) return;
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return;
+        camOn = true;
+        statsX = Executors.newSingleThreadExecutor();
+        diskX = Executors.newSingleThreadExecutor();
+        statsPending.set(0);
+        diskPending.set(0);
+        motion.start();
+        readers.start(2);
+        cam = new Cam(this, this);          // a fresh one each time: the one before may still be closing on its own thread
+        cam.start(surface.getHolder(), want);
+    }
+
+    private void halt() {
+        if (!camOn) return;
+        camOn = false;
+        if (state == RECORDING || state == COUNTDOWN) {
+            ui.removeCallbacks(ender);
+            ui.removeCallbacks(stepper);
+            ui.removeCallbacks(count);
+            recOn = false;
+            TestRun r = run;
+            run = null;
+            if (r != null) r.deleteKept();
+            motion.end();
+            state = IDLE;
+            big.setText("");
+            result.setText("The test was broken off (the app left the screen). Run it again.");
+            paintRec();
+        }
+        cam.stop();
+        readers.stop();
+        motion.stop();
+        statsX.shutdown();
+        diskX.shutdown();
+        info = null;
+        last = null;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        maybeStart();
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        halt();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        ui.removeCallbacksAndMessages(null);
+        try {
+            if (tone != null) tone.release();
+        } catch (Throwable ignored) {
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        maybeStart();
+    }
+
+    @Override
+    public void surfaceCreated(SurfaceHolder h) {
+    }
+
+    @Override
+    public void surfaceChanged(SurfaceHolder h, int format, int w, int hh) {
+        if (w == pv.getWidth() && hh == pv.getHeight()) {
+            surfaceReady = true;
+            maybeStart();
+        }
+    }
+
+    @Override
+    public void surfaceDestroyed(SurfaceHolder h) {
+        surfaceReady = false;
+        halt();
+    }
+}

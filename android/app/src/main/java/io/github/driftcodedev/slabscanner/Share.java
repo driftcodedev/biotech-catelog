@@ -51,6 +51,49 @@ final class Share {
         }
     }
 
+    interface Progress {
+        void at(String what);
+    }
+
+    /** Counts the bytes that pass, so a file's size is known without asking the phone for it. */
+    static final class Counting extends OutputStream {
+        private final OutputStream to;
+        long count;
+
+        Counting(OutputStream to) {
+            this.to = to;
+        }
+
+        @Override
+        public void write(int b) throws java.io.IOException {
+            to.write(b);
+            count++;
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) throws java.io.IOException {
+            to.write(b, off, len);
+            count += len;
+        }
+
+        @Override
+        public void flush() throws java.io.IOException {
+            to.flush();
+        }
+    }
+
+    /** Several files in one go (all the tests' files to Drive, say). */
+    static void sendMany(Activity a, java.util.ArrayList<Uri> uris, String mime, String title) {
+        Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE);
+        i.setType(mime);
+        i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        ClipData cd = ClipData.newRawUri("", uris.get(0));
+        for (int k = 1; k < uris.size(); k++) cd.addItem(new ClipData.Item(uris.get(k)));
+        i.setClipData(cd);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        a.startActivity(Intent.createChooser(i, title));
+    }
+
     static void send(Activity a, Uri uri, String mime, String title) {
         Intent i = new Intent(Intent.ACTION_SEND);
         i.setType(mime);

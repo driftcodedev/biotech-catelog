@@ -1,0 +1,571 @@
+package io.github.driftcodedev.slabscanner;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.zip.Deflater;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * Everything one test leaves behind, and the file it is handed over as.
+ *
+ * slab-android-<version>-tNN-<date>-<time>.zip holds
+ *   report.json   the test, the phone, what was set, the totals, every code (how often, when first, when counted, where
+ *                 on the printed sheet), the events (every change of a setting, each step of a sweep, each fault);
+ *   frames.json   one line for EVERY frame the camera gave (FIELDS says what each number is), and for every frame that
+ *                 was read the codes found in it with their four corners;
+ *   motion.json   the motion sensors, every reading with its time on the frames' clock;
+ *   camera.json   what the phone says of all its cameras (the camera report), what was asked of the camera, and
+ *                 everything the camera reported for the test's first and last frame, key by key;
+ *   frame-NN-<ms>ms-<W>x<H>.y8d   a few frames exactly as the camera gave them: the grey plane, one byte a dot, W bytes
+ *                 a row, H rows, no header, each byte stored as its difference from the byte to its left (the row's
+ *                 first as it is; modulo 256: a running sum along each row gives the picture back) - to be read again
+ *                 here with our own reader. The frame's line in frames.json names the file (keptAs).
+ *
+ * Whole numbers in small units where it keeps the file small (microseconds, millimetres); a missing value is null.
+ */
+final class TestRun {
+
+    /** One frame's line. Filled from three sides: the camera's report, the picture's measures, the reader. */
+    static final class Rec {
+        int n = -1;
+        long ts;                    // the camera's time stamp, ns
+        long arrivedNs = -1;        // when the picture reached the app (the same clock when the camera uses it)
+        boolean copied, haveResult;
+        // --- what the camera did
+        long expNs = -1, frameNs = -1, skewNs = -1;
+        int iso = -1, boost = -1, aeMode = -1, afMode = -1, lensState = -1, af = -1, ae = -1, awb = -1, flicker = -1, flash = -1, ois = -1;
+        float focus = -1, focusNear = -1, focusFar = -1, focal = -1, aperture = -1, zoom = -1;
+        String lens;                // the physical lens the frame came from
+        String crop;
+        int oisN = -1;
+        float oisX, oisY;           // how far the stabilizer moved during the frame (its largest minus smallest shift), dots
+        // --- the picture
+        int sharp = -1, edge = -1, mean = -1, p1 = -1, p99 = -1, blown = -1, statMs = -1;
+        float dx, dy, fit = -1;
+        boolean moved;
+        // --- the phone
+        float tilt = -1, turn = -1, lux = -1;
+        // --- the reading
+        char kind;
+        int readMs = -1, copyMs = -1, reader = -1, found = -1, certs = -1, newCounted;
+        int[] codeIdx;              // which codes (index into the list of codes) and where
+        int[][] corners;
+        String keptAs;
+        int step = -1;              // the plan's step (a shutter sweep) the frame was taken in
+        float inches = -1;          // the distance by the codes' size
+    }
+
+    static final String[] FIELDS = {
+            "ms: the camera's time for the frame, milliseconds since the test began",
+            "arrivedMs: when the picture reached the app",
+            "n: the frame's number since the camera started (a gap = frames the app never got)",
+            "copied: 1 the app took the picture, 0 it had no buffer free (the readers were behind) and took only the camera's report",
+            "exposureUs: shutter time, microseconds",
+            "iso",
+            "boost: digital gain after the sensor, percent (100 = none)",
+            "frameUs: the time one frame took (33333 = 30 a second)",
+            "focusDiopters: the lens's focus position, 1 / metres (0 = far away)",
+            "focusNearDiopters, focusFarDiopters: the range the phone says is in focus",
+            "",
+            "lensState: 0 still, 1 moving",
+            "afState: 0 inactive, 1 passive scan, 2 passive focused, 3 active scan, 4 focused locked, 5 not focused locked, 6 passive unfocused",
+            "aeState: 0 inactive, 1 searching, 2 converged, 3 locked, 4 flash required, 5 precapture",
+            "awbState",
+            "aeMode: 0 off (the shutter is set by hand), 1 on",
+            "afMode: 0 off (focus set by hand), 1 auto, 3 continuous video, 4 continuous picture",
+            "focalMm",
+            "aperture",
+            "zoom: the zoom ratio the camera reports",
+            "lens: the physical lens the frame came from",
+            "flicker: the room lights' flicker the phone detects: 0 none, 1 50 Hz, 2 60 Hz",
+            "skewUs: time between the frame's first and last row being read out (rolling shutter)",
+            "flashState: 3 fired / lamp on",
+            "oisMode: 1 the lens stabilizer is on",
+            "oisSamples: readings of the stabilizer during the frame",
+            "oisRangeX, oisRangeY: how far it moved during the frame, dots",
+            "",
+            "crop: the part of the sensor used",
+            "sharp: variance of the Laplacian of a 512 x 512 patch (hundreds = sharp, tens = blurred)",
+            "edge: mean change between neighbouring dots over the whole picture x 10",
+            "mean, p1, p99: brightness 0-255, and the levels 1% / 99% of the dots lie under",
+            "",
+            "",
+            "blown: dots at 250 or more, per thousand",
+            "dx, dy: how far the picture moved since the frame before, dots (null: not measured)",
+            "",
+            "fit: how well that shift fits, 0 = perfectly .. 1 = no better than any other",
+            "statMs: time the measures took",
+            "tilt: degrees between the camera's line of sight and straight down (0 = flat over a table, 90 = looking level)",
+            "turn: the gyroscope's size, rad/s x 1000",
+            "lux: the light sensor",
+            "read: how the frame was read - W whole, Q four quarters, N nine pieces; null = not read",
+            "readMs: time the reading took (all pieces)",
+            "copyMs: of that, cutting the pieces out",
+            "reader: which reader thread",
+            "found: codes of any kind the reader gave",
+            "certs: of those, slab numbers",
+            "newCounted: slab numbers that reached their count with this frame",
+            "inches: the distance by the codes' size (PSA's code is 17.5 mm long, CGC's 18.4), an estimate",
+            "keptAs: the lossless file of this frame",
+            "step: the step of the test's sweep the frame was taken in"
+    };
+
+    static final class Code {
+        String text, kind;          // kind: psa / cgc / null (not a slab's number)
+        int format, sheet = -1, index;
+        int frames;
+        long firstMs = -1, countedMs = -1;
+        int minLen = Integer.MAX_VALUE, maxLen;
+        int byW, byQ, byN;
+        boolean counted;
+        int[] lastXy;
+        long lastSeenMs;
+    }
+
+    final TestPlan.Test test;
+    final int number, of;
+    final long t0;                  // the test's start on the frames' clock, ns
+    final long realT0;              // the same moment on the phone's own clock (the motion sensors', the events')
+    final long wallStart = System.currentTimeMillis();
+    long t1;
+    final List<Rec> frames = Collections.synchronizedList(new ArrayList<Rec>());
+    final Map<String, Code> codes = Collections.synchronizedMap(new LinkedHashMap<String, Code>());
+    final List<Code> codeList = Collections.synchronizedList(new ArrayList<Code>());
+    final JSONArray events = new JSONArray();
+    final List<File> kept = Collections.synchronizedList(new ArrayList<File>());
+    Cam.Info info;
+    String wantText = "", distanceMeasured = "", noteText = "", lensName = "";
+    JSONObject firstResult, lastResult, firstPhys, lastPhys;
+    int thermalStart = -1, thermalEnd = -1, batteryStart = -1, batteryEnd = -1;
+    float batteryTempStart, batteryTempEnd;
+    int dropped;                    // frames the app had no buffer for
+
+    TestRun(TestPlan.Test test, int number, int of, long t0, long realT0) {
+        this.test = test;
+        this.number = number;
+        this.of = of;
+        this.t0 = t0;
+        this.realT0 = realT0;
+    }
+
+    void event(long nowNs, String what, String detail) {
+        JSONArray e = new JSONArray();
+        e.put(Math.round((nowNs - realT0) / 1e5) / 10L);
+        e.put(what);
+        e.put(detail == null ? "" : detail);
+        synchronized (events) {
+            events.put(e);
+        }
+    }
+
+    // --------------------------------------------------------------------------------------------------- the totals
+
+    int counted() {
+        int c = 0;
+        synchronized (codes) {
+            for (Code k : codes.values()) if (k.counted) c++;
+        }
+        return c;
+    }
+
+    /** {counted, on a sheet, not on any sheet, sighted but not counted, the sheet most of them are on} */
+    int[] tally() {
+        int counted = 0, on = 0, off = 0, sighted = 0;
+        int[] per = new int[Certs.SHEETS.length + 1];
+        synchronized (codes) {
+            for (Code k : codes.values()) {
+                if (k.kind == null) continue;
+                if (!k.counted) {
+                    sighted++;
+                    continue;
+                }
+                counted++;
+                if (k.sheet >= 0) {
+                    on++;
+                    per[k.sheet / 100]++;
+                } else off++;
+            }
+        }
+        int best = 0;
+        for (int i = 1; i < per.length; i++) if (per[i] > per[best]) best = i;
+        return new int[]{counted, on, off, sighted, best};
+    }
+
+    String summary() {
+        int[] t = tally();
+        double secs = Math.max(0.001, (t1 - t0) / 1e9);
+        int read = 0, copied = 0;
+        synchronized (frames) {
+            for (Rec r : frames) {
+                if (r.readMs >= 0) read++;
+                if (r.copied) copied++;
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("Test ").append(number).append(": ").append(t[0]).append(" slab numbers counted");
+        if (t[1] > 0 || t[2] > 0) sb.append(" - ").append(t[1]).append(" on the printed sheets").append(t[4] > 0 ? " (sheet " + t[4] + ")" : "").append(", ").append(t[2]).append(" on no sheet");
+        if (t[3] > 0) sb.append("; ").append(t[3]).append(" more sighted but not surely enough to count");
+        sb.append(String.format(Locale.US, ".\n%.1f s, %d frames from the camera (%.1f a second), %d read (%.1f a second)", secs, frames.size(), frames.size() / secs, read, read / secs));
+        if (dropped > 0) sb.append(", ").append(dropped).append(" not taken (no buffer free)");
+        sb.append('.');
+        return sb.toString();
+    }
+
+    // ------------------------------------------------------------------------------------------------------ the file
+
+    private static Object nn(long v) {
+        return v < 0 ? JSONObject.NULL : (Object) v;
+    }
+
+    private static Object nf(float v, int decimals) {
+        if (v < 0 || Float.isNaN(v) || Float.isInfinite(v)) return JSONObject.NULL;
+        double p = Math.pow(10, decimals);
+        return Math.round(v * p) / p;
+    }
+
+    private static Object sf(float v, int decimals) {
+        if (Float.isNaN(v) || Float.isInfinite(v)) return JSONObject.NULL;
+        double p = Math.pow(10, decimals);
+        return Math.round(v * p) / p;
+    }
+
+    private JSONArray row(Rec r) throws JSONException {
+        JSONArray a = new JSONArray();
+        a.put(Math.round((r.ts - t0) / 1e4) / 100.0);
+        a.put(r.arrivedNs < 0 ? JSONObject.NULL : (Object) (Math.round((r.arrivedNs - t0) / 1e4) / 100.0));
+        a.put(nn(r.n));
+        a.put(r.copied ? 1 : 0);
+        a.put(r.expNs < 0 ? JSONObject.NULL : (Object) (r.expNs / 1000));
+        a.put(nn(r.iso));
+        a.put(nn(r.boost));
+        a.put(r.frameNs < 0 ? JSONObject.NULL : (Object) (r.frameNs / 1000));
+        a.put(nf(r.focus, 4));
+        a.put(nf(r.focusNear, 4));
+        a.put(nf(r.focusFar, 4));
+        a.put(nn(r.lensState));
+        a.put(nn(r.af));
+        a.put(nn(r.ae));
+        a.put(nn(r.awb));
+        a.put(nn(r.aeMode));
+        a.put(nn(r.afMode));
+        a.put(nf(r.focal, 3));
+        a.put(nf(r.aperture, 2));
+        a.put(nf(r.zoom, 3));
+        a.put(r.lens == null ? JSONObject.NULL : r.lens);
+        a.put(nn(r.flicker));
+        a.put(r.skewNs < 0 ? JSONObject.NULL : (Object) (r.skewNs / 1000));
+        a.put(nn(r.flash));
+        a.put(nn(r.ois));
+        a.put(nn(r.oisN));
+        a.put(r.oisN > 0 ? sf(r.oisX, 2) : JSONObject.NULL);
+        a.put(r.oisN > 0 ? sf(r.oisY, 2) : JSONObject.NULL);
+        a.put(r.crop == null ? JSONObject.NULL : r.crop);
+        a.put(nn(r.sharp));
+        a.put(nn(r.edge));
+        a.put(nn(r.mean));
+        a.put(nn(r.p1));
+        a.put(nn(r.p99));
+        a.put(nn(r.blown));
+        a.put(r.moved ? sf(r.dx, 1) : JSONObject.NULL);
+        a.put(r.moved ? sf(r.dy, 1) : JSONObject.NULL);
+        a.put(r.moved ? sf(r.fit, 3) : JSONObject.NULL);
+        a.put(nn(r.statMs));
+        a.put(nf(r.tilt, 1));
+        a.put(r.turn < 0 ? JSONObject.NULL : (Object) Math.round(r.turn * 1000));
+        a.put(nf(r.lux, 1));
+        a.put(r.kind == 0 ? JSONObject.NULL : String.valueOf(r.kind));
+        a.put(nn(r.readMs));
+        a.put(nn(r.copyMs));
+        a.put(nn(r.reader));
+        a.put(nn(r.found));
+        a.put(nn(r.certs));
+        a.put(r.newCounted);
+        a.put(nf(r.inches, 1));
+        a.put(r.keptAs == null ? JSONObject.NULL : r.keptAs);
+        a.put(nn(r.step));
+        return a;
+    }
+
+    private static List<String> fieldNames() {
+        List<String> out = new ArrayList<>();
+        for (String f : FIELDS) {
+            if (f.isEmpty()) continue;
+            String head = f.contains(":") ? f.substring(0, f.indexOf(':')) : f;
+            for (String p : head.split(",")) out.add(p.trim());
+        }
+        return out;
+    }
+
+    JSONObject report(android.content.Context ctx, Motion motion) throws JSONException {
+        JSONObject o = new JSONObject();
+        o.put("report", "Slab Scanner for Android: one test");
+        o.put("version", BuildConfig.SLAB_VERSION);
+        o.put("build", BuildConfig.SLAB_BUILD);
+        JSONObject t = new JSONObject();
+        t.put("number", number);
+        t.put("of", of);
+        t.put("name", test.name);
+        t.put("what", test.what);
+        t.put("setForYou", wantText);
+        o.put("test", t);
+        JSONObject c = new JSONObject();
+        c.put("distanceMeasuredInches", distanceMeasured);
+        c.put("note", noteText);
+        o.put("conditions", c);
+        o.put("phone", CamInfo.phone(ctx));
+        o.put("startedAt", new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.US).format(new java.util.Date(wallStart)));
+        double secs = Math.max(0.001, (t1 - t0) / 1e9);
+        o.put("seconds", Math.round(secs * 100) / 100.0);
+        if (info != null) {
+            JSONObject cam = new JSONObject();
+            cam.put("camera", info.cameraId);
+            cam.put("lens", info.lens == null ? "the phone chooses" : info.lens);
+            cam.put("lensName", lensName);
+            cam.put("boundToLens", info.bound);
+            cam.put("picture", info.w + "x" + info.h);
+            cam.put("preview", info.previewW + "x" + info.previewH);
+            cam.put("sensorTurnedDegrees", info.sensorOrientation);
+            cam.put("focalMm", CamInfo.num(info.focalMm));
+            cam.put("sensorWidthMm", CamInfo.num(info.sensorWmm));
+            cam.put("closestFocusDiopters", CamInfo.num(info.minFocusDiopters));
+            cam.put("framesOnTheMotionSensorsClock", info.realtimeClock);
+            if (!info.note.isEmpty()) cam.put("note", info.note);
+            o.put("camera", cam);
+        }
+
+        // frames
+        int read = 0, copied = 0;
+        Map<Character, int[]> by = new LinkedHashMap<>();          // kind -> {frames, codes found, certs, ms}
+        List<Integer> sharps = new ArrayList<>();
+        long expMin = Long.MAX_VALUE, expMax = -1;
+        int isoMin = Integer.MAX_VALUE, isoMax = -1;
+        Map<String, Integer> lenses = new LinkedHashMap<>();
+        List<Rec> fr;
+        synchronized (frames) {
+            fr = new ArrayList<>(frames);
+        }
+        for (Rec r : fr) {
+            if (r.copied) copied++;
+            if (r.sharp >= 0) sharps.add(r.sharp);
+            if (r.expNs > 0) {
+                expMin = Math.min(expMin, r.expNs);
+                expMax = Math.max(expMax, r.expNs);
+            }
+            if (r.iso > 0) {
+                isoMin = Math.min(isoMin, r.iso);
+                isoMax = Math.max(isoMax, r.iso);
+            }
+            if (r.lens != null) lenses.put(r.lens, lenses.containsKey(r.lens) ? lenses.get(r.lens) + 1 : 1);
+            if (r.readMs < 0) continue;
+            read++;
+            int[] k = by.get(r.kind);
+            if (k == null) by.put(r.kind, k = new int[4]);
+            k[0]++;
+            k[1] += Math.max(0, r.found);
+            k[2] += Math.max(0, r.certs);
+            k[3] += r.readMs;
+        }
+        JSONObject f = new JSONObject();
+        f.put("fromTheCamera", fr.size());
+        f.put("perSecond", Math.round(fr.size() / secs * 10) / 10.0);
+        f.put("taken", copied);
+        f.put("notTaken", dropped);
+        f.put("read", read);
+        f.put("readPerSecond", Math.round(read / secs * 10) / 10.0);
+        Collections.sort(sharps);
+        if (!sharps.isEmpty()) f.put("sharpnessLowMedianHigh", new JSONArray().put(sharps.get(sharps.size() / 20)).put(sharps.get(sharps.size() / 2)).put(sharps.get(sharps.size() - 1 - sharps.size() / 20)));
+        if (expMax > 0) f.put("shutterFastestSlowest", new JSONArray().put(CamInfo.shutter(expMin)).put(CamInfo.shutter(expMax)));
+        if (isoMax > 0) f.put("isoLowestHighest", new JSONArray().put(isoMin).put(isoMax));
+        JSONObject ln = new JSONObject();
+        for (Map.Entry<String, Integer> e : lenses.entrySet()) ln.put(e.getKey(), e.getValue());
+        f.put("framesByLens", ln);
+        o.put("frames", f);
+        JSONObject rk = new JSONObject();
+        for (Map.Entry<Character, int[]> e : by.entrySet()) {
+            int[] k = e.getValue();
+            JSONObject x = new JSONObject();
+            x.put("frames", k[0]);
+            x.put("codesAFrame", Math.round(k[1] * 10.0 / k[0]) / 10.0);
+            x.put("slabNumbersAFrame", Math.round(k[2] * 10.0 / k[0]) / 10.0);
+            x.put("msAFrame", k[3] / k[0]);
+            rk.put(String.valueOf(e.getKey()), x);
+        }
+        o.put("readingByWay", rk);
+        o.put("ways", "W = the whole frame in one piece, Q = four overlapping quarters, N = nine overlapping pieces; taken in turn");
+
+        // codes
+        int[] tl = tally();
+        JSONObject cs = new JSONObject();
+        cs.put("counted", tl[0]);
+        cs.put("onThePrintedSheets", tl[1]);
+        cs.put("onNoSheet", tl[2]);
+        cs.put("sightedButNotCounted", tl[3]);
+        cs.put("sheet", tl[4]);
+        cs.put("rule", "a slab number counts when it was read in 2 frames (ITF: 3)");
+        JSONArray list = new JSONArray();
+        List<Long> times = new ArrayList<>();
+        synchronized (codes) {
+            for (Code k : codeList) {
+                JSONArray a = new JSONArray();
+                a.put(k.text);
+                a.put(Certs.FORMAT[k.format]);
+                a.put(k.kind == null ? JSONObject.NULL : k.kind);
+                a.put(k.counted ? 1 : 0);
+                a.put(k.sheet < 0 ? JSONObject.NULL : (Object) (k.sheet / 100));
+                a.put(k.sheet < 0 ? JSONObject.NULL : (Object) (k.sheet % 100));
+                a.put(k.frames);
+                a.put(k.firstMs);
+                a.put(k.countedMs < 0 ? JSONObject.NULL : (Object) k.countedMs);
+                a.put(k.minLen == Integer.MAX_VALUE ? JSONObject.NULL : (Object) k.minLen);
+                a.put(k.maxLen);
+                a.put(k.byW);
+                a.put(k.byQ);
+                a.put(k.byN);
+                list.put(a);
+                if (k.counted && k.kind != null) times.add(k.countedMs);
+            }
+        }
+        cs.put("listFields", "text, kind of code, psa / cgc (null = not a slab's number), counted, sheet, place on the sheet (0-49, row by row), frames read in, first read ms, counted ms, shortest and longest length in dots, frames by way W / Q / N");
+        cs.put("list", list);
+        Collections.sort(times);
+        JSONObject tt = new JSONObject();
+        for (int n : new int[]{1, 10, 25, 40, 45, 50}) if (times.size() >= n) tt.put(String.valueOf(n), Math.round(times.get(n - 1) / 100.0) / 10.0);
+        cs.put("secondsToCodes", tt);
+        o.put("codes", cs);
+
+        JSONObject ph = new JSONObject();
+        ph.put("thermalStart", thermalStart);
+        ph.put("thermalEnd", thermalEnd);
+        ph.put("thermalScale", "0 none, 1 light, 2 moderate, 3 severe, 4 critical");
+        ph.put("batteryPercentStartEnd", new JSONArray().put(batteryStart).put(batteryEnd));
+        ph.put("batteryDegreesStartEnd", new JSONArray().put(batteryTempStart).put(batteryTempEnd));
+        if (motion != null) ph.put("motionSensors", motion.rates(t0, t1));
+        o.put("duringTheTest", ph);
+        o.put("eventFields", "ms since the test began, what, detail");
+        synchronized (events) {
+            o.put("events", new JSONArray(events.toString()));
+        }
+        o.put("files", "frames.json: every frame; motion.json: the motion sensors; camera.json: the phone's cameras and the camera's full report of the first and last frame; frame-*.y8d: frames as the camera gave them (grey, one byte a dot, row by row, each byte as its difference from the byte to its left, modulo 256)");
+        return o;
+    }
+
+    void write(android.content.Context ctx, OutputStream os, Motion motion, JSONObject cameraReport, Share.Progress progress) throws Exception {
+        ZipOutputStream zip = new ZipOutputStream(os);
+        zip.setLevel(Deflater.DEFAULT_COMPRESSION);
+
+        zip.putNextEntry(new ZipEntry("report.json"));
+        zip.write(report(ctx, motion).toString(1).getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+
+        zip.putNextEntry(new ZipEntry("frames.json"));
+        BufferedWriter w = new BufferedWriter(new OutputStreamWriter(zip, StandardCharsets.UTF_8), 1 << 16);
+        w.write("{\"what\":\"One row for every frame the camera gave during the test; reads: the codes found in each frame that was read.\",\n\"fields\":");
+        w.write(new JSONArray(fieldNames()).toString());
+        w.write(",\n\"fieldNotes\":");
+        JSONArray notes = new JSONArray();
+        for (String s : FIELDS) if (!s.isEmpty()) notes.put(s);
+        w.write(notes.toString());
+        w.write(",\n\"rows\":[");
+        List<Rec> fr;
+        synchronized (frames) {
+            fr = new ArrayList<>(frames);
+        }
+        for (int i = 0; i < fr.size(); i++) {
+            w.write(i == 0 ? "\n" : ",\n");
+            w.write(row(fr.get(i)).toString());
+        }
+        w.write("\n],\n\"readFields\":\"row (index into rows), then for each code: its index in report.json codes.list, x0, y0, x1, y1, x2, y2, x3, y3 (the corners, dots of the full picture)\",\n\"reads\":[");
+        boolean first = true;
+        for (int i = 0; i < fr.size(); i++) {
+            Rec r = fr.get(i);
+            if (r.codeIdx == null || r.codeIdx.length == 0) continue;
+            JSONArray a = new JSONArray();
+            a.put(i);
+            for (int k = 0; k < r.codeIdx.length; k++) {
+                JSONArray c = new JSONArray();
+                c.put(r.codeIdx[k]);
+                for (int v : r.corners[k]) c.put(v);
+                a.put(c);
+            }
+            w.write(first ? "\n" : ",\n");
+            first = false;
+            w.write(a.toString());
+        }
+        w.write("\n]}\n");
+        w.flush();
+        zip.closeEntry();
+
+        zip.putNextEntry(new ZipEntry("motion.json"));
+        w = new BufferedWriter(new OutputStreamWriter(zip, StandardCharsets.UTF_8), 1 << 16);
+        if (motion != null) motion.write(w, realT0);
+        else w.write("{}");
+        w.flush();
+        zip.closeEntry();
+
+        zip.putNextEntry(new ZipEntry("camera.json"));
+        JSONObject cam = new JSONObject();
+        cam.put("asked", wantText);
+        cam.put("firstFrame", firstResult == null ? JSONObject.NULL : firstResult);
+        cam.put("lastFrame", lastResult == null ? JSONObject.NULL : lastResult);
+        cam.put("firstFrameBoundLens", firstPhys == null ? JSONObject.NULL : firstPhys);
+        cam.put("lastFrameBoundLens", lastPhys == null ? JSONObject.NULL : lastPhys);
+        cam.put("phone", cameraReport == null ? JSONObject.NULL : cameraReport);
+        zip.write(cam.toString(1).getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+
+        zip.setLevel(Deflater.BEST_SPEED);
+        List<File> ks;
+        synchronized (kept) {
+            ks = new ArrayList<>(kept);
+        }
+        byte[] buf = new byte[1 << 16];
+        int done = 0;
+        for (File k : ks) {
+            if (progress != null) progress.at("Packing frame " + (++done) + " of " + ks.size());
+            if (!k.exists()) continue;
+            zip.putNextEntry(new ZipEntry(k.getName()));
+            try (InputStream in = new FileInputStream(k)) {
+                int n;
+                while ((n = in.read(buf)) > 0) zip.write(buf, 0, n);
+            }
+            zip.closeEntry();
+        }
+        zip.finish();
+        zip.flush();
+    }
+
+    void deleteKept() {
+        synchronized (kept) {
+            for (File k : kept) {
+                try {
+                    //noinspection ResultOfMethodCallIgnored
+                    k.delete();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
+
+    static void writeAll(File f, byte[] b, int off, int len) throws IOException {
+        try (OutputStream o = new java.io.FileOutputStream(f)) {
+            o.write(b, off, len);
+        }
+    }
+}

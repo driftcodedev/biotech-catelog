@@ -29,8 +29,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * a0: the camera report. One screen that reads what the phone says of its cameras and sensors (CamInfo), shows the
- * short page and hands the whole list over as a file. The scanner's test recorder (a1) is built on what this says.
+ * The first screen: the way into the test recorder (TestActivity, a1), and the camera report (a0) - what the phone says
+ * of its cameras and sensors (CamInfo), as a short page and, whole, as a file.
  */
 public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -53,18 +53,25 @@ public class MainActivity extends Activity {
         scroll.addView(col, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView title = new TextView(this);
-        title.setText("Slab Scanner · camera report");
+        title.setText("Slab Scanner · test build " + BuildConfig.SLAB_VERSION);
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         col.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("What this phone says of its cameras. Tap “Send the camera report” and send the file to Claude (attach it in the chat, or put it on Google Drive).");
+        sub.setText("“Test the scanner” opens the camera with the tests to run. Below: what this phone says of its cameras (“Send the camera report” hands the whole list over as a file).");
         sub.setTextColor(Color.rgb(170, 176, 186));
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         sub.setPadding(0, dp(6), 0, dp(14));
         col.addView(sub);
+
+        Button test = button("Test the scanner");
+        test.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        test.setOnClickListener(v -> startActivity(new android.content.Intent(this, TestActivity.class)));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58));
+        tlp.bottomMargin = dp(10);
+        col.addView(test, tlp);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
