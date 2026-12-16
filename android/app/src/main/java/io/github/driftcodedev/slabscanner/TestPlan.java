@@ -24,6 +24,19 @@ import java.util.List;
  * quarters, taken at a moment the gyroscope finds the phone still); they are read afterwards with our own reader - the
  * phone's on-screen count (Google's reader on the 12-megapixel picture) will be near nothing and does not matter.
  * (a4 / a5 added data to every file and the app's own update; the plan is a3's with the shutter steps.)
+ *
+ * a5's FILES ANSWERED IT (read with our own reader on the build machine): one raw frame at the tape's 2.5 ft gave 47
+ * right codes, at 3 ft 33, none wrong, where the 12-megapixel picture gave 0 and Google's reader nothing at all; a fast
+ * shutter cost codes through GRAIN (ISO 500-1300 in his room), most of which smoothing gave back up to 2.5 ft.
+ *
+ * a6, ROUND 2 - OUR READER IN THE APP, AND MOVING: the app now reads the full sensor itself (OurReader), so a test
+ * shows its own count and a moving test can be judged at all. One still test at 2.5 ft (is the phone's reader as good
+ * as the build machine's on the same frame - one raw frame is kept whole to check - and how many pictures a second
+ * does it read), then THE REAL THING: moving along the sheets as at a show, at 2.5, 2 and 3 ft, the shutter going the
+ * phone's own -> 1/125 -> 1/250 -> 1/500 (ten seconds each, a beep at each change) with every other picture smoothed
+ * when the sensitivity is high - so one recording says which shutter and whether smoothing reads most while moving.
+ * From each step one window of the raw picture is kept (a quarter of the sensor around the codes), to try changes to
+ * the reader on moving frames afterwards. Four tests, two files each: well under the chat's twenty attachments.
  */
 final class TestPlan {
     static final String AUTO = "auto", WIDE = "wide", TELE = "tele", ULTRA = "ultra";
@@ -36,7 +49,9 @@ final class TestPlan {
         int focus = Cam.FOCUS_AUTO;
         boolean lamp, minimal, small;
         boolean full;                   // the full sensor (Cam's full mode): the main camera's 50-megapixel raw picture, 1x
-        int fulls = 1;                  // raw pictures kept whole from a full-sensor test
+        int fulls = 1;                  // raw pictures kept from a full-sensor test (with steps: one a step)
+        boolean window;                 // ...as one window of a quarter of the sensor around the codes, not the whole picture
+        int smooth = OurReader.SMOOTH_BY_ISO;   // our reader: smooth the picture when the sensitivity is high / every other such picture / never
         int seconds = 10;               // 0 = until Stop (60 s at most)
         long[] shutterSteps;            // a shutter sweep: each of these in turn (0 = the phone's own)
         float[] zoomSteps;              // a zoom ladder: each of these in turn
@@ -74,34 +89,49 @@ final class TestPlan {
         return t;
     }
 
-    private static Test fullTest(String feet, String inches) {
+    private static final String SETUP2 = "The sheets taped side by side, the light as it is. Stand as at a show, the phone angled down at the sheets, held the way you would hold it there. ";
+
+    private static Test still(String feet, String inches) {
         Test t = new Test();
-        t.name = feet + ", full sensor";
-        t.what = SETUP + "Hold the phone " + feet + " from the TOP edge of the sheets (tape measure toward the phone), the sheets in the middle of the picture, and keep as still as you can for 9 seconds. The shutter changes twice (a beep each time; the picture may grow grainier). The count on the screen will be near zero - these pictures are read afterwards.";
+        t.name = feet + ", held still";
+        t.what = SETUP2 + "Hold the phone " + feet + " from the TOP edge of the sheets (tape measure toward the phone), the sheets in the middle of the picture, and keep as still as you can for 10 seconds. The big number on the picture is what OUR reader has counted.";
         t.full = true;
-        // the phone's own exposure here is 1/30-1/120 s: slow enough for a hand's tremble to cost the full sensor its
-        // detail. So three shutters, a raw frame from each: the phone's own, 1/250, 1/500.
-        t.shutterSteps = new long[]{0, sh(250), sh(500)};
-        t.stepMs = 3000;
-        t.seconds = 9;
-        t.keep = 1;
-        t.fulls = 3;
+        t.seconds = 10;
+        t.keep = 0;
+        t.fulls = 1;
+        t.inches = inches;
+        return t;
+    }
+
+    private static Test moving(String feet, String inches) {
+        Test t = new Test();
+        t.name = feet + ", moving";
+        t.what = SETUP2 + "Start " + feet + " from the TOP edge of the sheets (tape measure toward the phone), then move the phone along the sheets and back the way you would along a case at a show, at your usual speed, and keep going for the whole 40 seconds. The shutter changes every 10 seconds (a beep each time): nothing for you to do.";
+        t.full = true;
+        t.shutterSteps = new long[]{0, sh(125), sh(250), sh(500)};
+        t.stepMs = 10000;
+        t.seconds = 40;
+        t.keep = 0;
+        t.fulls = 4;
+        t.window = true;
+        t.smooth = OurReader.SMOOTH_EVERY_OTHER;
         t.inches = inches;
         return t;
     }
 
     static List<Test> plan() {
         List<Test> p = new ArrayList<>();
-        p.add(fullTest("2 feet", "24"));
-        p.add(fullTest("2.5 feet", "30"));
-        p.add(fullTest("3 feet", "36"));
+        p.add(still("2.5 feet", "30"));
+        p.add(moving("2.5 feet", "30"));
+        p.add(moving("2 feet", "24"));
+        p.add(moving("3 feet", "36"));
 
         Test t = new Test();
         t.name = "Your choice";
         t.what = "Set the switches below as you like, type what you did in the note, tap Record and tap Stop when done (it stops by itself after a minute).";
         t.free = true;
         t.seconds = 0;
-        t.keep = 3;
+        t.keep = 1;
         p.add(t);
         return p;
     }

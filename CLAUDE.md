@@ -4945,9 +4945,65 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   session's $S/px/an, to be written again from this note if gone): full.py (quarters -> mosaic: per row a running sum
   of every second byte, modulo 256), grey.py (the grey picture, and its 2 x 2 mean as the 12 MP comparison), den.py
   (smoothed copies, the grain), own5.py (read.js on each, scored against app.js TEST_SHEETS), crop.py.
-- NOT BUILT YET: our own reader in the app (page/app's finder.js + zxing in a WebView fed by the camera - on the
-  iPhone it read more than Apple's in every frame; the kept frames let it be run here on the Pixel's dots first);
-  the real scanner (a WebView on page/app with a bridge, as the iPhone app's WebApp.swift / sscNative); video.
+- THE 50 MP PHOTO NEVER ARRIVED AS ONE: Brett attached it in the chat and it came as 1661 x 2212 (the app shrinks
+  photos; no EXIF) - useless for the bars, good for seeing his set-up: sheets 8 and 2 on a wood-grain table, black tape
+  at the edges, the tape measure from sheet 2's far edge. A photo for analysis has to come inside a file: a6's
+  "Add a Camera photo to the files (full size)" button packs the picked photo untouched into a zip in
+  Downloads/SlabScanner (several of 26 MB when it is bigger: <name>.partKofN, to be joined) and puts it on the list.
+- a6 (2026-12-16; Brett had asked for the build to wait for the photo, then sent it): OUR OWN READER IN THE APP, ON THE
+  FULL SENSOR, AND ROUND 2 (moving).
+  WHAT WAS SETTLED ON THE NINE REAL FRAMES FIRST (the build machine, no wrong number in any of it):
+  (1) THE TONE: the reader was tuned on finished pictures and undoes their curve itself (x ^ 1.6); fed the raw
+  picture's linear grey it read 162 codes over the nine frames, fed (linear) ^ 0.625 - white paper at 215 before the
+  power - 217 (0.5: 223, 0.4: 218, 0.75: 198). (2) PIECES: the picture cut in 3 x 2 pieces overlapping 320 dots
+  (2936 x 3224 each) read 234 against 217 for 2 x 2 (4240 x 3224), in less time - the finder's limits bind less with a
+  wood-grain table in view; limits in the app: 160 patches cut, 120 kept, 400 ms of cutting a piece. (3) GRAIN: a
+  2 x 2 mean before reading (in linear light) at ISO 500-1300: 33 -> 38, 37 -> 47, 8 -> 34, 15 -> 36 codes at 19-23 in,
+  25 -> 24 and 9 -> 14 at 29 in; at ISO 85 it costs (46 -> 39, 36 -> 22): so from ISO 250 (OurReader.SMOOTH_ISO) only.
+  With all three the nine frames read about 290 where the first pass read 162.
+  THE CODE: Raw.java (plain Java, tested on the build machine on a real frame: 46 codes from its pieces, 37 from the
+  grainy frame smoothed against 19 not; 11-17 ms a piece there) - Raw.measure: the 16 phases of the 4 x 4 colour
+  pattern on the nearly-white cells of every 8th cell -> quad or plain pattern told from the picture, the gains held
+  within 15% of the camera's own white balance (COLOR_CORRECTION_GAINS), black from SENSOR_DYNAMIC_BLACK_LEVEL;
+  Raw.tile: a piece as grey from all 10 bits (two tables: phase -> linear 0..4095, then the tone), smoothed or not;
+  Raw.bin: the 2 x 2 add-up with the same grey (the dark-picture bug is gone: the phone's own picture in this mode
+  shows the whole scene again). Cam: onRaw measures the tone (every 12th frame and each copied one), wantHold() ->
+  the next raw frame is copied whole into ONE direct buffer (Cam.Hold, 62 MB, reference-counted: copied again only
+  when nobody holds it) -> Sink.held(). OurReader.java: a WebView of 2 x 2 dots in the test screen's picture area
+  loads https://appassets.androidplatform.net/app/reader.html?n=4 - every address answered by shouldInterceptRequest
+  from the app's assets (nothing on the network); the page (android/app/src/main/assets/reader.html) starts 4 threads
+  of reader-worker.js, which importScripts the WEBSITE'S OWN scan-worker.js (finder.js, zxing): PAGE/APP IS AN ASSET
+  FOLDER OF THE APP (build.gradle: assets.srcDirs += ['../../page/app']) - one copy of the reader for the website and
+  the app, and the app has it at whatever page/app holds WHEN IT IS BUILT (the Android workflow runs on changes under
+  android/ only: after a change to page/app's reader raise slabVersion to rebuild). A free thread GETs /frame: the app
+  answers with 32 bytes (little-endian ints: piece id, width, height, flags - 1 = log every box, 8 = stop -, x0, y0,
+  picture, piece) + the grey bytes, cut when the stream is first read (waits 250 ms for a picture, else the numbers
+  alone); the answer comes back through the JavaScript interface SlabApp.result (JSON: the readings with class A sure /
+  B strong / C weak / D faint, the timings, every box). A picture is "through" when its six pieces are answered
+  (given up after 6 s); TestActivity.frame() tallies: one reading a code a picture, A 2 points, B 1, C and D a half,
+  counted at 2 with one not D (the web app's rule). While no test records the reader takes a picture every 1.2 s only
+  (gapMs; four threads without pause heat the phone); recording: every picture it can. Google's reader gets no frames
+  in full-sensor mode while ours is up. Tested here: the page in Chromium against a stand-in for the app
+  ($S/android/rt serve.py + page_test.py: 46 codes, as under Node), the hand-out of pieces with stand-in threads
+  ($S/android/jt6/T6.java with three fake android.os classes: every piece once, pictures in order, the copy free after
+  stop, the idle gap). NOT TESTABLE HERE: the WebView itself on the phone (do its threads' requests reach
+  shouldInterceptRequest; how long a piece takes there - Node: 140-690 ms a piece, 0.7-1.4 s a picture on one thread).
+  When it does not start the test still records (Google's reader, the kept raw frames) and report.json says why
+  (ourReader.state, startLog).
+  THE FILE: report.json ourReader {ran, state, threads, browser, startLog, counted, onThePrintedSheets, onNoSheet,
+  timing (a piece's read / cut / hand-over ms, a picture's whole ms), bySteps (pictures, right codes a picture as it is
+  and smoothed, right numbers seen), list}; ours.json: every picture read - iso, shutter, smooth, step, tone - with
+  its pieces (thread, ms, the readings with corners, t = the reader's own account with every box: the web app's
+  BOX_FIELDS, positions in the piece); a kept raw picture is one the reader read (event "full-frame-kept ... camera
+  frame N" = ours.json n): four quarters, or - a moving test - ONE WINDOW of a quarter of the sensor around the codes
+  last read (full-<ms>ms-8160x6128-win-at-<x>-<y>-4080x3064.y8m). No 12 MP frame is kept in this mode. Parts of 26 MB.
+  ROUND 2 (TestPlan a6; Brett's set-up as before): 1 "2.5 feet, held still" 10 s, one whole raw frame kept (the phone's
+  reader against the build machine's on the same dots; pictures a second); 2-4 "2.5 / 2 / 3 feet, moving" 40 s each:
+  he moves along the sheets as at a show while the shutter goes own -> 1/125 -> 1/250 -> 1/500 (10 s each, a beep),
+  every other picture smoothed from ISO 250 (SMOOTH_EVERY_OTHER), one raw window kept a step; 5 your choice. Two files
+  a test: 8 + the photo's = 9 attachments (his limit is 20; a5's round was 15 for three tests).
+  STILL OPEN: the real scanner (a WebView on page/app with a bridge, as the iPhone app's WebApp.swift / sscNative);
+  focus stepped through a deep case; find on the added-up picture and cut at full size (speed); video.
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.

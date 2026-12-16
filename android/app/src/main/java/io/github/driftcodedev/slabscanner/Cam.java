@@ -68,11 +68,12 @@ final class Cam {
         void image(long ts, int n, Frame f);
 
         /**
-         * frames thread, full-sensor mode: the raw picture that was asked for with grabFull(). packed = the camera's own
-         * 10-bit bytes (every 4 dots in 5 bytes: the first four are the dots' top 8 bits), "stride" bytes a row. The sink
-         * calls done.run() when it has finished with the bytes (they are reused for the next one).
+         * frames thread, full-sensor mode: the raw picture that was asked for with wantHold(), copied whole. It is held
+         * once for the sink, which calls release() when it has finished; whoever else works on it (the reader's
+         * threads, the writer of a kept frame) retains it first and releases it after. The camera copies the next one
+         * only when nobody holds this one any more.
          */
-        void full(long ts, int n, byte[] packed, int w, int h, int stride, Runnable done);
+        void held(Hold h);
 
         /** cam thread: what the camera did for one frame. phys = the bound lens's own report, when there is one. */
         void result(TotalCaptureResult r, CaptureResult phys);
@@ -120,6 +121,31 @@ final class Cam {
         }
     }
 
+    /**
+     * One raw picture of the whole sensor, kept whole: the camera's own 10-bit bytes (every 4 dots in 5 bytes: the
+     * first four are the dots' top 8 bits, the fifth their low bits), "stride" bytes a row, with the tables that turn
+     * them into grey (Raw.Tone) as measured on this very picture.
+     */
+    static final class Hold {
+        ByteBuffer buf;
+        int w, h, stride, have, n, iso;
+        long ts, expNs;
+        Raw.Tone tone;
+        private final java.util.concurrent.atomic.AtomicInteger users = new java.util.concurrent.atomic.AtomicInteger();
+
+        void retain() {
+            users.incrementAndGet();
+        }
+
+        void release() {
+            users.decrementAndGet();
+        }
+
+        boolean free() {
+            return users.get() <= 0;
+        }
+    }
+
     static final int FOCUS_AUTO = 0, FOCUS_HOLD = 1, FOCUS_AT = 2, FOCUS_SWEEP = 3;
     private static final int WARM_FRAMES = 12;
 
@@ -162,15 +188,12 @@ final class Cam {
     private int bindTry;                // binding to a lens: 0 the screen's picture and the read one, 1 the read one only, 2 given up
     private int fullTry;                // the full sensor: 0 with the screen's picture, 1 without it
     private boolean screenOn = true;    // the session has the screen's picture in it
-    private volatile boolean grabFull, rawBusy;
-    private byte[] rawHold;
+    private volatile boolean holdAsked;
+    private final Hold hold = new Hold();
     private byte[] rowA, rowB;
-    private static final byte[] TONE = new byte[256];
-
-    static {
-        // the raw picture is linear and sits on a black level of a quarter of full scale: to the brightness a finished picture has
-        for (int v = 0; v < 256; v++) TONE[v] = (byte) Math.round(255 * Math.sqrt(Math.max(0, v - 64) / 191.0));
-    }
+    private volatile Raw.Tone tone;             // full-sensor mode: how the raw picture becomes grey (measured on the picture, Raw.java)
+    private volatile float awbR, awbB;          // the camera's own white balance: red and blue against green
+    private volatile int black10 = 64;          // the raw picture's black level, of 1023
     private int frameN;
 
     // the light loop
@@ -448,9 +471,18 @@ final class Cam {
         return best;
     }
 
-    /** Full-sensor mode: keep the next raw picture whole and hand it to the sink (one at a time). */
-    void grabFull() {
-        grabFull = true;
+    /** Full-sensor mode: copy the next raw picture whole and hand it to the sink (when nobody holds the one before). */
+    void wantHold() {
+        holdAsked = true;
+    }
+
+    /** The sensitivity of the last frame the camera reported (-1 before the first). */
+    int lastIso() {
+        return lastIso;
+    }
+
+    Raw.Tone tone() {
+        return tone;
     }
 
     private void openSession() {
@@ -556,6 +588,7 @@ final class Cam {
                     else if (bound && !bindPreview) i.note = "what is READ comes from lens " + lens + " alone; the screen shows the phone's own view (it refused to bind both)";
                     if (full && !screen) i.note = "full sensor: the phone gives no picture for the screen in this mode - the screen stays dark, the recording works";
                     info = i;
+                    tone = null;
                     light = -1;
                     autoLight = -1;
                     refMean = -1;
@@ -751,6 +784,25 @@ final class Cam {
             Float fd = src.get(CaptureResult.LENS_FOCUS_DISTANCE);
             if (exp != null) lastExpNs = exp;
             if (iso != null) lastIso = iso;
+            if (running != null && running.full) {             // what the raw picture's grey needs: its black level and the camera's white balance
+                try {
+                    float[] bl = r.get(CaptureResult.SENSOR_DYNAMIC_BLACK_LEVEL);
+                    Integer wl = r.get(CaptureResult.SENSOR_DYNAMIC_WHITE_LEVEL);
+                    if (bl != null && bl.length > 0) {
+                        float m = 0;
+                        for (float x : bl) m += x / bl.length;
+                        if (wl != null && wl > 0 && wl != 1023) m = m * 1023f / wl;
+                        if (m >= 1 && m < 400) black10 = Math.round(m);
+                    }
+                    android.hardware.camera2.params.RggbChannelVector g = r.get(CaptureResult.COLOR_CORRECTION_GAINS);
+                    if (g != null && g.getGreenEven() > 0) {
+                        float ge = (g.getGreenEven() + g.getGreenOdd()) / 2;
+                        awbR = g.getRed() / ge;
+                        awbB = g.getBlue() / ge;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
             lastBoost = boost == null ? 100 : boost;
             Integer afMode = r.get(CaptureResult.CONTROL_AF_MODE);
             if (fd != null && (afMode == null || afMode != CaptureResult.CONTROL_AF_MODE_OFF)) lastFocus = fd;
@@ -887,10 +939,9 @@ final class Cam {
 
     /**
      * Full-sensor mode: a raw 10-bit picture of the whole sensor (8160 x 6128 on the Pixel 11 Pro). What goes down the
-     * usual road (measures, readers, the screen's numbers) is that picture with every 2 x 2 dots added up - one red, two
-     * green, one blue dot of the sensor's colour pattern, so a grey value with no colour arithmetic - toned to a finished
-     * picture's brightness: the same 12 megapixels as the ordinary mode, for comparison. The raw picture itself is kept
-     * only when grabFull() asked for one: its bytes are copied whole and handed to the sink.
+     * usual road (measures, the screen's numbers, Google's reader) is that picture with every 2 x 2 dots added up and
+     * made grey (Raw.bin): the same 12 megapixels as the ordinary mode. The raw picture itself is copied whole when
+     * wantHold() asked for one - for our own reader, which reads it at its full size, and for a kept frame.
      */
     private void onRaw(ImageReader r) {
         Image img = null;
@@ -903,14 +954,36 @@ final class Cam {
             final int stride = p.getRowStride(), w = img.getWidth(), h = img.getHeight();
             final int n = frameN++;
             int rowBytes = w * 5 / 4, ow = w / 2, oh = h / 2, have = buf.remaining();
-            boolean grabbed = false;
-            if (grabFull && !rawBusy) {
-                if (rawHold == null || rawHold.length < have) rawHold = new byte[have];
+            Raw.Tone t = tone;
+            Integer cfa = logical == null ? null : logical.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
+            if (t == null) t = Raw.assumed(black10, cfa == null ? 2 : cfa, true, awbR, awbB);
+            boolean take = holdAsked && hold.free() && have >= (h - 1) * stride + rowBytes;
+            if (take || n % 12 == 0 || !t.measured) {
+                try {
+                    t = Raw.measure(buf, w, h, stride, black10, awbR, awbB, t);
+                } catch (Throwable e) {
+                    if (++lost <= 3) note("tone-failed", String.valueOf(e));
+                }
+                tone = t;
+            }
+            if (take) {
+                if (hold.buf == null || hold.buf.capacity() < have) hold.buf = ByteBuffer.allocateDirect(have);
+                hold.buf.clear();
                 buf.position(0);
-                buf.get(rawHold, 0, have);
-                grabFull = false;
-                rawBusy = true;
-                grabbed = true;
+                hold.buf.put(buf);
+                hold.buf.flip();
+                buf.position(0);
+                hold.w = w;
+                hold.h = h;
+                hold.stride = stride;
+                hold.have = have;
+                hold.ts = ts;
+                hold.n = n;
+                hold.iso = lastIso;
+                hold.expNs = lastExpNs;
+                hold.tone = t;
+                holdAsked = false;
+                hold.retain();
             }
             Frame f = pool.take(ow * oh);
             if (f != null) {
@@ -918,20 +991,7 @@ final class Cam {
                     rowA = new byte[rowBytes];
                     rowB = new byte[rowBytes];
                 }
-                byte[] a = rowA, c = rowB, o = f.y;
-                for (int y = 0; y < oh; y++) {
-                    int at = 2 * y * stride;
-                    if (at + stride + rowBytes > have) break;
-                    buf.position(at);
-                    buf.get(a, 0, rowBytes);
-                    buf.position(at + stride);
-                    buf.get(c, 0, rowBytes);
-                    int q = y * ow;
-                    for (int g = 0, i = 0; i + 4 < rowBytes && q + 1 < o.length; g++, i += 5, q += 2) {
-                        o[q] = TONE[((a[i] & 255) + (a[i + 1] & 255) + (c[i] & 255) + (c[i + 1] & 255)) >> 2];
-                        o[q + 1] = TONE[((a[i + 2] & 255) + (a[i + 3] & 255) + (c[i + 2] & 255) + (c[i + 3] & 255)) >> 2];
-                    }
-                }
+                Raw.bin(buf, have, w, h, stride, t, f.y, rowA, rowB);
                 f.w = ow;
                 f.h = oh;
                 f.stride = ow;
@@ -941,7 +1001,14 @@ final class Cam {
             img.close();
             img = null;
             sink.image(ts, n, f);
-            if (grabbed) sink.full(ts, n, rawHold, w, h, stride, () -> rawBusy = false);
+            if (take) {
+                try {
+                    sink.held(hold);
+                } catch (Throwable e) {
+                    hold.release();
+                    note("hold-failed", String.valueOf(e));
+                }
+            }
         } catch (Throwable e) {
             if (++lost <= 3) note("frame-lost", String.valueOf(e));
         } finally {

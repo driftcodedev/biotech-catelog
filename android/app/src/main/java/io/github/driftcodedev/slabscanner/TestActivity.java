@@ -75,8 +75,15 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Who does what: Cam drives the camera; every frame goes frames thread -> the stats thread (FrameStats, the light
  * loop's and the focus sweep's measure, the choice of frames kept losslessly) -> the reader threads (Readers) -> the
  * tally here. One line a frame is kept in TestRun, which also writes the file.
+ *
+ * a6, FULL-SENSOR MODE: the raw picture is read at its full size by OUR OWN reader (OurReader: the website's reader in
+ * a web view nobody sees). The camera copies a raw picture whole whenever the reader is free for one (held()); the
+ * reader's threads read it in pieces and frame() gets what they found - that tally is the number on the screen, and
+ * everything it did goes into the test's file as ours.json. Google's reader is left out of this mode (it read nothing
+ * in the four full-sensor tests of 2026-12-16). A raw picture kept for the file is one the reader read, so the build
+ * machine can read the very same dots.
  */
-public class TestActivity extends Activity implements Cam.Sink, Readers.Out, SurfaceHolder.Callback {
+public class TestActivity extends Activity implements Cam.Sink, Readers.Out, OurReader.Out, SurfaceHolder.Callback {
     private static final int IDLE = 0, COUNTDOWN = 1, RECORDING = 2, SAVING = 3;
     private static final String[] SHUTTER_NAMES = {"Auto", "1/60", "1/125", "1/250", "1/500", "1/1000", "1/2000"};
     private static final long[] SHUTTERS = {0, TestPlan.sh(60), TestPlan.sh(125), TestPlan.sh(250), TestPlan.sh(500), TestPlan.sh(1000), TestPlan.sh(2000)};
@@ -106,7 +113,8 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
     private TestRun lastRun;
     private final ArrayList<Uri> lastUris = new ArrayList<>();
     /** A part of a test's file stays under this size, so it can be attached in a chat. */
-    private static final long PART_BYTES = 24L * 1024 * 1024;
+    private static final long PART_BYTES = 26L * 1024 * 1024;
+    private static final int OUR_THREADS = 4, PICK_PHOTO = 71;
 
     private final Object recLock = new Object();
     private final LinkedHashMap<Long, TestRun.Rec> recent = new LinkedHashMap<Long, TestRun.Rec>() {
@@ -125,7 +133,14 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
     private volatile int liveFound, liveCerts, liveReadMs;
     private volatile char liveKind;
     private final AtomicInteger camFrames = new AtomicInteger(), readFrames = new AtomicInteger(), notTaken = new AtomicInteger();
-    private float camFps, readFps;
+    private float camFps, readFps, oursFps;
+    private OurReader ours;
+    private FrameLayout stage;
+    private volatile boolean keepNextHold;
+    private final AtomicInteger oursFrames = new AtomicInteger();
+    private volatile int oursRight, oursOther, oursWholeMs = -1, oursPieceMs = -1, oursIso;
+    private volatile boolean oursSmooth;
+    private volatile int[] oursCentre;          // the middle of the codes our reader last read, dots of the full sensor
     private long rateAt;
     private boolean resumed, surfaceReady, camOn;
     private Size pv;
@@ -170,7 +185,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
 
         int sw = getResources().getDisplayMetrics().widthPixels, sh = getResources().getDisplayMetrics().heightPixels;
         int stageH = Math.min(sw * 4 / 3, sh * 58 / 100), stageW = stageH * 3 / 4;
-        FrameLayout stage = new FrameLayout(this);
+        stage = new FrameLayout(this);
         stage.setBackgroundColor(Color.BLACK);
         surface = new SurfaceView(this);
         surface.getHolder().setFixedSize(pv.getWidth(), pv.getHeight());
@@ -249,6 +264,20 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             Toast.makeText(this, "The files stay in Downloads/SlabScanner; the list to send is empty again", Toast.LENGTH_LONG).show();
         });
         col.addView(forget);
+        Button photo = small("Add a Camera photo to the files (full size)");
+        photo.setOnClickListener(v -> {
+            if (state != IDLE) return;
+            try {
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PICK_PHOTO);
+            } catch (Throwable e) {
+                Toast.makeText(this, "The phone's picker could not be opened: " + e, Toast.LENGTH_LONG).show();
+            }
+        });
+        col.addView(photo);
+        TextView ph = text(12, Color.rgb(140, 146, 156));
+        ph.setText("A photo attached in a chat is shrunk on the way. This packs the photo you pick, untouched, into a file like the tests' files, and adds it to the list to send.");
+        ph.setPadding(0, 0, 0, dp(4));
+        col.addView(ph);
 
         LinearLayout meas = row();
         meas.setPadding(0, dp(10), 0, 0);
@@ -306,6 +335,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         setContentView(root);
         motion = new Motion(this);
         readers = new Readers(this);
+        ours = new OurReader(this, this);
         try {
             tone = new ToneGenerator(AudioManager.STREAM_MUSIC, 50);
         } catch (Throwable ignored) {
@@ -640,7 +670,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         r.batteryStart = (int) b[0];
         r.batteryTempStart = b[1];
         int len = t.seconds > 0 ? t.seconds : 60;
-        int keep = Math.max(1, t.keep);
+        int keep = Math.max(0, want.full ? t.keep : Math.max(1, t.keep));
         keepAt = new long[keep];
         if (t.steps() > 0 && keep >= t.steps()) for (int k = 0; k < keep; k++) keepAt[k] = (long) (t.stepMs * (k + 0.7));      // one a step, late in it
         else if (t.seconds > 0) for (int k = 0; k < keep; k++) keepAt[k] = keep == 1 ? 1000 : 1000 + (long) ((len * 1000L - 1600) * k / (double) (keep - 1));
@@ -648,8 +678,19 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         keepIdx = 0;
         curStep = t.steps() > 0 ? 0 : -1;
         for (int k = 0; k < t.steps(); k++) r.stepNames.add(t.stepName(k));
+        OurReader o = ours;
+        if (o != null) {
+            o.smoothMode = t.free ? OurReader.SMOOTH_BY_ISO : t.smooth;
+            r.ourOn = want.full && i != null && i.full && o.ready();
+            r.ourThreads = o.threads;
+            r.ourAgent = o.agent;
+            r.ourState = !want.full ? "not a full-sensor test" : o.ready() ? "ran on " + o.hello + " threads" : o.lastError.isEmpty() ? (o.pageUp ? "its threads did not start" : "its page did not start") : o.lastError;
+            o.gapMs = 0;                // every picture the reader can take
+            if (r.ourOn) o.feed(cam, true);
+        }
+        keepNextHold = false;
         motion.begin();
-        r.event(now, "start", r.wantText);
+        r.event(now, "start", r.wantText + (want.full ? " · our reader: " + r.ourState + (r.ourOn ? (t.smooth == OurReader.SMOOTH_EVERY_OTHER && !t.free ? ", every other picture smoothed from ISO " : ", smoothed from ISO ") + OurReader.SMOOTH_ISO : "") : ""));
         run = r;
         recOn = true;
         state = RECORDING;
@@ -730,16 +771,19 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             Cam c = cam;
             if (c == null || state != RECORDING) return;
             // at a still moment: the gyroscope under 0.025 rad/s within 0.6 s, else under 0.05 within 1.2 s, else now
+            // (a moving test wants the frame as it comes)
             float turn = motion.turn;
-            if (waited < 40 && turn > (waited < 20 ? 0.025f : 0.05f)) {
+            boolean moving = plan.get(testIdx).window;
+            if (!moving && waited < 40 && turn > (waited < 20 ? 0.025f : 0.05f)) {
                 waited++;
                 ui.postDelayed(this, 30);
                 return;
             }
             TestRun r = run;
-            if (r != null) r.event(SystemClock.elapsedRealtimeNanos(), "full-frame-asked", String.format(Locale.US, "after waiting %d ms for a still moment; turning %.3f rad/s", waited * 30, turn));
+            if (r != null) r.event(SystemClock.elapsedRealtimeNanos(), "full-frame-asked", String.format(Locale.US, moving ? "as it comes (turning %2$.3f rad/s)" : "after waiting %d ms for a still moment; turning %.3f rad/s", waited * 30, turn));
             waited = 0;
-            c.grabFull();
+            keepNextHold = true;        // the next raw picture copied - the reader's next one, when it runs - is also written out
+            c.wantHold();
         }
     };
 
@@ -753,6 +797,8 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         long now = SystemClock.elapsedRealtimeNanos();
         r.event(now, "stop", why);
         recOn = false;
+        keepNextHold = false;
+        if (ours != null) ours.gapMs = 1200;
         Cam.Info i = info;
         r.t1 = i != null && i.realtimeClock ? now : now - clockOffset;
         motion.end();
@@ -765,6 +811,11 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         r.batteryTempEnd = b[1];
         r.lastResult = dump(lastTotal);
         r.lastPhys = dump(lastPhys);
+        if (ours != null) {
+            synchronized (ours.log) {
+                r.ourLog = new ArrayList<>(ours.log);
+            }
+        }
         paintRec();
         big.setText("");
         result.setText("Saving the test…");
@@ -787,6 +838,8 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         String base = "slab-android-" + BuildConfig.SLAB_VERSION + String.format(Locale.US, "-t%02d-", r.number) + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date(r.wallStart));
         try {
             for (int k = 0; k < 40 && (statsPending.get() > 0 || diskPending.get() > 0 || readers.busy() > 0); k++) Thread.sleep(100);
+            // our reader's pictures taken before the stop are still being read: their answers belong to the test
+            for (int k = 0; k < 40 && r.ourOn && oursUnread(r) > 0; k++) Thread.sleep(100);
             Thread.sleep(150);
             synchronized (r.frames) {
                 Collections.sort(r.frames, (a, b) -> Long.compare(a.ts, b.ts));
@@ -941,6 +994,8 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         problem = "";
         vendorKeys = null;
         stats.forget();
+        OurReader o = ours;
+        if (o != null) o.feed(cam, i.full);
         TestRun r = run;
         if (r != null && recOn) {
             r.info = i;
@@ -1123,63 +1178,83 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
     }
 
     /**
-     * frames thread, full-sensor mode: a raw picture kept whole. Written as FOUR QUARTERS (each the size of an ordinary
-     * frame, so a file's parts stay small): .y8m = the top 8 of each dot's 10 bits, row by row, as the sensor's colour
-     * pattern has them (no colour arithmetic: camera.json holds the pattern, the black level and the colour gains), each
-     * byte stored as its difference from the byte TWO to its left - the dot of its own colour (modulo 256; the first two
-     * of a row as they are).
+     * frames thread, full-sensor mode: the camera copied a raw picture whole. Our reader takes it (and reads it in
+     * pieces); when a kept frame was asked for it is also written out - the whole picture as FOUR QUARTERS, or (a moving
+     * test) one WINDOW of a quarter of the sensor around the codes the reader last read. .y8m = the top 8 of each dot's
+     * 10 bits, row by row, as the sensor's colour pattern has them (no colour arithmetic), each byte stored as its
+     * difference from the byte TWO to its left (modulo 256; the first two of a row as they are).
      */
     @Override
-    public void full(final long ts, int n, final byte[] packed, final int w, final int h, final int stride, final Runnable done) {
-        final TestRun r = run;
-        if (r == null || !recOn || ts < r.t0) {
-            done.run();
-            return;
-        }
-        final TestRun.Rec rec = recFor(ts);
-        diskPending.incrementAndGet();
-        final Runnable job = () -> {
-            try {
-                long ms = (ts - r.t0) / 1000000;
-                int qw = (w / 2) & ~3, qh = h / 2;
-                byte[] line = new byte[qw];
-                StringBuilder names = new StringBuilder();
-                for (int q = 0; q < 4; q++) {
-                    int x0 = (q % 2) * qw, y0 = (q / 2) * qh;
-                    String name = String.format(Locale.US, "full-%dms-%dx%d-q%d-at-%d-%d-%dx%d.y8m", ms, w, h, q, x0, y0, qw, qh);
-                    File file = new File(getCacheDir(), name);
-                    try (OutputStream o = new BufferedOutputStream(new FileOutputStream(file), 1 << 16)) {
-                        for (int row = 0; row < qh; row++) {
-                            int base = (y0 + row) * stride + x0 / 4 * 5;
-                            for (int g = 0, x = 0; x < qw; g++, x += 4) {
-                                int b = base + g * 5;
-                                line[x] = packed[b];
-                                line[x + 1] = packed[b + 1];
-                                line[x + 2] = packed[b + 2];
-                                line[x + 3] = packed[b + 3];
-                            }
-                            for (int x = qw - 1; x >= 2; x--) line[x] = (byte) (line[x] - line[x - 2]);
-                            o.write(line, 0, qw);
-                        }
-                    }
-                    r.kept.add(file);
-                    names.append(q > 0 ? " " : "").append(name);
-                }
-                rec.keptAs = rec.keptAs == null ? names.toString() : rec.keptAs + " " + names;
-                r.event(SystemClock.elapsedRealtimeNanos(), "full-frame-kept", "the frame at " + ms + " ms, " + w + "x" + h + ", in four quarters");
-            } catch (Throwable e) {
-                r.event(SystemClock.elapsedRealtimeNanos(), "full-frame-not-kept", String.valueOf(e));
-            } finally {
-                done.run();
-                diskPending.decrementAndGet();
-            }
-        };
+    public void held(final Cam.Hold h) {
         try {
-            diskX.execute(job);
-        } catch (Throwable e) {
-            done.run();
-            diskPending.decrementAndGet();
+            final TestRun r = run;
+            OurReader o = ours;
+            boolean took = o != null && o.offer(h);
+            if (keepNextHold && r != null && recOn && h.ts >= r.t0) {
+                keepNextHold = false;
+                final TestRun.Rec rec = recFor(h.ts);
+                final boolean window = r.test.window;
+                final int[] centre = oursCentre;
+                h.retain();
+                diskPending.incrementAndGet();
+                final Runnable job = () -> {
+                    try {
+                        writeRaw(h, r, rec, window, centre);
+                    } catch (Throwable e) {
+                        r.event(SystemClock.elapsedRealtimeNanos(), "full-frame-not-kept", String.valueOf(e));
+                    } finally {
+                        h.release();
+                        diskPending.decrementAndGet();
+                    }
+                };
+                try {
+                    diskX.execute(job);
+                } catch (Throwable e) {
+                    h.release();
+                    diskPending.decrementAndGet();
+                }
+                if (!took) r.event(SystemClock.elapsedRealtimeNanos(), "full-frame-unread", "the kept frame at " + (h.ts - r.t0) / 1000000 + " ms was not read by our reader");
+            }
+        } finally {
+            h.release();
         }
+    }
+
+    /** disk thread: the raw picture (or a window of it) into the test's kept files. */
+    private void writeRaw(Cam.Hold h, TestRun r, TestRun.Rec rec, boolean window, int[] centre) throws Exception {
+        long ms = (h.ts - r.t0) / 1000000;
+        int w = h.w, hh = h.h, qw = (w / 2) & ~3, qh = (hh / 2) & ~3;
+        int[][] at;
+        if (window) {
+            int cx = centre != null ? centre[0] : w / 2, cy = centre != null ? centre[1] : hh / 2;
+            at = new int[][]{{Math.max(0, Math.min(w - qw, cx - qw / 2)) & ~3, Math.max(0, Math.min(hh - qh, cy - qh / 2)) & ~3}};
+        } else at = new int[][]{{0, 0}, {qw, 0}, {0, qh}, {qw, qh}};
+        java.nio.ByteBuffer b = h.buf.duplicate();
+        byte[] line = new byte[qw], raw = new byte[qw / 4 * 5];
+        StringBuilder names = new StringBuilder();
+        for (int q = 0; q < at.length; q++) {
+            int x0 = at[q][0], y0 = at[q][1];
+            String name = String.format(Locale.US, window ? "full-%dms-%dx%d-win-at-%d-%d-%dx%d.y8m" : "full-%dms-%dx%d-q" + q + "-at-%d-%d-%dx%d.y8m", ms, w, hh, x0, y0, qw, qh);
+            File file = new File(getCacheDir(), name);
+            try (OutputStream o = new BufferedOutputStream(new FileOutputStream(file), 1 << 16)) {
+                for (int row = 0; row < qh; row++) {
+                    b.position((y0 + row) * h.stride + x0 / 4 * 5);
+                    b.get(raw, 0, raw.length);
+                    for (int g = 0, x = 0, i = 0; x < qw; g++, x += 4, i += 5) {
+                        line[x] = raw[i];
+                        line[x + 1] = raw[i + 1];
+                        line[x + 2] = raw[i + 2];
+                        line[x + 3] = raw[i + 3];
+                    }
+                    for (int x = qw - 1; x >= 2; x--) line[x] = (byte) (line[x] - line[x - 2]);
+                    o.write(line, 0, qw);
+                }
+            }
+            r.kept.add(file);
+            names.append(q > 0 ? " " : "").append(name);
+        }
+        rec.keptAs = rec.keptAs == null ? names.toString() : rec.keptAs + " " + names;
+        r.event(SystemClock.elapsedRealtimeNanos(), "full-frame-kept", "the frame at " + ms + " ms (camera frame " + h.n + "), " + w + "x" + hh + (window ? ", a window at " + at[0][0] + "," + at[0][1] : ", in four quarters") + "; " + (h.tone == null ? "" : h.tone.text()));
     }
 
     /** stats thread: the frame's measures, the loops' food, the choice of frames kept, and on to the readers. */
@@ -1259,7 +1334,9 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             } catch (Throwable ignored) {
             }
         }
-        readers.offer(f, keep);
+        OurReader o = ours;
+        Cam.Info ci = info;
+        if (!(ci != null && ci.full && o != null && o.ready())) readers.offer(f, keep);     // full-sensor mode is our reader's
         last = rec;
     }
 
@@ -1378,6 +1455,150 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         overlay.postInvalidate();
     }
 
+    // ------------------------------------------------------------------------------------------ what OUR reader says
+
+    private static int rank(char cls) {
+        return cls == 'A' ? 4 : cls == 'B' ? 3 : cls == 'C' ? 2 : 1;
+    }
+
+    private int oursUnread(TestRun r) {
+        OurReader o = ours;
+        return o == null ? 0 : o.unread(r.t0, r.t1);
+    }
+
+    @Override
+    public void readerEvent(String what, String detail) {
+        TestRun r = run;
+        if (r != null && (recOn || state == SAVING)) r.event(SystemClock.elapsedRealtimeNanos(), what, detail);
+    }
+
+    /** A reader thread: one raw picture is through. One entry a code (the pieces overlap), the surest reading. */
+    @Override
+    public void frame(OurReader.RFrame f) {
+        oursFrames.incrementAndGet();
+        Cam.Info i = info;
+        TestRun r = run;
+        TestRun.Rec rec = recOf(f.ts);
+        boolean in = r != null && r.ourOn && f.ts >= r.t0 && (r.t1 == 0 || f.ts <= r.t1);
+        LinkedHashMap<String, OurReader.Read> best = new LinkedHashMap<>();
+        int pieceMs = 0, np = 0;
+        for (OurReader.Piece p : f.pieces) {
+            if (p.ms >= 0) {
+                pieceMs += p.ms;
+                np++;
+            }
+            for (OurReader.Read x : p.reads) {
+                String key = x.format + "|" + x.text;
+                OurReader.Read have = best.get(key);
+                if (have == null || rank(x.cls) > rank(have.cls)) best.put(key, x);
+            }
+        }
+        // the step: the one running when the frame came - or the one before, while its shutter is still the frame's
+        int step = rec == null ? curStep : rec.step;
+        long exp = rec != null && rec.expNs > 0 ? rec.expNs : f.expNs;
+        if (in && r.test.shutterSteps != null && step > 0 && step < r.test.shutterSteps.length && exp > 0) {
+            long mine = r.test.shutterSteps[step], before = r.test.shutterSteps[step - 1];
+            boolean isMine = mine > 0 && Math.abs(exp - mine) < mine * 0.12, isBefore = before > 0 ? Math.abs(exp - before) < before * 0.12 : !isMine;
+            if (!isMine && isBefore) step--;
+        }
+        int right = 0, other = 0, newly = 0;
+        long sx = 0, sy = 0;
+        int nc = 0;
+        List<Float> lens = new ArrayList<>();
+        for (OurReader.Read x : best.values()) {
+            int fmt = "Code128".equals(x.format) ? Certs.F_CODE128 : "ITF".equals(x.format) ? Certs.F_ITF : "QRCode".equals(x.format) ? Certs.F_QR : "DataMatrix".equals(x.format) ? Certs.F_DM : Certs.F_OTHER;
+            String[] cert = Certs.certOf(x.text, fmt);
+            float len = 0;
+            if (fmt == Certs.F_CODE128 || fmt == Certs.F_ITF) len = (float) Math.max(Math.hypot(x.xy[2] - x.xy[0], x.xy[3] - x.xy[1]), Math.hypot(x.xy[4] - x.xy[2], x.xy[5] - x.xy[3]));
+            boolean solid = x.cls != 'D', sure = x.cls == 'A' || x.cls == 'B';
+            int sheet = cert == null ? -1 : Certs.sheetOf(cert[1]);
+            if (cert != null) {
+                if (sheet >= 0) right++;
+                else other++;
+                sx += (x.xy[0] + x.xy[4]) / 2;
+                sy += (x.xy[1] + x.xy[5]) / 2;
+                nc++;
+                if (len > 0) lens.add(len * (cert[0].equals("psa") ? 18.4f / 17.5f : 1f));
+            }
+            boolean counted = false;
+            if (in) {
+                synchronized (r.ourCodes) {
+                    if (cert != null) {
+                        int sk = r.stepNames.isEmpty() ? -1 : Math.max(0, step);
+                        java.util.Set<String> set = r.ourStepCodes.get(sk);
+                        if (set == null) r.ourStepCodes.put(sk, set = new java.util.HashSet<>());
+                        set.add(cert[1]);
+                    }
+                    String key = x.format + "|" + x.text;
+                    TestRun.OCode c = r.ourCodes.get(key);
+                    if (c == null) {
+                        c = new TestRun.OCode();
+                        c.text = cert != null ? cert[1] : x.text;
+                        c.format = x.format;
+                        c.kind = cert == null ? null : cert[0];
+                        c.sheet = sheet;
+                        c.index = r.ourList.size();
+                        c.firstMs = (f.ts - r.t0) / 1000000;
+                        r.ourCodes.put(key, c);
+                        r.ourList.add(c);
+                    }
+                    c.frames++;
+                    c.cls[4 - rank(x.cls)]++;
+                    if (f.smooth) c.smoothed++;
+                    else c.plain++;
+                    c.points += TestRun.POINTS[4 - rank(x.cls)];
+                    if (solid) c.solid = true;
+                    if (x.fit > c.bestFit) c.bestFit = x.fit;
+                    if (len > 0) {
+                        c.minLen = Math.min(c.minLen, Math.round(len));
+                        c.maxLen = Math.max(c.maxLen, Math.round(len));
+                    }
+                    if (!c.counted && c.kind != null && c.solid && c.points >= 2f) {
+                        c.counted = true;
+                        c.countedMs = (f.ts - r.t0) / 1000000;
+                        newly++;
+                    }
+                    counted = c.counted;
+                }
+            }
+            int[] half = new int[8];
+            for (int k = 0; k < 8; k++) half[k] = x.xy[k] / 2;          // the screen's boxes are drawn in the added-up picture's dots
+            overlay.add(half, cert == null ? Color.rgb(255, 90, 90) : counted || !in && sure ? Color.rgb(60, 230, 110) : Color.rgb(255, 210, 60));
+        }
+        if (in) {
+            synchronized (r.ourCodes) {
+                r.ourStep.put(f.seq, new int[]{step, right});
+            }
+            r.ourFrames.add(f);
+        }
+        if (nc > 0) {
+            oursCentre = new int[]{(int) (sx / nc), (int) (sy / nc)};
+            patchX = (int) (sx / nc / 2);
+            patchY = (int) (sy / nc / 2);
+        }
+        float inches = -1;
+        if (!lens.isEmpty() && i != null && i.focalMm > 0 && i.sensorWmm > 0 && f.w > 0) {
+            Collections.sort(lens);
+            inches = (float) (i.focalMm * f.w / i.sensorWmm * 18.4 / lens.get(lens.size() / 2) / 25.4);
+        }
+        if (inches > 0) liveInches = inches;
+        else if (nc == 0) liveInches = -1;
+        if (rec != null && inches > 0) rec.inches = inches;
+        oursRight = right;
+        oursOther = other;
+        oursIso = f.iso;
+        oursSmooth = f.smooth;
+        oursWholeMs = f.doneNs > 0 && f.firstNs > 0 ? (int) ((f.doneNs - f.firstNs) / 1000000) : -1;
+        oursPieceMs = np > 0 ? pieceMs / np : -1;
+        if (newly > 0 && tone != null) {
+            try {
+                tone.startTone(ToneGenerator.TONE_PROP_BEEP, 40);
+            } catch (Throwable ignored) {
+            }
+        }
+        overlay.postInvalidate();
+    }
+
     // ----------------------------------------------------------------------------------------- the numbers on screen
 
     private final Runnable tick = new Runnable() {
@@ -1388,6 +1609,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
                 double secs = (now - rateAt) / 1000.0;
                 camFps = (float) (camFrames.getAndSet(0) / secs);
                 readFps = (float) (readFrames.getAndSet(0) / secs);
+                oursFps = oursFps * 0.5f + 0.5f * (float) (oursFrames.getAndSet(0) / secs);
                 rateAt = now;
             }
             Cam.Info i = info;
@@ -1414,8 +1636,18 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
                     } catch (Throwable ignored) {
                     }
                 }
-                sb.append('\n').append("last read (").append(liveKind == 0 ? '-' : liveKind).append(", ").append(liveReadMs).append(" ms): ").append(liveCerts).append(" slab numbers");
-                if (liveFound > liveCerts) sb.append(" + ").append(liveFound - liveCerts).append(" other");
+                OurReader o = ours;
+                if (i.full && o != null && o.ready()) {
+                    sb.append('\n').append(String.format(Locale.US, "OUR READER %.1f pictures/s", oursFps));
+                    if (oursWholeMs >= 0) sb.append(String.format(Locale.US, " (%d ms a picture, %d a piece)", oursWholeMs, oursPieceMs));
+                    sb.append(": ").append(oursRight).append(" on the sheets");
+                    if (oursOther > 0) sb.append(" + ").append(oursOther).append(" other");
+                    if (oursSmooth) sb.append(" · smoothed");
+                } else {
+                    if (i.full) sb.append('\n').append("our reader is not up").append(o == null || o.lastError.isEmpty() ? " yet" : ": " + o.lastError);
+                    sb.append('\n').append("last read (").append(liveKind == 0 ? '-' : liveKind).append(", ").append(liveReadMs).append(" ms): ").append(liveCerts).append(" slab numbers");
+                    if (liveFound > liveCerts) sb.append(" + ").append(liveFound - liveCerts).append(" other");
+                }
                 if (liveInches > 0) sb.append(String.format(Locale.US, " · about %.0f in", liveInches));
                 if (notTaken.get() > 0 && state == RECORDING) sb.append(" · behind");
                 if (!i.note.isEmpty()) sb.append('\n').append(i.note);
@@ -1424,7 +1656,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             hud.setText(sb);
             TestRun r = run;
             if (state == RECORDING && r != null) {
-                int[] t = r.tally();
+                int[] t = r.ourOn ? r.ourTally() : r.tally();
                 TestPlan.Test tp = plan.get(testIdx);
                 double secs = (now - recStartMs) / 1000.0;
                 int cs = curStep;
@@ -1446,6 +1678,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         diskPending.set(0);
         motion.start();
         readers.start(2);
+        if (ours != null && stage != null) ours.start(stage, OUR_THREADS);
         cam = new Cam(this, this);          // a fresh one each time: the one before may still be closing on its own thread
         cam.start(surface.getHolder(), want);
     }
@@ -1460,6 +1693,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             ui.removeCallbacks(phoneLogger);
             ui.removeCallbacks(count);
             recOn = false;
+            if (ours != null) ours.gapMs = 1200;
             TestRun r = run;
             run = null;
             if (r != null) r.deleteKept();
@@ -1469,6 +1703,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             result.setText("The test was broken off (the app left the screen). Run it again.");
             paintRec();
         }
+        if (ours != null) ours.stop();
         cam.stop();
         readers.stop();
         motion.stop();
@@ -1500,6 +1735,88 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         } catch (Throwable ignored) {
         }
         super.onDestroy();
+    }
+
+    /** The photo picked: packed untouched into a file (or several, each small enough for a chat) in Downloads/SlabScanner. */
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_PHOTO || result != RESULT_OK || data == null || data.getData() == null) return;
+        final Uri src = data.getData();
+        this.result.setText("Packing the photo…");
+        new Thread(() -> {
+            String said;
+            final ArrayList<Uri> uris = new ArrayList<>();
+            final ArrayList<String> names = new ArrayList<>();
+            final ArrayList<Long> sizes = new ArrayList<>();
+            File tmp = new File(getCacheDir(), "photo.tmp");
+            try {
+                String orig = "photo.jpg";
+                try (android.database.Cursor c = getContentResolver().query(src, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                    if (c != null && c.moveToFirst() && c.getString(0) != null) orig = c.getString(0).replaceAll("[^A-Za-z0-9._-]", "_");
+                } catch (Throwable ignored) {
+                }
+                long total = 0;
+                byte[] buf = new byte[1 << 16];
+                try (java.io.InputStream in = getContentResolver().openInputStream(src); OutputStream o = new FileOutputStream(tmp)) {
+                    if (in == null) throw new IllegalStateException("the photo could not be opened");
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        o.write(buf, 0, n);
+                        total += n;
+                    }
+                }
+                final long part = PART_BYTES;
+                final int parts = (int) Math.max(1, (total + part - 1) / part);
+                String base = "slab-android-" + BuildConfig.SLAB_VERSION + "-photo-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+                for (int k = 0; k < parts; k++) {
+                    final long from = k * part, len = Math.min(part, total - from);
+                    final String entry = parts == 1 ? orig : orig + ".part" + (k + 1) + "of" + parts;
+                    String nm = base + (parts == 1 ? "" : "-" + (k + 1) + "of" + parts) + ".zip";
+                    final long[] bytes = {0};
+                    Uri u = Share.save(this, nm, "application/zip", os -> {
+                        Share.Counting cnt = new Share.Counting(os);
+                        java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(cnt);
+                        zip.setLevel(java.util.zip.Deflater.NO_COMPRESSION);
+                        zip.putNextEntry(new java.util.zip.ZipEntry(entry));
+                        try (java.io.RandomAccessFile ra = new java.io.RandomAccessFile(tmp, "r")) {
+                            ra.seek(from);
+                            long left = len;
+                            byte[] b2 = new byte[1 << 16];
+                            while (left > 0) {
+                                int n = ra.read(b2, 0, (int) Math.min(b2.length, left));
+                                if (n <= 0) break;
+                                zip.write(b2, 0, n);
+                                left -= n;
+                            }
+                        }
+                        zip.closeEntry();
+                        zip.finish();
+                        zip.flush();
+                        cnt.flush();
+                        bytes[0] = cnt.count;
+                    });
+                    uris.add(u);
+                    names.add(nm);
+                    sizes.add(bytes[0]);
+                }
+                said = String.format(Locale.US, "The photo %s (%.1f MB) is packed untouched and added to the list to send:", orig, total / 1048576.0);
+            } catch (Throwable e) {
+                said = "THE PHOTO COULD NOT BE PACKED: " + e;
+            }
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            final String s2 = said;
+            ui.post(() -> {
+                StringBuilder sb = new StringBuilder(s2);
+                for (int k = 0; k < uris.size(); k++) {
+                    remember(uris.get(k), names.get(k), sizes.get(k));
+                    sb.append("\n  ").append(names.get(k)).append(String.format(Locale.US, " (%.1f MB)", sizes.get(k) / 1048576.0));
+                }
+                this.result.setText(sb);
+                refreshSend();
+            });
+        }, "photo").start();
     }
 
     @Override

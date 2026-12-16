@@ -183,6 +183,33 @@ final class TestRun {
         long lastSeenMs;
     }
 
+    /** A code as OUR reader saw it (a6): how often, how surely, and whether it has counted. */
+    static final class OCode {
+        String text, format, kind;  // kind: psa / cgc / null (not a slab's number)
+        int sheet = -1, index, frames;
+        final int[] cls = new int[4];       // frames it was read in as A sure, B strong, C weak, D faint
+        float points;
+        boolean solid, counted;
+        long firstMs = -1, countedMs = -1;
+        int minLen = Integer.MAX_VALUE, maxLen;
+        float bestFit = -1;
+        int plain, smoothed;                // frames it was read in: as they are / smoothed
+    }
+
+    /** {A, B, C, D}: what a sighting of each class is worth; a number counts at 2 points with at least one that is not D (the web app's rule, page/app/app.js tally) */
+    static final float[] POINTS = {2f, 1f, 0.5f, 0.5f};
+    final Map<String, OCode> ourCodes = Collections.synchronizedMap(new LinkedHashMap<String, OCode>());
+    final List<OCode> ourList = Collections.synchronizedList(new ArrayList<OCode>());
+    /** Every picture our reader read during the test, with its pieces' answers. */
+    final List<OurReader.RFrame> ourFrames = Collections.synchronizedList(new ArrayList<OurReader.RFrame>());
+    /** For each picture of ourFrames: its step, and its readings as {index in ourList, class, piece} (guarded by ourCodes). */
+    final Map<Integer, int[]> ourStep = new java.util.HashMap<>();
+    final Map<Integer, java.util.Set<String>> ourStepCodes = new java.util.HashMap<>();
+    String ourState = "not started", ourAgent = "";
+    List<String> ourLog = new ArrayList<>();
+    int ourThreads;
+    boolean ourOn;                  // the test was read by our reader (full-sensor mode, the reader up)
+
     final TestPlan.Test test;
     final int number, of;
     final long t0;                  // the test's start on the frames' clock, ns
@@ -261,6 +288,81 @@ final class TestRun {
         return new int[]{counted, on, off, sighted, best};
     }
 
+    /** Our reader: {counted, on a sheet, on no sheet, sighted but not counted, the sheet most are on} */
+    int[] ourTally() {
+        int counted = 0, on = 0, off = 0, sighted = 0;
+        int[] per = new int[Certs.SHEETS.length + 1];
+        synchronized (ourCodes) {
+            for (OCode k : ourCodes.values()) {
+                if (k.kind == null) continue;
+                if (!k.counted) {
+                    sighted++;
+                    continue;
+                }
+                counted++;
+                if (k.sheet >= 0) {
+                    on++;
+                    per[k.sheet / 100]++;
+                } else off++;
+            }
+        }
+        int best = 0;
+        for (int i = 1; i < per.length; i++) if (per[i] > per[best]) best = i;
+        return new int[]{counted, on, off, sighted, best};
+    }
+
+    /** Our reader, step by step: {pictures, smoothed pictures, right codes a picture x10 as they are, the same smoothed, distinct right, distinct on no sheet} */
+    int[][] ourSteps() {
+        int n = Math.max(1, stepNames.size());
+        int[][] o = new int[n][6];
+        long[][] sums = new long[n][2];
+        List<OurReader.RFrame> fr;
+        synchronized (ourFrames) {
+            fr = new ArrayList<>(ourFrames);
+        }
+        synchronized (ourCodes) {
+            for (OurReader.RFrame f : fr) {
+                int[] st = ourStep.get(f.seq);
+                int k = st == null || st[0] < 0 || st[0] >= n ? 0 : st[0];
+                o[k][0]++;
+                if (f.smooth) o[k][1]++;
+                int right = st == null ? 0 : st[1];
+                sums[k][f.smooth ? 1 : 0] += right;
+            }
+            for (int k = 0; k < n; k++) {
+                int plain = o[k][0] - o[k][1];
+                o[k][2] = plain > 0 ? (int) (sums[k][0] * 10 / plain) : -1;
+                o[k][3] = o[k][1] > 0 ? (int) (sums[k][1] * 10 / o[k][1]) : -1;
+                java.util.Set<String> set = ourStepCodes.get(stepNames.isEmpty() ? -1 : k);
+                if (set != null) for (String c : set) {
+                    if (Certs.sheetOf(c) >= 0) o[k][4]++;
+                    else o[k][5]++;
+                }
+            }
+        }
+        return o;
+    }
+
+    List<String> ourLines() {
+        List<String> out = new ArrayList<>();
+        if (!ourOn) return out;
+        int[] t = ourTally();
+        double secs = Math.max(0.001, (t1 - t0) / 1e9);
+        int n = ourFrames.size();
+        out.add(String.format(Locale.US, "OUR READER on the full sensor: %d slab numbers counted - %d on the printed sheets%s, %d on no sheet%s; %d pictures read (%.1f a second).", t[0], t[1], t[4] > 0 ? " (most on sheet " + t[4] + ")" : "", t[2], t[3] > 0 ? "; " + t[3] + " more sighted" : "", n, n / secs));
+        int[][] st = ourSteps();
+        for (int k = 0; k < st.length; k++) {
+            String name = stepNames.isEmpty() ? "in all" : stepNames.get(k);
+            StringBuilder sb = new StringBuilder("  ").append(name).append(": ").append(st[k][4]).append(" right numbers seen");
+            if (st[k][5] > 0) sb.append(", ").append(st[k][5]).append(" on no sheet");
+            sb.append("; ").append(st[k][0]).append(" pictures");
+            if (st[k][2] >= 0) sb.append(String.format(Locale.US, ", %.1f right a picture as it is", st[k][2] / 10.0));
+            if (st[k][3] >= 0) sb.append(String.format(Locale.US, ", %.1f smoothed", st[k][3] / 10.0));
+            out.add(sb.toString());
+        }
+        return out;
+    }
+
     String summary() {
         int[] t = tally();
         double secs = Math.max(0.001, (t1 - t0) / 1e9);
@@ -272,7 +374,15 @@ final class TestRun {
             }
         }
         StringBuilder sb = new StringBuilder();
-        sb.append("Test ").append(number).append(": ").append(t[0]).append(" slab numbers counted");
+        sb.append("Test ").append(number).append(": ");
+        if (ourOn) {
+            for (String line : ourLines()) sb.append(line).append('\n');
+            sb.append(String.format(Locale.US, "%.1f s, %d frames from the camera (%.1f a second)", secs, frames.size(), frames.size() / secs));
+            if (dropped > 0) sb.append(", ").append(dropped).append(" not taken (no buffer free)");
+            return sb.append('.').toString();
+        }
+        if (info != null && info.full) sb.append("(our reader did not run: ").append(ourState).append(")\n");
+        sb.append(t[0]).append(" slab numbers counted");
         if (t[1] > 0 || t[2] > 0) sb.append(" - ").append(t[1]).append(" on the printed sheets").append(t[4] > 0 ? " (sheet " + t[4] + ")" : "").append(", ").append(t[2]).append(" on no sheet");
         if (t[3] > 0) sb.append("; ").append(t[3]).append(" more sighted but not surely enough to count");
         sb.append(String.format(Locale.US, ".\n%.1f s, %d frames from the camera (%.1f a second), %d read (%.1f a second)", secs, frames.size(), frames.size() / secs, read, read / secs));
@@ -443,7 +553,7 @@ final class TestRun {
             cam.put("picture", info.w + "x" + info.h);
             if (info.full) {
                 cam.put("fullSensor", info.fullW + "x" + info.fullH);
-                cam.put("fullSensorNote", "the camera gives its raw 10-bit picture of the whole sensor; 'picture' is that with every 2 x 2 dots added up and toned (what the measures and the reader on the phone saw); the raw picture itself is in the full-*.y8m files");
+                cam.put("fullSensorNote", "the camera gives its raw 10-bit picture of the whole sensor; 'picture' is that with every 2 x 2 dots added up and made grey (what the measures and Google's reader saw); OUR reader reads the raw picture at its full size, in pieces (ours.json); a raw picture kept is in the full-*.y8m files");
                 cam.put("screenShowsTheCamera", info.screen);
             }
             cam.put("preview", info.previewW + "x" + info.previewH);
@@ -570,6 +680,101 @@ final class TestRun {
         cs.put("secondsToCodes", tt);
         o.put("codes", cs);
 
+        // our own reader
+        JSONObject ou = new JSONObject();
+        ou.put("ran", ourOn);
+        ou.put("state", ourState);
+        ou.put("threads", ourThreads);
+        ou.put("browser", ourAgent);
+        ou.put("startLog", new JSONArray(ourLog));
+        if (ourOn) {
+            int[] ot = ourTally();
+            ou.put("counted", ot[0]);
+            ou.put("onThePrintedSheets", ot[1]);
+            ou.put("onNoSheet", ot[2]);
+            ou.put("sightedButNotCounted", ot[3]);
+            ou.put("rule", "a number counts at 2 points: a sure reading (A) is 2, a strong one (B) 1, a weak (C) or faint (D) one a half, and at least one of them is not faint; one reading a picture");
+            List<OurReader.RFrame> ofr;
+            synchronized (ourFrames) {
+                ofr = new ArrayList<>(ourFrames);
+            }
+            ou.put("pictures", ofr.size());
+            ou.put("picturesPerSecond", Math.round(ofr.size() / secs * 100) / 100.0);
+            List<Integer> pm = new ArrayList<>(), cut = new ArrayList<>(), fe = new ArrayList<>(), ex = new ArrayList<>(), whole = new ArrayList<>(), wait = new ArrayList<>();
+            int errs = 0, unanswered = 0;
+            for (OurReader.RFrame of2 : ofr) {
+                if (of2.doneNs > 0 && of2.firstNs > 0) whole.add((int) ((of2.doneNs - of2.firstNs) / 1000000));
+                if (of2.firstNs > 0 && of2.heldNs > 0) wait.add((int) ((of2.firstNs - of2.heldNs) / 1000000));
+                for (OurReader.Piece p : of2.pieces) {
+                    if (!p.answered) unanswered++;
+                    if (p.err != null) errs++;
+                    if (p.ms >= 0) pm.add(p.ms);
+                    if (p.makeMs >= 0) cut.add(p.makeMs);
+                    if (p.fetchMs >= 0) fe.add(p.fetchMs);
+                    if (p.exp >= 0) ex.add(p.exp);
+                }
+            }
+            JSONObject tm = new JSONObject();
+            tm.put("aPieceReadMsLowMedianHigh", lmh(pm));
+            tm.put("aPieceCutMs", lmh(cut));
+            tm.put("aPieceHandedOverMs", lmh(fe));
+            tm.put("aPieceToFourBytesADotMs", lmh(ex));
+            tm.put("aPictureFirstPieceToLastAnswerMs", lmh(whole));
+            tm.put("aPictureWaitedForAThreadMs", lmh(wait));
+            tm.put("piecesWithAnError", errs);
+            tm.put("piecesNeverAnswered", unanswered);
+            ou.put("timing", tm);
+            int[][] st = ourSteps();
+            JSONArray sa = new JSONArray();
+            for (int k = 0; k < st.length; k++) {
+                JSONObject x = new JSONObject();
+                x.put("step", stepNames.isEmpty() ? "all" : stepNames.get(k));
+                x.put("pictures", st[k][0]);
+                x.put("smoothedPictures", st[k][1]);
+                x.put("rightCodesAPictureAsItIs", st[k][2] < 0 ? JSONObject.NULL : (Object) (st[k][2] / 10.0));
+                x.put("rightCodesAPictureSmoothed", st[k][3] < 0 ? JSONObject.NULL : (Object) (st[k][3] / 10.0));
+                x.put("rightNumbersSeen", st[k][4]);
+                x.put("numbersOnNoSheet", st[k][5]);
+                sa.put(x);
+            }
+            ou.put("bySteps", sa);
+            JSONArray ol = new JSONArray();
+            List<Long> otimes = new ArrayList<>();
+            synchronized (ourCodes) {
+                for (OCode k : ourList) {
+                    JSONArray a = new JSONArray();
+                    a.put(k.text);
+                    a.put(k.format);
+                    a.put(k.kind == null ? JSONObject.NULL : k.kind);
+                    a.put(k.counted ? 1 : 0);
+                    a.put(k.sheet < 0 ? JSONObject.NULL : (Object) (k.sheet / 100));
+                    a.put(k.sheet < 0 ? JSONObject.NULL : (Object) (k.sheet % 100));
+                    a.put(k.frames);
+                    a.put(k.cls[0]);
+                    a.put(k.cls[1]);
+                    a.put(k.cls[2]);
+                    a.put(k.cls[3]);
+                    a.put(k.plain);
+                    a.put(k.smoothed);
+                    a.put(k.firstMs);
+                    a.put(k.countedMs < 0 ? JSONObject.NULL : (Object) k.countedMs);
+                    a.put(k.minLen == Integer.MAX_VALUE ? JSONObject.NULL : (Object) k.minLen);
+                    a.put(k.maxLen);
+                    a.put(k.bestFit < 0 ? JSONObject.NULL : (Object) (Math.round(k.bestFit * 100) / 100.0));
+                    ol.put(a);
+                    if (k.counted && k.kind != null) otimes.add(k.countedMs);
+                }
+            }
+            ou.put("listFields", "text, kind of code, psa / cgc (null = not a slab's number), counted, sheet, place on the sheet (0-49), pictures read in, of those as A sure / B strong / C weak / D faint, pictures as they are / smoothed, first read ms, counted ms, shortest and longest length in dots of the full sensor, the grey-line reader's best fit");
+            ou.put("list", ol);
+            Collections.sort(otimes);
+            JSONObject ott = new JSONObject();
+            for (int n : new int[]{1, 10, 25, 40, 45, 50, 75, 100}) if (otimes.size() >= n) ott.put(String.valueOf(n), Math.round(otimes.get(n - 1) / 100.0) / 10.0);
+            ou.put("secondsToCodes", ott);
+            ou.put("file", "ours.json: every picture our reader read - its pieces, their timings, their readings, and every box the finder found in them");
+        }
+        o.put("ourReader", ou);
+
         JSONObject ph = new JSONObject();
         ph.put("thermalStart", thermalStart);
         ph.put("thermalEnd", thermalEnd);
@@ -586,8 +791,101 @@ final class TestRun {
         synchronized (events) {
             o.put("events", new JSONArray(events.toString()));
         }
-        o.put("files", "frames.json: every frame; results.json: everything the camera reported, key by key, twice a second; view-*.jpg: a small picture of what the camera saw, once a second; motion.json: the motion sensors; camera.json: the phone's cameras and the camera's full report of the first and last frame; frame-*.y8d: frames as the camera gave them (grey, one byte a dot, row by row, each byte as its difference from the byte to its left, modulo 256); full-*.y8m: the full sensor's raw picture in four quarters (top 8 bits of each dot, in the sensor's colour pattern, each byte as its difference from the byte two to its left, modulo 256)");
+        o.put("files", "frames.json: every frame; results.json: everything the camera reported, key by key, twice a second; view-*.jpg: a small picture of what the camera saw, once a second; motion.json: the motion sensors; camera.json: the phone's cameras and the camera's full report of the first and last frame; frame-*.y8d: frames as the camera gave them (grey, one byte a dot, row by row, each byte as its difference from the byte to its left, modulo 256); full-*.y8m: the full sensor's raw picture - in four quarters (q0..q3), or one window of it (win) - as top 8 bits of each dot, in the sensor's colour pattern (camera.json; the Pixel 11 Pro: 2 x 2 dots of one colour, rows 0-1 G G B B, rows 2-3 R R G G, black 16 of 255), each byte as its difference from the byte two to its left, modulo 256; ours.json: what our own reader made of every picture it read");
         return o;
+    }
+
+    private static JSONArray lmh(List<Integer> v) {
+        JSONArray a = new JSONArray();
+        if (v.isEmpty()) return a;
+        Collections.sort(v);
+        a.put(v.get(v.size() / 20)).put(v.get(v.size() / 2)).put(v.get(v.size() - 1 - v.size() / 20));
+        return a;
+    }
+
+    /** ours.json: every picture our reader read. */
+    private void writeOurs(BufferedWriter w) throws Exception {
+        w.write("{\"what\":\"OUR READER (the website's finder + zxing + grey-line reader, in the app) on the full sensor's raw picture. One entry a picture read: it is cut in pieces that overlap, each read by a thread of its own. x and y are dots of the full sensor's picture.\",\n");
+        w.write("\"pictureFields\":\"seq (the reader's count), n (the camera's frame number, as in frames.json), ms since the test began, iso, shutterUs, smooth (1: every dot written as the mean of itself and three neighbours before reading), step, tone (how the raw picture became grey), waitedMs (copied -> first piece asked for), wholeMs (first piece asked for -> last answer)\",\n");
+        w.write("\"pieceFields\":\"k, x0, y0, w, h, thread, ms (the reading), expandMs (grey to four bytes a dot), fetchMs (asked -> bytes in the page), waitMs (asked -> answer), cutMs (the app cutting it from the raw picture), sharp, err, reads, t (the reader's own account: its timings; st = boxes found / kept / lines / read; boxes = every box, see boxFields; img = the piece's brightness and grain)\",\n");
+        w.write("\"readFields\":\"index in report.json ourReader.list, class (A sure, B strong, C weak, D faint), by (g grey-line reader, z zxing on the lines, w zxing on the whole piece), fit x100, lead x100, lines, the four corners x0 y0 .. x3 y3\",\n");
+        w.write("\"boxFields\":[\"x of its middle (in the piece: add x0)\",\"y of its middle (add y0)\",\"length, dots\",\"thickness, dots\",\"angle, degrees\",\"contrast x100\",\"kind: 1 on its side + 2 aslant + 4 found on the coarse level\",\"not cut: 0 = lines were cut from it, 1 over a limit (too many boxes, too big, out of time), 2 too few rows of bars, 3 its rows do not agree (print, or too little detail)\",\"rows of bars\",\"how well its rows agree x100\",\"blown out % of its rows\",\"brightness of its rows\",\"grey-line reader: fit x100 (null: no start and stop found)\",\"its lead over the next best reading x100\",\"blur it read at, modules x100\",\"symbols\",\"dots a module x100\",\"its text (any reading whose check symbol agrees - right or wrong)\",\"zxing on its lines: C Code 128, I ITF\",\"lines it read it on\",\"its text\",\"class given: A sure, B strong, C weak, D faint, empty: none\"],\n");
+        w.write("\"pictures\":[");
+        List<OurReader.RFrame> fr;
+        synchronized (ourFrames) {
+            fr = new ArrayList<>(ourFrames);
+        }
+        Collections.sort(fr, (a, b) -> Integer.compare(a.seq, b.seq));
+        boolean first = true;
+        for (OurReader.RFrame f : fr) {
+            int[] st;
+            synchronized (ourCodes) {
+                st = ourStep.get(f.seq);
+            }
+            JSONObject o = new JSONObject();
+            o.put("seq", f.seq);
+            o.put("n", f.n);
+            o.put("ms", (f.ts - t0) / 1000000);
+            o.put("iso", f.iso);
+            o.put("shutterUs", f.expNs / 1000);
+            o.put("smooth", f.smooth ? 1 : 0);
+            o.put("step", st == null ? -1 : st[0]);
+            o.put("tone", f.tone);
+            o.put("waitedMs", f.firstNs > 0 && f.heldNs > 0 ? (f.firstNs - f.heldNs) / 1000000 : -1);
+            o.put("wholeMs", f.doneNs > 0 && f.firstNs > 0 ? (f.doneNs - f.firstNs) / 1000000 : -1);
+            String head = o.toString();
+            w.write(first ? "\n" : ",\n");
+            first = false;
+            w.write(head, 0, head.length() - 1);
+            w.write(",\"pieces\":[");
+            int at = 2;
+            for (int k = 0; k < f.pieces.length; k++) {
+                OurReader.Piece p = f.pieces[k];
+                JSONObject q = new JSONObject();
+                q.put("k", p.k);
+                q.put("x0", p.x0);
+                q.put("y0", p.y0);
+                q.put("w", p.w);
+                q.put("h", p.h);
+                q.put("thread", p.worker);
+                q.put("ms", p.ms);
+                q.put("expandMs", p.exp);
+                q.put("fetchMs", p.fetchMs);
+                q.put("waitMs", p.waitMs);
+                q.put("cutMs", p.makeMs);
+                q.put("sharp", p.sharp);
+                q.put("err", p.err == null ? JSONObject.NULL : p.err);
+                JSONArray rs = new JSONArray();
+                for (int i = 0; i < p.reads.size(); i++) {
+                    OurReader.Read x = p.reads.get(i);
+                    JSONArray a = new JSONArray();
+                    int idx = -1;
+                    synchronized (ourCodes) {
+                        OCode c = ourCodes.get(x.format + "|" + x.text);
+                        if (c != null) idx = c.index;
+                    }
+                    a.put(idx);
+                    a.put(String.valueOf(x.cls));
+                    a.put(x.by);
+                    a.put(x.fit < 0 ? JSONObject.NULL : (Object) Math.round(x.fit * 100));
+                    a.put(x.gap < 0 ? JSONObject.NULL : (Object) Math.round(x.gap * 100));
+                    a.put(x.lines);
+                    for (int v : x.xy) a.put(v);
+                    rs.put(a);
+                }
+                q.put("reads", rs);
+                String qs = q.toString();
+                w.write(k == 0 ? "\n " : ",\n ");
+                if (p.t != null) {
+                    w.write(qs, 0, qs.length() - 1);
+                    w.write(",\"t\":");
+                    w.write(p.t);
+                    w.write("}");
+                } else w.write(qs);
+            }
+            w.write("]}");
+        }
+        w.write("\n]}\n");
     }
 
     /**
@@ -683,6 +981,14 @@ final class TestRun {
             w.flush();
             zip.closeEntry();
 
+            if (ourOn) {
+                zip.putNextEntry(new ZipEntry("ours.json"));
+                w = new BufferedWriter(new OutputStreamWriter(zip, StandardCharsets.UTF_8), 1 << 16);
+                writeOurs(w);
+                w.flush();
+                zip.closeEntry();
+            }
+
             zip.setLevel(Deflater.NO_COMPRESSION);
             List<Object[]> vs;
             synchronized (views) {
@@ -702,7 +1008,7 @@ final class TestRun {
         for (int at = fromFrame; at < ks.size(); at++) {
             File k = ks.get(at);
             // a frame packs to somewhat over half its size at worst: stop before the part outgrows its budget
-            if (took > 0 && os.count + k.length() * 6 / 10 > budget) break;
+            if ((took > 0 || part == 0) && os.count + k.length() * 68 / 100 > budget) break;
             if (progress != null) progress.at("Packing frame " + (at + 1) + " of " + ks.size());
             took++;
             if (!k.exists()) continue;

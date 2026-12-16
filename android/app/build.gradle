@@ -4,7 +4,7 @@ plugins {
 
 // The version shown in the app and written into every file it makes. Raise it with every build that changes what
 // the app does (a0 = the camera report, a1 = the test recorder ...).
-def slabVersion = 'a5'
+def slabVersion = 'a6'
 
 android {
     namespace 'io.github.driftcodedev.slabscanner'
@@ -45,6 +45,16 @@ android {
     }
 
     buildFeatures { buildConfig true }
+
+    // OUR OWN READER is the website's: page/app (finder.js, scan-worker.js, zxing) is packed into the app as it stands
+    // in the repository, beside the app's own reader.html and reader-worker.js (src/main/assets). One copy of the
+    // reader's code for the website and the app. (The app is rebuilt when android/ changes: after a change to
+    // page/app's reader, push a change under android/ too - raising slabVersion is enough.)
+    sourceSets {
+        main {
+            assets.srcDirs += ['../../page/app']
+        }
+    }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

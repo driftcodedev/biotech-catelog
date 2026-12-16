@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Slab Scanner: our reader</title>
+<body>
+<script>
+/* The hidden page that runs our reader for the Android app. It starts N reader threads (reader-worker.js); each, when
+   free, asks the app for a piece of the camera's picture (GET /frame - the app answers with 32 bytes of numbers and
+   then the grey bytes, or with the numbers alone when it has nothing yet) and tells the app what it read
+   (SlabApp.result: one line of JSON). Nothing here keeps or sends anything anywhere else. */
+'use strict';
+const Q = new URLSearchParams(location.search), N = Math.max(1, Math.min(6, +(Q.get('n') || 3)));
+const APP = window.SlabApp || {result: s => (window.__out || (window.__out = [])).push(s)};
+const OPTS = {formats: ['QRCode', 'Code128', 'ITF', 'DataMatrix'], tryHarder: true, tryRotate: true, tryInvert: false, tryDownscale: false, maxNumberOfSymbols: 255, binarizer: 'LocalAverage'};
+const HEAD = 32, sleep = ms => new Promise(r => setTimeout(r, ms));
+const say = o => { try { APP.result(JSON.stringify(o)); } catch (e) {} };
+let asked = 0;
+function start(k) {
+  let w, at = null;
+  try { w = new Worker('reader-worker.js'); } catch (e) { say({kind: 'error', worker: k, err: 'no thread: ' + String(e && e.message || e)}); return; }
+  w.onerror = e => { say({kind: 'error', worker: k, err: String(e && e.message || e), line: e && e.lineno}); if (at) { at = null; setTimeout(next, 300); } };
+  w.onmessage = e => {
+    const m = e.data;
+    if (m.hello) { say({kind: 'hello', worker: k, finder: !!m.finder, offscreen: !!m.offscreen, cores: m.plat && m.plat.cores || null}); next(); return; }
+    const a = at; at = null;
+    if (m.err) say({kind: 'tile', id: m.id, worker: k, err: m.err});
+    else say({kind: 'tile', id: m.id, worker: k, ms: Math.round(m.ms), exp: m.exp == null ? null : m.exp, fetchMs: a ? a.fetchMs : null, waitMs: a ? Math.round(performance.now() - a.t0) : null, sharp: m.sharp, res: m.res, t: m.t});
+    next();
+  };
+  async function next() {
+    for (;;) {
+      try {
+        const t0 = performance.now(), r = await fetch('/frame?worker=' + k + '&q=' + (asked++), {cache: 'no-store'}), buf = await r.arrayBuffer();
+        if (buf.byteLength >= HEAD) {
+          const h = new DataView(buf), id = h.getInt32(0, true), tw = h.getInt32(4, true), th = h.getInt32(8, true), flags = h.getInt32(12, true);
+          if (flags & 8) { say({kind: 'bye', worker: k}); return; }                       // the app is done with the reader
+          if (tw > 0 && th > 0 && buf.byteLength >= HEAD + tw * th) {
+            at = {t0, fetchMs: Math.round(performance.now() - t0)};
+            w.postMessage({id, grey: buf, off: HEAD, w: tw, h: th, plan: {find: true, full: !!(flags & 2), log: !!(flags & 1)}, opts: OPTS}, [buf]);
+            return;
+          }
+        }
+      } catch (e) { await sleep(250); }
+      await sleep(20);
+    }
+  }
+}
+say({kind: 'page', threads: N, cores: navigator.hardwareConcurrency || null, agent: navigator.userAgent});
+for (let k = 0; k < N; k++) start(k);
+</script>
+</body>
