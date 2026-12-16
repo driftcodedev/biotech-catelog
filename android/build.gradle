@@ -1,0 +1,4 @@
+// Slab Scanner for Android (the Pixel). Built on GitHub (.github/workflows/android.yml): nothing is installed on the Mac.
+plugins {
+    id 'com.android.application' version '8.7.3' apply false
+}
