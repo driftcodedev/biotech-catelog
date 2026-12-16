@@ -339,6 +339,7 @@ final class TestRun {
             cam.put("lens", info.lens == null ? "the phone chooses" : info.lens);
             cam.put("lensName", lensName);
             cam.put("boundToLens", info.bound);
+            cam.put("screenBoundToLens", info.previewBound);
             cam.put("picture", info.w + "x" + info.h);
             cam.put("preview", info.previewW + "x" + info.previewH);
             cam.put("sensorTurnedDegrees", info.sensorOrientation);

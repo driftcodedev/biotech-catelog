@@ -428,7 +428,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         @Override
         protected void onDraw(Canvas c) {
             Cam.Info i = info;
-            if (i == null) return;
+            if (i == null || i.bound && !i.previewBound) return;        // the screen shows another view than the one read
             int now = (int) (SystemClock.elapsedRealtime() & 0x7fffffff);
             float vw = getWidth(), vh = getHeight();
             synchronized (boxes) {

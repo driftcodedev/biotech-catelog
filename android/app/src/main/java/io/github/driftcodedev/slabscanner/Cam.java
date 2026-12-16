@@ -115,6 +115,7 @@ final class Cam {
     static final class Info {
         String cameraId, lens;              // lens: the physical lens the picture is bound to, or null
         boolean bound;                      // the binding to the physical lens was accepted
+        boolean previewBound;               // and the screen's picture comes from that lens too
         int w, h, previewW, previewH, sensorOrientation;
         float focalMm, sensorWmm;           // of the bound lens, else of the combined camera (its 1x lens)
         float minFocusDiopters;
@@ -143,7 +144,8 @@ final class Cam {
     private Set<String> settable = new HashSet<>(), settablePhys = new HashSet<>();
     private Want want = new Want(), running;
     private Info info;
-    private boolean bound, triedUnbound, configuring, physKeys, noManual, closed = true;
+    private boolean bound, configuring, physKeys, noManual, closed = true;
+    private int bindTry;                // binding to a lens: 0 the screen's picture and the read one, 1 the read one only, 2 given up
     private int frameN;
 
     // the light loop
@@ -252,7 +254,7 @@ final class Cam {
             want = ww;
             if (closed || device == null || configuring) return;       // picked up when the camera is ready
             if (session == null || !ww.sameSetup(running)) {
-                triedUnbound = false;
+                bindTry = 0;
                 openSession();
                 return;
             }
@@ -331,7 +333,7 @@ final class Cam {
                         closeAll();
                         return;
                     }
-                    triedUnbound = false;
+                    bindTry = 0;
                     openSession();
                 }
 
@@ -406,7 +408,8 @@ final class Cam {
                 });
             }
             final Want w = want.copy();
-            final String lens = triedUnbound ? null : w.lens;
+            final String lens = bindTry >= 2 ? null : w.lens;
+            final boolean bindPreview = lens != null && bindTry == 0;
             CameraCharacteristics c = logical;
             if (lens != null) {
                 try {
@@ -423,7 +426,7 @@ final class Cam {
             List<OutputConfiguration> outs = new ArrayList<>();
             OutputConfiguration o1 = new OutputConfiguration(preview), o2 = new OutputConfiguration(reader.getSurface());
             if (lens != null) {
-                o1.setPhysicalCameraId(lens);
+                if (bindPreview) o1.setPhysicalCameraId(lens);
                 o2.setPhysicalCameraId(lens);
             }
             outs.add(o1);
@@ -458,7 +461,9 @@ final class Cam {
                     i.iso = active.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE);
                     i.exposure = active.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE);
                     if (Build.VERSION.SDK_INT >= 30) i.zoomRange = logical.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
+                    i.previewBound = bindPreview;
                     if (w.lens != null && !bound) i.note = "the phone refused a picture bound to lens " + w.lens + ": the combined camera is used, zoomed to that lens";
+                    else if (bound && !bindPreview) i.note = "what is READ comes from lens " + lens + " alone; the screen shows the phone's own view (it refused to bind both)";
                     info = i;
                     light = -1;
                     autoLight = -1;
@@ -470,7 +475,7 @@ final class Cam {
                     note("camera", "camera " + cameraId + (bound ? " lens " + lens : "") + " " + i.w + "x" + i.h + " preview " + i.previewW + "x" + i.previewH + (i.note.isEmpty() ? "" : " (" + i.note + ")"));
                     sink.opened(i);
                     if (!want.sameSetup(w)) {            // the lens or size wanted changed meanwhile
-                        triedUnbound = false;
+                        bindTry = 0;
                         openSession();
                         return;
                     }
@@ -480,9 +485,9 @@ final class Cam {
                 @Override
                 public void onConfigureFailed(CameraCaptureSession s) {
                     configuring = false;
-                    note("camera-setup-refused", lens != null ? "bound to lens " + lens : "combined camera");
-                    if (lens != null && !triedUnbound) {
-                        triedUnbound = true;
+                    note("camera-setup-refused", lens != null ? "bound to lens " + lens + (bindPreview ? " (screen and read picture)" : " (read picture only)") : "combined camera");
+                    if (lens != null && bindTry < 2) {
+                        bindTry++;
                         openSession();
                     } else sink.failed("the camera refused the picture sizes asked for");
                 }
@@ -491,8 +496,8 @@ final class Cam {
         } catch (Throwable e) {
             configuring = false;
             note("camera-setup-failed", String.valueOf(e));
-            if (want.lens != null && !triedUnbound) {
-                triedUnbound = true;
+            if (want.lens != null && bindTry < 2) {
+                bindTry++;
                 openSession();
             } else sink.failed("the camera could not be set up: " + e);
         }
