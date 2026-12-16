@@ -1296,10 +1296,11 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
 
     @Override
     public void surfaceChanged(SurfaceHolder h, int format, int w, int hh) {
-        if (w == pv.getWidth() && hh == pv.getHeight()) {
-            surfaceReady = true;
-            maybeStart();
-        }
+        // the size was fixed before the surface was made, so this is it; should the phone hand over another size the
+        // camera is started all the same (the picture may then look stretched) and the first screen's line says so
+        if (w != pv.getWidth() || hh != pv.getHeight()) problem = "the screen's picture is " + w + "x" + hh + ", asked for " + pv.getWidth() + "x" + pv.getHeight();
+        surfaceReady = true;
+        maybeStart();
     }
 
     @Override
