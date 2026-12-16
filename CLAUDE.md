@@ -4814,6 +4814,26 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   SlabScanner; the chat's limit is 30 MB a file): frames that do not fit go into ...-more1.zip, -more2.zip. A bigger
   binary cannot come through the Google Drive connector (it returns base64 into the conversation); the other route is
   Drive -> downloaded on the Mac into ~/scan-test.
+- a2 = ROUND 1 ON BRETT'S REAL CONDITIONS (2026-12-15 evening, after the app installed: "i am trying to avoid doing 5x.
+  using the lowest zoom possible. That way I can capture everything without even really aiming my phone like a sniper";
+  "I would prefer to not do random experiments that don't fit my interests"; "I'd rather simulate the real experiments
+  first ... then different lighting conditions, maybe glares"). HIS SET-UP, the same for every test until it reads well:
+  four printed sheets (laminated, glare slight) taped side by side on a table a little under waist height; the light left
+  as it is; he stands beside the table (6 ft tall) with the phone angled down, "45 degree-ish" - the app logs the tilt, so
+  it need not be exact; 2 to 3 feet measured with a ruler FROM THE TOP EDGE OF THE SHEETS toward where the phone is held;
+  when asked to pan he moves as he would along a show case (one natural speed). 1 ft is easy and needs little testing.
+  What he was told first: 1x at 12 MP cannot read at 2-3 ft (about 0.8 / 0.65 / 0.55 dots a thin bar at 2 / 2.5 / 3 ft
+  if the main lens is like the iPhone's; a read needs 1.2-1.5), 2x from the main sensor's centre would give 1.6 / 1.3 /
+  1.1 IF the phone gives real detail at 2x, the 5x lens 2.7 at 3 ft; and the main camera at its full 50 MP would be 1x's
+  field with 2x's detail (no aiming) if the phone hands that to an app - the camera report says (he was asked for the
+  file). TestPlan a2: (1) 1 ft, 1x, still, 8 s; (2-4) THE ZOOM LADDER at 2, 2.5 and 3 ft, held still on the middle of the
+  four sheets: the phone chooses the lens, zoom 1x / 2x / 3x / 5x for 4 s each (Test.zoomSteps, a beep at each change, one
+  lossless frame a step); (5) his choice. A reading belongs to the step whose zoom the frame itself reports
+  (TestRun.stepCodes); the result on screen and report.json ("bySteps", "slabNumbersReadByStep") say what each zoom
+  read and from which lens. The distance box is pre-filled per test (Test.inches). ROUND 2, after these files are read:
+  panning at his show speed at the zoom that won for each distance, the shutter changing each pass (and more frames
+  kept, as JPEG); then other light and glare. The a1 tests of the 5x lens alone are out of the plan (the switches still
+  do them).
 - NOT BUILT YET: our own reader in the app (page/app's finder.js + zxing in a WebView fed by the camera - on the
   iPhone it read more than Apple's in every frame; the kept frames let it be run here on the Pixel's dots first);
   the real scanner (a WebView on page/app with a bridge, as the iPhone app's WebApp.swift / sscNative); video.

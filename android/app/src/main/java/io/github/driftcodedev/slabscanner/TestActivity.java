@@ -80,7 +80,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
     private static final int IDLE = 0, COUNTDOWN = 1, RECORDING = 2, SAVING = 3;
     private static final String[] SHUTTER_NAMES = {"Auto", "1/60", "1/125", "1/250", "1/500", "1/1000", "1/2000"};
     private static final long[] SHUTTERS = {0, TestPlan.sh(60), TestPlan.sh(125), TestPlan.sh(250), TestPlan.sh(500), TestPlan.sh(1000), TestPlan.sh(2000)};
-    private static final float[] ZOOMS = {1f, 2f, 5f, 10f};
+    private static final float[] ZOOMS = {1f, 2f, 3f, 5f, 10f};
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile Cam cam;
@@ -270,7 +270,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             want.lens = i == 0 ? null : lenses.get(i - 1).id;
             changed();
         });
-        segZoom = seg("Zoom", new String[]{"1x", "2x", "5x", "10x"}, i -> {
+        segZoom = seg("Zoom", new String[]{"1x", "2x", "3x", "5x", "10x"}, i -> {
             want.zoom = ZOOMS[i];
             changed();
         });
@@ -307,6 +307,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             tone = new ToneGenerator(AudioManager.STREAM_MUSIC, 50);
         } catch (Throwable ignored) {
         }
+        if (!BuildConfig.SLAB_VERSION.equals(prefs().getString("plan", ""))) prefs().edit().putString("plan", BuildConfig.SLAB_VERSION).putInt("test", 0).apply();
         testIdx = Math.max(0, Math.min(plan.size() - 1, prefs().getInt("test", 0)));
         pick(testIdx);
         refreshSend();
@@ -486,7 +487,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
     private Cam.Want wantFor(TestPlan.Test t, boolean recording) {
         Cam.Want w = new Cam.Want();
         w.lens = lensId(t.lens);
-        w.zoom = t.zoom;
+        w.zoom = t.zoomSteps != null ? t.zoomSteps[0] : t.zoom;
         if (TestPlan.TELE.equals(t.lens) && w.lens == null) w.zoom = Math.max(w.zoom, 5f);     // a phone with no lens list: reach the long lens by zoom
         w.shutterNs = t.shutterSteps != null ? t.shutterSteps[0] : t.shutterNs;
         w.focus = t.focus == Cam.FOCUS_SWEEP && !recording ? Cam.FOCUS_AUTO : t.focus;
@@ -499,7 +500,11 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
 
     private String wantText(Cam.Want w, TestPlan.Test t) {
         StringBuilder sb = new StringBuilder();
-        sb.append("lens: ").append(lensName(w.lens)).append(String.format(Locale.US, " · zoom %.0fx", w.zoom));
+        sb.append("lens: ").append(lensName(w.lens));
+        if (t != null && t.zoomSteps != null) {
+            sb.append(" · zoom stepped:");
+            for (int k = 0; k < t.steps(); k++) sb.append(' ').append(t.stepName(k));
+        } else sb.append(String.format(Locale.US, " · zoom %.0fx", w.zoom));
         if (t != null && t.shutterSteps != null) {
             sb.append(" · shutter swept:");
             for (long s : t.shutterSteps) sb.append(' ').append(s == 0 ? "auto" : CamInfo.shutter(s));
@@ -521,6 +526,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             int sr = want.sweepRun;
             want = wantFor(t, false);
             want.sweepRun = sr;
+            if (!t.inches.isEmpty()) distance.setText(t.inches);
         }
         showWant(t);
         if (camOn) cam.apply(want);
@@ -632,10 +638,12 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         int len = t.seconds > 0 ? t.seconds : 60;
         int keep = Math.max(1, t.keep);
         keepAt = new long[keep];
-        if (t.seconds > 0) for (int k = 0; k < keep; k++) keepAt[k] = keep == 1 ? 1000 : 1000 + (long) ((len * 1000L - 1600) * k / (double) (keep - 1));
+        if (t.steps() > 0 && keep >= t.steps()) for (int k = 0; k < keep; k++) keepAt[k] = (long) (t.stepMs * (k + 0.7));      // one a step, late in it
+        else if (t.seconds > 0) for (int k = 0; k < keep; k++) keepAt[k] = keep == 1 ? 1000 : 1000 + (long) ((len * 1000L - 1600) * k / (double) (keep - 1));
         else for (int k = 0; k < keep; k++) keepAt[k] = 1000 + 4000L * k;
         keepIdx = 0;
-        curStep = t.shutterSteps != null ? 0 : -1;
+        curStep = t.steps() > 0 ? 0 : -1;
+        for (int k = 0; k < t.steps(); k++) r.stepNames.add(t.stepName(k));
         motion.begin();
         r.event(now, "start", r.wantText);
         run = r;
@@ -644,7 +652,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         recStartMs = SystemClock.elapsedRealtime();
         big.setText("");
         paintRec();
-        if (t.shutterSteps != null) ui.postDelayed(stepper, t.stepMs);
+        if (t.steps() > 0) ui.postDelayed(stepper, t.stepMs);
         ui.postDelayed(ender, len * 1000L);
     }
 
@@ -653,13 +661,20 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         public void run() {
             TestPlan.Test t = plan.get(testIdx);
             TestRun r = run;
-            if (state != RECORDING || r == null || t.shutterSteps == null) return;
+            if (state != RECORDING || r == null || t.steps() == 0) return;
             int k = curStep + 1;
-            if (k >= t.shutterSteps.length) return;
+            if (k >= t.steps()) return;
             curStep = k;
-            want.shutterNs = t.shutterSteps[k];
+            if (t.zoomSteps != null) want.zoom = t.zoomSteps[k];
+            else want.shutterNs = t.shutterSteps[k];
             cam.apply(want);
-            r.event(SystemClock.elapsedRealtimeNanos(), "step", k + " shutter " + TestPlan.shutterName(want.shutterNs));
+            r.event(SystemClock.elapsedRealtimeNanos(), "step", k + (t.zoomSteps != null ? " zoom " : " shutter ") + t.stepName(k));
+            if (tone != null) {
+                try {
+                    tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 150);
+                } catch (Throwable ignored) {
+                }
+            }
             ui.postDelayed(this, t.stepMs);
         }
     };
@@ -1078,6 +1093,10 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         int[] idx = new int[res.hits.size()];
         int[][] corners = new int[res.hits.size()][];
         long ms = r == null ? 0 : (res.ts - r.t0) / 1000000;
+        int step = rec == null ? -1 : rec.step;
+        if (in && r.test.zoomSteps != null && rec.zoom > 0) {           // the frames just after a change still carry the zoom before
+            for (int k = 0; k < r.test.zoomSteps.length; k++) if (Math.abs(r.test.zoomSteps[k] - rec.zoom) < 0.03f * r.test.zoomSteps[k]) step = k;
+        }
         for (int k = 0; k < res.hits.size(); k++) {
             GoogleReader.Hit h = res.hits.get(k);
             String[] cert = Certs.certOf(h.text, h.format);
@@ -1095,6 +1114,11 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             }
             if (in) {
                 synchronized (r.codes) {
+                    if (cert != null && step >= 0) {
+                        java.util.Set<String> set = r.stepCodes.get(step);
+                        if (set == null) r.stepCodes.put(step, set = new java.util.HashSet<>());
+                        set.add(cert[1]);
+                    }
                     String key = h.format + ":" + h.text;
                     TestRun.Code c = r.codes.get(key);
                     if (c == null) {
@@ -1212,7 +1236,8 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
                 int[] t = r.tally();
                 TestPlan.Test tp = plan.get(testIdx);
                 double secs = (now - recStartMs) / 1000.0;
-                big.setText(String.format(Locale.US, "REC %.0f%s · %d", secs, tp.seconds > 0 ? " / " + tp.seconds : "", t[0]) + (t[2] > 0 ? " (" + t[2] + " off-sheet)" : ""));
+                int cs = curStep;
+                big.setText(String.format(Locale.US, "REC %.0f%s · %s%d", secs, tp.seconds > 0 ? " / " + tp.seconds : "", cs >= 0 && cs < tp.steps() ? tp.stepName(cs) + " · " : "", t[0]) + (t[2] > 0 ? " (" + t[2] + " off-sheet)" : ""));
             }
             ui.postDelayed(this, 250);
         }

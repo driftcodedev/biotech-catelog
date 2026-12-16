@@ -4,19 +4,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The tests of this build (a1), in order. Each one sets EVERY switch itself, counts down, records for its own length
- * and stops - so a test is: put the phone where the card says, tap Record, hold until it says done.
+ * The tests of this build, in order. Each one sets EVERY switch itself, counts down, records for its own length and
+ * stops - so a test is: stand where the card says, tap Record, hold until it says done.
  *
- * WHAT ROUND 1 IS TO FIND OUT ABOUT THIS PHONE (the Pixel's cameras are new to us):
- *   1  the 1x lens close up: the baseline, and how Google's reader takes a 12-megapixel frame (whole / 4 / 9 pieces);
- *   2  2x at 2 ft: does "2x" from the main lens carry real detail, or is it the 1x picture enlarged;
- *   3  5x at 2 ft, the phone choosing: which lens does it use that near (each frame says), does it focus;
- *   4  the 5x lens alone at 2 ft, its focus swept from far to near: how near does it really focus, where is it sharp;
- *   5  the 5x lens alone at 3 ft, shutter swept (the phone's own, then 1/60 ... 1/2000): what a fast shutter costs
- *      in this light - the iPhone's limit was the sensitivity's grain, not the shutter;
- *   6  the 5x lens at 3 ft with the phone moving gently, shutter 1/500: Brett's real use;
- *   7  the 5x lens at 4 ft: reach;
- *   8  his choice: the switches are his.
+ * a2, ROUND 1 - BRETT'S REAL CONDITIONS ONLY (2026-12-15: "I am trying to avoid doing 5x. using the lowest zoom
+ * possible ... I'd rather simulate the real experiments first"): four printed sheets taped side by side on a table,
+ * the light left as it is, he stands beside the table with the phone angled down at it, 2 to 3 feet from the top edge
+ * of the sheets to the phone (by a ruler held toward the phone). The question of round 1: WHAT IS THE LOWEST ZOOM THAT
+ * READS at 2, 2.5 and 3 feet? By the arithmetic 1x cannot (0.8 dots a bar at 2 ft, a reader needs 1.2-1.5), 2x should
+ * at 2 ft if the phone gives the main sensor's real detail at 2x, and 3 ft may need the long lens.
+ *   1  1 ft, 1x, still: the easy one - proves the recorder on this phone;
+ *   2-4  at 2, 2.5 and 3 ft, held still on the middle of the four sheets: THE ZOOM LADDER - the phone chooses the lens,
+ *      the zoom goes 1x, 2x, 3x, 5x, four seconds each (a beep at each change). Every frame says which lens it came
+ *      from; the result names the codes each zoom read.
+ *   5  his choice.
+ * Round 2 (after these files are read): panning at his show speed at the zoom that won, the shutter changing each pass.
+ * The a1 tests about the 5x lens alone (focus sweep, shutter sweep) are not in this plan; the switches can still do them.
  */
 final class TestPlan {
     static final String AUTO = "auto", WIDE = "wide", TELE = "tele", ULTRA = "ultra";
@@ -30,67 +33,53 @@ final class TestPlan {
         boolean lamp, minimal, small;
         int seconds = 10;               // 0 = until Stop (60 s at most)
         long[] shutterSteps;            // a shutter sweep: each of these in turn (0 = the phone's own)
+        float[] zoomSteps;              // a zoom ladder: each of these in turn
         int stepMs;
         boolean free;                   // the switches are the user's
-        int keep = 2;                   // frames kept losslessly (each is 12 MB before packing: few, so the files stay small)
+        int keep = 2;                   // frames kept losslessly (with steps: one a step)
+        String inches = "";             // the distance the card asks for, filled into the box
+
+        int steps() {
+            return zoomSteps != null ? zoomSteps.length : shutterSteps != null ? shutterSteps.length : 0;
+        }
+
+        String stepName(int k) {
+            if (zoomSteps != null) return (zoomSteps[k] == Math.rint(zoomSteps[k]) ? String.valueOf((int) zoomSteps[k]) : String.valueOf(zoomSteps[k])) + "x";
+            if (shutterSteps != null) return shutterSteps[k] == 0 ? "auto" : CamInfo.shutter(shutterSteps[k]);
+            return "";
+        }
     }
 
     static long sh(int oneOver) {
         return 1000000000L / oneOver;
     }
 
+    private static final String SETUP = "The four sheets taped side by side, the light as it is. Stand as at a show, the phone angled down at the sheets. ";
+
+    private static Test ladder(String feet, String inches) {
+        Test t = new Test();
+        t.name = feet + ", zoom ladder";
+        t.what = SETUP + "Hold the phone " + feet + " from the TOP edge of the sheets (ruler toward the phone), aim at the middle of the four sheets and keep aiming there. The zoom changes by itself every 4 seconds: 1x, 2x, 3x, 5x - a beep each time. Keep still.";
+        t.zoomSteps = new float[]{1f, 2f, 3f, 5f};
+        t.stepMs = 4000;
+        t.seconds = 16;
+        t.keep = 4;
+        t.inches = inches;
+        return t;
+    }
+
     static List<Test> plan() {
         List<Test> p = new ArrayList<>();
         Test t = new Test();
-        t.name = "1x lens, 12 inches";
-        t.what = "One printed sheet flat on a table. Hold the phone about 12 inches straight above it, the whole sheet in the picture, and keep still.";
-        t.lens = WIDE;
+        t.name = "1 foot, 1x";
+        t.what = SETUP + "For this one only, come close: about 1 foot from the sheets, as many codes in the picture as fit, and keep still.";
+        t.seconds = 8;
+        t.inches = "12";
         p.add(t);
 
-        t = new Test();
-        t.name = "2x, 2 feet";
-        t.what = "The same sheet. Hold the phone about 2 feet above it and keep still. (The phone chooses the lens; the zoom is 2x.)";
-        t.zoom = 2f;
-        p.add(t);
-
-        t = new Test();
-        t.name = "5x, 2 feet, the phone chooses the lens";
-        t.what = "Still 2 feet above the sheet, keep still. At 5x only part of the sheet is in the picture: aim at its middle.";
-        t.zoom = 5f;
-        p.add(t);
-
-        t = new Test();
-        t.name = "5x lens alone, 2 feet, focus sweep";
-        t.what = "Still 2 feet above the sheet, aim at its middle and keep still for the whole test. The lens runs its focus from far to near on its own - the picture goes blurred and sharp again; that is the test.";
-        t.lens = TELE;
-        t.focus = Cam.FOCUS_SWEEP;
-        t.seconds = 12;
-        t.keep = 5;
-        p.add(t);
-
-        t = new Test();
-        t.name = "5x lens alone, 3 feet, shutter sweep";
-        t.what = "Step back: about 3 feet from the sheet (standing over the table is fine). Aim at its middle and keep as still as you can. The shutter gets faster every 2.5 seconds; the picture may grow grainy or dark - that is the test.";
-        t.lens = TELE;
-        t.shutterSteps = new long[]{0, sh(60), sh(125), sh(250), sh(500), sh(1000), sh(2000)};
-        t.stepMs = 2500;
-        t.seconds = 18;
-        t.keep = 7;
-        p.add(t);
-
-        t = new Test();
-        t.name = "5x lens alone, 3 feet, moving gently";
-        t.what = "About 3 feet from the sheet. Move the picture slowly across the sheet and back, as you would along a show case - about 2 inches a second.";
-        t.lens = TELE;
-        t.shutterNs = sh(500);
-        t.seconds = 15;
-        p.add(t);
-
-        t = new Test();
-        t.name = "5x lens alone, 4 feet";
-        t.what = "About 4 feet from the sheet, aim at its middle and keep as still as you can.";
-        t.lens = TELE;
-        p.add(t);
+        p.add(ladder("2 feet", "24"));
+        p.add(ladder("2.5 feet", "30"));
+        p.add(ladder("3 feet", "36"));
 
         t = new Test();
         t.name = "Your choice";

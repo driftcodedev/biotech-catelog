@@ -150,6 +150,9 @@ final class TestRun {
     final List<Code> codeList = Collections.synchronizedList(new ArrayList<Code>());
     final JSONArray events = new JSONArray();
     final List<File> kept = Collections.synchronizedList(new ArrayList<File>());
+    /** A test with steps (a zoom ladder, a shutter sweep): the steps' names, and the slab numbers read in each (guarded by codes). */
+    final List<String> stepNames = new ArrayList<>();
+    final Map<Integer, java.util.Set<String>> stepCodes = new java.util.HashMap<>();
     Cam.Info info;
     String wantText = "", distanceMeasured = "", noteText = "", lensName = "";
     JSONObject firstResult, lastResult, firstPhys, lastPhys;
@@ -225,7 +228,40 @@ final class TestRun {
         sb.append(String.format(Locale.US, ".\n%.1f s, %d frames from the camera (%.1f a second), %d read (%.1f a second)", secs, frames.size(), frames.size() / secs, read, read / secs));
         if (dropped > 0) sb.append(", ").append(dropped).append(" not taken (no buffer free)");
         sb.append('.');
+        for (String line : stepLines()) sb.append('\n').append(line);
         return sb.toString();
+    }
+
+    /** For a test with steps: what each step read - "2x: 31 slab numbers (27 on the sheets), lens 2, 14 frames read". */
+    List<String> stepLines() {
+        List<String> out = new ArrayList<>();
+        if (stepNames.isEmpty()) return out;
+        List<Rec> fr;
+        synchronized (frames) {
+            fr = new ArrayList<>(frames);
+        }
+        for (int k = 0; k < stepNames.size(); k++) {
+            int n = 0, on = 0, read = 0;
+            synchronized (codes) {
+                java.util.Set<String> set = stepCodes.get(k);
+                if (set != null) {
+                    n = set.size();
+                    for (String c : set) if (Certs.sheetOf(c) >= 0) on++;
+                }
+            }
+            Map<String, Integer> lens = new LinkedHashMap<>();
+            float zoom = test.zoomSteps != null ? test.zoomSteps[k] : -1;
+            for (Rec r : fr) {
+                boolean mine = zoom > 0 && r.zoom > 0 ? Math.abs(r.zoom - zoom) < 0.03f * zoom : r.step == k;
+                if (!mine) continue;
+                if (r.readMs >= 0) read++;
+                if (r.lens != null) lens.put(r.lens, lens.containsKey(r.lens) ? lens.get(r.lens) + 1 : 1);
+            }
+            String best = null;
+            for (Map.Entry<String, Integer> e : lens.entrySet()) if (best == null || e.getValue() > lens.get(best)) best = e.getKey();
+            out.add(stepNames.get(k) + ": " + n + " slab numbers" + (n > 0 ? " (" + on + " on the sheets)" : "") + (best != null ? ", lens " + best + (lens.size() > 1 ? " mostly" : "") : "") + ", " + read + " frames read");
+        }
+        return out;
     }
 
     // ------------------------------------------------------------------------------------------------------ the file
@@ -409,6 +445,20 @@ final class TestRun {
             rk.put(String.valueOf(e.getKey()), x);
         }
         o.put("readingByWay", rk);
+        if (!stepNames.isEmpty()) {
+            o.put("steps", new JSONArray(stepNames));
+            o.put("bySteps", new JSONArray(stepLines()));
+            JSONObject sc = new JSONObject();
+            synchronized (codes) {
+                for (Map.Entry<Integer, java.util.Set<String>> e : stepCodes.entrySet()) {
+                    List<String> l = new ArrayList<>(e.getValue());
+                    Collections.sort(l);
+                    sc.put(e.getKey() >= 0 && e.getKey() < stepNames.size() ? stepNames.get(e.getKey()) : String.valueOf(e.getKey()), new JSONArray(l));
+                }
+            }
+            o.put("slabNumbersReadByStep", sc);
+            o.put("stepsNote", "a reading belongs to the step whose zoom the frame itself reports; a number is listed for a step when it was read in at least one frame of it");
+        }
         o.put("ways", "W = the whole frame in one piece, Q = four overlapping quarters, N = nine overlapping pieces; taken in turn");
 
         // codes
