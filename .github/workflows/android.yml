@@ -1,0 +1,99 @@
+name: Android app
+
+# Builds Slab Scanner for Android (android/) on GitHub's machine - nothing is installed on Brett's Mac - and puts the
+# installable file on the release "android":
+#   https://github.com/driftcodedev/biotech-catelog/releases/download/android/slab-scanner.apk
+# (open that address on the Pixel in Chrome, then Install). The signing key is made by the first run and kept in the
+# private data repository (card-data tools/android/slabscanner.keystore), so every build is signed alike and a newer
+# build installs over the older one. The build's log goes to the one-commit branch "android-build" (build.log,
+# status.json) whether the build worked or not, so it can be read with git.
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The private data repository (the signing key)
+        uses: actions/checkout@v4
+        with:
+          repository: driftcodedev/card-data
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: card-data
+          sparse-checkout: tools/android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Signing key
+        run: |
+          set -euo pipefail
+          K=card-data/tools/android/slabscanner.keystore
+          if [ ! -f "$K" ]; then
+            mkdir -p card-data/tools/android
+            keytool -genkeypair -keystore "$K" -storetype PKCS12 -storepass slabscanner -keypass slabscanner -alias slab -keyalg RSA -keysize 2048 -validity 12000 -dname "CN=Slab Scanner, O=driftcodedev"
+            cd card-data
+            git config user.name "android build"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add tools/android/slabscanner.keystore
+            git commit -q -m "Android signing key (made by the build; keep it: updates must be signed with it)"
+            git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }
+            cd ..
+          fi
+          echo "SLAB_KEYSTORE=$GITHUB_WORKSPACE/$K" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          set -o pipefail
+          cd android
+          gradle --no-daemon --console=plain assembleRelease 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      - name: Publish the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          A=android/app/build/outputs/apk/release/slab-scanner.apk
+          ls -la "$A"
+          gh release view android >/dev/null 2>&1 || gh release create android --title "Slab Scanner for Android" --notes "The newest build of Slab Scanner for Android. On the phone, open slab-scanner.apk below and install it." --latest=false
+          gh release upload android "$A" --clobber
+
+      - name: The build's log
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: |
+          set -u
+          mkdir -p /tmp/ab && cd /tmp/ab
+          cp "$GITHUB_WORKSPACE/build.log" . 2>/dev/null || echo "no build log (the build did not start)" > build.log
+          A="$GITHUB_WORKSPACE/android/app/build/outputs/apk/release/slab-scanner.apk"
+          SIZE=0; SHA=""
+          if [ -f "$A" ]; then SIZE=$(stat -c %s "$A"); SHA=$(sha256sum "$A" | cut -d' ' -f1); fi
+          printf '{"run": %s, "status": "%s", "commit": "%s", "at": "%s", "apkBytes": %s, "apkSha256": "%s"}\n' "$GITHUB_RUN_NUMBER" "$STATUS" "$GITHUB_SHA" "$(date -u +%FT%TZ)" "$SIZE" "$SHA" > status.json
+          git init -q
+          git checkout -q -b android-build
+          git config user.name "android build"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "android build $GITHUB_RUN_NUMBER: $STATUS"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" android-build
