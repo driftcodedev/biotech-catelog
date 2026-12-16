@@ -192,6 +192,7 @@ final class Cam {
     private volatile boolean holdOk = true;     // the picture is not smeared beyond reading just now (the sink says: holdOk())
     volatile int smearSkipped;                  // raw pictures asked for and not copied because of that
     private volatile long autoUntilMs;          // until then the phone's own exposure runs, though a shutter is fixed (meter())
+    private volatile double lightSeen = -1;
     private final Hold hold = new Hold();
     private byte[] rowA, rowB;
     private volatile Raw.Tone tone;             // full-sensor mode: how the raw picture becomes grey (measured on the picture, Raw.java)
@@ -509,6 +510,11 @@ final class Cam {
         });
     }
 
+    /** ISO x seconds the phone's own exposure last settled on for this scene (-1: not yet). */
+    double lightNow() {
+        return lightSeen;
+    }
+
     /** The sensitivity of the last frame the camera reported (-1 before the first). */
     int lastIso() {
         return lastIso;
@@ -624,6 +630,7 @@ final class Cam {
                     tone = null;
                     light = -1;
                     autoLight = -1;
+                    lightSeen = -1;
                     refMean = -1;
                     autoFrames = 0;
                     askedIso = -1;
@@ -845,6 +852,7 @@ final class Cam {
                 if (st == null || st == CaptureResult.CONTROL_AE_STATE_CONVERGED || st == CaptureResult.CONTROL_AE_STATE_LOCKED || light < 0) {
                     light = iso * (lastBoost / 100.0) * (exp / 1e9);
                     autoLight = light;
+                    lightSeen = light;
                 }
             }
             try {

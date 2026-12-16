@@ -115,12 +115,6 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
     /** A part of a test's file stays under this size, so it can be attached in a chat. */
     private static final long PART_BYTES = 26L * 1024 * 1024;
     private static final int OUR_THREADS = 4, PICK_PHOTO = 71;
-    /**
-     * A picture that moved further than this many dots of the full sensor while it was taken is not handed to our
-     * reader. a6's moving tests: smeared 8 dots and more, 9% of the pictures had any code (1 right code a picture);
-     * 5-8 dots: 3-8 codes; under 2 dots: 12-32.
-     */
-    private static final float SMEAR_MAX = 6f;
 
     private final Object recLock = new Object();
     private final LinkedHashMap<Long, TestRun.Rec> recent = new LinkedHashMap<Long, TestRun.Rec>() {
@@ -149,6 +143,9 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
     private volatile boolean oursSmooth;
     private volatile float oursGrain = -1;
     private volatile int oursLevel;
+    private volatile char oursRule = 'B';
+    private volatile boolean oursSame = true;
+    private volatile float codeLen;             // how long the codes last read were in the picture, dots of the full sensor (0: none read yet)
     private volatile int[] oursCentre;          // the middle of the codes our reader last read, dots of the full sensor
     private long rateAt;
     private boolean resumed, surfaceReady, camOn;
@@ -540,7 +537,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         w.lens = lensId(t.lens);
         w.zoom = t.zoomSteps != null ? t.zoomSteps[0] : t.zoom;
         if (TestPlan.TELE.equals(t.lens) && w.lens == null) w.zoom = Math.max(w.zoom, 5f);     // a phone with no lens list: reach the long lens by zoom
-        w.shutterNs = t.shutterSteps != null ? t.shutterSteps[0] : t.shutterNs;
+        w.shutterNs = t.relSteps != null && !recording ? 0 : t.shutterSteps != null ? t.shutterSteps[0] : t.shutterNs;      // a shutter by rule: the phone's own exposure until the test starts
         w.focus = t.focus == Cam.FOCUS_SWEEP && !recording ? Cam.FOCUS_AUTO : t.focus;
         w.lamp = t.lamp;
         w.small = t.small;
@@ -557,7 +554,10 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             sb.append(" · zoom stepped:");
             for (int k = 0; k < t.steps(); k++) sb.append(' ').append(t.stepName(k));
         } else sb.append(String.format(Locale.US, " · zoom %.0fx", w.zoom));
-        if (t != null && t.shutterSteps != null) {
+        if (t != null && t.relSteps != null) {
+            sb.append(" · shutter: by the light and the size of the codes, then a stop faster, then a stop slower");
+            if (t.stepLabels != null && w.shutterNs > 0) for (String s : t.stepLabels) sb.append(" · ").append(s);
+        } else if (t != null && t.shutterSteps != null) {
             sb.append(" · shutter swept:");
             for (long s : t.shutterSteps) sb.append(' ').append(s == 0 ? "auto" : CamInfo.shutter(s));
         } else sb.append(" · shutter: ").append(TestPlan.shutterName(w.shutterNs));
@@ -677,6 +677,22 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         long camT0 = i != null && i.realtimeClock ? now : now - clockOffset;
         TestRun r = new TestRun(t, testIdx + 1, plan.size(), camT0, now);
         r.info = i;
+        if (t.relSteps != null) {
+            // the shutter by rule, from the light the phone's own exposure has just measured and the size of the codes last read
+            double light = cam.lightNow();
+            float len = codeLen;
+            long base = TestPlan.policy(light, len);
+            t.shutterSteps = new long[t.relSteps.length];
+            t.stepLabels = new String[t.relSteps.length];
+            for (int k = 0; k < t.relSteps.length; k++) {
+                t.shutterSteps[k] = TestPlan.stop(base, t.relSteps[k]);
+                t.stepLabels[k] = (t.relSteps[k] == 0 ? "by rule " : t.relSteps[k] > 0 ? "faster " : "slower ") + CamInfo.shutter(t.shutterSteps[k]);
+            }
+            r.event(now, "shutter-rule", String.format(Locale.US, "light %.2f ISO-seconds (ISO %.0f at 1/500 s), codes %.0f dots long (a thin bar %.2f dots)%s -> %s; then %s, %s", light, light * 500, len, (len > 60 ? len : 180) / 95.0, len > 60 ? "" : " - none read yet, 180 taken", CamInfo.shutter(base), t.stepLabels.length > 1 ? t.stepLabels[1] : "", t.stepLabels.length > 2 ? t.stepLabels[2] : ""));
+            r.ruleLight = light;
+            r.ruleCodeLen = len;
+            r.ruleShutterNs = base;
+        }
         if (!t.free) {
             want = wantFor(t, true);
             cam.apply(want);
@@ -712,7 +728,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         keepNextHold = false;
         smearAtStart = cam.smearSkipped;
         motion.begin();
-        r.event(now, "start", r.wantText + (want.full ? " · our reader: " + r.ourState + (r.ourOn ? ", pictures smoothed from grain " + OurReader.SMOOTH_GRAIN + ", twice from " + OurReader.SMOOTH_HEAVY + (t.smooth == OurReader.SMOOTH_COMPARE && !t.free ? " (every other of those once, to compare)" : "") + "; a picture smeared over " + SMEAR_MAX + " dots is not read" : "") : ""));
+        r.event(now, "start", r.wantText + (want.full ? " · our reader: " + r.ourState + (r.ourOn ? ", pictures smoothed from grain " + OurReader.SMOOTH_GRAIN + ", twice from " + OurReader.SMOOTH_HEAVY + "; from grain " + OurReader.FIND_GRAIN + " the boxes are looked for in a more smoothed picture and their rows need agree to " + OurReader.FOLD_GRAINY + "% only" + (t.smooth == OurReader.SMOOTH_COMPARE && !t.free ? " (every other such picture the old way, to compare)" : "") : "") : ""));
         run = r;
         recOn = true;
         state = RECORDING;
@@ -1301,13 +1317,6 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         rec.statMs = (int) ((System.nanoTime() - s0) / 1000000);
         Cam c = cam;
         if (c != null && rec.haveResult && rec.aeMode >= 0) c.measured(rec.mean, rec.sharp, rec.focus, rec.aeMode != CaptureResult.CONTROL_AE_MODE_OFF);
-        Cam.Info fi = info;
-        if (c != null && fi != null && fi.full) {
-            // how far the picture moves during its exposure, in dots of the full sensor (the shift between two frames is in the added-up picture's dots)
-            long fn = rec.frameNs > 0 ? rec.frameNs : 41666667L;
-            double smear = rec.expNs > 0 && !Float.isNaN(rec.dx) && !Float.isNaN(rec.dy) ? Math.hypot(rec.dx, rec.dy) * 2 * rec.expNs / fn : 0;
-            c.holdOk(smear <= SMEAR_MAX);
-        }
         boolean keep = false;
         if (r != null && recOn && run == r && f.ts >= r.t0 && keepIdx < keepAt.length && (f.ts - r.t0) / 1000000 >= keepAt[keepIdx]) {
             keepIdx++;
@@ -1612,6 +1621,11 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             Collections.sort(lens);
             inches = (float) (i.focalMm * f.w / i.sensorWmm * 18.4 / lens.get(lens.size() / 2) / 25.4);
         }
+        if (lens.size() >= 3) {
+            Collections.sort(lens);
+            float m = lens.get(lens.size() / 2);
+            codeLen = codeLen > 0 ? codeLen * 0.4f + m * 0.6f : m;
+        }
         if (inches > 0) liveInches = inches;
         else if (nc == 0) liveInches = -1;
         if (rec != null && inches > 0) rec.inches = inches;
@@ -1621,6 +1635,8 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         oursSmooth = f.smooth;
         oursGrain = f.grain;
         oursLevel = f.level;
+        oursRule = f.rule;
+        oursSame = f.same;
         oursWholeMs = f.doneNs > 0 && f.firstNs > 0 ? (int) ((f.doneNs - f.firstNs) / 1000000) : -1;
         oursPieceMs = np > 0 ? pieceMs / np : -1;
         if (newly > 0 && tone != null) {
@@ -1677,6 +1693,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
                     if (oursOther > 0) sb.append(" + ").append(oursOther).append(" other");
                     if (oursGrain >= 0) sb.append(String.format(Locale.US, " · grain %.3f", oursGrain));
                     if (oursLevel > 0) sb.append(oursLevel > 1 ? " smoothed twice" : " smoothed");
+                    if (!oursSame) sb.append(oursRule == 'A' ? ", the old way" : ", the new way");
                 } else {
                     if (i.full) sb.append('\n').append("our reader is not up").append(o == null || o.lastError.isEmpty() ? " yet" : ": " + o.lastError);
                     sb.append('\n').append("last read (").append(liveKind == 0 ? '-' : liveKind).append(", ").append(liveReadMs).append(" ms): ").append(liveCerts).append(" slab numbers");

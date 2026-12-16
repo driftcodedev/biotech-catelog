@@ -70,6 +70,30 @@ final class OurReader {
      * once and the rest twice.)
      */
     static final float SMOOTH_HEAVY = 0.145f;
+    /**
+     * a7's FILES (round 3): at 1/2000 s (grain 0.16-0.17) a picture smoothed twice gave 17.4 / 12.2 / 16.5 right codes
+     * (2.5 / 3 / 2 ft) against 5.0 / 4.6 / 3.8 smoothed once: SMOOTH_HEAVY stands. What stops a grainy picture is the
+     * FINDER: of ~800 boxes it found, the lines of 130-160 were cut at 1/500 s, of 44-56 at 1/1000 s, of 10-14 (once)
+     * and 36-47 (twice) at 1/2000 s - the rest refused because their rows did not agree (the finder's minFold 0.5,
+     * set on clean pictures). THE NEW WAY for a picture with grain from FIND_GRAIN: its boxes are looked for in a more
+     * smoothed picture than their lines are cut from (reader-worker.js makes it), and a box's rows need only agree to
+     * FOLD_GRAINY %. Right codes in the three kept windows, old way -> new way: 1/1000 s 22 / 10 / 14 -> 32 / 14 / 31,
+     * 1/2000 s 18 / 14 / 12 -> 21 / 20 / 30, 1/500 s (grain 0.09) 42 / 0 / 31 -> 43 / 0 / 32. Three windows a shutter
+     * is little: a8's tests read every other grainy picture the old way (SMOOTH_COMPARE), so the phone itself says.
+     */
+    static final float FIND_GRAIN = 0.095f;
+    static final int FOLD_GRAINY = 30;
+    /**
+     * A reading by the grey-line reader ALONE counts as strong only with a fit of B_FIT or a lead of B_LEAD over its
+     * next best reading; otherwise it is faint (half a point, and never enough by itself). In rounds 2 and 3 (563
+     * pictures) the reader gave 2,018 right readings and 8 wrong ones in that class: every wrong one had a fit under
+     * 0.90 AND a lead under 0.20 (as 692 of the right ones). Two of them come again and again - the sheet's
+     * 6250671575 read as 62501915 and 143338902 as 158018902 (their check symbols happen to agree) - and one reached
+     * 1.5 of the 2 points a number needs. Replayed on both rounds the stricter class costs 0-3 of 115-184 counted
+     * numbers a test and no time, and no wrong number gets past one point.
+     */
+    static final float B_FIT = 0.90f, B_LEAD = 0.20f;
+    /** NEVER: every picture as it is. AUTO: the new way. COMPARE: pictures by turns the old way (a7's: 'A') and the new ('B'). */
     static final int SMOOTH_NEVER = 0, SMOOTH_AUTO = 1, SMOOTH_COMPARE = 2;
 
     interface Out {
@@ -84,12 +108,13 @@ final class OurReader {
         char cls;                   // A sure, B strong, C weak, D faint (scan-worker.js)
         float fit = -1, gap = -1;
         int lines, piece;
+        boolean demoted;            // the reader said strong; taken as faint here (B_FIT, B_LEAD)
         int[] xy = new int[8];      // the corners, dots of the full picture
     }
 
     static final class Piece {
         int id, k, x0, y0, w, h;
-        int worker = -1, ms = -1, exp = -1, fetchMs = -1, waitMs = -1, makeMs = -1, sharp = -1;
+        int worker = -1, ms = -1, exp = -1, sm = -1, fetchMs = -1, waitMs = -1, makeMs = -1, sharp = -1;
         long handedNs, answeredNs;
         boolean answered;
         String t, err;              // t: the reader's own account of the piece (timings, every box), as it sent it
@@ -102,6 +127,10 @@ final class OurReader {
         long ts, expNs, heldNs, firstNs, doneNs;
         boolean smooth, delivered;
         int level;                  // 0 as it is, 1 smoothed, 2 smoothed twice
+        int find;                   // 1: the boxes are looked for in a more smoothed picture than this
+        int fold;                   // how well a box's rows must agree, % (0 = the finder's own 50)
+        char rule = 'B';            // 'A' the old way (a7), 'B' the new
+        boolean same;               // the two ways are the same for this picture (its grain is under FIND_GRAIN)
         String tone;
         Piece[] pieces;
         int handed, answered;
@@ -321,7 +350,12 @@ final class OurReader {
             int sm = smoothMode;
             f.grain = h.tone == null ? -1 : h.tone.grain;
             f.white = h.tone == null ? -1 : h.tone.white;
-            f.level = sm == SMOOTH_NEVER || f.grain < SMOOTH_GRAIN ? 0 : f.grain < SMOOTH_HEAVY ? 1 : sm == SMOOTH_COMPARE && (f.seq & 1) == 0 ? 1 : 2;
+            boolean grainy = sm != SMOOTH_NEVER && f.grain >= FIND_GRAIN;
+            f.level = sm == SMOOTH_NEVER || f.grain < SMOOTH_GRAIN ? 0 : f.grain < SMOOTH_HEAVY ? 1 : 2;
+            f.rule = sm == SMOOTH_COMPARE && (f.seq & 1) == 0 ? 'A' : 'B';
+            f.same = !grainy;
+            f.find = grainy && f.rule == 'B' ? 1 : 0;
+            f.fold = grainy && f.rule == 'B' ? FOLD_GRAINY : 0;
             f.smooth = f.level > 0;
             f.tone = h.tone == null ? "" : h.tone.text();
             int[] size = new int[2];
@@ -427,7 +461,7 @@ final class OurReader {
             put(b, 0, pc.id);
             put(b, 4, pc.w);
             put(b, 8, pc.h);
-            put(b, 12, 1);                   // the reader's log of every box with its answer
+            put(b, 12, 1 | (f.find << 4) | (f.fold << 8));     // 1: the reader's log of every box with its answer; how to look for the boxes
             put(b, 16, pc.x0);
             put(b, 20, pc.y0);
             put(b, 24, f.seq);
@@ -551,6 +585,7 @@ final class OurReader {
                     pc.worker = o.optInt("worker", -1);
                     pc.ms = o.optInt("ms", -1);
                     pc.exp = o.optInt("exp", -1);
+                    pc.sm = o.optInt("sm", -1);
                     pc.fetchMs = o.optInt("fetchMs", -1);
                     pc.waitMs = o.optInt("waitMs", -1);
                     pc.sharp = o.optInt("sharp", -1);
@@ -570,6 +605,10 @@ final class OurReader {
                             x.gap = r.isNull("gap") ? -1 : (float) r.optDouble("gap", -1);
                             x.lines = r.optInt("lines");
                             x.piece = pc.k;
+                            if (x.cls == 'B' && "g".equals(x.by) && x.fit >= 0 && x.fit < B_FIT && x.gap < B_LEAD) {
+                                x.cls = 'D';
+                                x.demoted = true;
+                            }
                             JSONObject p = r.optJSONObject("pos");
                             if (p != null) {
                                 String[] cn = {"topLeft", "topRight", "bottomRight", "bottomLeft"};

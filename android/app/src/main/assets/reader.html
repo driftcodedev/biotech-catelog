@@ -23,7 +23,7 @@ function start(k) {
     if (m.hello) { say({kind: 'hello', worker: k, finder: !!m.finder, offscreen: !!m.offscreen, cores: m.plat && m.plat.cores || null}); next(); return; }
     const a = at; at = null;
     if (m.err) say({kind: 'tile', id: m.id, worker: k, err: m.err});
-    else say({kind: 'tile', id: m.id, worker: k, ms: Math.round(m.ms), exp: m.exp == null ? null : m.exp, fetchMs: a ? a.fetchMs : null, waitMs: a ? Math.round(performance.now() - a.t0) : null, sharp: m.sharp, res: m.res, t: m.t});
+    else say({kind: 'tile', id: m.id, worker: k, ms: Math.round(m.ms), exp: m.exp == null ? null : m.exp, sm: m.sm == null ? null : m.sm, fetchMs: a ? a.fetchMs : null, waitMs: a ? Math.round(performance.now() - a.t0) : null, sharp: m.sharp, res: m.res, t: m.t});
     next();
   };
   async function next() {
@@ -35,7 +35,7 @@ function start(k) {
           if (flags & 8) { say({kind: 'bye', worker: k}); return; }                       // the app is done with the reader
           if (tw > 0 && th > 0 && buf.byteLength >= HEAD + tw * th) {
             at = {t0, fetchMs: Math.round(performance.now() - t0)};
-            w.postMessage({id, grey: buf, off: HEAD, w: tw, h: th, plan: {find: true, full: !!(flags & 2), log: !!(flags & 1)}, opts: OPTS}, [buf]);
+            w.postMessage({id, grey: buf, off: HEAD, w: tw, h: th, flags, plan: {find: true, full: !!(flags & 2), log: !!(flags & 1)}, opts: OPTS}, [buf]);
             return;
           }
         }

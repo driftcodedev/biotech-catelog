@@ -50,6 +50,23 @@ import java.util.List;
  * 1/2000, ten seconds each; the exposure of a fixed shutter now follows the raw picture's white, the light is measured
  * afresh during the countdown, every grainy picture is smoothed, a picture smeared over 6 dots is not read. One raw
  * window is kept from each step. No "Your choice" test. Three tests, two files each.
+ *
+ * a7's FILES: counted in 30 s, none wrong: 184 of 200 at 2.5 ft, 115 at 3 ft, 179 at 2 ft. The exposure held (white
+ * 422-672 of 959 at every shutter). Right codes a picture at 1/500, 1/1000, 1/2000 s: 2.5 ft 41 / 26 / 17 (5 smoothed
+ * once), 3 ft 12 / 20 / 12, 2 ft 35 / 23 / 17. THE PICTURE'S TRUE SPEED (the codes' own movement from one read picture
+ * to the next) is 800-1,000 dots of the full sensor a second at the median and 1,600-2,000 a tenth of the time - the
+ * frame-to-frame shift measure (FrameStats) gives a third of that on his table and is not to be trusted: every speed
+ * and smear quoted before a7's files was too low by that much, and the "smeared: not read" rule built on it is off.
+ * By true smear at 1/500 s and 2.5 ft: under 1.6 dots 57 right codes a picture, 1.6-2.4 dots 41, 2.4-3.6 dots 23; at
+ * 1/1000 s 22-27 whatever the speed: there the GRAIN is the limit, not the smear. A code's thin bar is 2.0 dots wide
+ * at 2.5 ft, 2.3 at 2 ft, about 1.4 at 3 ft (which is why 3 ft wanted 1/1000 s): what counts is the smear in bars.
+ *
+ * a8, ROUND 4 - OTHER LIGHT, AND THE SHUTTER CHOSEN BY RULE (policy()): the shutter that keeps the smear under
+ * three quarters of a bar at his speed, as long as the light allows it without more grain than can be read; in good
+ * light as fast as costs no grain. Every test runs the rule's shutter, then one stop faster, then one stop slower
+ * (10 s each): if the rule is right its step reads most, in every light. And every other grainy picture is read the
+ * old way (OurReader.SMOOTH_COMPARE): the phone says what the new way of finding codes in grain is worth. Five
+ * tests: his usual light at 2.5 and 3 ft, brighter, dimmer, glare. Two files each: ten attachments.
  */
 final class TestPlan {
     static final String AUTO = "auto", WIDE = "wide", TELE = "tele", ULTRA = "ultra";
@@ -67,6 +84,8 @@ final class TestPlan {
         int smooth = OurReader.SMOOTH_AUTO;     // our reader: smooth a picture when it is grainy / every other such picture / never
         int seconds = 10;               // 0 = until Stop (60 s at most)
         long[] shutterSteps;            // a shutter sweep: each of these in turn (0 = the phone's own)
+        int[] relSteps;                 // ...or: half stops from the shutter the rule chooses when the test starts (0 itself, 2 one stop faster, -2 slower);
+        String[] stepLabels;            //    shutterSteps and these names are then filled in at the start (TestActivity.begin)
         float[] zoomSteps;              // a zoom ladder: each of these in turn
         int stepMs;
         boolean free;                   // the switches are the user's
@@ -74,11 +93,12 @@ final class TestPlan {
         String inches = "";             // the distance the card asks for, filled into the box
 
         int steps() {
-            return zoomSteps != null ? zoomSteps.length : shutterSteps != null ? shutterSteps.length : 0;
+            return zoomSteps != null ? zoomSteps.length : relSteps != null ? relSteps.length : shutterSteps != null ? shutterSteps.length : 0;
         }
 
         String stepName(int k) {
             if (zoomSteps != null) return (zoomSteps[k] == Math.rint(zoomSteps[k]) ? String.valueOf((int) zoomSteps[k]) : String.valueOf(zoomSteps[k])) + "x";
+            if (relSteps != null) return stepLabels != null && k < stepLabels.length ? stepLabels[k] : relSteps[k] == 0 ? "by rule" : relSteps[k] > 0 ? "faster" : "slower";
             if (shutterSteps != null) return shutterSteps[k] == 0 ? "auto" : CamInfo.shutter(shutterSteps[k]);
             return "";
         }
@@ -86,6 +106,43 @@ final class TestPlan {
 
     static long sh(int oneOver) {
         return 1000000000L / oneOver;
+    }
+
+    // ------------------------------------------------------------------------------- the shutter for a moving scan
+    /** the sensitivity up to which a picture reads as well as a clean one, smoothed once (grain 0.09: 1/500 s in Brett's room) */
+    static final double ISO_FREE = 1200;
+    /** ...and past which too little is read (grain 0.18; at ISO 4,100-4,700 a picture still gave 12-17 right codes) */
+    static final double ISO_MOST = 5000;
+    /** how fast the picture moves when he scans, dots of the full sensor a second (between his median and his fast quarter) */
+    static final double SPEED = 1100;
+    /** the smear allowed, in thin bars of the code */
+    static final double SMEAR = 0.75;
+    static final int[] STOPS = {60, 90, 125, 180, 250, 350, 500, 700, 1000, 1400, 2000, 2800, 4000};
+
+    /**
+     * light: ISO x seconds the phone's own exposure takes for the scene; codeLen: how long the codes are in the
+     * picture, dots of the full sensor (0 = not known: taken as 180). Returns the shutter, ns, one of STOPS.
+     *   the smear's shutter = SMEAR x a bar's width / SPEED      (2.5 ft: bars 2.0 dots -> 1/730 s; 3 ft, 1.4 -> 1/1050)
+     *   the light's shutter = light / ISO_FREE                   (his room: 1/510 s; four times the light: 1/2000)
+     * If the light's is the faster, take it - nothing is lost by it. Else the smear's, as far as ISO_MOST allows.
+     */
+    static long policy(double light, float codeLen) {
+        double bar = (codeLen > 60 ? codeLen : 180) / 95.0;
+        double tSmear = SMEAR * bar / SPEED, t = tSmear;
+        if (light > 0) {
+            double tFree = light / ISO_FREE, tMost = light / ISO_MOST;
+            t = tFree <= tSmear ? tFree : Math.max(tSmear, tMost);
+        }
+        int best = 0;
+        for (int k = 1; k < STOPS.length; k++) if (Math.abs(Math.log(t * STOPS[k])) < Math.abs(Math.log(t * STOPS[best]))) best = k;
+        return sh(STOPS[best]);
+    }
+
+    /** The shutter so many half stops faster (slower: negative) than one of STOPS. */
+    static long stop(long ns, int halfStops) {
+        int at = 0;
+        for (int k = 1; k < STOPS.length; k++) if (Math.abs(sh(STOPS[k]) - ns) < Math.abs(sh(STOPS[at]) - ns)) at = k;
+        return sh(STOPS[Math.max(0, Math.min(STOPS.length - 1, at + halfStops))]);
     }
 
     private static final String SETUP = "The four sheets taped side by side, the light as it is. Stand as at a show, the phone angled down at the sheets. ";
@@ -148,11 +205,31 @@ final class TestPlan {
         return t;
     }
 
+    private static final String MOVE = " Stand as at a show, the phone angled down at the sheets, held the way you would hold it there. Start %s from the TOP edge of the sheets (tape measure toward the phone), then move the phone along the sheets and back the way you would along a case at a show, at your usual speed, and keep going for the whole 30 seconds. The app picks the shutter for the light, then tries one faster and one slower (a beep each time): nothing for you to do. The big number is what our reader has counted.";
+
+    private static Test light(String name, String light, String feet, String inches) {
+        Test t = new Test();
+        t.name = name;
+        t.what = "The sheets taped side by side. " + light + String.format(MOVE, feet);
+        t.full = true;
+        t.relSteps = new int[]{0, 2, -2};
+        t.stepMs = 10000;
+        t.seconds = 30;
+        t.keep = 0;
+        t.fulls = 3;
+        t.window = true;
+        t.smooth = OurReader.SMOOTH_COMPARE;
+        t.inches = inches;
+        return t;
+    }
+
     static List<Test> plan() {
         List<Test> p = new ArrayList<>();
-        p.add(fast("2.5 feet", "30"));
-        p.add(fast("3 feet", "36"));
-        p.add(fast("2 feet", "24"));
+        p.add(light("Usual light, 2.5 feet", "THE LIGHT AS IN THE LAST TESTS.", "2.5 feet", "30"));
+        p.add(light("Usual light, 3 feet", "THE LIGHT AS IN THE LAST TESTS.", "3 feet", "36"));
+        p.add(light("Brighter, 2.5 feet", "MORE LIGHT: turn on every light in the room, and if you have a lamp, let it light the sheets from the side (not reflecting into the phone).", "2.5 feet", "30"));
+        p.add(light("Dimmer, 2.5 feet", "LESS LIGHT: turn the room's main light off, so the sheets are lit only by a lamp further away or the light from the next room - dim, but you can still read the numbers on the sheets by eye.", "2.5 feet", "30"));
+        p.add(light("Glare, 2.5 feet", "GLARE: your usual light, plus a lamp or ceiling light placed so that from where you stand it reflects off the plastic as a bright patch on the sheets. Leave the patch there and scan as usual.", "2.5 feet", "30"));
         return p;
     }
 

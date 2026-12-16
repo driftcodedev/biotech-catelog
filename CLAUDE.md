@@ -5058,6 +5058,59 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   the grain allows, by the light), other light, glare, and the real scanner.
   BUILT: run 13 (commit 5d6ce59, 03:40 UTC) at the first try; the APK downloaded here and checked (sha as status.json,
   version a7 and the new texts in the code).
+- a7'S FILES, ROUND 3 (2026-12-16 03:42-03:44 UTC, six zips, build 13): COUNTED IN 30 SECONDS, NONE WRONG - 184 of
+  the four sheets' 200 at 2.5 ft, 115 at 3 ft, 179 at 2 ft (100 codes by 4.5 / 13.8 / 5.2 s). The exposure held at
+  every shutter (white 422-672 of 959; ISO 1,176 at 1/500, 2,050-2,530 at 1/1000, 4,100-5,070 at 1/2000; grain 0.087-
+  0.092, 0.12, 0.16-0.17: grain = 0.00254 x the root of the ISO). Right codes a picture at 1/500 | 1/1000 | 1/2000 s
+  (smoothed twice; once in brackets): 2.5 ft 41 | 26 | 17 (5); 3 ft 12 | 20 | 12 (5); 2 ft 35 | 23 | 17 (4). So twice
+  at heavy grain is right, and 1/2000 is past what his room's light gives.
+  THE SHIFT MEASURE IS WRONG ON HIS TABLE: FrameStats' dx / dy (column and row sums slid over the frame before) gave a
+  third of the picture's true movement (the same codes' places in two pictures read 0.4 s apart: px/an/track.py) -
+  a wood-grain table and a regular grid of codes. Every speed and smear quoted for round 2 was too low by that
+  much, and a7's "smeared: not read" rule never fired. TRUE SPEED while he scans: median 800-1,000 dots of the full
+  sensor a second, a tenth of the time over 1,600-2,000 (he crosses the four sheets in 4-7 s). By TRUE smear at
+  1/500 s, 2.5 ft: under 1.6 dots 57 right codes a picture, 1.6-2.4 dots 41, 2.4-3.6 dots 23; at 1/1000 s 22-27 at
+  any speed up to 1,800 - there the grain is the limit. At 3 ft (a thin bar ~1.4 dots; 2.0 at 2.5 ft, 2.3 at 2 ft)
+  1/500 s gave 20 under 1.6 dots of smear and 11 over, 1/1000 s 21-22: what counts is the smear IN BARS.
+  WHY GRAIN COSTS: the FINDER. Of ~800 boxes a picture (most of them wood grain) the lines of 130-160 were cut at
+  1/500 s, 44-56 at 1/1000 s, 10-14 (36-47 smoothed twice) at 1/2000 s - the rest refused at "rows do not agree"
+  (minFold 0.5, set on clean pictures); about half of the cut ones are read at any grain. On the nine kept windows
+  (px/an/win.py, variants "find>cut:{settings}" and "@flags"): cutting the lines from the UNSMOOTHED picture reads far
+  fewer (the cut's own steps need the smoothing); lower minFold alone helps (1/2000: 44 -> 62 codes over three
+  windows); looking for the boxes in a MORE smoothed picture than the lines are cut from + minFold 0.3 is best:
+  1/1000 s 22 / 10 / 14 -> 32 / 14 / 31, 1/2000 s 18 / 14 / 12 -> 21 / 20 / 30, no change at 1/500 s (42 / 0 / 31 ->
+  43 / 0 / 32; nor on round 2's twelve windows). Three windows a shutter: to be confirmed on the phone.
+  WRONG SIGHTINGS (px/an/wrong.py, gstat.py, rule.py): the grey-line reader's class B alone = 2,018 right and 8 wrong
+  over rounds 2 and 3, EVERY wrong one with fit under 0.90 and lead under 0.20. Two are systematic - sheet 2's
+  6250671575 read as 62501915 (the fifth pair 75 happens to be the check symbol of the first four once 67 is read as
+  19; the web app's old wrong number too) and 143338902 as 158018902 - and the second reached 1.5 of 2 points in one
+  test. Parts of ITF codes at a piece's edge ("8257", "452198") are read strongly but are no slab's number.
+- a8 (2026-12-16), ROUND 4 - OTHER LIGHT, THE SHUTTER BY RULE, GRAIN READ A NEW WAY. (1) page/app/finder.js has ONE
+  new line: prepare() looks for the boxes in o.findIn when given (DEF.findIn null: nothing changes for the website's
+  app; the iPhone app's copies finder_js.txt are the older file and need no change). android reader-worker.js, per
+  piece, from the piece's flags (bits 4-5: make the more smoothed picture; bits 8-15: minFold %): the 1-2-1 mean each
+  way of the grey piece is written into the BLUE of the four bytes a dot and the finder gets the same bytes one byte
+  on (its green is that blue) - no second picture; +20 ms a 9.5-million-dot piece here. OurReader: FIND_GRAIN 0.095,
+  FOLD_GRAINY 30; RFrame.rule 'A' (a7's way) / 'B' (new), .same (grain under FIND_GRAIN: the two are one), .find,
+  .fold; SMOOTH_COMPARE = pictures by turns A and B. Checked: Node on the nine windows (as above), the page in
+  Chromium (22 -> 32 and 14 -> 28 right codes on two windows), T6 (flags, the turn). (2) THE STRICTER CLASS:
+  OurReader.B_FIT 0.90 / B_LEAD 0.20 - a strong reading by the grey-line reader alone under both becomes faint
+  (Read.demoted, "d" in ours.json); replayed on both rounds it costs 0-3 counted numbers a test, no time, and no
+  wrong number passes one point. (3) THE SHUTTER RULE, TestPlan.policy(light, code length): the smear's shutter =
+  0.75 of a thin bar (code length / 95) at 1,100 dots a second; the light's shutter = light / ISO 1,200 (grain 0.09
+  costs nothing); the light's when it is the faster, else the smear's as far as ISO 5,000 allows; one of the half
+  stops 1/60 .. 1/4000. His room (light 2.35 ISO-seconds): 1/700 at 2-2.5 ft, 1/1000 at 3 ft. Light = what the
+  phone's own exposure settled on (Cam.lightNow), code length = the median of the sure readings, kept while the
+  screen waits (TestActivity.codeLen). (4) the smear gate is off (Cam.holdOk stays true). (5) TestPlan a8, FIVE
+  tests of 30 s, moving: usual light 2.5 ft, usual light 3 ft, brighter, dimmer, glare (2.5 ft). Each: the rule's
+  shutter, one stop faster, one stop slower, 10 s each (Test.relSteps {0, 2, -2}; begin() fills shutterSteps and
+  stepLabels "by rule 1/700" ...; the phone's own exposure runs until the test starts), every other grainy picture
+  the old way, one raw window a step. Two files a test = ten attachments. report.json ourReader.shutterByRule,
+  bySteps (old way / new way), ours.json way / find / fold / smoothMs.
+  WHAT ROUND 4 SHOULD SAY: does the rule's step read most in every light (else move SMEAR / ISO_FREE / ISO_MOST);
+  new way against old on 40+ pictures a test; glare (codes under the patch - the reader has nothing for it yet);
+  counted of 200 in dim and bright light. Then: the scanner itself (the rule running all the time - the light
+  measured again as it changes, not only at a test's start -, the WebView on page/app with a bridge).
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.

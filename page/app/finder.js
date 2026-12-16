@@ -38,6 +38,7 @@ const DEF = {
   sharp: [[2.45, 1.5], [3.5, 3]],             // the two sharpenings: [softness in samples, strength]
   maxRows: 32,                                // rows of a code used at most (a close code has a hundred)
   minFold: 0.5,                               // bars are the same in every row, print is not: folded rows keep this share of a row's contrast, or the patch is dropped
+  findIn: null,                               // see prepare()
   cubicA: -0.5,
 };
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -467,7 +468,9 @@ const LIN = new Float32Array(256); for (let i = 0; i < 256; i++) LIN[i] = 255 * 
 function prepare(D, W, H, opt) {
   const o = Object.assign({}, DEF, opt), t = {find: 0, cut: 0, lean: 0, lines: 0, grey: 0};
   let ta = now();
-  const cands = find(D, W, H, o); t.find = now() - ta; ta = now();
+  // (o.findIn: another picture of the same size to look for the boxes in - the Android app hands a more smoothed one for
+  // a grainy frame, as a view of the same bytes one channel on; the lines are always cut from D.)
+  const cands = find(o.findIn && o.findIn.length >= W * H * 4 - 4 ? o.findIn : D, W, H, o); t.find = now() - ta; ta = now();
   const cuts = [], why = []; let keptN = 0;       // why[ci]: a box that was not cut - [1] over a limit, [2, rows] too few rows of bars, [3, rows, fold] rows that do not agree (Test mode's log)
   for (let ci = 0; ci < cands.length; ci++) {
     if (keptN >= o.maxKept || cands[ci].len > o.maxLen || cands[ci].thick > o.maxThick || t.cut + t.lean > o.cutMs) { cuts.push(null); why[ci] = [1]; continue; }

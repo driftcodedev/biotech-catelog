@@ -209,7 +209,10 @@ final class TestRun {
     List<String> ourLog = new ArrayList<>();
     int ourThreads;
     boolean ourOn;                  // the test was read by our reader (full-sensor mode, the reader up)
-    int smearSkipped;               // raw pictures our reader asked for and was not given: smeared beyond reading
+    int smearSkipped;               // (a7: raw pictures not read for smear; the rule is off since a8)
+    double ruleLight = -1;          // a shutter by rule (TestPlan.policy): the light it went by, ISO x seconds
+    float ruleCodeLen;              //    ...and the codes' length, dots
+    long ruleShutterNs;             //    ...and what it chose
 
     final TestPlan.Test test;
     final int number, of;
@@ -312,7 +315,11 @@ final class TestRun {
         return new int[]{counted, on, off, sighted, best};
     }
 
-    /** Our reader, step by step: {pictures as they are, smoothed, smoothed twice, right codes a picture x10 for each of the three (-1: none), distinct right, distinct on no sheet} */
+    /**
+     * Our reader, step by step: {pictures read the old way, the new way, right codes a picture x10 the old way, the
+     * new way (-1: none), distinct right, distinct on no sheet, pictures for which the two ways are the same (their
+     * grain under OurReader.FIND_GRAIN), right codes a picture x10 over all}
+     */
     int[][] ourSteps() {
         int n = Math.max(1, stepNames.size());
         int[][] o = new int[n][8];
@@ -325,16 +332,24 @@ final class TestRun {
             for (OurReader.RFrame f : fr) {
                 int[] st = ourStep.get(f.seq);
                 int k = st == null || st[0] < 0 || st[0] >= n ? 0 : st[0];
-                int lv = Math.max(0, Math.min(2, f.level));
-                o[k][lv]++;
-                sums[k][lv] += st == null ? 0 : st[1];
+                int right = st == null ? 0 : st[1];
+                sums[k][2] += right;
+                if (f.same) {
+                    o[k][6]++;
+                    continue;
+                }
+                int w = f.rule == 'A' ? 0 : 1;
+                o[k][w]++;
+                sums[k][w] += right;
             }
             for (int k = 0; k < n; k++) {
-                for (int lv = 0; lv < 3; lv++) o[k][3 + lv] = o[k][lv] > 0 ? (int) (sums[k][lv] * 10 / o[k][lv]) : -1;
+                for (int w = 0; w < 2; w++) o[k][2 + w] = o[k][w] > 0 ? (int) (sums[k][w] * 10 / o[k][w]) : -1;
+                int all = o[k][0] + o[k][1] + o[k][6];
+                o[k][7] = all > 0 ? (int) (sums[k][2] * 10 / all) : -1;
                 java.util.Set<String> set = ourStepCodes.get(stepNames.isEmpty() ? -1 : k);
                 if (set != null) for (String c : set) {
-                    if (Certs.sheetOf(c) >= 0) o[k][6]++;
-                    else o[k][7]++;
+                    if (Certs.sheetOf(c) >= 0) o[k][4]++;
+                    else o[k][5]++;
                 }
             }
         }
@@ -347,15 +362,20 @@ final class TestRun {
         int[] t = ourTally();
         double secs = Math.max(0.001, (t1 - t0) / 1e9);
         int n = ourFrames.size();
-        out.add(String.format(Locale.US, "OUR READER on the full sensor: %d slab numbers counted - %d on the printed sheets%s, %d on no sheet%s; %d pictures read (%.1f a second)%s.", t[0], t[1], t[4] > 0 ? " (most on sheet " + t[4] + ")" : "", t[2], t[3] > 0 ? "; " + t[3] + " more sighted" : "", n, n / secs, smearSkipped > 0 ? ", " + smearSkipped + " not read: smeared" : ""));
+        out.add(String.format(Locale.US, "OUR READER on the full sensor: %d slab numbers counted - %d on the printed sheets%s, %d on no sheet%s; %d pictures read (%.1f a second).", t[0], t[1], t[4] > 0 ? " (most on sheet " + t[4] + ")" : "", t[2], t[3] > 0 ? "; " + t[3] + " more sighted" : "", n, n / secs));
         int[][] st = ourSteps();
-        String[] how = {"as it is", "smoothed", "smoothed twice"};
         for (int k = 0; k < st.length; k++) {
             String name = stepNames.isEmpty() ? "in all" : stepNames.get(k);
-            StringBuilder sb = new StringBuilder("  ").append(name).append(": ").append(st[k][6]).append(" right numbers seen");
-            if (st[k][7] > 0) sb.append(", ").append(st[k][7]).append(" on no sheet");
-            sb.append("; right a picture:");
-            for (int lv = 0; lv < 3; lv++) if (st[k][lv] > 0) sb.append(String.format(Locale.US, " %.1f %s (%d pictures)", st[k][3 + lv] / 10.0, how[lv], st[k][lv]));
+            int all = st[k][0] + st[k][1] + st[k][6];
+            StringBuilder sb = new StringBuilder("  ").append(name).append(": ").append(st[k][4]).append(" right numbers seen");
+            if (st[k][5] > 0) sb.append(", ").append(st[k][5]).append(" on no sheet");
+            if (all > 0) sb.append(String.format(Locale.US, "; %d pictures, %.1f right a picture", all, st[k][7] / 10.0));
+            if (st[k][0] > 0 || st[k][1] > 0) {
+                sb.append(" (grainy ones:");
+                if (st[k][0] > 0) sb.append(String.format(Locale.US, " %.1f the old way", st[k][2] / 10.0));
+                if (st[k][1] > 0) sb.append(String.format(Locale.US, " %.1f the new way", st[k][3] / 10.0));
+                sb.append(')');
+            }
             out.add(sb.toString());
         }
         return out;
@@ -697,7 +717,15 @@ final class TestRun {
                 ofr = new ArrayList<>(ourFrames);
             }
             ou.put("pictures", ofr.size());
-            ou.put("picturesNotReadForSmear", smearSkipped);
+            if (ruleShutterNs > 0) {
+                JSONObject ru = new JSONObject();
+                ru.put("lightIsoSeconds", Math.round(ruleLight * 1000) / 1000.0);
+                ru.put("codesDotsLong", Math.round(ruleCodeLen));
+                ru.put("shutter", CamInfo.shutter(ruleShutterNs));
+                ru.put("how", "TestPlan.policy: smear under " + TestPlan.SMEAR + " of a thin bar at " + (int) TestPlan.SPEED + " dots a second, as far as ISO " + (int) TestPlan.ISO_MOST + " allows; faster when the light gives it under ISO " + (int) TestPlan.ISO_FREE);
+                ou.put("shutterByRule", ru);
+            }
+            ou.put("theTwoWays", "a picture with grain from " + OurReader.FIND_GRAIN + ": old way (A) = boxes looked for in the picture as cut, rows must agree to 50%; new way (B) = looked for in a more smoothed picture, rows to " + OurReader.FOLD_GRAINY + "%. A reading by the grey-line reader alone is strong only with fit " + OurReader.B_FIT + " or lead " + OurReader.B_LEAD + " (else faint).");
             ou.put("picturesPerSecond", Math.round(ofr.size() / secs * 100) / 100.0);
             List<Integer> pm = new ArrayList<>(), cut = new ArrayList<>(), fe = new ArrayList<>(), ex = new ArrayList<>(), whole = new ArrayList<>(), wait = new ArrayList<>();
             int errs = 0, unanswered = 0;
@@ -728,14 +756,14 @@ final class TestRun {
             for (int k = 0; k < st.length; k++) {
                 JSONObject x = new JSONObject();
                 x.put("step", stepNames.isEmpty() ? "all" : stepNames.get(k));
-                x.put("picturesAsTheyAre", st[k][0]);
-                x.put("picturesSmoothed", st[k][1]);
-                x.put("picturesSmoothedTwice", st[k][2]);
-                x.put("rightCodesAPictureAsItIs", st[k][3] < 0 ? JSONObject.NULL : (Object) (st[k][3] / 10.0));
-                x.put("rightCodesAPictureSmoothed", st[k][4] < 0 ? JSONObject.NULL : (Object) (st[k][4] / 10.0));
-                x.put("rightCodesAPictureSmoothedTwice", st[k][5] < 0 ? JSONObject.NULL : (Object) (st[k][5] / 10.0));
-                x.put("rightNumbersSeen", st[k][6]);
-                x.put("numbersOnNoSheet", st[k][7]);
+                x.put("pictures", st[k][0] + st[k][1] + st[k][6]);
+                x.put("rightCodesAPicture", st[k][7] < 0 ? JSONObject.NULL : (Object) (st[k][7] / 10.0));
+                x.put("grainyPicturesTheOldWay", st[k][0]);
+                x.put("grainyPicturesTheNewWay", st[k][1]);
+                x.put("rightCodesAPictureTheOldWay", st[k][2] < 0 ? JSONObject.NULL : (Object) (st[k][2] / 10.0));
+                x.put("rightCodesAPictureTheNewWay", st[k][3] < 0 ? JSONObject.NULL : (Object) (st[k][3] / 10.0));
+                x.put("rightNumbersSeen", st[k][4]);
+                x.put("numbersOnNoSheet", st[k][5]);
                 sa.put(x);
             }
             ou.put("bySteps", sa);
@@ -807,9 +835,9 @@ final class TestRun {
     /** ours.json: every picture our reader read. */
     private void writeOurs(BufferedWriter w) throws Exception {
         w.write("{\"what\":\"OUR READER (the website's finder + zxing + grey-line reader, in the app) on the full sensor's raw picture. One entry a picture read: it is cut in pieces that overlap, each read by a thread of its own. x and y are dots of the full sensor's picture.\",\n");
-        w.write("\"pictureFields\":\"seq (the reader's count), n (the camera's frame number, as in frames.json), ms since the test began, iso, shutterUs, smooth (0 as it is; 1: every dot written as the mean of itself and three neighbours before reading; 2: that done twice), grain (the noise of one dot on white, as a share of white), white (green on white paper in the raw picture, of 959), step, tone (how the raw picture became grey), waitedMs (copied -> first piece asked for), wholeMs (first piece asked for -> last answer)\",\n");
-        w.write("\"pieceFields\":\"k, x0, y0, w, h, thread, ms (the reading), expandMs (grey to four bytes a dot), fetchMs (asked -> bytes in the page), waitMs (asked -> answer), cutMs (the app cutting it from the raw picture), sharp, err, reads, t (the reader's own account: its timings; st = boxes found / kept / lines / read; boxes = every box, see boxFields; img = the piece's brightness and grain)\",\n");
-        w.write("\"readFields\":\"index in report.json ourReader.list, class (A sure, B strong, C weak, D faint), by (g grey-line reader, z zxing on the lines, w zxing on the whole piece), fit x100, lead x100, lines, the four corners x0 y0 .. x3 y3\",\n");
+        w.write("\"pictureFields\":\"seq (the reader's count), n (the camera's frame number, as in frames.json), ms since the test began, iso, shutterUs, smooth (0 as it is; 1: every dot written as the mean of itself and three neighbours before reading; 2: that done twice), way (A the old way, B the new, = the same for this picture), find (1: boxes looked for in a more smoothed picture), fold (how well a box's rows must agree, %; 0 = 50), grain (the noise of one dot on white, as a share of white), white (green on white paper in the raw picture, of 959), step, tone (how the raw picture became grey), waitedMs (copied -> first piece asked for), wholeMs (first piece asked for -> last answer)\",\n");
+        w.write("\"pieceFields\":\"k, x0, y0, w, h, thread, ms (the reading), expandMs (grey to four bytes a dot, with the more smoothed picture when one is made), smoothMs (0: none was made; else the same as expandMs), fetchMs (asked -> bytes in the page), waitMs (asked -> answer), cutMs (the app cutting it from the raw picture), sharp, err, reads, t (the reader's own account: its timings; st = boxes found / kept / lines / read; boxes = every box, see boxFields; img = the piece's brightness and grain)\",\n");
+        w.write("\"readFields\":\"index in report.json ourReader.list, class (A sure, B strong, C weak, D faint; d = the reader said strong, taken as faint: fit and lead too small), by (g grey-line reader, z zxing on the lines, w zxing on the whole piece), fit x100, lead x100, lines, the four corners x0 y0 .. x3 y3\",\n");
         w.write("\"boxFields\":[\"x of its middle (in the piece: add x0)\",\"y of its middle (add y0)\",\"length, dots\",\"thickness, dots\",\"angle, degrees\",\"contrast x100\",\"kind: 1 on its side + 2 aslant + 4 found on the coarse level\",\"not cut: 0 = lines were cut from it, 1 over a limit (too many boxes, too big, out of time), 2 too few rows of bars, 3 its rows do not agree (print, or too little detail)\",\"rows of bars\",\"how well its rows agree x100\",\"blown out % of its rows\",\"brightness of its rows\",\"grey-line reader: fit x100 (null: no start and stop found)\",\"its lead over the next best reading x100\",\"blur it read at, modules x100\",\"symbols\",\"dots a module x100\",\"its text (any reading whose check symbol agrees - right or wrong)\",\"zxing on its lines: C Code 128, I ITF\",\"lines it read it on\",\"its text\",\"class given: A sure, B strong, C weak, D faint, empty: none\"],\n");
         w.write("\"pictures\":[");
         List<OurReader.RFrame> fr;
@@ -830,6 +858,9 @@ final class TestRun {
             o.put("iso", f.iso);
             o.put("shutterUs", f.expNs / 1000);
             o.put("smooth", f.level);
+            o.put("way", f.same ? "=" : String.valueOf(f.rule));
+            o.put("find", f.find);
+            o.put("fold", f.fold);
             o.put("grain", f.grain < 0 ? JSONObject.NULL : (Object) (Math.round(f.grain * 1000) / 1000.0));
             o.put("white", f.white < 0 ? JSONObject.NULL : (Object) Math.round(f.white));
             o.put("step", st == null ? -1 : st[0]);
@@ -853,6 +884,7 @@ final class TestRun {
                 q.put("thread", p.worker);
                 q.put("ms", p.ms);
                 q.put("expandMs", p.exp);
+                q.put("smoothMs", p.sm);
                 q.put("fetchMs", p.fetchMs);
                 q.put("waitMs", p.waitMs);
                 q.put("cutMs", p.makeMs);
@@ -868,7 +900,7 @@ final class TestRun {
                         if (c != null) idx = c.index;
                     }
                     a.put(idx);
-                    a.put(String.valueOf(x.cls));
+                    a.put(x.demoted ? "d" : String.valueOf(x.cls));
                     a.put(x.by);
                     a.put(x.fit < 0 ? JSONObject.NULL : (Object) Math.round(x.fit * 100));
                     a.put(x.gap < 0 ? JSONObject.NULL : (Object) Math.round(x.gap * 100));
