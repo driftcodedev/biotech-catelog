@@ -65,8 +65,10 @@ import java.util.List;
  * three quarters of a bar at his speed, as long as the light allows it without more grain than can be read; in good
  * light as fast as costs no grain. Every test runs the rule's shutter, then one stop faster, then one stop slower
  * (10 s each): if the rule is right its step reads most, in every light. And every other grainy picture is read the
- * old way (OurReader.SMOOTH_COMPARE): the phone says what the new way of finding codes in grain is worth. Five
- * tests: his usual light at 2.5 and 3 ft, brighter, dimmer, glare. Two files each: ten attachments.
+ * old way (OurReader.SMOOTH_COMPARE): the phone says what the new way of finding codes in grain is worth. Four
+ * tests: his usual light at 2.5 and 3 ft, dimmer, glare. Two files each: eight attachments. (Build 14 had a fifth,
+ * "Brighter"; Brett: "I can do the same brightness and I can do dimmer. I can't do brighter." - taken out in build 15.
+ * In more light the rule only takes the faster shutter that ISO_FREE allows: to be looked at in daylight or at a show.)
  */
 final class TestPlan {
     static final String AUTO = "auto", WIDE = "wide", TELE = "tele", ULTRA = "ultra";
@@ -227,7 +229,6 @@ final class TestPlan {
         List<Test> p = new ArrayList<>();
         p.add(light("Usual light, 2.5 feet", "THE LIGHT AS IN THE LAST TESTS.", "2.5 feet", "30"));
         p.add(light("Usual light, 3 feet", "THE LIGHT AS IN THE LAST TESTS.", "3 feet", "36"));
-        p.add(light("Brighter, 2.5 feet", "MORE LIGHT: turn on every light in the room, and if you have a lamp, let it light the sheets from the side (not reflecting into the phone).", "2.5 feet", "30"));
         p.add(light("Dimmer, 2.5 feet", "LESS LIGHT: turn the room's main light off, so the sheets are lit only by a lamp further away or the light from the next room - dim, but you can still read the numbers on the sheets by eye.", "2.5 feet", "30"));
         p.add(light("Glare, 2.5 feet", "GLARE: your usual light, plus a lamp or ceiling light placed so that from where you stand it reflects off the plastic as a bright patch on the sheets. Leave the patch there and scan as usual.", "2.5 feet", "30"));
         return p;
