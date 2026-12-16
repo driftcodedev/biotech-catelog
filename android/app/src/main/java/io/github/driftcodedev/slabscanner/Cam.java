@@ -67,6 +67,13 @@ final class Cam {
         /** frames thread: a frame arrived. f is held once for the sink (it releases it), or null when no buffer was free. */
         void image(long ts, int n, Frame f);
 
+        /**
+         * frames thread, full-sensor mode: the raw picture that was asked for with grabFull(). packed = the camera's own
+         * 10-bit bytes (every 4 dots in 5 bytes: the first four are the dots' top 8 bits), "stride" bytes a row. The sink
+         * calls done.run() when it has finished with the bytes (they are reused for the next one).
+         */
+        void full(long ts, int n, byte[] packed, int w, int h, int stride, Runnable done);
+
         /** cam thread: what the camera did for one frame. phys = the bound lens's own report, when there is one. */
         void result(TotalCaptureResult r, CaptureResult phys);
 
@@ -87,6 +94,7 @@ final class Cam {
         float focusDiopters;    // for FOCUS_AT: 1 / metres
         boolean lamp;
         boolean small;          // a picture of about 3 megapixels instead of 12
+        boolean full;           // THE FULL SENSOR: the main camera's 50-megapixel raw picture (1x; lens, zoom and small do not apply)
         boolean minimal;        // as little of the phone's own noise smoothing and edge sharpening as it allows
         int sweepRun;           // a new number starts the focus sweep again
 
@@ -99,13 +107,16 @@ final class Cam {
             w.focusDiopters = focusDiopters;
             w.lamp = lamp;
             w.small = small;
+            w.full = full;
             w.minimal = minimal;
             w.sweepRun = sweepRun;
             return w;
         }
 
         boolean sameSetup(Want o) {
-            return o != null && small == o.small && (lens == null ? o.lens == null : lens.equals(o.lens));
+            if (o == null || full != o.full) return false;
+            if (full) return true;
+            return small == o.small && (lens == null ? o.lens == null : lens.equals(o.lens));
         }
     }
 
@@ -116,6 +127,9 @@ final class Cam {
         String cameraId, lens;              // lens: the physical lens the picture is bound to, or null
         boolean bound;                      // the binding to the physical lens was accepted
         boolean previewBound;               // and the screen's picture comes from that lens too
+        boolean full;                       // the full sensor: w x h is the picture read (each dot = 2 x 2 of the sensor's), fullW x fullH the sensor's
+        int fullW, fullH;
+        boolean screen = true;              // the screen shows the camera's picture
         int w, h, previewW, previewH, sensorOrientation;
         float focalMm, sensorWmm;           // of the bound lens, else of the combined camera (its 1x lens)
         float minFocusDiopters;
@@ -146,6 +160,17 @@ final class Cam {
     private Info info;
     private boolean bound, configuring, physKeys, noManual, closed = true;
     private int bindTry;                // binding to a lens: 0 the screen's picture and the read one, 1 the read one only, 2 given up
+    private int fullTry;                // the full sensor: 0 with the screen's picture, 1 without it
+    private boolean screenOn = true;    // the session has the screen's picture in it
+    private volatile boolean grabFull, rawBusy;
+    private byte[] rawHold;
+    private byte[] rowA, rowB;
+    private static final byte[] TONE = new byte[256];
+
+    static {
+        // the raw picture is linear and sits on a black level of a quarter of full scale: to the brightness a finished picture has
+        for (int v = 0; v < 256; v++) TONE[v] = (byte) Math.round(255 * Math.sqrt(Math.max(0, v - 64) / 191.0));
+    }
     private int frameN;
 
     // the light loop
@@ -218,6 +243,22 @@ final class Cam {
             if (ok == null) ok = mine;
             else ok.retainAll(mine);
         }
+        // ...and, where the phone has a full-sensor mode, one that mode lists too (the same surface serves both)
+        if (ok != null && Build.VERSION.SDK_INT >= 31) {
+            for (CamInfo.Lens l : CamInfo.lenses(ctx)) {
+                if (!l.id.equals(cam) || l.parent != null) continue;
+                try {
+                    StreamConfigurationMap mm = l.chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION);
+                    Size[] ss = mm == null ? null : mm.getOutputSizes(SurfaceHolder.class);
+                    if (ss != null && ss.length > 0) {
+                        List<Size> both = new ArrayList<>(ok);
+                        both.retainAll(java.util.Arrays.asList(ss));
+                        if (!both.isEmpty()) ok = both;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
         Size best = null;
         if (ok != null) for (Size s : ok) if (best == null || s.getWidth() > best.getWidth()) best = s;
         return best != null ? best : new Size(1280, 960);
@@ -255,6 +296,7 @@ final class Cam {
             if (closed || device == null || configuring) return;       // picked up when the camera is ready
             if (session == null || !ww.sameSetup(running)) {
                 bindTry = 0;
+                fullTry = 0;
                 openSession();
                 return;
             }
@@ -334,6 +376,7 @@ final class Cam {
                         return;
                     }
                     bindTry = 0;
+                fullTry = 0;
                     openSession();
                 }
 
@@ -384,6 +427,28 @@ final class Cam {
         return best != null ? best : new Size(1920, 1440);
     }
 
+    /** The full sensor's raw 10-bit picture, the largest listed; null where the phone gives an app none. */
+    private Size fullSize() {
+        if (Build.VERSION.SDK_INT < 31) return null;
+        Size best = null;
+        try {
+            StreamConfigurationMap mm = logical.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION);
+            if (mm == null) return null;
+            Size[][] lists = {mm.getOutputSizes(ImageFormat.RAW10), mm.getHighResolutionOutputSizes(ImageFormat.RAW10)};
+            for (Size[] ss : lists) {
+                if (ss == null) continue;
+                for (Size s : ss) if (best == null || (long) s.getWidth() * s.getHeight() > (long) best.getWidth() * best.getHeight()) best = s;
+            }
+        } catch (Throwable ignored) {
+        }
+        return best;
+    }
+
+    /** Full-sensor mode: keep the next raw picture whole and hand it to the sink (one at a time). */
+    void grabFull() {
+        grabFull = true;
+    }
+
     private void openSession() {
         final Handler fh = frameH;
         final Handler h = camH;
@@ -408,8 +473,10 @@ final class Cam {
                 });
             }
             final Want w = want.copy();
-            final String lens = bindTry >= 2 ? null : w.lens;
+            final boolean full = w.full;
+            final String lens = full || bindTry >= 2 ? null : w.lens;
             final boolean bindPreview = lens != null && bindTry == 0;
+            final boolean screen = !(full && fullTry > 0);
             CameraCharacteristics c = logical;
             if (lens != null) {
                 try {
@@ -419,17 +486,31 @@ final class Cam {
                 }
             }
             active = c;
-            final Size ps = pictureSize(c, w.small);
+            final Size ps = full ? fullSize() : pictureSize(c, w.small);
+            if (ps == null) {
+                configuring = false;
+                sink.failed("this phone gives an app no full-sensor picture");
+                return;
+            }
             final Size pv = previewSize(ctx);
-            reader = ImageReader.newInstance(ps.getWidth(), ps.getHeight(), ImageFormat.YUV_420_888, 3);
-            reader.setOnImageAvailableListener(this::onImage, fh);
+            if (full) {
+                reader = ImageReader.newInstance(ps.getWidth(), ps.getHeight(), ImageFormat.RAW10, 2);
+                reader.setOnImageAvailableListener(this::onRaw, fh);
+            } else {
+                reader = ImageReader.newInstance(ps.getWidth(), ps.getHeight(), ImageFormat.YUV_420_888, 3);
+                reader.setOnImageAvailableListener(this::onImage, fh);
+            }
             List<OutputConfiguration> outs = new ArrayList<>();
             OutputConfiguration o1 = new OutputConfiguration(preview), o2 = new OutputConfiguration(reader.getSurface());
             if (lens != null) {
                 if (bindPreview) o1.setPhysicalCameraId(lens);
                 o2.setPhysicalCameraId(lens);
             }
-            outs.add(o1);
+            if (full && Build.VERSION.SDK_INT >= 31) {      // both pictures are used with the sensor in its full-size mode
+                o1.addSensorPixelModeUsed(android.hardware.camera2.CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION);
+                o2.addSensorPixelModeUsed(android.hardware.camera2.CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION);
+            }
+            if (screen) outs.add(o1);
             outs.add(o2);
             SessionConfiguration sc = new SessionConfiguration(SessionConfiguration.SESSION_REGULAR, outs, h::post, new CameraCaptureSession.StateCallback() {
                 @Override
@@ -444,8 +525,13 @@ final class Cam {
                     i.cameraId = cameraId;
                     i.lens = w.lens;
                     i.bound = bound;
-                    i.w = ps.getWidth();
-                    i.h = ps.getHeight();
+                    i.full = full;
+                    i.fullW = full ? ps.getWidth() : 0;
+                    i.fullH = full ? ps.getHeight() : 0;
+                    i.w = full ? ps.getWidth() / 2 : ps.getWidth();
+                    i.h = full ? ps.getHeight() / 2 : ps.getHeight();
+                    i.screen = screen;
+                    screenOn = screen;
                     i.previewW = pv.getWidth();
                     i.previewH = pv.getHeight();
                     Integer so = logical.get(CameraCharacteristics.SENSOR_ORIENTATION);
@@ -464,6 +550,7 @@ final class Cam {
                     i.previewBound = bindPreview;
                     if (w.lens != null && !bound) i.note = "the phone refused a picture bound to lens " + w.lens + ": the combined camera is used, zoomed to that lens";
                     else if (bound && !bindPreview) i.note = "what is READ comes from lens " + lens + " alone; the screen shows the phone's own view (it refused to bind both)";
+                    if (full && !screen) i.note = "full sensor: the phone gives no picture for the screen in this mode - the screen stays dark, the recording works";
                     info = i;
                     light = -1;
                     autoLight = -1;
@@ -472,10 +559,11 @@ final class Cam {
                     askedIso = -1;
                     sweepStep = -1;
                     sweepAt = -1;
-                    note("camera", "camera " + cameraId + (bound ? " lens " + lens : "") + " " + i.w + "x" + i.h + " preview " + i.previewW + "x" + i.previewH + (i.note.isEmpty() ? "" : " (" + i.note + ")"));
+                    note("camera", "camera " + cameraId + (bound ? " lens " + lens : "") + (full ? " FULL SENSOR raw " + i.fullW + "x" + i.fullH + ", read as " : " ") + i.w + "x" + i.h + " preview " + i.previewW + "x" + i.previewH + (i.note.isEmpty() ? "" : " (" + i.note + ")"));
                     sink.opened(i);
                     if (!want.sameSetup(w)) {            // the lens or size wanted changed meanwhile
                         bindTry = 0;
+                fullTry = 0;
                         openSession();
                         return;
                     }
@@ -485,18 +573,24 @@ final class Cam {
                 @Override
                 public void onConfigureFailed(CameraCaptureSession s) {
                     configuring = false;
-                    note("camera-setup-refused", lens != null ? "bound to lens " + lens + (bindPreview ? " (screen and read picture)" : " (read picture only)") : "combined camera");
-                    if (lens != null && bindTry < 2) {
+                    note("camera-setup-refused", full ? "full sensor " + ps.getWidth() + "x" + ps.getHeight() + (screen ? " with the screen's picture" : " alone") : lens != null ? "bound to lens " + lens + (bindPreview ? " (screen and read picture)" : " (read picture only)") : "combined camera");
+                    if (full && fullTry == 0) {
+                        fullTry = 1;
+                        openSession();
+                    } else if (lens != null && bindTry < 2) {
                         bindTry++;
                         openSession();
-                    } else sink.failed("the camera refused the picture sizes asked for");
+                    } else sink.failed(full ? "the camera refused its full-sensor picture" : "the camera refused the picture sizes asked for");
                 }
             });
             device.createCaptureSession(sc);
         } catch (Throwable e) {
             configuring = false;
             note("camera-setup-failed", String.valueOf(e));
-            if (want.lens != null && bindTry < 2) {
+            if (want.full && fullTry == 0) {
+                fullTry = 1;
+                openSession();
+            } else if (!want.full && want.lens != null && bindTry < 2) {
                 bindTry++;
                 openSession();
             } else sink.failed("the camera could not be set up: " + e);
@@ -529,14 +623,15 @@ final class Cam {
                 }
             }
             if (b == null) b = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
-            b.addTarget(preview);
+            if (screenOn) b.addTarget(preview);
             b.addTarget(reader.getSurface());
+            if (running.full && Build.VERSION.SDK_INT >= 31) set(b, CaptureRequest.SENSOR_PIXEL_MODE, CaptureRequest.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION);
             set(b, CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
             set(b, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
 
             // zoom: as asked; a lens that could not be bound is reached by its zoom
-            float zoom = w.zoom;
-            if (w.lens != null && !bound) {
+            float zoom = running.full ? 1f : w.zoom;
+            if (!running.full && w.lens != null && !bound) {
                 for (CamInfo.Lens l : physicalLenses(ctx)) if (l.id.equals(w.lens)) zoom = Math.max(zoom, zoomOf(ctx, l));
             }
             if (Build.VERSION.SDK_INT >= 30) {
@@ -770,6 +865,75 @@ final class Cam {
             img.close();
             img = null;
             sink.image(ts, n, f);
+        } catch (Throwable e) {
+            if (++lost <= 3) note("frame-lost", String.valueOf(e));
+        } finally {
+            if (img != null) {
+                try {
+                    img.close();
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
+
+    /**
+     * Full-sensor mode: a raw 10-bit picture of the whole sensor (8160 x 6128 on the Pixel 11 Pro). What goes down the
+     * usual road (measures, readers, the screen's numbers) is that picture with every 2 x 2 dots added up - one red, two
+     * green, one blue dot of the sensor's colour pattern, so a grey value with no colour arithmetic - toned to a finished
+     * picture's brightness: the same 12 megapixels as the ordinary mode, for comparison. The raw picture itself is kept
+     * only when grabFull() asked for one: its bytes are copied whole and handed to the sink.
+     */
+    private void onRaw(ImageReader r) {
+        Image img = null;
+        try {
+            img = r.acquireLatestImage();
+            if (img == null) return;
+            long ts = img.getTimestamp();
+            Image.Plane p = img.getPlanes()[0];
+            ByteBuffer buf = p.getBuffer();
+            final int stride = p.getRowStride(), w = img.getWidth(), h = img.getHeight();
+            final int n = frameN++;
+            int rowBytes = w * 5 / 4, ow = w / 2, oh = h / 2, have = buf.remaining();
+            boolean grabbed = false;
+            if (grabFull && !rawBusy) {
+                if (rawHold == null || rawHold.length < have) rawHold = new byte[have];
+                buf.position(0);
+                buf.get(rawHold, 0, have);
+                grabFull = false;
+                rawBusy = true;
+                grabbed = true;
+            }
+            Frame f = pool.take(ow * oh);
+            if (f != null) {
+                if (rowA == null || rowA.length < rowBytes) {
+                    rowA = new byte[rowBytes];
+                    rowB = new byte[rowBytes];
+                }
+                byte[] a = rowA, c = rowB, o = f.y;
+                for (int y = 0; y < oh; y++) {
+                    int at = 2 * y * stride;
+                    if (at + stride + rowBytes > have) break;
+                    buf.position(at);
+                    buf.get(a, 0, rowBytes);
+                    buf.position(at + stride);
+                    buf.get(c, 0, rowBytes);
+                    int q = y * ow;
+                    for (int g = 0, i = 0; i + 4 < rowBytes && q + 1 < o.length; g++, i += 5, q += 2) {
+                        o[q] = TONE[((a[i] & 255) + (a[i + 1] & 255) + (c[i] & 255) + (c[i + 1] & 255)) >> 2];
+                        o[q + 1] = TONE[((a[i + 2] & 255) + (a[i + 3] & 255) + (c[i + 2] & 255) + (c[i + 3] & 255)) >> 2];
+                    }
+                }
+                f.w = ow;
+                f.h = oh;
+                f.stride = ow;
+                f.ts = ts;
+                f.n = n;
+            }
+            img.close();
+            img = null;
+            sink.image(ts, n, f);
+            if (grabbed) sink.full(ts, n, rawHold, w, h, stride, () -> rawBusy = false);
         } catch (Throwable e) {
             if (++lost <= 3) note("frame-lost", String.valueOf(e));
         } finally {

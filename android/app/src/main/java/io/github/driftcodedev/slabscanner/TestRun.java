@@ -38,6 +38,11 @@ import java.util.zip.ZipOutputStream;
  *                 first as it is; modulo 256: a running sum along each row gives the picture back) - to be read again
  *                 here with our own reader. The frame's line in frames.json names the file (keptAs).
  *
+ *   full-<ms>ms-<W>x<H>-q<k>-at-<x>-<y>-<w>x<h>.y8m   full-sensor tests: the raw picture of the whole sensor, in four
+ *                 quarters (q0 top left, q1 top right, q2 bottom left, q3 bottom right): the top 8 of each dot's 10 bits
+ *                 in the sensor's colour pattern, each byte as its difference from the byte two to its left (the dot of
+ *                 its own colour; the first two of a row as they are; modulo 256).
+ *
  * Whole numbers in small units where it keeps the file small (microseconds, millimetres); a missing value is null.
  */
 final class TestRun {
@@ -377,6 +382,11 @@ final class TestRun {
             cam.put("boundToLens", info.bound);
             cam.put("screenBoundToLens", info.previewBound);
             cam.put("picture", info.w + "x" + info.h);
+            if (info.full) {
+                cam.put("fullSensor", info.fullW + "x" + info.fullH);
+                cam.put("fullSensorNote", "the camera gives its raw 10-bit picture of the whole sensor; 'picture' is that with every 2 x 2 dots added up and toned (what the measures and the reader on the phone saw); the raw picture itself is in the full-*.y8m files");
+                cam.put("screenShowsTheCamera", info.screen);
+            }
             cam.put("preview", info.previewW + "x" + info.previewH);
             cam.put("sensorTurnedDegrees", info.sensorOrientation);
             cam.put("focalMm", CamInfo.num(info.focalMm));
@@ -513,7 +523,7 @@ final class TestRun {
         synchronized (events) {
             o.put("events", new JSONArray(events.toString()));
         }
-        o.put("files", "frames.json: every frame; motion.json: the motion sensors; camera.json: the phone's cameras and the camera's full report of the first and last frame; frame-*.y8d: frames as the camera gave them (grey, one byte a dot, row by row, each byte as its difference from the byte to its left, modulo 256)");
+        o.put("files", "frames.json: every frame; motion.json: the motion sensors; camera.json: the phone's cameras and the camera's full report of the first and last frame; frame-*.y8d: frames as the camera gave them (grey, one byte a dot, row by row, each byte as its difference from the byte to its left, modulo 256); full-*.y8m: the full sensor's raw picture in four quarters (top 8 bits of each dot, in the sensor's colour pattern, each byte as its difference from the byte two to its left, modulo 256)");
         return o;
     }
 

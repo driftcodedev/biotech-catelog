@@ -7,19 +7,21 @@ import java.util.List;
  * The tests of this build, in order. Each one sets EVERY switch itself, counts down, records for its own length and
  * stops - so a test is: stand where the card says, tap Record, hold until it says done.
  *
- * a2, ROUND 1 - BRETT'S REAL CONDITIONS ONLY (2026-12-15: "I am trying to avoid doing 5x. using the lowest zoom
- * possible ... I'd rather simulate the real experiments first"): four printed sheets taped side by side on a table,
- * the light left as it is, he stands beside the table with the phone angled down at it, 2 to 3 feet from the top edge
- * of the sheets to the phone (by a ruler held toward the phone). The question of round 1: WHAT IS THE LOWEST ZOOM THAT
- * READS at 2, 2.5 and 3 feet? By the arithmetic 1x cannot (0.8 dots a bar at 2 ft, a reader needs 1.2-1.5), 2x should
- * at 2 ft if the phone gives the main sensor's real detail at 2x, and 3 ft may need the long lens.
- *   1  1 ft, 1x, still: the easy one - proves the recorder on this phone;
- *   2-4  at 2, 2.5 and 3 ft, held still on the middle of the four sheets: THE ZOOM LADDER - the phone chooses the lens,
- *      the zoom goes 1x, 2x, 3x, 5x, four seconds each (a beep at each change). Every frame says which lens it came
- *      from; the result names the codes each zoom read.
- *   5  his choice.
- * Round 2 (after these files are read): panning at his show speed at the zoom that won, the shutter changing each pass.
- * The a1 tests about the 5x lens alone (focus sweep, shutter sweep) are not in this plan; the switches can still do them.
+ * BRETT'S REAL CONDITIONS ONLY (2026-12-15: "I am trying to avoid doing 5x. using the lowest zoom possible ... I'd
+ * rather simulate the real experiments first"): printed sheets taped side by side on a table, the light left as it is,
+ * he stands beside the table with the phone angled down at it, 2 to 3 feet from the top edge of the sheets to the phone
+ * (a tape measure held toward the phone).
+ *
+ * a2, ROUND 1 (the zoom ladder 1x / 2x / 3x / 5x at 2, 2.5 and 3 ft) FOUND: zoom on the main lens is the 1x picture
+ * enlarged - no more detail (the frames' spectrum stops where an enlarged picture's does); the phone goes to the long
+ * lens only at 3 ft; 1x at 12 megapixels ends at about 18 inches even with our own reader; Google's reader needs the
+ * frame in pieces and misreads ITF.
+ *
+ * a3, ROUND 1b - THE FULL SENSOR: the main camera gives an app its whole 50-megapixel sensor as a raw picture, 24 a
+ * second (Cam's full mode): 1x's field with, on paper, twice the detail - 1.6 dots a thin bar at 2 ft, 1.3 at 2.5,
+ * 1.1 at 3. IS THE DETAIL REAL, AND HOW FAR DOES IT READ? Three still recordings at 2, 2.5 and 3 ft, two raw frames kept
+ * from each (in quarters); they are read afterwards with our own reader - the phone's on-screen count (Google's reader
+ * on the 12-megapixel picture) will be near nothing and does not matter.
  */
 final class TestPlan {
     static final String AUTO = "auto", WIDE = "wide", TELE = "tele", ULTRA = "ultra";
@@ -31,6 +33,8 @@ final class TestPlan {
         long shutterNs;                 // 0 = the phone's own exposure
         int focus = Cam.FOCUS_AUTO;
         boolean lamp, minimal, small;
+        boolean full;                   // the full sensor (Cam's full mode): the main camera's 50-megapixel raw picture, 1x
+        int fulls = 1;                  // raw pictures kept whole from a full-sensor test
         int seconds = 10;               // 0 = until Stop (60 s at most)
         long[] shutterSteps;            // a shutter sweep: each of these in turn (0 = the phone's own)
         float[] zoomSteps;              // a zoom ladder: each of these in turn
@@ -68,20 +72,25 @@ final class TestPlan {
         return t;
     }
 
+    private static Test fullTest(String feet, String inches) {
+        Test t = new Test();
+        t.name = feet + ", full sensor";
+        t.what = SETUP + "Hold the phone " + feet + " from the TOP edge of the sheets (tape measure toward the phone), the sheets in the middle of the picture, and keep as still as you can for 6 seconds. The count on the screen will be near zero - these pictures are read afterwards.";
+        t.full = true;
+        t.seconds = 6;
+        t.keep = 1;
+        t.fulls = 2;
+        t.inches = inches;
+        return t;
+    }
+
     static List<Test> plan() {
         List<Test> p = new ArrayList<>();
+        p.add(fullTest("2 feet", "24"));
+        p.add(fullTest("2.5 feet", "30"));
+        p.add(fullTest("3 feet", "36"));
+
         Test t = new Test();
-        t.name = "1 foot, 1x";
-        t.what = SETUP + "For this one only, come close: about 1 foot from the sheets, as many codes in the picture as fit, and keep still.";
-        t.seconds = 8;
-        t.inches = "12";
-        p.add(t);
-
-        p.add(ladder("2 feet", "24"));
-        p.add(ladder("2.5 feet", "30"));
-        p.add(ladder("3 feet", "36"));
-
-        t = new Test();
         t.name = "Your choice";
         t.what = "Set the switches below as you like, type what you did in the note, tap Record and tap Stop when done (it stops by itself after a minute).";
         t.free = true;

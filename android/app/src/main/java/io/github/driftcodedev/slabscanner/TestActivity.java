@@ -287,8 +287,9 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             want.lamp = i == 1;
             changed();
         });
-        segSize = seg("Picture", new String[]{"12 MP", "3 MP"}, i -> {
+        segSize = seg("Picture", new String[]{"12 MP", "3 MP", "50 MP raw"}, i -> {
             want.small = i == 1;
+            want.full = i == 2;
             changed();
         });
         segClean = seg("Clean-up", new String[]{"The phone's", "The least"}, i -> {
@@ -493,6 +494,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         w.focus = t.focus == Cam.FOCUS_SWEEP && !recording ? Cam.FOCUS_AUTO : t.focus;
         w.lamp = t.lamp;
         w.small = t.small;
+        w.full = t.full;
         w.minimal = t.minimal;
         w.sweepRun = want.sweepRun + (recording ? 1 : 0);
         return w;
@@ -511,7 +513,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         } else sb.append(" · shutter: ").append(TestPlan.shutterName(w.shutterNs));
         int f = t != null ? t.focus : w.focus;
         sb.append(" · focus: ").append(f == Cam.FOCUS_AUTO ? "automatic" : f == Cam.FOCUS_HOLD ? "held" : f == Cam.FOCUS_SWEEP ? "swept far to near" : "set");
-        sb.append(" · lamp ").append(w.lamp ? "on" : "off").append(w.small ? " · 3 MP" : " · 12 MP").append(w.minimal ? " · least clean-up" : "");
+        sb.append(" · lamp ").append(w.lamp ? "on" : "off").append(w.full ? " · FULL SENSOR (50 MP raw, 1x)" : w.small ? " · 3 MP" : " · 12 MP").append(w.minimal ? " · least clean-up" : "");
         return sb.toString();
     }
 
@@ -549,7 +551,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         segShutter.show(si);
         segFocus.show(t.focus == Cam.FOCUS_SWEEP || want.focus == Cam.FOCUS_SWEEP ? 2 : want.focus == Cam.FOCUS_HOLD ? 1 : 0);
         segLamp.show(want.lamp ? 1 : 0);
-        segSize.show(want.small ? 1 : 0);
+        segSize.show(want.full ? 2 : want.small ? 1 : 0);
         segClean.show(want.minimal ? 1 : 0);
     }
 
@@ -653,6 +655,10 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         big.setText("");
         paintRec();
         if (t.steps() > 0) ui.postDelayed(stepper, t.stepMs);
+        if (want.full) {
+            int fulls = Math.max(1, t.fulls);
+            for (int k = 0; k < fulls; k++) ui.postDelayed(grabber, t.seconds > 0 ? (long) (len * 1000L * (k + 1) / (fulls + 1.0)) + 300 : 3000 + 5000L * k);
+        }
         ui.postDelayed(ender, len * 1000L);
     }
 
@@ -681,11 +687,18 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
 
     private final Runnable ender = () -> stopRun("the test's time was up");
 
+    /** Full-sensor tests: ask the camera to keep its next raw picture whole. */
+    private final Runnable grabber = () -> {
+        Cam c = cam;
+        if (c != null && state == RECORDING) c.grabFull();
+    };
+
     private void stopRun(String why) {
         final TestRun r = run;
         if (state != RECORDING || r == null) return;
         ui.removeCallbacks(ender);
         ui.removeCallbacks(stepper);
+        ui.removeCallbacks(grabber);
         long now = SystemClock.elapsedRealtimeNanos();
         r.event(now, "stop", why);
         recOn = false;
@@ -1014,6 +1027,66 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         }
     }
 
+    /**
+     * frames thread, full-sensor mode: a raw picture kept whole. Written as FOUR QUARTERS (each the size of an ordinary
+     * frame, so a file's parts stay small): .y8m = the top 8 of each dot's 10 bits, row by row, as the sensor's colour
+     * pattern has them (no colour arithmetic: camera.json holds the pattern, the black level and the colour gains), each
+     * byte stored as its difference from the byte TWO to its left - the dot of its own colour (modulo 256; the first two
+     * of a row as they are).
+     */
+    @Override
+    public void full(final long ts, int n, final byte[] packed, final int w, final int h, final int stride, final Runnable done) {
+        final TestRun r = run;
+        if (r == null || !recOn || ts < r.t0) {
+            done.run();
+            return;
+        }
+        final TestRun.Rec rec = recFor(ts);
+        diskPending.incrementAndGet();
+        final Runnable job = () -> {
+            try {
+                long ms = (ts - r.t0) / 1000000;
+                int qw = (w / 2) & ~3, qh = h / 2;
+                byte[] line = new byte[qw];
+                StringBuilder names = new StringBuilder();
+                for (int q = 0; q < 4; q++) {
+                    int x0 = (q % 2) * qw, y0 = (q / 2) * qh;
+                    String name = String.format(Locale.US, "full-%dms-%dx%d-q%d-at-%d-%d-%dx%d.y8m", ms, w, h, q, x0, y0, qw, qh);
+                    File file = new File(getCacheDir(), name);
+                    try (OutputStream o = new BufferedOutputStream(new FileOutputStream(file), 1 << 16)) {
+                        for (int row = 0; row < qh; row++) {
+                            int base = (y0 + row) * stride + x0 / 4 * 5;
+                            for (int g = 0, x = 0; x < qw; g++, x += 4) {
+                                int b = base + g * 5;
+                                line[x] = packed[b];
+                                line[x + 1] = packed[b + 1];
+                                line[x + 2] = packed[b + 2];
+                                line[x + 3] = packed[b + 3];
+                            }
+                            for (int x = qw - 1; x >= 2; x--) line[x] = (byte) (line[x] - line[x - 2]);
+                            o.write(line, 0, qw);
+                        }
+                    }
+                    r.kept.add(file);
+                    names.append(q > 0 ? " " : "").append(name);
+                }
+                rec.keptAs = rec.keptAs == null ? names.toString() : rec.keptAs + " " + names;
+                r.event(SystemClock.elapsedRealtimeNanos(), "full-frame-kept", "the frame at " + ms + " ms, " + w + "x" + h + ", in four quarters");
+            } catch (Throwable e) {
+                r.event(SystemClock.elapsedRealtimeNanos(), "full-frame-not-kept", String.valueOf(e));
+            } finally {
+                done.run();
+                diskPending.decrementAndGet();
+            }
+        };
+        try {
+            diskX.execute(job);
+        } catch (Throwable e) {
+            done.run();
+            diskPending.decrementAndGet();
+        }
+    }
+
     /** stats thread: the frame's measures, the loops' food, the choice of frames kept, and on to the readers. */
     private void measure(final Frame f, final TestRun.Rec rec, final TestRun r) {
         long s0 = System.nanoTime();
@@ -1059,7 +1132,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
                         }
                     }
                     r.kept.add(file);
-                    rec.keptAs = name;
+                    rec.keptAs = rec.keptAs == null ? name : rec.keptAs + " " + name;
                 } catch (Throwable e) {
                     r.event(SystemClock.elapsedRealtimeNanos(), "frame-not-kept", String.valueOf(e));
                 } finally {
@@ -1212,7 +1285,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
             else if (i == null) sb.append("Setting the camera up…");
             else {
                 String lens = l != null && l.lens != null ? l.lens : i.lens;
-                sb.append(i.bound ? "lens " + i.lens + " alone" : "auto, now lens " + (lens == null ? "?" : lens)).append(String.format(Locale.US, " · %dx%d · %.0f f/s · read %.1f/s", i.w, i.h, camFps, readFps));
+                sb.append(i.full ? "FULL SENSOR " + i.fullW + "x" + i.fullH + " raw" : i.bound ? "lens " + i.lens + " alone" : "auto, now lens " + (lens == null ? "?" : lens)).append(String.format(Locale.US, " · %dx%d · %.0f f/s · read %.1f/s", i.w, i.h, camFps, readFps));
                 if (l != null) {
                     sb.append('\n').append(l.expNs > 0 ? CamInfo.shutter(l.expNs) : "?").append(" ISO ").append(l.iso > 0 ? String.valueOf(l.iso) : "?")
                             .append(l.boost > 100 ? " +" + (l.boost - 100) + "%" : "").append(l.aeMode == 0 ? " (set)" : "");
@@ -1265,6 +1338,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Sur
         if (state == RECORDING || state == COUNTDOWN) {
             ui.removeCallbacks(ender);
             ui.removeCallbacks(stepper);
+            ui.removeCallbacks(grabber);
             ui.removeCallbacks(count);
             recOn = false;
             TestRun r = run;

@@ -4834,6 +4834,49 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   panning at his show speed at the zoom that won for each distance, the shutter changing each pass (and more frames
   kept, as JPEG); then other light and glare. The a1 tests of the 5x lens alone are out of the plan (the switches still
   do them).
+- ROUND 1'S FILES (a2 build 7, five zips attached in the chat 2026-12-15 20:43-20:47 Eastern; unpacked in the session's
+  $S/px/t01..t05, tools $S/px/an: rep.py the reports, fr.py per zoom step, cam.py the camera report, own.py our reader
+  against Google's on each kept frame, spec.py a frame's fine detail by band, y8.py .y8d -> PNG; $S/px/rd/read.js =
+  page/app's finder.js + zxing under Node on a .y8d - CAPS=1 lifts the finder's phone limits). THE RECORDER WORKED AT THE
+  FIRST RUN: 4032x3024 at 29.8 a second, no frame lost, 8-11 frames a second read, sensors at 400 a second, a 16-second
+  test with four lossless frames = 21 MB (the .y8d frames pack to ~5 MB each).
+  THE PIXEL 11 PRO'S CAMERAS (camera.json; Android 17, API 37, Tensor G6, 512 MB heap): camera 0 = lenses 2 / 3 / 4.
+  MAIN (2): 6.9 mm f/1.68, sensor 9.79 x 7.35 mm, 8160x6128 at full size, 4080x3064 binned, focal length 2,815 dots
+  binned (5,630 full), focuses from 105 mm, ISO 24-6023 (analog to 376), OIS. LONG (4): 19.5 mm f/2.84 = 4.39x,
+  8064x6048 full, 12,348 dots binned, FOCUSES FROM 300 mm (the iPhone 18's long lens: 1.16 m), OIS. WIDE (3): 2.0 mm.
+  Live YUV up to 4032x3024 at 30 (16:9 sizes at 60); NO full-size YUV, but RAW10 AT FULL SIZE, 8160x6128, 24 A SECOND
+  (the maximum-resolution stream map; android.sensor.pixelMode can be set); zoom 0.5-30x; per-lens settings an app may
+  give: zoom, focus distance, exposure time, ISO. Frames on the motion sensors' clock. The camera also reports, as
+  vendor keys in every result, a LASER DISTANCE (com.google.pixel.experimental2024.afTofTargetDistancesMeter,
+  afEstimatedObjectDistanceDiopter) and the lights' flicker (120 Hz) - not yet logged per frame.
+  WHAT ROUND 1 FOUND: (1) ZOOM ON THE MAIN LENS IS ENLARGEMENT: at 2 and 2.5 ft the phone stayed on lens 2 for 2x, 3x
+  and 5x, and the frames' spectrum falls off exactly at 1/2, 1/3, 1/5 of the 1x frame's limit - no detail gained.
+  (2) The phone chose the long lens only at 3 ft (5x); one such frame holds ~45 codes of a sheet (about one sheet in
+  view: aiming). (3) GOOGLE'S READER: a whole 12 MP frame reads NOTHING (it shrinks its input; 25-40 ms), 4 pieces 5.5
+  codes a frame, 9 pieces 26 (430 ms) at 9 inches; it needs codes ~175+ dots long; and it MISREADS ITF - every wrong
+  number was ITF (first digit pairs wrong: 47474703, 90474703 for 96474703), 5 counted in the close test and 8 in the
+  60-second one although each needed 3 frames. OUR READER on the same kept frames: 41 right against 6 (9 in, 1x), 29
+  against 17 + 2 wrong (3 ft, long lens, 1/40 s), 9 against 0 (1x, codes 96-112 dots long, ~18 in), NO wrong number in
+  any frame; ~0.45 s a frame under Node. So our reader goes into the app; Google's stays as a second witness at most.
+  (4) His distances: with the tape at 2 and 2.5 ft from the top of the paper the codes read were 18-22 in from the lens
+  (the near rows), at 3 ft ~29 in; tilt 27-43 degrees from straight down; the phone's own exposure 1/30-1/120 at ISO
+  45-260 (bright room, 120 Hz flicker seen); a hand held "still" moved the picture 0.5-5 dots a frame at 1x. (5) 1x at
+  12 MP ends near 18 in even with our reader. (6) "Aim at the middle of the sheets" put the zoomed views on the gap
+  between two sheets - say "a sheet in the middle" next time. He taped sheets 8, 2, 5, 4.
+- a3 = ROUND 1b, THE FULL SENSOR (Cam's full mode; Want.full, the Picture switch "50 MP raw"): a session of the screen's
+  picture + RAW10 at the largest maximum-resolution size, both outputs marked for the sensor's full-size mode
+  (addSensorPixelModeUsed), every request with SENSOR_PIXEL_MODE = MAXIMUM_RESOLUTION, zoom 1 (refused with the screen's
+  picture -> tried without: the screen stays dark, the recording works). Each raw frame is added up 2 x 2 (one red, two
+  green, one blue dot: grey with no colour arithmetic) and toned -> the usual 12 MP road (measures, Google's reader,
+  the numbers on screen). grabFull() keeps the next raw picture WHOLE: TestActivity.full writes it as four quarters,
+  full-<ms>ms-8160x6128-q<k>-at-<x>-<y>-4080x3064.y8m = the top 8 of each dot's 10 bits in the sensor's colour pattern,
+  each byte as its difference from the byte two to its left (its own colour); the pattern, black level (255.8 of 1023)
+  and colour gains (R 1.94, B 2.00) are in camera.json. TestPlan a3: 2, 2.5 and 3 ft, 6 s each, held still, two raw
+  frames kept from each; the on-screen count does not matter - the frames are read here. THE QUESTION: is the detail
+  real (on paper 1.6 / 1.3 / 1.1 dots a thin bar at 2 / 2.5 / 3 ft, the 1x field), i.e. can he stand 2-2.5 ft back and
+  have everything in view read with no zoom and no aiming. If yes: our reader on the raw picture (find the codes in the
+  added-up picture, read them in the full one). If no: the long lens bound by hand (it focuses from 1 ft) and a pan.
+  The raw arithmetic was checked on the JVM on made-up data (android/jt/T4.java in the scratchpad).
 - NOT BUILT YET: our own reader in the app (page/app's finder.js + zxing in a WebView fed by the camera - on the
   iPhone it read more than Apple's in every frame; the kept frames let it be run here on the Pixel's dots first);
   the real scanner (a WebView on page/app with a bridge, as the iPhone app's WebApp.swift / sscNative); video.
