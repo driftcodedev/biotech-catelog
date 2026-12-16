@@ -5173,6 +5173,10 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   NOT TRIED ON THE PHONE (nothing here can): the camera screen itself, the page inside Android's web view, the low-
   light shutter, the re-metering. Not built: the long lens for 3 ft and beyond (Brett was asked whether he would
   aim it), glare help, a lamp switch, the app opening straight into the scanner.
+  BUILT AND PUBLISHED: build 16 (commit 1c744c6 / 0a50125, 04:49 UTC; the APK checked: ScanActivity in it, the
+  manifest lists it); g76 went through the patch route (pushed as patches/g76.diff + .msg, applied as 3a06ad6) and
+  the site build it started was live ~05:05 UTC (sw.js ssc-v39 and the new finder.js seen through WebFetch; the
+  site cannot be fetched from the session's shell).
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.
