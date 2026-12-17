@@ -99,7 +99,8 @@ final class TestRun {
             "com.google.pixel.experimental2025.sensorBinningFactor",
             "com.google.pixel.experimental2017.stats.camera_motion_x",
             "com.google.pixel.experimental2017.stats.camera_motion_y",
-            "com.google.pixel.experimental2017.stats.subject_motion"
+            "com.google.pixel.experimental2017.stats.subject_motion",
+            "android.lens.intrinsicCalibration"
     };
     static final int V_LASER = 0, V_OIS_T = 6;
 
@@ -168,7 +169,8 @@ final class TestRun {
             "binning: the sensor's binning as the camera reports it",
             "cameraMotionX, cameraMotionY, subjectMotion: the camera's own motion statistics",
             "",
-            ""
+            "",
+            "lensNow: the lens as the camera reports it for this frame - focal length in dots along x and y, where its axis meets the sensor (x, y), skew; in dots of the full sensor"
     };
 
     static final class Code {
@@ -210,6 +212,7 @@ final class TestRun {
     int ourThreads;
     boolean ourOn;                  // the test was read by our reader (full-sensor mode, the reader up)
     int smearSkipped;               // (a7: raw pictures not read for smear; the rule is off since a8)
+    int lensSkipped;                // a focus test: camera frames passed over when the reader wanted a picture, because the lens was still moving (to where the app had sent it, or back to the phone's own focus)
     double ruleLight = -1;          // a shutter by rule (TestPlan.policy): the light it went by, ISO x seconds
     float ruleCodeLen;              //    ...and the codes' length, dots
     long ruleShutterNs;             //    ...and what it chose
@@ -318,11 +321,12 @@ final class TestRun {
     /**
      * Our reader, step by step: {pictures read the old way, the new way, right codes a picture x10 the old way, the
      * new way (-1: none), distinct right, distinct on no sheet, pictures for which the two ways are the same (their
-     * grain under OurReader.FIND_GRAIN), right codes a picture x10 over all}
+     * grain under OurReader.FIND_GRAIN), right codes a picture x10 over all, distinct right in the sheets' top three
+     * rows (the far ones as he stands), in the middle four, in the bottom three}
      */
     int[][] ourSteps() {
         int n = Math.max(1, stepNames.size());
-        int[][] o = new int[n][8];
+        int[][] o = new int[n][11];
         long[][] sums = new long[n][3];
         List<OurReader.RFrame> fr;
         synchronized (ourFrames) {
@@ -348,8 +352,12 @@ final class TestRun {
                 o[k][7] = all > 0 ? (int) (sums[k][2] * 10 / all) : -1;
                 java.util.Set<String> set = ourStepCodes.get(stepNames.isEmpty() ? -1 : k);
                 if (set != null) for (String c : set) {
-                    if (Certs.sheetOf(c) >= 0) o[k][4]++;
-                    else o[k][5]++;
+                    int sh = Certs.sheetOf(c);
+                    if (sh >= 0) {
+                        o[k][4]++;
+                        int row = sh % 100 / 5;         // of the sheet's ten rows: 0 the top one - the far one, as the sheets lie in his tests
+                        o[k][row <= 2 ? 8 : row <= 6 ? 9 : 10]++;
+                    } else o[k][5]++;
                 }
             }
         }
@@ -368,6 +376,7 @@ final class TestRun {
             String name = stepNames.isEmpty() ? "in all" : stepNames.get(k);
             int all = st[k][0] + st[k][1] + st[k][6];
             StringBuilder sb = new StringBuilder("  ").append(name).append(": ").append(st[k][4]).append(" right numbers seen");
+            if (test.focusSteps != null) sb.append(" (far rows ").append(st[k][8]).append(", middle ").append(st[k][9]).append(", near ").append(st[k][10]).append(")");
             if (st[k][5] > 0) sb.append(", ").append(st[k][5]).append(" on no sheet");
             if (all > 0) sb.append(String.format(Locale.US, "; %d pictures, %.1f right a picture", all, st[k][7] / 10.0));
             if (st[k][0] > 0 || st[k][1] > 0) {
@@ -763,10 +772,15 @@ final class TestRun {
                 x.put("rightCodesAPictureTheOldWay", st[k][2] < 0 ? JSONObject.NULL : (Object) (st[k][2] / 10.0));
                 x.put("rightCodesAPictureTheNewWay", st[k][3] < 0 ? JSONObject.NULL : (Object) (st[k][3] / 10.0));
                 x.put("rightNumbersSeen", st[k][4]);
+                x.put("rightNumbersSeenFarRows", st[k][8]);
+                x.put("rightNumbersSeenMiddleRows", st[k][9]);
+                x.put("rightNumbersSeenNearRows", st[k][10]);
                 x.put("numbersOnNoSheet", st[k][5]);
                 sa.put(x);
             }
             ou.put("bySteps", sa);
+            ou.put("byStepsNote", "rightNumbersSeen: read in at least one picture of the step; far / middle / near rows = the sheet's top three rows, its middle four, its bottom three (the top is the far end as the sheets lie in his tests)");
+            ou.put("framesPassedOverWhileTheLensMoved", lensSkipped);
             JSONArray ol = new JSONArray();
             List<Long> otimes = new ArrayList<>();
             synchronized (ourCodes) {

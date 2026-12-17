@@ -137,7 +137,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
     private OurReader ours;
     private FrameLayout stage;
     private volatile boolean keepNextHold;
-    private int smearAtStart;
+    private int smearAtStart, lensAtStart;
     private final AtomicInteger oursFrames = new AtomicInteger();
     private volatile int oursRight, oursOther, oursWholeMs = -1, oursPieceMs = -1, oursIso;
     private volatile boolean oursSmooth;
@@ -152,6 +152,19 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
     private volatile long lastReadMs;
     private String pilotHint = "";
     private TextView hintLine;
+    // a focus test (Test.focusSteps): how the focus is set in the step running
+    private final FocusAim aim = new FocusAim();
+    private volatile int focusMode = TestPlan.FOCUS_PHONE;
+    private int regionNotes, handNotes;
+    // ...the sweep (three distances by turns): the phone's own focus is looked at now and then (the anchor), the lens set from it
+    private volatile long afSettledAt;          // cam thread: since when the phone's own focus has reported itself focused and at rest (0: it is not)
+    private boolean sweepLook;
+    private long sweepLookMs, sweepRunMs;
+    private float sweepAt = -1;
+    private int sweepTurn, sweepNotes;
+    private int[] aimNoted;
+    private long aimNotedMs;
+    private String regionSeen = "";
     private volatile int[] oursCentre;          // the middle of the codes our reader last read, dots of the full sensor
     private long rateAt;
     private boolean resumed, surfaceReady, camOn;
@@ -576,7 +589,10 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             for (long s : t.shutterSteps) sb.append(' ').append(s == 0 ? "auto" : CamInfo.shutter(s));
         } else sb.append(" · shutter: ").append(TestPlan.shutterName(w.shutterNs));
         int f = t != null ? t.focus : w.focus;
-        sb.append(" · focus: ").append(f == Cam.FOCUS_AUTO ? "automatic" : f == Cam.FOCUS_HOLD ? "held" : f == Cam.FOCUS_SWEEP ? "swept far to near" : "set");
+        if (t != null && t.focusSteps != null) {
+            sb.append(" · focus by turns:");
+            for (int k = 0; k < t.steps(); k++) sb.append(k > 0 ? "," : "").append(' ').append(t.stepName(k));
+        } else sb.append(" · focus: ").append(f == Cam.FOCUS_AUTO ? "automatic" : f == Cam.FOCUS_HOLD ? "held" : f == Cam.FOCUS_SWEEP ? "swept far to near" : "set");
         sb.append(" · lamp ").append(w.lamp ? "on" : "off").append(w.full ? " · FULL SENSOR (50 MP raw, 1x)" : w.small ? " · 3 MP" : " · 12 MP").append(w.minimal ? " · least clean-up" : "");
         return sb.toString();
     }
@@ -743,6 +759,11 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         keepIdx = 0;
         curStep = t.steps() > 0 ? 0 : -1;
         for (int k = 0; k < t.steps(); k++) r.stepNames.add(t.stepName(k));
+        regionSeen = "";
+        regionNotes = 0;
+        handNotes = 0;
+        sweepNotes = 0;
+        if (t.focusSteps != null && !t.free) focusStep(t, 0);
         OurReader o = ours;
         if (o != null) {
             o.smoothMode = t.free ? OurReader.SMOOTH_AUTO : t.smooth;
@@ -755,6 +776,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         }
         keepNextHold = false;
         smearAtStart = cam.smearSkipped;
+        lensAtStart = cam.lensSkipped;
         motion.begin();
         r.event(now, "start", r.wantText + (want.full ? " · our reader: " + r.ourState + (r.ourOn ? ", pictures smoothed from grain " + OurReader.SMOOTH_GRAIN + ", twice from " + OurReader.SMOOTH_HEAVY + "; from grain " + OurReader.FIND_GRAIN + " the boxes are looked for in a more smoothed picture and their rows need agree to " + OurReader.FOLD_GRAINY + "% only" + (t.smooth == OurReader.SMOOTH_COMPARE && !t.free ? " (every other such picture the old way, to compare)" : "") : "") : ""));
         run = r;
@@ -769,7 +791,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         ui.post(phoneLogger);
         if (want.full) {
             int fulls = Math.max(1, t.fulls);
-            if (t.steps() > 0) for (int k = 0; k < t.steps(); k++) ui.postDelayed(grabber, (long) (t.stepMs * (k + 0.5)));      // one from each step, once it has settled
+            if (t.steps() > 0) for (int k = 0; k < t.steps(); k++) ui.postDelayed(grabber, (long) (t.stepMs * (k + (t.focusSteps != null ? 0.7 : 0.5))));      // one from each step, once it has settled (a focus step walks its lens out first)
             else for (int k = 0; k < fulls; k++) ui.postDelayed(grabber, t.seconds > 0 ? (long) (len * 1000L * (k + 1) / (fulls + 1.0)) + 300 : 3000 + 5000L * k);
         }
         ui.postDelayed(ender, len * 1000L);
@@ -785,9 +807,10 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             if (k >= t.steps()) return;
             curStep = k;
             if (t.zoomSteps != null) want.zoom = t.zoomSteps[k];
-            else want.shutterNs = t.shutterSteps[k];
+            else if (t.focusSteps != null) focusStep(t, k);
+            else if (t.shutterSteps != null) want.shutterNs = t.shutterSteps[k];
             cam.apply(want);
-            r.event(SystemClock.elapsedRealtimeNanos(), "step", k + (t.zoomSteps != null ? " zoom " : " shutter ") + t.stepName(k));
+            r.event(SystemClock.elapsedRealtimeNanos(), "step", k + (t.zoomSteps != null ? " zoom " : t.focusSteps != null ? " focus: " : " shutter ") + t.stepName(k));
             if (tone != null) {
                 try {
                     tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 150);
@@ -822,6 +845,129 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         }
     }
 
+    /** A step of a focus test begins: every step starts from the phone's own focus (the caller hands want to the camera). */
+    private void focusStep(TestPlan.Test t, int k) {
+        if (t.focusSteps[k] == TestPlan.FOCUS_SWEEP_ON && focusMode == TestPlan.FOCUS_SWEEP) return;        // the sweep goes on as it is
+        focusMode = t.focusSteps[k] == TestPlan.FOCUS_SWEEP_ON ? TestPlan.FOCUS_SWEEP : t.focusSteps[k];
+        synchronized (aim) {
+            aim.reset();
+        }
+        aimNoted = null;
+        want.focus = Cam.FOCUS_AUTO;
+        want.afRegion = null;
+        ui.removeCallbacks(sweepTick);
+        if (focusMode == TestPlan.FOCUS_SWEEP) {
+            sweepLook = true;
+            sweepLookMs = SystemClock.elapsedRealtime();
+            sweepAt = -1;
+            sweepTurn = 0;
+            afSettledAt = 0;
+            ui.postDelayed(sweepTick, 50);
+        }
+    }
+
+    /**
+     * The sweep's clock: a look at the phone's own focus ends when that has reported itself settled (or after
+     * FocusAim.LOOK_MAX_MS) - where it stands is the anchor; every FocusAim.LOOK_EVERY_MS another look.
+     */
+    private final Runnable sweepTick = new Runnable() {
+        @Override
+        public void run() {
+            TestRun r = run;
+            Cam c = cam;
+            if (state != RECORDING || r == null || c == null || !pilotOn || focusMode != TestPlan.FOCUS_SWEEP) return;
+            long now = SystemClock.elapsedRealtime(), ns = SystemClock.elapsedRealtimeNanos();
+            if (sweepLook) {
+                long looked = now - sweepLookMs, st = afSettledAt;
+                float seen = c.focusSeen();
+                boolean settled = st != 0 && now - st >= FocusAim.SETTLED_MS;
+                if (seen >= 0 && (looked >= FocusAim.LOOK_MAX_MS || looked >= FocusAim.LOOK_MIN_MS && settled)) {
+                    sweepLook = false;
+                    sweepAt = seen;
+                    sweepRunMs = now;
+                    if (sweepNotes < 60) {
+                        sweepNotes++;
+                        r.event(ns, "focus-sweep", String.format(Locale.US, "the phone's own focus stands at %.3f D after %d ms (%s): the lens by turns %.2f D farther, %.2f D farther, there", seen, looked, settled ? "settled" : "not settled", FocusAim.SWEEP[0], FocusAim.SWEEP[1]));
+                    }
+                    sweepSet();
+                }
+            } else if (now - sweepRunMs >= FocusAim.LOOK_EVERY_MS) {
+                sweepLook = true;
+                sweepLookMs = now;
+                afSettledAt = 0;
+                want.focus = Cam.FOCUS_AUTO;
+                want.afRegion = null;
+                c.apply(want);
+                if (sweepNotes < 60) {
+                    sweepNotes++;
+                    r.event(ns, "focus-sweep", "the phone's own focus again for a moment (where does it stand now)");
+                }
+            }
+            ui.postDelayed(this, 50);
+        }
+    };
+
+    /** The sweep: the lens to its next distance - called when a look has ended, and each time the reader has taken a picture. */
+    private void sweepSet() {
+        Cam c = cam;
+        if (state != RECORDING || c == null || !pilotOn || focusMode != TestPlan.FOCUS_SWEEP || sweepLook || sweepAt < 0) return;
+        float to = FocusAim.sweep(sweepAt, sweepTurn++);
+        if (want.focus == Cam.FOCUS_AT && Math.abs(want.focusDiopters - to) < FocusAim.LENS_STEP) return;
+        want.focus = Cam.FOCUS_AT;
+        want.focusDiopters = to;
+        want.afRegion = null;
+        c.apply(want);
+    }
+
+    /**
+     * The reader's picture said how far the codes lie (FocusAim.depths): the lens is set by the app - to, what it is
+     * to report in diopters; under 0: too little was read, the phone's own focus again. step: the step it was worked
+     * out in (a step that has ended since asks nothing).
+     */
+    private void lensTo(float to, String why, int step) {
+        TestRun r = run;
+        Cam c = cam;
+        if (state != RECORDING || r == null || c == null || !pilotOn || step != curStep || focusMode != TestPlan.FOCUS_HAND) return;
+        long ns = SystemClock.elapsedRealtimeNanos();
+        if (to < 0) {
+            if (want.focus != Cam.FOCUS_AUTO) {
+                want.focus = Cam.FOCUS_AUTO;
+                want.afRegion = null;
+                c.apply(want);
+                r.event(ns, "focus-by-hand", why + ": the phone's own focus again");
+            }
+            return;
+        }
+        if (want.focus == Cam.FOCUS_AT && Math.abs(want.focusDiopters - to) < FocusAim.LENS_STEP) return;
+        want.focus = Cam.FOCUS_AT;
+        want.focusDiopters = to;
+        want.afRegion = null;
+        c.apply(want);
+        if (handNotes < 160) {
+            handNotes++;
+            r.event(ns, "focus-by-hand", String.format(Locale.US, "the lens to %.3f D (%.0f mm; the phone's own focus last stood at %.3f D) · %s", to, 1000 / to, c.focusSeen(), why));
+        }
+    }
+
+    /** The reader's picture said where the far codes are (FocusAim): the phone's autofocus is pointed there. */
+    private void aimAt(int[] reg, String why) {
+        TestRun r = run;
+        Cam c = cam;
+        if (state != RECORDING || r == null || c == null || !pilotOn || focusMode != TestPlan.FOCUS_AIMED) return;
+        synchronized (aim) {
+            if (aim.same(want.afRegion, reg)) return;           // as good as where it is
+        }
+        want.focus = Cam.FOCUS_AUTO;
+        want.afRegion = reg;
+        c.apply(want);
+        long now = SystemClock.elapsedRealtime();
+        if (aimNoted == null || Math.abs(aimNoted[0] - reg[0]) > 200 || Math.abs(aimNoted[1] - reg[1]) > 200 || now - aimNotedMs > 2000) {
+            aimNoted = reg;
+            aimNotedMs = now;
+            r.event(SystemClock.elapsedRealtimeNanos(), "focus-aimed", "the region " + reg[0] + "," + reg[1] + " " + (reg[2] - reg[0]) + "x" + (reg[3] - reg[1]) + " (the phone last focused at " + String.format(Locale.US, "%.3f", c.focusSeen()) + " D) · " + why);
+        }
+    }
+
     private final Runnable pilotTick = new Runnable() {
         @Override
         public void run() {
@@ -834,7 +980,9 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
 
     private void pilotOff() {
         ui.removeCallbacks(pilotTick);
+        ui.removeCallbacks(sweepTick);
         pilotOn = false;
+        focusMode = TestPlan.FOCUS_PHONE;
         pilotHint = "";
         if (hintLine != null) hintLine.setVisibility(View.GONE);
         OurReader o = ours;
@@ -907,6 +1055,11 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         r.event(now, "stop", why);
         recOn = false;
         pilotOff();
+        if (r.test.focusSteps != null && cam != null && (want.focus != Cam.FOCUS_AUTO || want.afRegion != null)) {
+            want.focus = Cam.FOCUS_AUTO;        // a focus test leaves the camera to its own focus again
+            want.afRegion = null;
+            cam.apply(want);
+        }
         keepNextHold = false;
         if (ours != null) ours.gapMs = 1200;
         Cam.Info i = info;
@@ -922,6 +1075,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         r.lastResult = dump(lastTotal);
         r.lastPhys = dump(lastPhys);
         if (cam != null) r.smearSkipped = cam.smearSkipped - smearAtStart;
+        if (cam != null) r.lensSkipped = cam.lensSkipped - lensAtStart;
         if (ours != null) {
             synchronized (ours.log) {
                 r.ourLog = new ArrayList<>(ours.log);
@@ -1148,6 +1302,27 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         if (v != null) rec.aeMode = v;
         v = r.get(CaptureResult.CONTROL_AF_MODE);
         if (v != null) rec.afMode = v;
+        try {
+            Integer afm = r.get(CaptureResult.CONTROL_AF_MODE), afs = r.get(CaptureResult.CONTROL_AF_STATE), lst = s.get(CaptureResult.LENS_STATE);
+            boolean settled = afm != null && afm != CaptureResult.CONTROL_AF_MODE_OFF && afs != null && (afs == CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED || afs == CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED) && (lst == null || lst == CaptureResult.LENS_STATE_STATIONARY);
+            if (!settled) afSettledAt = 0;
+            else if (afSettledAt == 0) afSettledAt = SystemClock.elapsedRealtime();
+        } catch (Throwable ignored) {
+        }
+        if (pilotOn && recOn && regionNotes < 40) {
+            // a focus test: the region the camera says its autofocus worked on, whenever that changes (does it take ours?)
+            try {
+                TestRun rr = run;
+                android.hardware.camera2.params.MeteringRectangle[] mr = r.get(CaptureResult.CONTROL_AF_REGIONS);
+                String g = mr == null || mr.length == 0 ? "none" : mr[0].getX() + "," + mr[0].getY() + " " + mr[0].getWidth() + "x" + mr[0].getHeight() + " weight " + mr[0].getMeteringWeight();
+                if (rr != null && rr.test.focusSteps != null && !g.equals(regionSeen)) {
+                    regionSeen = g;
+                    regionNotes++;
+                    rr.event(SystemClock.elapsedRealtimeNanos(), "focus-region-reported", g);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         v = s.get(CaptureResult.LENS_STATE);
         if (v != null) rec.lensState = v;
         v = r.get(CaptureResult.CONTROL_AF_STATE);
@@ -1302,6 +1477,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             final TestRun r = run;
             OurReader o = ours;
             boolean took = o != null && o.offer(h);
+            if (took && focusMode == TestPlan.FOCUS_SWEEP) ui.post(this::sweepSet);        // that picture is in hand: the lens to the next distance while it is read
             if (keepNextHold && r != null && recOn && h.ts >= r.t0) {
                 keepNextHold = false;
                 final TestRun.Rec rec = recFor(h.ts);
@@ -1617,6 +1793,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         long sx = 0, sy = 0;
         int nc = 0;
         List<Float> lens = new ArrayList<>(), all = new ArrayList<>();      // the codes' lengths: of the sure and strong readings (the scanner's measure), of every reading (the distance shown)
+        List<float[]> aimPts = new ArrayList<>();                           // ...and where those sure and strong readings lie: {x, y, length}
         for (OurReader.Read x : best.values()) {
             int fmt = "Code128".equals(x.format) ? Certs.F_CODE128 : "ITF".equals(x.format) ? Certs.F_ITF : "QRCode".equals(x.format) ? Certs.F_QR : "DataMatrix".equals(x.format) ? Certs.F_DM : Certs.F_OTHER;
             String[] cert = Certs.certOf(x.text, fmt);
@@ -1633,7 +1810,11 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
                 if (len > 0) all.add(len * (cert[0].equals("psa") ? 18.4f / 17.5f : 1f));
                 if (sure) {
                     strong++;
-                    if (len > 0) lens.add(len * (cert[0].equals("psa") ? 18.4f / 17.5f : 1f));
+                    if (len > 0) {
+                        float ln = len * (cert[0].equals("psa") ? 18.4f / 17.5f : 1f);
+                        lens.add(ln);
+                        aimPts.add(new float[]{(x.xy[0] + x.xy[2] + x.xy[4] + x.xy[6]) / 4f, (x.xy[1] + x.xy[3] + x.xy[5] + x.xy[7]) / 4f, ln});
+                    }
                 }
             }
             boolean counted = false;
@@ -1696,6 +1877,28 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         if (!all.isEmpty() && i != null && i.focalMm > 0 && i.sensorWmm > 0 && f.w > 0) {
             Collections.sort(all);
             inches = (float) (i.focalMm * f.w / i.sensorWmm * 18.4 / all.get(all.size() / 2) / 25.4);
+        }
+        int fm = focusMode;
+        if (in && pilotOn && fm == TestPlan.FOCUS_AIMED) {
+            final int[] reg;
+            final String why;
+            synchronized (aim) {
+                reg = aim.region(aimPts, f.w, f.h, FocusAim.FAR);
+                why = aim.why;
+            }
+            if (reg != null) ui.post(() -> aimAt(reg, why));
+        } else if (in && pilotOn && fm == TestPlan.FOCUS_HAND) {
+            // the codes' distances by their size; what is asked now holds from the picture after the next (the next is being taken already)
+            double fpx = i == null || f.w <= 0 ? 0 : i.fxFull > 0 && i.fullW > 0 ? (double) i.fxFull * f.w / i.fullW : i.focalMm > 0 && i.sensorWmm > 0 ? i.focalMm * f.w / i.sensorWmm : 0;
+            final float to;
+            final String why;
+            final int stepNow = curStep;
+            synchronized (aim) {
+                aim.depths(lens, fpx > 0 ? (float) (1000 / (fpx * 18.4)) : 0);
+                to = aim.lens();
+                why = aim.depthWhy();
+            }
+            ui.postDelayed(() -> lensTo(to, why, stepNow), 60);        // after the reader's next picture has been taken (it asks for one the moment it is free): the lens then has that picture's reading time to move
         }
         codeLen = Pilot.codeLen(codeLen, lens);
         if (strong > 0) lastReadMs = SystemClock.elapsedRealtime();

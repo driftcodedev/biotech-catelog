@@ -5241,6 +5241,61 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   room should read at about nine tenths; the low-light line appears under about 45 lux. Not measured directly.
   No build followed: nothing in the files asks for a change. STILL OPEN: one recording with the real scanner and
   "Send the scanner's data".
+- "ARE YOU SURE?" - THE FOCUS, AND a11 = BUILD 18 (2026-12-17). Told after round 6 that this was "close to what the
+  Pixel can do", Brett asked "Are you sure?". It was not: nobody had looked at WHERE in the picture the misses lie.
+  (Round 6's "focus was steady" is true and beside the point - it stood steadily on the near rows.)
+  WHAT THE OLD FILES SHOW (tools in the session's px10: defocus.py lays every sheet of every picture out by its own
+  readings - a homography of the 5 x 10 grid, which says a far row's length within 0.4% when fitted on the near rows
+  alone - so every code's place and distance is known, read or not; rows.py; and px11: resid.py, resid2.py, extrap.py,
+  sim2.py, exact.py, esf.py, fitcurv.py, shade.py, quad.py, crops.py): by ROW of the sheet (0 = far), share of
+  pictures in which a code in view was read strongly, round 6 test 1: 3, 13, 18, 32, 45, 68, 68, 63, 69, 60%; 23 of
+  the 25 codes never counted were in rows 0-2; the same in rounds 3-5, and at 3 ft rows 0-4 read 3-14%. The four
+  2.5 ft tests in a line: phone's focus at the middle code in view 161 counted, 0.03 D farther 175, 0.09 farther 189
+  (0.12 farther, a7 with nearer codes: 184). TWO THINGS LIE BEHIND IT. (1) DEFOCUS: a sheet spans 0.25-0.3 diopters
+  (55-65 cm), the lens (f/1.68, 6.9 mm) blurs 2.4 dots per 0.1 D and a thin bar is 1.7 dots; the phone's autofocus
+  sits on the near rows. (2) THE PLACE IN THE PICTURE: at the same computed distance from the focus and the same size
+  a code of rows 0-1 is read 22% where one of rows 4-6 is read 63% (alike only from +0.10 D); by x (far = low): at x
+  3500-4500 best around 0..+0.05 D and still 34-41% at -0.15, at x 2500-3000 2-5% there. Each code's blur measured
+  in 16 kept raw windows (esf.py: the soft edges of the code's band of bars, a top hat blurred by a Gaussian; 634
+  codes with a clean fit, rounds 2-6) grows with the distance from the sharpest row 9-10 dots of sigma a diopter, alike on both sides,
+  where the lens's opening explains 6; the sharpest row lies 0 to +0.20 D from what the lens reports, picture to
+  picture (the phone states +-0.08). So one distance of the lens holds 3-4 rows of a sheet crisp, 5-6 readable in
+  this light - not the sheet, wherever it is put. A sharp plane tilted AGAINST the table by ~0.1 D per 1000 dots
+  would explain it (lens / sensor a third of a degree askew, or the lens hanging in its springs when the phone looks
+  down): NOT KNOWN. Ruled out: the lay-out's distances (0.4%); colour (green/red and green/blue within 2% across the
+  windows, the four dots of a colour group within 1%: no checker pattern); lens distortion (0.2% at that radius).
+  A replay with chances by size and distance only (exact.py) says a single far distance counts 197-199 - it knows
+  nothing of the place and is too kind; do not quote it.
+  a11 (FocusAim.java has all of the above in its header): THREE TESTS OF 50 s, run as the scanner, moving as ever -
+  "Focus: 2.5 feet", "Focus: 2.5 feet, the phone UPSIDE DOWN" (a tilt fixed in the phone would then lean WITH the
+  table and a whole sheet be sharp at once; a hanging lens would change nothing - 50 seconds settle it), "Focus: 3
+  feet". Every 10 s (a beep) another way of focusing (TestPlan.Test.focusSteps): the phone's own; 20 s of THE SWEEP -
+  the phone's focus is the anchor (looked at every 5 s until it reports itself settled), the lens by hand at that
+  distance and 0.13 / 0.26 D farther, one picture each in turn, moved on the moment the reader has taken a picture
+  (TestActivity.held -> sweepSet); the lens BY THE CODES' SIZE (FocusAim.depths / lens: diopters = length x 1000 /
+  (5,630 x 18.4 mm), the lens 0.04 D past the far edge of the codes read, 0.085 while that edge walks out; nothing
+  read for four pictures: the phone's own focus again); the phone's autofocus AIMED at a region on the far edge of
+  the codes read (FocusAim.region -> Cam.Want.afRegion -> CONTROL_AF_REGIONS in the full sensor's coordinates;
+  maxRegionsAf is 1). Cam: FOCUS_AT hands out no raw picture until two frames in a row report the lens where it was
+  sent (within 0.03 D, at rest; 400 ms at most), and after the lens is given back to the phone's focus none until
+  that reports itself settled (lensSkipped counts the frames passed over); Info.fxFull = the lens's stated focal
+  length at the full sensor's size. The report's bySteps gain rightNumbersSeenFarRows / MiddleRows / NearRows (rows
+  0-2 / 3-6 / 7-9; the screen's lines too); frames.json gains lensNow (the frame's own focal length and optical
+  centre); events: step, focus-sweep, focus-by-hand, focus-aimed, focus-region-reported. One raw window a step (at
+  0.7 of it): five a test, three parts a test. THE REAL SCANNER IS UNCHANGED (the phone's own focus).
+  WHAT THE FILES ARE FOR: (a) does the lens obey by hand in this mode, how fast (frames.json focusDiopters /
+  lensState / afMode by frame; framesPassedOverWhileTheLensMoved); (b) the share read by row for every step and
+  posture (defocus.py takes the step from ours.json's pictures) and by (code D - lens D) x place: the sweep gives
+  three lens distances - fit where the lens must stand for a code at a given distance and place; (c) upside down:
+  are the far rows sharp with the phone's own focus; (d) does the by-size loop follow; (e) does the autofocus take a
+  region. THEN build the scanner's focus conduct (most likely: distances by turns, as many as the depth read asks,
+  placed by what the sweep measures - or one distance if upside down does it, with the screen turned) and try it
+  with one scanner recording + "Send the scanner's data" (ScanLog must then log the lens by picture).
+  Off-phone tests: T15 (FocusAim on the readings of six recordings, px11/aim/*.txt made by px11/mkaim.py, and made-up
+  cases); T6, T10-T14 as before. WHAT TO REMEMBER: (1) before saying "this is the phone's limit", ask where in the
+  picture, at what distance and size the misses are - the by-row table would have shown this in round 3; (2) a
+  replay whose chances are pooled over the picture flatters every focus rule; (3) grain, not blur alone, sets the
+  depth that reads: the same lens read 43 of a sheet's 50 in one clean frame at 1/30 s.
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.

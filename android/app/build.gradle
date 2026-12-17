@@ -4,7 +4,7 @@ plugins {
 
 // The version shown in the app and written into every file it makes. Raise it with every build that changes what
 // the app does (a0 = the camera report, a1 = the test recorder ...).
-def slabVersion = 'a10'
+def slabVersion = 'a11'
 
 android {
     namespace 'io.github.driftcodedev.slabscanner'

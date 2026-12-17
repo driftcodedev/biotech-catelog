@@ -83,6 +83,22 @@ import java.util.List;
  * (Test.pilot): the same Pilot, the reader's scanner settings, the counting rule's data in the file. Two tests: usual
  * light moving, dimmer light pausing over each sheet. No glare test, no brighter light, no "Your choice". The real
  * scanner (ScanActivity) writes its own record of every recording (ScanLog) for the first screen to send.
+ *
+ * a10's FILES (round 6): as the scanner, usual light, 175 of 200 counted, none wrong - the scanner's conduct works as
+ * the earlier tests said; dimmer light (8.5 lux) pausing 57, 47 of 58 pictures smeared: the light's limit.
+ *
+ * a11, ROUND 7 - THE FOCUS. Told that this was near the phone's best, Brett asked "Are you sure?" - and looking at
+ * WHERE in the picture codes are lost showed it was not: the far three rows of every sheet are read in 3-18% of the
+ * pictures they are in, the near six in 60-69% - the phone focuses on the near rows, and one distance of the lens
+ * holds only 5-6 rows of a sheet readable across a receding table (FocusAim has the measurements, and the open
+ * question of a tilted sharp plane). Three tests of 50 seconds, moving as ever, run as the scanner: 2.5 ft; 2.5 ft
+ * with the phone UPSIDE DOWN (does a tilt turn to the table's advantage?); 3 ft. In each, every 10 seconds the focus
+ * is set another way: the phone's own (as until now); for twenty seconds the lens by turns at the phone's distance
+ * and two farther ones, a picture each (the sweep: what is read where at which lens distance); the lens set by the
+ * app from the codes' own sizes, just past the farthest read; the phone's autofocus aimed at the far edge of the
+ * codes read. One raw window a step. What counts is the share of each row read in each step and posture, and where
+ * the lens really stood (frames.json has it frame by frame; the events say what was asked and what the camera
+ * reported). The camera hands out no picture while the lens is still on its way (Cam.lensSkipped counts the waits).
  */
 final class TestPlan {
     static final String AUTO = "auto", WIDE = "wide", TELE = "tele", ULTRA = "ultra";
@@ -106,20 +122,31 @@ final class TestPlan {
         int stepMs;
         boolean free;                   // the switches are the user's
         boolean pilot;                  // run as the scanner does: the shutter by Pilot all through, the reader told the codes' size
+        int[] focusSteps;               // how the focus is set, each of these in turn: FOCUS_PHONE, FOCUS_SWEEP, FOCUS_HAND, FOCUS_AIMED
         int keep = 2;                   // frames kept losslessly (with steps: one a step)
         String inches = "";             // the distance the card asks for, filled into the box
 
         int steps() {
-            return zoomSteps != null ? zoomSteps.length : relSteps != null ? relSteps.length : shutterSteps != null ? shutterSteps.length : 0;
+            return zoomSteps != null ? zoomSteps.length : relSteps != null ? relSteps.length : shutterSteps != null ? shutterSteps.length : focusSteps != null ? focusSteps.length : 0;
         }
 
         String stepName(int k) {
             if (zoomSteps != null) return (zoomSteps[k] == Math.rint(zoomSteps[k]) ? String.valueOf((int) zoomSteps[k]) : String.valueOf(zoomSteps[k])) + "x";
             if (relSteps != null) return stepLabels != null && k < stepLabels.length ? stepLabels[k] : relSteps[k] == 0 ? "by rule" : relSteps[k] > 0 ? "faster" : "slower";
             if (shutterSteps != null) return shutterSteps[k] == 0 ? "auto" : CamInfo.shutter(shutterSteps[k]);
+            if (focusSteps != null) return FOCUS_NAMES[focusSteps[k]];
             return "";
         }
     }
+
+    /**
+     * How a step of a focus test sets the focus: the phone's own autofocus as ever; its autofocus aimed at the far
+     * edge of the codes being read (FocusAim.region); the lens set by the app from the codes' sizes, just past the
+     * farthest read (FocusAim.depths / lens); the lens at three distances by turns, one picture each - the phone's
+     * own focus and two farther (FocusAim.sweep; _ON: the same going on through the next step).
+     */
+    static final int FOCUS_PHONE = 0, FOCUS_AIMED = 1, FOCUS_HAND = 2, FOCUS_SWEEP = 3, FOCUS_SWEEP_ON = 4;
+    static final String[] FOCUS_NAMES = {"the phone's focus", "the phone's focus aimed at the far codes", "the lens set by the codes' size", "three distances by turns", "three distances by turns, second half"};
 
     static long sh(int oneOver) {
         return 1000000000L / oneOver;
@@ -297,10 +324,21 @@ final class TestPlan {
         return t;
     }
 
+    private static Test focus(String name, String how, String inches) {
+        Test t = scanner(name, how + " Move the phone along the sheets and back the way you would along a case at a show, at your usual speed, for the whole 50 seconds. Every 10 seconds (a beep) the app changes how it FOCUSES: nothing for you to do.", inches);
+        t.focusSteps = new int[]{FOCUS_PHONE, FOCUS_SWEEP, FOCUS_SWEEP_ON, FOCUS_HAND, FOCUS_AIMED};
+        t.stepMs = 10000;
+        t.seconds = 50;
+        t.fulls = 5;
+        return t;
+    }
+
     static List<Test> plan() {
         List<Test> p = new ArrayList<>();
-        p.add(scanner("As the scanner: usual light, moving", "YOUR USUAL LIGHT. Stand as at a show, the phone angled down at the sheets, held the way you would hold it there. Start 2.5 feet from the TOP edge of the sheets (tape measure toward the phone), then move the phone along the sheets and back the way you would along a case at a show, at your usual speed, for the whole 30 seconds.", "30"));
-        p.add(scanner("As the scanner: dimmer light, pausing", "THE DIMMER LIGHT of your last tests (the main light off). 2.5 feet from the TOP edge of the sheets as before. This time do NOT keep moving: hold the phone as still as you can over one sheet for about 3 seconds, step to the next sheet, hold again - sheet by sheet, there and back, for the whole 30 seconds.", "30"));
+        String usual = "YOUR USUAL LIGHT. Stand as at a show, the phone angled down at the sheets, held the way you would hold it there. Start ";
+        p.add(focus("Focus: 2.5 feet", usual + "2.5 feet from the TOP edge of the sheets (tape measure toward the phone).", "30"));
+        p.add(focus("Focus: 2.5 feet, the phone UPSIDE DOWN", "The same place and light as the test before - but with the phone UPSIDE DOWN for the whole test: the charging port at the TOP, the cameras at the bottom, the screen still toward you, angled down at the sheets as before. Turn it over FIRST, then tap Record (the screen is upside down to you then - that does not matter). Keep your fingers off the cameras. 2.5 feet from the TOP edge of the sheets. (Why: the lens may sit a little tilted in the phone; this finds out whether turning the phone turns that to your advantage.)", "30"));
+        p.add(focus("Focus: 3 feet", usual + "3 feet from the TOP edge of the sheets (tape measure toward the phone). The phone the right way up again.", "36"));
         return p;
     }
 

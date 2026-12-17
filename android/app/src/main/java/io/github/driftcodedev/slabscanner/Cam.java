@@ -21,6 +21,7 @@ import android.media.ImageReader;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.SystemClock;
 import android.util.Range;
 import android.util.Size;
 import android.view.Surface;
@@ -93,6 +94,7 @@ final class Cam {
         long shutterNs;         // 0 = the phone's own exposure
         int focus;              // FOCUS_AUTO, FOCUS_HOLD, FOCUS_AT, FOCUS_SWEEP
         float focusDiopters;    // for FOCUS_AT: 1 / metres
+        int[] afRegion;         // FOCUS_AUTO in full-sensor mode: the part of the picture the phone's autofocus is to work on, {left, top, right, bottom} in dots of the full sensor (null: the phone's own choice)
         boolean lamp;
         boolean small;          // a picture of about 3 megapixels instead of 12
         boolean full;           // THE FULL SENSOR: the main camera's 50-megapixel raw picture (1x; lens, zoom and small do not apply)
@@ -106,6 +108,7 @@ final class Cam {
             w.shutterNs = shutterNs;
             w.focus = focus;
             w.focusDiopters = focusDiopters;
+            w.afRegion = afRegion == null ? null : afRegion.clone();
             w.lamp = lamp;
             w.small = small;
             w.full = full;
@@ -158,6 +161,7 @@ final class Cam {
         boolean screen = true;              // the screen shows the camera's picture
         int w, h, previewW, previewH, sensorOrientation;
         float focalMm, sensorWmm;           // of the bound lens, else of the combined camera (its 1x lens)
+        float fxFull;                       // full-sensor mode: the lens's stated focal length in dots of the full sensor (0: not stated)
         float minFocusDiopters;
         boolean realtimeClock;              // frames carry the motion sensors' clock
         Range<Integer> iso;
@@ -191,6 +195,14 @@ final class Cam {
     private volatile boolean holdAsked, holdForce;
     private volatile boolean holdOk = true;     // the picture is not smeared beyond reading just now (the sink says: holdOk())
     volatile int smearSkipped;                  // raw pictures asked for and not copied because of that
+    // the lens set by the app (FOCUS_AT): a raw picture is not handed out while the lens is still on its way there
+    private static final long LENS_WAIT_MS = 400;
+    private volatile float askedFocus = -1;     // what the lens was last sent to, diopters (under 0: the phone focuses)
+    private volatile long focusAskedMs;
+    private volatile int lensThere = 10;        // frames in a row whose report says the lens stands where it was sent
+    private volatile long focusFreedMs;         // when the phone's own focus was given the lens back
+    private volatile int focusBack = 10;        // frames in a row since then whose report says its focus is settled
+    volatile int lensSkipped;                   // raw pictures asked for and not copied because the lens was still moving
     private volatile long autoUntilMs;          // until then the phone's own exposure runs, though a shutter is fixed (meter())
     private volatile double lightSeen = -1;
     private final Hold hold = new Hold();
@@ -210,7 +222,7 @@ final class Cam {
     private long lastLoopMs;
     private long lastExpNs = -1;
     private int lastIso = -1, lastBoost = 100;
-    private float lastFocus = -1;
+    private volatile float lastFocus = -1;
 
     // the focus sweep
     private int sweepStep = -1, sweepSteps;
@@ -475,6 +487,13 @@ final class Cam {
         return best;
     }
 
+    private boolean regionRefused;
+
+    /** The distance the phone's own autofocus last reported, diopters (under 0: none yet). Not changed while the lens is set by hand. */
+    float focusSeen() {
+        return lastFocus;
+    }
+
     /** Full-sensor mode: copy the next raw picture whole and hand it to the sink (when nobody holds the one before). */
     void wantHold() {
         holdAsked = true;
@@ -615,6 +634,18 @@ final class Cam {
                     i.focalMm = f != null && f.length > 0 ? f[0] : 0;
                     android.util.SizeF sz = active.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
                     i.sensorWmm = sz == null ? 0 : Math.max(sz.getWidth(), sz.getHeight());
+                    if (full) {
+                        try {
+                            float[] ic = Build.VERSION.SDK_INT >= 31 ? active.get(CameraCharacteristics.LENS_INTRINSIC_CALIBRATION_MAXIMUM_RESOLUTION) : null;
+                            if (ic != null && ic.length > 0 && ic[0] > 0) i.fxFull = ic[0];
+                            else {
+                                ic = active.get(CameraCharacteristics.LENS_INTRINSIC_CALIBRATION);
+                                android.util.Size pa = active.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
+                                if (ic != null && ic.length > 0 && ic[0] > 0 && pa != null && pa.getWidth() > 0) i.fxFull = ic[0] * Math.max(ps.getWidth(), ps.getHeight()) / Math.max(pa.getWidth(), pa.getHeight());
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
                     Float mf = active.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);
                     i.minFocusDiopters = mf == null ? 0 : mf;
                     Integer ts = logical.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE);
@@ -765,6 +796,19 @@ final class Cam {
                 else if (w.focus == FOCUS_AT) at = Math.max(0, Math.min(mf, w.focusDiopters));
                 else if (w.focus == FOCUS_SWEEP) at = sweepAt;
             }
+            if (at >= 0 && w.focus == FOCUS_AT) {
+                if (askedFocus < 0 || Math.abs(askedFocus - at) > 0.015f) {
+                    focusAskedMs = SystemClock.elapsedRealtime();
+                    lensThere = 0;
+                }
+                askedFocus = at;
+            } else {
+                if (askedFocus >= 0 && at < 0) {            // the phone's own focus has the lens again: it has to find its distance first
+                    focusFreedMs = SystemClock.elapsedRealtime();
+                    focusBack = 0;
+                }
+                askedFocus = -1;
+            }
             if (at >= 0) {
                 set(b, CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF);
                 set(b, CaptureRequest.LENS_FOCUS_DISTANCE, at);
@@ -772,6 +816,28 @@ final class Cam {
                 set(b, CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
             } else if (has(af, CaptureRequest.CONTROL_AF_MODE_AUTO)) {
                 set(b, CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO);
+            }
+            // where the phone's autofocus is to look (full-sensor mode: the raw picture's dots are the sensor's own)
+            if (at < 0 && w.afRegion != null && w.afRegion.length == 4 && running.full) {
+                try {
+                    Integer maxAf = logical.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF);
+                    android.graphics.Rect aa = Build.VERSION.SDK_INT >= 31 ? logical.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE_MAXIMUM_RESOLUTION) : null;
+                    if (aa == null) aa = logical.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+                    if (maxAf != null && maxAf >= 1 && aa != null) {
+                        int x0 = Math.max(0, Math.min(aa.width() - 2, w.afRegion[0] - aa.left)), y0 = Math.max(0, Math.min(aa.height() - 2, w.afRegion[1] - aa.top));
+                        int x1 = Math.max(x0 + 1, Math.min(aa.width() - 1, w.afRegion[2] - aa.left)), y1 = Math.max(y0 + 1, Math.min(aa.height() - 1, w.afRegion[3] - aa.top));
+                        set(b, CaptureRequest.CONTROL_AF_REGIONS, new android.hardware.camera2.params.MeteringRectangle[]{
+                                new android.hardware.camera2.params.MeteringRectangle(x0, y0, x1 - x0, y1 - y0, android.hardware.camera2.params.MeteringRectangle.METERING_WEIGHT_MAX)});
+                    } else if (!regionRefused) {
+                        regionRefused = true;
+                        note("focus-region-impossible", "this camera takes " + maxAf + " focus regions");
+                    }
+                } catch (Throwable e) {
+                    if (!regionRefused) {
+                        regionRefused = true;
+                        note("focus-region-impossible", String.valueOf(e));
+                    }
+                }
             }
 
             // the lamp
@@ -846,6 +912,17 @@ final class Cam {
             lastBoost = boost == null ? 100 : boost;
             Integer afMode = r.get(CaptureResult.CONTROL_AF_MODE);
             if (fd != null && (afMode == null || afMode != CaptureResult.CONTROL_AF_MODE_OFF)) lastFocus = fd;
+            float sent = askedFocus;
+            Integer ls = src.get(CaptureResult.LENS_STATE);
+            if (sent >= 0) {
+                // the lens's own steps are 0.042 diopter: within 0.03 of what was asked, and at rest
+                boolean there = fd != null && Math.abs(fd - sent) < 0.03f && (ls == null || ls == CaptureResult.LENS_STATE_STATIONARY) && afMode != null && afMode == CaptureResult.CONTROL_AF_MODE_OFF;
+                lensThere = there ? Math.min(10, lensThere + 1) : 0;
+            } else if (focusBack < 10) {
+                Integer afs = r.get(CaptureResult.CONTROL_AF_STATE);
+                boolean back = afMode != null && afMode != CaptureResult.CONTROL_AF_MODE_OFF && afs != null && (afs == CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED || afs == CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED) && (ls == null || ls == CaptureResult.LENS_STATE_STATIONARY);
+                focusBack = back ? focusBack + 1 : 0;
+            }
             Integer ae = r.get(CaptureResult.CONTROL_AE_MODE);
             if (exp != null && iso != null && ae != null && ae != CaptureResult.CONTROL_AE_MODE_OFF) {
                 Integer st = r.get(CaptureResult.CONTROL_AE_STATE);
@@ -1031,6 +1108,10 @@ final class Cam {
             if (take && !holdOk && !holdForce) {             // smeared beyond reading: not worth the copy, nor the reader's time
                 take = false;
                 smearSkipped++;
+            }
+            if (take && (askedFocus >= 0 ? lensThere < 2 && SystemClock.elapsedRealtime() - focusAskedMs < LENS_WAIT_MS : focusBack < 2 && SystemClock.elapsedRealtime() - focusFreedMs < LENS_WAIT_MS)) {
+                take = false;                               // the lens is still on its way - to where the app sent it, or back to where the phone's own focus wants it: the next frame
+                lensSkipped++;
             }
             if (take || n % (askedIso > 0 ? 6 : 12) == 0 || !t.measured) {
                 try {
