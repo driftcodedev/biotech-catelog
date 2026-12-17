@@ -5291,8 +5291,11 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   region. THEN build the scanner's focus conduct (most likely: distances by turns, as many as the depth read asks,
   placed by what the sweep measures - or one distance if upside down does it, with the screen turned) and try it
   with one scanner recording + "Send the scanner's data" (ScanLog must then log the lens by picture).
+  BUILT AND PUBLISHED: build 18 (commit 248a33f, 2026-12-17T02:43:49Z, 14,869,191 bytes, sha256 8945aa7f...d09),
+  the APK downloaded and checked (the three test names, FocusAim, the new report fields, the a10 tests gone, the
+  reader's assets byte for byte page/app's).
   Off-phone tests: T15 (FocusAim on the readings of six recordings, px11/aim/*.txt made by px11/mkaim.py, and made-up
-  cases); T6, T10-T14 as before. WHAT TO REMEMBER: (1) before saying "this is the phone's limit", ask where in the
+  cases), T16 (the plan as the phone shows it); T6, T10-T14 as before. WHAT TO REMEMBER: (1) before saying "this is the phone's limit", ask where in the
   picture, at what distance and size the misses are - the by-row table would have shown this in round 3; (2) a
   replay whose chances are pooled over the picture flatters every focus rule; (3) grain, not blur alone, sets the
   depth that reads: the same lens read 43 of a sheet's 50 in one clean frame at 1/30 s.
