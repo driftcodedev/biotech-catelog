@@ -5217,6 +5217,30 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   BUILT AND PUBLISHED: build 17 (commit 8e3bc23, 2026-12-17 00:15:58 UTC, 14,852,807 bytes, sha256 3772f234...; the
   APK checked: both test names, Pilot, ScanLog and the send button in it, no Glare test, the reader's files the same
   as the repository's).
+- a10'S FILES, ROUND 6 (2026-12-17 00:22-00:23 UTC, four zips: the two tests; NO scanner recording sent yet - the
+  real scanner is still untried). Files in the session's px10/t01, t02 (pp.py there: one line a picture with the gyro
+  and the true speed). (1) AS THE SCANNER, USUAL LIGHT, MOVING (200 lux by the phone's sensor, light 1.98, codes 169
+  dots): Pilot took 1/700 s at the start and never changed it, no hint; 175 of 200 counted in 30 s, none wrong (100 by
+  7.2 s), 31.9 right codes a picture, 2.43 pictures a second, his speed 934 dots a second at the median. The scanner's
+  conduct works on the phone as the three-shutter tests said it would. (2) AS THE SCANNER, DIMMER, "PAUSING" (8.5 lux,
+  light 25.6-28.4): low light from the start, the hint shown, 1/90 s (ISO 2,300, grain 0.14-0.17, white only 340-430);
+  nothing read for 5 s -> the light measured again at 12.4 s -> 1/60 s (ISO 1,700, grain 0.125). Counted 57, none
+  wrong (11 and 15 when moving in that light), 1.93 pictures a second. 47 of 58 pictures read NOTHING and the kept
+  windows show why: smeared over 15-30 dots - he was not still (the gyroscope 0.1-0.6 rad/s all through, as in the
+  moving test; the frame-to-frame shift even larger than in test 1). The picture taken at a truly still moment read
+  41 codes, another 29. WHAT WAS LOOKED AT AND NOT BUILT: (a) a faster "still" shutter - at 8.5 lux 1/125 s means
+  grain ~0.18 (12-17 codes a sharp picture against 30-40 at 1/60): twice the tolerance, half the yield, no gain; (b)
+  reading only still frames (Cam.holdOk from the frame-to-frame shift, which DOES tell here: pictures whose shift and
+  the next frame's were under 150 dots/s as measured read 35 codes, 300-600 read 10, above 600 about 1): simulated on
+  this recording the gate takes 23 pictures instead of 58 with 16 instead of 10 under 600 and 3 instead of 2 really
+  still - only 3% of the camera's frames were still, a gate cannot make more; (c) the 12 MP "sharp" number does not
+  tell a smeared dim picture from a sharp one (grain rules it); the gyroscope does not tell the picture's speed (he
+  moves the phone sideways: parallax, not turning); focus was steady. SO: at 8.5 lux the limit is the light; what
+  helps is really holding still (or the lamp, which Brett ruled out in the iPhone days). BY THE SAME PHOTONS, his
+  usual light at 1/2000 s (29.7 codes a picture the new way) is 70 lux at 1/700 s: a hall a third as bright as his
+  room should read at about nine tenths; the low-light line appears under about 45 lux. Not measured directly.
+  No build followed: nothing in the files asks for a change. STILL OPEN: one recording with the real scanner and
+  "Send the scanner's data".
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.
