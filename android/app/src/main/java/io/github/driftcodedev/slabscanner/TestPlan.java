@@ -325,7 +325,8 @@ final class TestPlan {
     }
 
     private static Test focus(String name, String how, String inches) {
-        Test t = scanner(name, how + " Move the phone along the sheets and back the way you would along a case at a show, at your usual speed, for the whole 50 seconds. Every 10 seconds (a beep) the app changes how it FOCUSES: nothing for you to do.", inches);
+        Test t = scanner(name, "", inches);
+        t.what = "The sheets taped side by side. " + how + " Move the phone along the sheets and back the way you would along a case at a show, at your usual speed, for the whole 50 seconds, and keep your distance. Every 10 seconds (a beep) the app changes how it FOCUSES: nothing for you to do. The shutter it sets itself, as the scanner will at a show. The big number is what our reader has counted.";
         t.focusSteps = new int[]{FOCUS_PHONE, FOCUS_SWEEP, FOCUS_SWEEP_ON, FOCUS_HAND, FOCUS_AIMED};
         t.stepMs = 10000;
         t.seconds = 50;

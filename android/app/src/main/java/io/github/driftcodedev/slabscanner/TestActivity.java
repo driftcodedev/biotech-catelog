@@ -839,9 +839,12 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         String h = pilot.hint(codeLen);
         if (!h.equals(pilotHint)) {
             pilotHint = h;
-            r.event(ns, "pilot-hint", h.isEmpty() ? "(none)" : h);
-            hintLine.setText(h);
-            hintLine.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
+            boolean shown = r.test.focusSteps == null;      // a focus test keeps its distance: what the scanner would say is noted, not shown
+            r.event(ns, "pilot-hint", (h.isEmpty() ? "(none)" : h) + (shown || h.isEmpty() ? "" : " (not shown: a focus test)"));
+            if (shown) {
+                hintLine.setText(h);
+                hintLine.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
+            }
         }
     }
 
