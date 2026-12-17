@@ -5214,6 +5214,9 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   parsed back), T6 / T10 / T11 / T12 as before. NOT TRIED ON A PHONE: all of (1)-(3), as ScanActivity itself.
   To read a scanner zip: scan.json's pictureList is ours.json's content in short; the Counter replay (T11) takes "P ms"
   / "R kind class 8 corners text" lines made from it.
+  BUILT AND PUBLISHED: build 17 (commit 8e3bc23, 2026-12-17 00:15:58 UTC, 14,852,807 bytes, sha256 3772f234...; the
+  APK checked: both test names, Pilot, ScanLog and the send button in it, no Glare test, the reader's files the same
+  as the repository's).
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.
