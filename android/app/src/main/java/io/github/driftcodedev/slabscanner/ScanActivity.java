@@ -5,6 +5,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -16,9 +17,12 @@ import android.hardware.camera2.TotalCaptureResult;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
 import android.net.Uri;
+import android.os.BatteryManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Size;
 import android.util.TypedValue;
@@ -28,10 +32,13 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -44,6 +51,8 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -73,14 +82,17 @@ import java.util.concurrent.atomic.AtomicInteger;
  * then the rule's shutter, the sensitivity following the raw picture's white (Cam.whiteServo). When nothing has been
  * read for a while the light is measured again (Cam.meter). IN LOW LIGHT - where even ISO 5,000 would leave the
  * shutter much slower than the smear allows (his dim room, a tenth of his usual light: 15 codes counted while moving)
- * - a slow, clean shutter is taken instead and the screen says to hold still over each group.
+ * - a slow, clean shutter is taken instead and the screen says to hold still over each group. (a10: that conduct is
+ * Pilot's, shared with the tests that run "as the scanner".)
+ *
+ * WHAT IT LEAVES BEHIND (a10). Every recording writes a small file of what happened (ScanLog: every picture read and
+ * every reading in it, what counted and when, the shutter's changes, the hints, what the page did, small pictures of
+ * the camera's view) into the app's own folder; the first screen's "Send the scanner's data" hands it over.
  */
 public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, SurfaceHolder.Callback {
     static final String SITE = "https://driftcodedev.github.io/biotech-catelog/";
     static final String APP_URL = SITE + "app/";
     private static final int THREADS = 4, PICK_FILE = 72;
-    /** the codes are small from here: under this length (dots of the full sensor) a thin bar is under 1.6 dots */
-    private static final float SMALL_LEN = 150f;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private FrameLayout root, scan, review;
@@ -101,11 +113,17 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
     private final AtomicInteger statsPending = new AtomicInteger();
     private final FrameStats stats = new FrameStats();
     private Size pv;
-    private boolean resumed, surfaceReady, camOn, scanning, lowLight, asking;
+    private boolean resumed, surfaceReady, camOn, scanning, asking;
+    private final Pilot pilot = new Pilot();
+    private ScanLog log;
+    private String lastHint = "";
+    private long lastSampleMs;
+    private int consoleLines;
     private volatile boolean aeOn = true;
     private volatile float focusNow = -1, codeLen;
-    private volatile long expNow, lastReadMs, camOpenedMs, lastMeterMs, lastShutterMs;
+    private volatile long expNow, lastReadMs, camOpenedMs;
     private volatile int isoNow, frameN;
+    private volatile float sharpNow = -1, meanNow = -1;
     private long scanStartMs;
     private Counter counter = new Counter();
     private int pictures, lastRight;
@@ -129,6 +147,7 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        log = new ScanLog(BuildConfig.SLAB_VERSION, BuildConfig.SLAB_BUILD, Build.MODEL + " (Android " + Build.VERSION.RELEASE + ")", SystemClock.elapsedRealtime());
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(16, 18, 22));
         root.setFitsSystemWindows(true);
@@ -233,11 +252,34 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         ours.smoothMode = OurReader.SMOOTH_AUTO;
         want.full = true;
         want.focus = Cam.FOCUS_AUTO;
+        note("open", APP_URL);
         web.loadUrl(APP_URL);
+    }
+
+    /** into the scanner's record: something the page did or said */
+    private void note(String what, String detail) {
+        ScanLog l = log;
+        if (l != null) l.page(SystemClock.elapsedRealtime(), what, detail);
+    }
+
+    /** ...something of the recording under way */
+    private void mark(String what, String detail) {
+        ScanLog l = log;
+        if (l != null) l.event(SystemClock.elapsedRealtime(), what, detail);
     }
 
     /** the page's file boxes ("Read a video") */
     private final WebChromeClient chrome = new WebChromeClient() {
+        @Override
+        public boolean onConsoleMessage(ConsoleMessage m) {
+            // the page's errors and warnings go into the scanner's record (the first 150 of a visit)
+            if (m != null && (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR || m.messageLevel() == ConsoleMessage.MessageLevel.WARNING) && consoleLines++ < 150) {
+                String src = String.valueOf(m.sourceId());
+                note(m.messageLevel() == ConsoleMessage.MessageLevel.ERROR ? "console-error" : "console-warning", m.message() + " (" + src.substring(src.lastIndexOf('/') + 1) + ":" + m.lineNumber() + ")");
+            }
+            return false;
+        }
+
         @Override
         public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
             if (filePick != null) filePick.onReceiveValue(null);
@@ -283,12 +325,41 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
             }
 
             @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
+                if (v == web) note("load-started", plain(url));
+            }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                if (v == web) note("load-finished", plain(url));
+            }
+
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
+                if (v == web && req != null && err != null) note(req.isForMainFrame() ? "load-error" : "part-error", err.getErrorCode() + " " + err.getDescription() + " " + plain(String.valueOf(req.getUrl())));
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView v, WebResourceRequest req, WebResourceResponse res) {
+                if (v == web && req != null && res != null) note(req.isForMainFrame() ? "load-http-error" : "part-http-error", res.getStatusCode() + " " + plain(String.valueOf(req.getUrl())));
+            }
+
+            @Override
             public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
                 // the pages' process ended (the phone took its memory, or it crashed): a web view cannot be used again - make it anew
+                if (v == web) note("page-process-gone", d != null && d.didCrash() ? "it crashed" : "the phone ended it");
                 ui.post(() -> pageGone(v));
                 return true;
             }
         });
+    }
+
+    /** an address without what follows ? or # (nothing of the page's own data goes into the record) */
+    private static String plain(String url) {
+        if (url == null) return "";
+        int a = url.indexOf('?'), b = url.indexOf('#');
+        int cut = a < 0 ? b : b < 0 ? a : Math.min(a, b);
+        return cut < 0 ? url : url.substring(0, cut);
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
@@ -302,7 +373,7 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
                 return;
             }
             if (v != web) return;
-            if (scanning) closeScanner();
+            if (scanning) closeScanner("the page's process ended");
             int at = root.indexOfChild(web);
             root.removeView(web);
             web.destroy();
@@ -326,13 +397,16 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
                 try {
                     JSONObject o = new JSONObject(json);
                     String cmd = o.optString("cmd");
+                    if ("feed".equals(cmd)) mark("page-feed", "the page shows " + o.optInt("n") + " slabs" + (o.optString("dup").isEmpty() ? "" : " · " + o.optString("dup")));
+                    else note("command", cmd + ("scanStart".equals(cmd) ? " \"" + o.optString("title") + "\"" : ""));
                     if ("scanStart".equals(cmd)) openScanner(o.optString("title"));
-                    else if ("scanStop".equals(cmd)) closeScanner();
+                    else if ("scanStop".equals(cmd)) closeScanner("the page stopped it");
                     else if ("feed".equals(cmd)) showFeed(o);
                     else if ("test".equals(cmd)) {
                         if (!scanning) startActivity(new Intent(ScanActivity.this, TestActivity.class));
                     } else if ("review".equals(cmd)) openReview(o.optString("cid"), o.optString("gk"), o.optString("name"));
-                } catch (Throwable ignored) {
+                } catch (Throwable e) {
+                    note("command-failed", String.valueOf(e));
                 }
             });
         }
@@ -359,10 +433,13 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         pictures = 0;
         lastRight = 0;
         codeLen = 0;
-        lowLight = false;
+        pilot.reset();
+        lastHint = "";
         problem = "";
         scanStartMs = SystemClock.elapsedRealtime();
         lastReadMs = scanStartMs;
+        lastSampleMs = 0;
+        log.begin(scanStartMs, scanTitle);
         title.setText(scanTitle);
         count.setText("0");
         clock.setText("REC 0:00");
@@ -376,6 +453,7 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             asking = true;                  // (Android's question pauses the app: that must not end the recording)
+            mark("camera-permission", "asked");
             requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
         }
         maybeStart();
@@ -386,17 +464,28 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
     /** Stop was tapped here: the page ends its recording (and then tells us to close). Should it not answer, close anyway. */
     private void askStop() {
         if (!scanning) return;
+        mark("stop-tapped", "");
         js("window.sscNativeIn&&sscNativeIn.stop()");
-        ui.postDelayed(this::closeScanner, 600);
+        ui.postDelayed(() -> closeScanner("Stop (the page did not answer)"), 600);
     }
 
-    private void closeScanner() {
+    private void closeScanner(final String why) {
         if (!scanning) return;
         scanning = false;
         ui.removeCallbacks(tick);
         halt();
         scan.setVisibility(View.GONE);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // the recording's record, written off the screen's thread
+        final ScanLog l = log;
+        final long now = SystemClock.elapsedRealtime();
+        final List<String> codes;
+        synchronized (this) {
+            codes = ScanLog.codeLines(counter.codes.values());
+        }
+        final ScanLog.Done done = l.close(now, codes, why);     // (taken now: the next recording may begin before this one is written)
+        final File dir = new File(getFilesDir(), ScanLog.DIR);
+        new Thread(() -> l.write(done, dir), "scanlog").start();
     }
 
     private void showFeed(JSONObject o) {
@@ -467,8 +556,7 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         want.focus = Cam.FOCUS_AUTO;
         want.shutterNs = 0;                 // the phone's own exposure first: it measures the light
         camOpenedMs = 0;
-        lastMeterMs = 0;
-        lastShutterMs = 0;
+        pilot.reset();
         ours.gapMs = 0;
         ours.codeLen = 0;
         ours.start(root, THREADS);
@@ -502,22 +590,29 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         if (!i.full) problem = "This phone's camera gave no full-sensor picture: the scanner needs it.";
         OurReader o = ours;
         if (o != null) o.feed(cam, i.full);
+        String c = (i.full ? "the full sensor " + i.fullW + "x" + i.fullH + " raw (read as " + i.w + "x" + i.h + " for the screen)" : "NOT the full sensor: " + i.w + "x" + i.h) + ", camera " + i.cameraId + (i.lens == null ? "" : " lens " + i.lens) + ", turned " + i.sensorOrientation + (i.note == null || i.note.isEmpty() ? "" : " · " + i.note);
+        mark("camera-opened", c);
+        ScanLog l = log;
+        if (l != null) l.set(c, o == null ? "" : (o.ready() ? "ready, " + o.hello + " of " + THREADS + " threads" : "not ready yet" + (o.lastError.isEmpty() ? "" : ": " + o.lastError)) + " · smoothed from grain " + OurReader.SMOOTH_GRAIN + ", twice from " + OurReader.SMOOTH_HEAVY + " (not for codes under " + OurReader.SMALL_LEN + " dots); from grain " + OurReader.FIND_GRAIN + " the boxes are looked for in a more smoothed picture, rows agree to " + OurReader.FOLD_GRAINY + "%");
     }
 
     @Override
     public void failed(String why) {
         problem = why;
+        mark("camera-failed", why);
         ui.post(() -> Toast.makeText(this, why, Toast.LENGTH_LONG).show());
     }
 
     @Override
     public void event(String what, String detail) {
         if ("camera-setup-refused".equals(what) || "request-failed".equals(what)) problem = what + ": " + detail;
+        mark("camera: " + what, detail);
     }
 
     @Override
     public void readerEvent(String what, String detail) {
         if ("our-reader-gone".equals(what)) problem = detail;
+        mark("reader: " + what, detail);
     }
 
     @Override
@@ -550,6 +645,11 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
                     stats.measure(f.y, f.w, f.h, f.stride, -1, -1);
                     Cam c = cam;
                     if (c != null && camOn) c.measured(stats.mean, stats.sharp, focus, ae);
+                    sharpNow = stats.sharp;
+                    meanNow = stats.mean;
+                    ScanLog l = log;
+                    long now = SystemClock.elapsedRealtime();
+                    if (scanning && l != null && l.viewDue(now)) l.view(now, small(f));
                 } catch (Throwable ignored) {
                 } finally {
                     f.release();
@@ -560,6 +660,20 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
             f.release();
             statsPending.decrementAndGet();
         }
+    }
+
+    /** What the camera saw, small (every 8th dot each way), as a JPEG: where the phone was aimed. */
+    private static byte[] small(Frame f) {
+        int vw = (f.w / 8) & ~1, vh = (f.h / 8) & ~1;
+        byte[] nv = new byte[vw * vh * 3 / 2];
+        for (int y = 0; y < vh; y++) {
+            int at = (y * 8 + 3) * f.stride + 3, to = y * vw;
+            for (int x = 0; x < vw; x++, at += 8) nv[to + x] = f.y[at];
+        }
+        java.util.Arrays.fill(nv, vw * vh, nv.length, (byte) 128);
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(40000);
+        new android.graphics.YuvImage(nv, android.graphics.ImageFormat.NV21, vw, vh, null).compressToJpeg(new android.graphics.Rect(0, 0, vw, vh), 75, bo);
+        return bo.toByteArray();
     }
 
     /** frames thread: a raw picture of the whole sensor, for the reader. */
@@ -592,8 +706,11 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         final Counter.Result res;
         int right = 0;
         synchronized (this) {
+            if (!scanning) return;
             res = counter.add(seen, SystemClock.elapsedRealtime() - scanStartMs);
             pictures++;
+            ScanLog l = log;
+            if (l != null) l.picture(SystemClock.elapsedRealtime(), f, res);
         }
         for (Counter.Seen s : seen) {
             if (s.code == null || s.code.cert == null) continue;
@@ -605,12 +722,8 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
             for (int k = 0; k < 8; k++) half[k] = s.xy[k] / 2;          // the screen's boxes are drawn in the added-up picture's dots
             overlay.add(half, s.code.counted ? Color.rgb(60, 230, 110) : Color.rgb(255, 210, 60));
         }
-        if (lens.size() >= 3) {
-            Collections.sort(lens);
-            float m = lens.get(lens.size() / 2);
-            codeLen = codeLen > 0 ? codeLen * 0.4f + m * 0.6f : m;
-            ours.codeLen = codeLen;
-        }
+        codeLen = Pilot.codeLen(codeLen, lens);
+        ours.codeLen = codeLen;
         if (right > 0) lastReadMs = SystemClock.elapsedRealtime();
         final int fr = right;
         final float grain = f.grain;
@@ -642,29 +755,32 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
             Cam c = cam;
             Cam.Info i = info;
             if (camOn && c != null && i != null && i.full && camOpenedMs > 0) {
-                double light = c.lightNow();
-                float len = codeLen;
-                if (light > 0 && now - camOpenedMs > 900) {
-                    lowLight = TestPlan.lowLight(light, len);
-                    long ns = lowLight ? TestPlan.still(light) : TestPlan.policy(light, len);
-                    // a change of one step is taken only after a few seconds, a bigger one at once
-                    int steps = want.shutterNs <= 0 ? 99 : Math.abs(TestPlan.stopsBetween(want.shutterNs, ns));
-                    if (steps >= 2 || steps == 1 && now - lastShutterMs > 4000) {
-                        want.shutterNs = ns;
-                        lastShutterMs = now;
-                        c.apply(want);
-                    }
+                int act = pilot.step(now, camOpenedMs, lastReadMs, c.lightNow(), codeLen);
+                if ((act & Pilot.SHUTTER) != 0) {
+                    want.shutterNs = pilot.shutterNs;
+                    c.apply(want);
+                    mark("shutter", pilot.why());
                 }
-                // nothing read for a while: the light may have changed - measure it again (the phone's own exposure for half a second)
-                if (want.shutterNs > 0 && now - lastReadMs > 5000 && now - lastMeterMs > 8000 && now - camOpenedMs > 3000) {
-                    lastMeterMs = now;
+                if ((act & Pilot.METER) != 0) {
+                    // nothing read for a while: the light may have changed - measure it again (the phone's own exposure for half a second)
                     c.meter(500);
+                    mark("light-measured-again", "nothing read for " + (now - lastReadMs) / 1000 + " s");
                 }
             }
-            String h = !problem.isEmpty() ? problem
-                    : lowLight ? "Low light: hold the phone still over each group of slabs."
-                    : codeLen > 60 && codeLen < SMALL_LEN ? "The codes are small from here: move a little closer."
-                    : "";
+            String h = !problem.isEmpty() ? problem : pilot.hint(codeLen);
+            if (!h.equals(lastHint)) {
+                lastHint = h;
+                mark("hint", h.isEmpty() ? "(none)" : h);
+            }
+            if (now - lastSampleMs >= 2000) {
+                lastSampleMs = now;
+                ScanLog l = log;
+                OurReader o = ours;
+                float[] bt = battery();
+                if (l != null) l.sample(now, "shutterSetUs", want.shutterNs / 1000, "shutterUs", expNow / 1000, "iso", isoNow, "light", c == null ? -1.0 : c.lightNow(), "codeLen", codeLen, "lowLight", pilot.lowLight,
+                        "focusDiopters", focusNow, "sharp", sharpNow, "mean", meanNow, "frames", frameN, "pictures", pictures, "counted", counter.counted, "grain", grainNow, "readerReady", o != null && o.ready(),
+                        "thermal", thermal(), "batteryPercent", (int) bt[0], "batteryDegrees", bt[1]);
+            }
             hint.setText(h);
             hint.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
             status.setText(i == null ? "opening the camera…" : String.format(Locale.US, "%s  ISO %d  %d read in the last picture  %d pictures%s%s", want.shutterNs > 0 ? CamInfo.shutter(expNow > 0 ? expNow : want.shutterNs) : "measuring the light", isoNow, lastRight, pictures, grainNow >= 0 ? String.format(Locale.US, "  grain %.2f", grainNow) : "", ours != null && !ours.ready() ? "  (the reader is starting)" : ""));
@@ -741,9 +857,21 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         resumed = false;
         if (scanning && !asking) {          // the app left the screen while a table was recorded: the recording ends
             js("window.sscNativeIn&&sscNativeIn.stop()");
-            closeScanner();
+            closeScanner("the app left the screen");
         }
         halt();
+        if (!asking) {
+            // what the page did, by itself: when the scanner was opened and no recording came of it, this is what there is to send
+            note("left", "");
+            final ScanLog l = log;
+            final File dir = new File(getFilesDir(), ScanLog.DIR);
+            new Thread(() -> {
+                try {
+                    if (dir.isDirectory() || dir.mkdirs()) java.nio.file.Files.write(new File(dir, ScanLog.PAGE_FILE).toPath(), l.pageJson("the scanner screen was left").getBytes(StandardCharsets.UTF_8));
+                } catch (Throwable ignored) {
+                }
+            }, "scanlog-page").start();
+        }
         super.onPause();
     }
 
@@ -761,6 +889,24 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         } catch (Throwable ignored) {
         }
         super.onDestroy();
+    }
+
+    private int thermal() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            return pm == null ? -1 : pm.getCurrentThermalStatus();
+        } catch (Throwable e) {
+            return -1;
+        }
+    }
+
+    private float[] battery() {
+        try {
+            Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (b != null) return new float[]{b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10f};
+        } catch (Throwable ignored) {
+        }
+        return new float[]{-1, 0};
     }
 
     @Override
@@ -794,7 +940,9 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
         asking = false;
-        if (scanning && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+        boolean ok = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+        mark("camera-permission", ok ? "allowed" : "refused");
+        if (scanning && !ok) {
             problem = "The scanner needs the camera: allow it in the phone's settings for Slab Scanner.";
         }
         maybeStart();

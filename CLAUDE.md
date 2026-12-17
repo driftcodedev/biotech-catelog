@@ -5177,6 +5177,43 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   manifest lists it); g76 went through the patch route (pushed as patches/g76.diff + .msg, applied as 3a06ad6) and
   the site build it started was live ~05:05 UTC (sw.js ssc-v39 and the new finder.js seen through WebFetch; the
   site cannot be fetched from the session's shell).
+- a9'S FILES, ROUND 5 (2026-12-16 23:54-23:57 UTC, six zips; Brett asked "So are we ready for the next experiment?",
+  was told the next experiment was the real scanner, and ran build 16's TESTS again - tests 1, 2 and 4 - with: "I said
+  previously my lighting conditions do no afford a glare experiment option". THE GLARE TEST HAD BEEN LEFT IN BUILD 16'S
+  LIST - my miss; his file named Glare was taken in his dimmer light, 21.75 ISO-seconds). Files in the session's
+  px9/t01, t02, t04. Counted in 30 s, none wrong (the scanner's Counter replayed: the same): usual light 2.5 ft 189 of
+  200 (100 by 5.6 s), 3 ft 94, dim 11. At "2.5 ft" the codes were 146 dots long this time (171 in round 4), so the
+  rule took 1/1000 s (ISO 2,060, grain 0.108): 33.4 right codes a picture (old way 31.3, new way 35.7); 1/2000 s 24.0
+  (18.2 / 29.7); 1/500 s 32.3. 3 ft (137 dots, a bar 1.44): 11.5 / 3.8 / 11.6. Dim: 0.6 a picture at 1/250 s ISO
+  5,400 (grain 0.24), 1.6 at 1/125 s. THE 18 KEPT WINDOWS of rounds 3-5 read offline, all found the new way, right
+  codes NOT smoothed / once / twice: 158 / 278 / 229 - a9's "small codes are cut unsmoothed" (one window's 11 v 7) does
+  not hold (9 v 10, 5 v 8; and at his own 2.5 ft the codes sit on both sides of the 155-dot line, where unsmoothed read
+  8 v 29 and 0 v 22): TAKEN OUT. Kept: a small code's picture is never smoothed twice (grain 0.15: once 6 and 4, twice
+  1 and 2). The views show bands across the picture at 1/1000 s (his lamps flicker); the reader evens them out.
+- a10 = BUILD 17 (2026-12-17): THE SCANNER TESTED AS ITSELF, AND ITS OWN RECORD. Nothing is left for three-shutter
+  tests to say in his two lights (he can do neither brighter nor glare). (1) Pilot.java = the scanner's shutter conduct,
+  one class for ScanActivity and the tests: the rule's shutter a second after the camera opens, a one-step change
+  only after 4 s, low light -> TestPlan.still and the hint (left only under LOW_OUT 1.2: no flapping at the edge),
+  nothing read for 5 s -> Cam.meter(500) at most every 8 s; hint "move a little closer" under HINT_LEN 140 dots (150
+  showed at his usual distance: at 146 dots he counted 189); Pilot.codeLen = the codes' running length (sure and
+  strong readings only, in both places now). (2) TestPlan: Test.pilot - a test run AS THE SCANNER (TestActivity
+  pilotStep / pilotTick every 400 ms, events pilot-shutter / pilot-light-measured-again / pilot-hint, the yellow line
+  on the picture, the reader told the codes' size, SMOOTH_AUTO). The plan is two tests, 30 s, three windows each:
+  "As the scanner: usual light, moving" and "As the scanner: dimmer light, pausing" (hold still ~3 s over each sheet:
+  the low-light path, never run on a phone). No glare, no brighter, no "Your choice", no shutter steps. (3) ScanLog.java
+  (plain Java, JSON by hand): every recording of the real scanner writes files/scanlog/slab-android-a10-scan-<date>.zip
+  (newest 16 kept): scan.json = events (camera, shutter with the light and code size it went by, hints, the light
+  measured again, the page's feed counts), a sample every 2 s (shutter, ISO, light, codeLen, focus, sharpness, heat,
+  battery), pictureList (one line a picture: ms, numbers, shutter, ISO, grain, white, smoothing, ms, every reading
+  with class / reader / fit / lead / corners), counts (+1 / -1 with ms), codes (the Counter's numbers at the end with
+  rivals), page (loads, load and console errors, the bridge's commands; addresses cut at ? and #) + a small view every
+  2 s (6 s after the first minute, 60 at most). No raw pictures: ~20 KB zipped for 48 s without the views. The
+  scanner screen left with no recording writes page-last.json. MainActivity: "Send the scanner's data" = the zips not
+  sent before (8 at most; all sent: the newest again; none: the page file), saved to Downloads/SlabScanner and shared.
+  (4) OurReader: the level rule as above. Off-phone tests: T13 (Pilot walked through a recording), T14 (ScanLog's zip
+  parsed back), T6 / T10 / T11 / T12 as before. NOT TRIED ON A PHONE: all of (1)-(3), as ScanActivity itself.
+  To read a scanner zip: scan.json's pictureList is ours.json's content in short; the Counter replay (T11) takes "P ms"
+  / "R kind class 8 corners text" lines made from it.
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.

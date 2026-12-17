@@ -24,19 +24,23 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 
 /**
  * The first screen: the way into the scanner itself (ScanActivity, a9) and the test recorder (TestActivity, a1), the
  * app's own update, and the camera report (a0) - what the phone says of its cameras and sensors (CamInfo), as a short
- * page and, whole, as a file.
+ * page and, whole, as a file. a10: "Send the scanner's data" hands over what the scanner wrote of its recordings
+ * (ScanLog) - those not sent before, eight at most; when all were sent, the newest again; when there is none, what
+ * the scanner's page did the last time it was open.
  */
 public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextView page, upText;
-    private Button upButton;
+    private Button upButton, scanData;
     private volatile Updater.Latest latest;
     private boolean updating;
     private String pageText = "";
@@ -64,7 +68,7 @@ public class MainActivity extends Activity {
         col.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("“Open the scanner” is the app: your show, the tables, and Record with this phone's camera. “Test the scanner” opens the camera with the tests. Below: what this phone says of its cameras.");
+        sub.setText("“Open the scanner” is the app: your show, the tables, and Record with this phone's camera. After recording there, “Send the scanner's data” hands over what it did. “Test the scanner” opens the camera with the tests. Below: what this phone says of its cameras.");
         sub.setTextColor(Color.rgb(170, 176, 186));
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         sub.setPadding(0, dp(6), 0, dp(14));
@@ -91,6 +95,12 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(68));
         olp.bottomMargin = dp(10);
         col.addView(open, olp);
+
+        scanData = button("Send the scanner's data");
+        scanData.setOnClickListener(v -> sendScans());
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+        dlp.bottomMargin = dp(18);
+        col.addView(scanData, dlp);
 
         Button test = button("Test the scanner");
         test.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
@@ -188,6 +198,71 @@ public class MainActivity extends Activity {
         }, "report").start();
     }
 
+    // ----------------------------------------------------------------------------------------- the scanner's data
+
+    private File scanDir() {
+        return new File(getFilesDir(), ScanLog.DIR);
+    }
+
+    private java.util.Set<String> sentScans() {
+        return new HashSet<>(getSharedPreferences("scanlog", MODE_PRIVATE).getStringSet("sent", new HashSet<String>()));
+    }
+
+    private void paintScanData() {
+        try {
+            File[] all = ScanLog.files(scanDir());
+            java.util.Set<String> sent = sentScans();
+            int fresh = 0;
+            for (File f : all) if (!sent.contains(f.getName())) fresh++;
+            scanData.setText(fresh > 0 ? "Send the scanner's data (" + fresh + (fresh == 1 ? " recording)" : " recordings)")
+                    : all.length > 0 ? "Send the scanner's data (the last recording again)"
+                    : "Send the scanner's data (no recording yet)");
+        } catch (Throwable ignored) {
+        }
+    }
+
+    void sendScans() {
+        Toast.makeText(this, "Getting the scanner's data…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                File dir = scanDir();
+                File[] all = ScanLog.files(dir);
+                java.util.Set<String> sent = sentScans();
+                List<File> pick = new ArrayList<>();
+                for (File f : all) if (!sent.contains(f.getName()) && pick.size() < 8) pick.add(f);
+                if (pick.isEmpty() && all.length > 0) pick.add(all[0]);
+                final ArrayList<Uri> uris = new ArrayList<>();
+                String mime = "application/zip";
+                for (File f : pick) {
+                    final byte[] b = Files.readAllBytes(f.toPath());
+                    uris.add(Share.save(this, f.getName(), mime, os -> os.write(b)));
+                    sent.add(f.getName());
+                }
+                if (pick.isEmpty()) {
+                    File pg = new File(dir, ScanLog.PAGE_FILE);
+                    if (!pg.exists()) {
+                        ui.post(() -> Toast.makeText(this, "The scanner has not been opened yet: there is nothing to send.", Toast.LENGTH_LONG).show());
+                        return;
+                    }
+                    final byte[] b = Files.readAllBytes(pg.toPath());
+                    mime = "application/json";
+                    uris.add(Share.save(this, "slab-android-" + BuildConfig.SLAB_VERSION + "-scanner-page-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date(pg.lastModified())) + ".json", mime, os -> os.write(b)));
+                }
+                getSharedPreferences("scanlog", MODE_PRIVATE).edit().putStringSet("sent", sent).apply();
+                final String fm = mime;
+                final int n = pick.size();
+                ui.post(() -> {
+                    paintScanData();
+                    Toast.makeText(this, (n == 0 ? "No recording yet: what the scanner's page did. " : "") + "Saved in Downloads/SlabScanner", Toast.LENGTH_LONG).show();
+                    if (uris.size() == 1) Share.send(this, uris.get(0), fm, "Send the scanner's data");
+                    else Share.sendMany(this, uris, fm, "Send the scanner's data");
+                });
+            } catch (Throwable e) {
+                ui.post(() -> Toast.makeText(this, "The scanner's data could not be got: " + e, Toast.LENGTH_LONG).show());
+            }
+        }, "scan-data").start();
+    }
+
     // --------------------------------------------------------------------------------------------- the app's update
 
     private void checkUpdate() {
@@ -271,6 +346,8 @@ public class MainActivity extends Activity {
         super.onResume();
         View v = getWindow().getDecorView();
         v.setKeepScreenOn(true);
+        paintScanData();
+        ui.postDelayed(this::paintScanData, 1500);      // a recording just ended is still being written
         checkUpdate();
     }
 }

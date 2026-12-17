@@ -146,6 +146,12 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
     private volatile char oursRule = 'B';
     private volatile boolean oursSame = true;
     private volatile float codeLen;             // how long the codes last read were in the picture, dots of the full sensor (0: none read yet)
+    // a test that runs AS THE SCANNER (Test.pilot): the scanner's own shutter logic, asked as often as the scanner asks it
+    private final Pilot pilot = new Pilot();
+    private volatile boolean pilotOn;
+    private volatile long lastReadMs;
+    private String pilotHint = "";
+    private TextView hintLine;
     private volatile int[] oursCentre;          // the middle of the codes our reader last read, dots of the full sensor
     private long rateAt;
     private boolean resumed, surfaceReady, camOn;
@@ -209,6 +215,12 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         big.setShadowLayer(8, 0, 0, Color.BLACK);
         big.setGravity(Gravity.CENTER);
         stage.addView(big, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        hintLine = text(15, Color.rgb(20, 20, 20));         // the scanner's yellow line, in a test that runs as the scanner
+        hintLine.setTypeface(Typeface.DEFAULT_BOLD);
+        hintLine.setBackgroundColor(Color.rgb(255, 214, 80));
+        hintLine.setPadding(dp(12), dp(8), dp(12), dp(8));
+        hintLine.setVisibility(View.GONE);
+        stage.addView(hintLine, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         root.addView(stage, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, stageH));
 
         ScrollView scroll = new ScrollView(this);
@@ -537,7 +549,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         w.lens = lensId(t.lens);
         w.zoom = t.zoomSteps != null ? t.zoomSteps[0] : t.zoom;
         if (TestPlan.TELE.equals(t.lens) && w.lens == null) w.zoom = Math.max(w.zoom, 5f);     // a phone with no lens list: reach the long lens by zoom
-        w.shutterNs = t.relSteps != null && !recording ? 0 : t.shutterSteps != null ? t.shutterSteps[0] : t.shutterNs;      // a shutter by rule: the phone's own exposure until the test starts
+        w.shutterNs = t.pilot || t.relSteps != null && !recording ? 0 : t.shutterSteps != null ? t.shutterSteps[0] : t.shutterNs;      // a shutter by rule: the phone's own exposure until the test starts (as the scanner: until its Pilot sets one)
         w.focus = t.focus == Cam.FOCUS_SWEEP && !recording ? Cam.FOCUS_AUTO : t.focus;
         w.lamp = t.lamp;
         w.small = t.small;
@@ -554,7 +566,9 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             sb.append(" · zoom stepped:");
             for (int k = 0; k < t.steps(); k++) sb.append(' ').append(t.stepName(k));
         } else sb.append(String.format(Locale.US, " · zoom %.0fx", w.zoom));
-        if (t != null && t.relSteps != null) {
+        if (t != null && t.pilot) {
+            sb.append(" · shutter: as the scanner sets it - by the light and the size of the codes, changed while it runs; in low light the one for a phone held still");
+        } else if (t != null && t.relSteps != null) {
             sb.append(" · shutter: by the light and the size of the codes, then a stop faster, then a stop slower");
             if (t.stepLabels != null && w.shutterNs > 0) for (String s : t.stepLabels) sb.append(" · ").append(s);
         } else if (t != null && t.shutterSteps != null) {
@@ -700,6 +714,20 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             want.sweepRun++;
             cam.apply(want);
         }
+        pilotOn = t.pilot && !t.free;
+        pilotHint = "";
+        lastReadMs = SystemClock.elapsedRealtime();
+        if (pilotOn) {
+            // as the scanner a second after its camera opened: the light is measured, the first shutter is chosen now
+            pilot.reset();
+            pilotStep(r);
+            if (pilot.shutterNs > 0) {
+                r.ruleLight = pilot.light;
+                r.ruleCodeLen = pilot.codeLen;
+                r.ruleShutterNs = pilot.shutterNs;
+            }
+            ui.postDelayed(pilotTick, 400);
+        }
         r.wantText = wantText(want, t.free ? null : t);
         r.lensName = lensName(want.lens);
         r.thermalStart = thermal();
@@ -770,6 +798,49 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         }
     };
 
+    /** One asking of the scanner's shutter logic (a test that runs as the scanner): what it says is done and noted. */
+    private void pilotStep(TestRun r) {
+        Cam c = cam;
+        if (c == null || !camOn) return;
+        long now = SystemClock.elapsedRealtime(), ns = SystemClock.elapsedRealtimeNanos();
+        int act = pilot.step(now, recStartMs > 0 && recOn ? recStartMs - 5000 : now - 5000, lastReadMs, c.lightNow(), codeLen);
+        if ((act & Pilot.SHUTTER) != 0) {
+            want.shutterNs = pilot.shutterNs;
+            c.apply(want);
+            r.event(ns, "pilot-shutter", pilot.why());
+        }
+        if ((act & Pilot.METER) != 0) {
+            c.meter(500);
+            r.event(ns, "pilot-light-measured-again", "nothing read for " + (now - lastReadMs) / 1000 + " s");
+        }
+        String h = pilot.hint(codeLen);
+        if (!h.equals(pilotHint)) {
+            pilotHint = h;
+            r.event(ns, "pilot-hint", h.isEmpty() ? "(none)" : h);
+            hintLine.setText(h);
+            hintLine.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    private final Runnable pilotTick = new Runnable() {
+        @Override
+        public void run() {
+            TestRun r = run;
+            if (state != RECORDING || r == null || !pilotOn) return;
+            pilotStep(r);
+            ui.postDelayed(this, 400);
+        }
+    };
+
+    private void pilotOff() {
+        ui.removeCallbacks(pilotTick);
+        pilotOn = false;
+        pilotHint = "";
+        if (hintLine != null) hintLine.setVisibility(View.GONE);
+        OurReader o = ours;
+        if (o != null) o.codeLen = 0;
+    }
+
     private final Runnable ender = () -> stopRun("the test's time was up");
 
     /** Every two seconds of a test: how hot the phone is, what it draws, how much memory the app holds. */
@@ -835,6 +906,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
         long now = SystemClock.elapsedRealtimeNanos();
         r.event(now, "stop", why);
         recOn = false;
+        pilotOff();
         keepNextHold = false;
         if (ours != null) ours.gapMs = 1200;
         Cam.Info i = info;
@@ -1541,10 +1613,10 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             boolean isMine = mine > 0 && Math.abs(exp - mine) < mine * 0.12, isBefore = before > 0 ? Math.abs(exp - before) < before * 0.12 : !isMine;
             if (!isMine && isBefore) step--;
         }
-        int right = 0, other = 0, newly = 0;
+        int right = 0, other = 0, newly = 0, strong = 0;
         long sx = 0, sy = 0;
         int nc = 0;
-        List<Float> lens = new ArrayList<>();
+        List<Float> lens = new ArrayList<>(), all = new ArrayList<>();      // the codes' lengths: of the sure and strong readings (the scanner's measure), of every reading (the distance shown)
         for (OurReader.Read x : best.values()) {
             int fmt = "Code128".equals(x.format) ? Certs.F_CODE128 : "ITF".equals(x.format) ? Certs.F_ITF : "QRCode".equals(x.format) ? Certs.F_QR : "DataMatrix".equals(x.format) ? Certs.F_DM : Certs.F_OTHER;
             String[] cert = Certs.certOf(x.text, fmt);
@@ -1558,7 +1630,11 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
                 sx += (x.xy[0] + x.xy[4]) / 2;
                 sy += (x.xy[1] + x.xy[5]) / 2;
                 nc++;
-                if (len > 0) lens.add(len * (cert[0].equals("psa") ? 18.4f / 17.5f : 1f));
+                if (len > 0) all.add(len * (cert[0].equals("psa") ? 18.4f / 17.5f : 1f));
+                if (sure) {
+                    strong++;
+                    if (len > 0) lens.add(len * (cert[0].equals("psa") ? 18.4f / 17.5f : 1f));
+                }
             }
             boolean counted = false;
             if (in) {
@@ -1617,15 +1693,14 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             patchY = (int) (sy / nc / 2);
         }
         float inches = -1;
-        if (!lens.isEmpty() && i != null && i.focalMm > 0 && i.sensorWmm > 0 && f.w > 0) {
-            Collections.sort(lens);
-            inches = (float) (i.focalMm * f.w / i.sensorWmm * 18.4 / lens.get(lens.size() / 2) / 25.4);
+        if (!all.isEmpty() && i != null && i.focalMm > 0 && i.sensorWmm > 0 && f.w > 0) {
+            Collections.sort(all);
+            inches = (float) (i.focalMm * f.w / i.sensorWmm * 18.4 / all.get(all.size() / 2) / 25.4);
         }
-        if (lens.size() >= 3) {
-            Collections.sort(lens);
-            float m = lens.get(lens.size() / 2);
-            codeLen = codeLen > 0 ? codeLen * 0.4f + m * 0.6f : m;
-        }
+        codeLen = Pilot.codeLen(codeLen, lens);
+        if (strong > 0) lastReadMs = SystemClock.elapsedRealtime();
+        OurReader me = ours;
+        if (me != null) me.codeLen = pilotOn ? codeLen : 0;         // the reader knows the codes' size only as the scanner
         if (inches > 0) liveInches = inches;
         else if (nc == 0) liveInches = -1;
         if (rec != null && inches > 0) rec.inches = inches;
@@ -1744,6 +1819,7 @@ public class TestActivity extends Activity implements Cam.Sink, Readers.Out, Our
             ui.removeCallbacks(phoneLogger);
             ui.removeCallbacks(count);
             recOn = false;
+            pilotOff();
             if (ours != null) ours.gapMs = 1200;
             TestRun r = run;
             run = null;

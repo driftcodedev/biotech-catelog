@@ -69,6 +69,20 @@ import java.util.List;
  * tests: his usual light at 2.5 and 3 ft, dimmer, glare. Two files each: eight attachments. (Build 14 had a fifth,
  * "Brighter"; Brett: "I can do the same brightness and I can do dimmer. I can't do brighter." - taken out in build 15.
  * In more light the rule only takes the faster shutter that ISO_FREE allows: to be looked at in daylight or at a show.)
+ *
+ * a8's FILES (round 4) and a9's (round 5: Brett ran build 16's tests again, 2026-12-16), counted in 30 s, none wrong:
+ * usual light 2.5 ft 161 and 189 of 200, 3 ft 76 and 94, dim (light 22-24 ISO-seconds against 2.4-2.7) 15 and 11.
+ * The rule's shutter read as much as any (round 5, 2.5 ft: 1/1000 s 33.4 right codes a picture, 1/500 s 32.3, 1/2000 s
+ * 24.0), the new way of finding codes in grain more than the old (35.7 against 31.3 at 1/1000 s, 29.7 against 18.2 at
+ * 1/2000 s). Moving in the dim light reads next to nothing at any shutter. Build 16 still listed a "Glare" test though
+ * Brett had said "I can't do glare either" - his round-5 file of that name was taken in the dim light.
+ *
+ * a10, ROUND 6 - THE SCANNER ITSELF. Nothing is left for the three-shutter tests to tell in his two lights. What has
+ * not run on a phone is the scanner's own conduct (Pilot: the shutter set and changed while it runs, low light -> the
+ * still shutter and "hold still", nothing read -> the light measured again), so the tests now run AS THE SCANNER
+ * (Test.pilot): the same Pilot, the reader's scanner settings, the counting rule's data in the file. Two tests: usual
+ * light moving, dimmer light pausing over each sheet. No glare test, no brighter light, no "Your choice". The real
+ * scanner (ScanActivity) writes its own record of every recording (ScanLog) for the first screen to send.
  */
 final class TestPlan {
     static final String AUTO = "auto", WIDE = "wide", TELE = "tele", ULTRA = "ultra";
@@ -91,6 +105,7 @@ final class TestPlan {
         float[] zoomSteps;              // a zoom ladder: each of these in turn
         int stepMs;
         boolean free;                   // the switches are the user's
+        boolean pilot;                  // run as the scanner does: the shutter by Pilot all through, the reader told the codes' size
         int keep = 2;                   // frames kept losslessly (with steps: one a step)
         String inches = "";             // the distance the card asks for, filled into the box
 
@@ -163,9 +178,16 @@ final class TestPlan {
     static final double LOW = 1.6, ISO_STILL = 2000;
 
     static boolean lowLight(double light, float codeLen) {
+        return lowLight(light, codeLen, LOW);
+    }
+
+    /** ...with the factor given: the scanner leaves low light only at LOW_OUT, so a light at the edge does not flip the shutter to and fro. */
+    static final double LOW_OUT = 1.2;
+
+    static boolean lowLight(double light, float codeLen, double factor) {
         if (light <= 0) return false;
         double bar = (codeLen > 60 ? codeLen : 180) / 95.0;
-        return light / ISO_MOST > LOW * SMEAR * bar / SPEED;
+        return light / ISO_MOST > factor * SMEAR * bar / SPEED;
     }
 
     /** The shutter for a phone held still in low light: the one that needs ISO_STILL (grain 0.11), not slower than 1/60 s. */
@@ -258,12 +280,27 @@ final class TestPlan {
         return t;
     }
 
+    private static final String AS = " The app runs exactly as the scanner will at a show: it sets the shutter itself and may change it while you scan (no beeps). If a yellow line appears on the picture, do what it says. The big number is what our reader has counted.";
+
+    private static Test scanner(String name, String what, String inches) {
+        Test t = new Test();
+        t.name = name;
+        t.what = "The sheets taped side by side. " + what + AS;
+        t.full = true;
+        t.pilot = true;
+        t.seconds = 30;
+        t.keep = 0;
+        t.fulls = 3;
+        t.window = true;
+        t.smooth = OurReader.SMOOTH_AUTO;
+        t.inches = inches;
+        return t;
+    }
+
     static List<Test> plan() {
         List<Test> p = new ArrayList<>();
-        p.add(light("Usual light, 2.5 feet", "THE LIGHT AS IN THE LAST TESTS.", "2.5 feet", "30"));
-        p.add(light("Usual light, 3 feet", "THE LIGHT AS IN THE LAST TESTS.", "3 feet", "36"));
-        p.add(light("Dimmer, 2.5 feet", "LESS LIGHT: turn the room's main light off, so the sheets are lit only by a lamp further away or the light from the next room - dim, but you can still read the numbers on the sheets by eye.", "2.5 feet", "30"));
-        p.add(light("Glare, 2.5 feet", "GLARE: your usual light, plus a lamp or ceiling light placed so that from where you stand it reflects off the plastic as a bright patch on the sheets. Leave the patch there and scan as usual.", "2.5 feet", "30"));
+        p.add(scanner("As the scanner: usual light, moving", "YOUR USUAL LIGHT. Stand as at a show, the phone angled down at the sheets, held the way you would hold it there. Start 2.5 feet from the TOP edge of the sheets (tape measure toward the phone), then move the phone along the sheets and back the way you would along a case at a show, at your usual speed, for the whole 30 seconds.", "30"));
+        p.add(scanner("As the scanner: dimmer light, pausing", "THE DIMMER LIGHT of your last tests (the main light off). 2.5 feet from the TOP edge of the sheets as before. This time do NOT keep moving: hold the phone as still as you can over one sheet for about 3 seconds, step to the next sheet, hold again - sheet by sheet, there and back, for the whole 30 seconds.", "30"));
         return p;
     }
 

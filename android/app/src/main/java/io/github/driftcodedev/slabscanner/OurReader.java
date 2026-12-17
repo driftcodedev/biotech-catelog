@@ -94,14 +94,17 @@ final class OurReader {
      */
     static final float B_FIT = 0.90f, B_LEAD = 0.20f;
     /**
-     * SMALL CODES (the scanner tells how long the codes it reads are: codeLen; the tests leave it 0). Under SMALL_LEN
-     * dots a thin bar is about 1.6 dots or less and smoothing takes the bars with the grain. Round 4's three windows
-     * from a true 3 ft (a bar 1.4-1.5 dots), right codes: at grain 0.11 smoothed once 7 (found the new way), NOT
-     * smoothed and found the new way 11; at grain 0.15 smoothed twice - what build 15 did - 1, once 6, not at all 4;
-     * at grain 0.08 all the same (11-14). So a small code's picture is cut unsmoothed from FIND_GRAIN to SMALL_HEAVY
-     * and smoothed once above it, never twice.
+     * SMALL CODES (the scanner, and a test that runs as the scanner, tell how long the codes they read are: codeLen;
+     * the other tests leave it 0). Under SMALL_LEN dots a thin bar is about 1.6 dots or less and a second smoothing
+     * takes the bars with the grain: such a picture is smoothed once however grainy, never twice.
+     * THE 18 KEPT WINDOWS of rounds 3 to 5, all found the new way, right codes not smoothed / once / twice: 158 / 278 /
+     * 229 in all. Small codes (a true 3 ft, a bar 1.4-1.5 dots) at grain 0.15: 4 / 6 / 1 and 3 / 4 / 2. Twice is the
+     * better only for larger codes at grain 0.165 (1/2000 s in his room: 16 against 20, 18 against 21). NOT smoothing a
+     * small code's picture (a9 did, from grain 0.095 to 0.13, on one window's 11 against 7) does not hold: 9 against
+     * 10 and 5 against 8 on round 5's, and at his own 2.5 ft the codes are 146-171 dots long, on both sides of
+     * SMALL_LEN, where a picture not smoothed read 8 codes against 29 and none against 22. Taken out in a10.
      */
-    static final float SMALL_LEN = 155f, SMALL_HEAVY = 0.13f;
+    static final float SMALL_LEN = 155f;
     /** NEVER: every picture as it is. AUTO: the new way. COMPARE: pictures by turns the old way (a7's: 'A') and the new ('B'). */
     static final int SMOOTH_NEVER = 0, SMOOTH_AUTO = 1, SMOOTH_COMPARE = 2;
 
@@ -364,7 +367,7 @@ final class OurReader {
             boolean grainy = sm != SMOOTH_NEVER && f.grain >= FIND_GRAIN;
             float cl = codeLen;
             boolean small = cl > 60 && cl < SMALL_LEN;
-            f.level = sm == SMOOTH_NEVER || f.grain < SMOOTH_GRAIN ? 0 : small ? (f.grain < FIND_GRAIN || f.grain >= SMALL_HEAVY ? 1 : 0) : f.grain < SMOOTH_HEAVY ? 1 : 2;
+            f.level = sm == SMOOTH_NEVER || f.grain < SMOOTH_GRAIN ? 0 : f.grain < SMOOTH_HEAVY || small ? 1 : 2;
             f.rule = sm == SMOOTH_COMPARE && (f.seq & 1) == 0 ? 'A' : 'B';
             f.same = !grainy;
             f.find = grainy && f.rule == 'B' ? 1 : 0;
