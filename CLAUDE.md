@@ -5064,6 +5064,12 @@ and the site password once), and the old screen's two other jobs kept as small b
   (the daily 10:00 UTC one); README's two pages. TESTING NOTE: setting location.hash from a script does not change NAV
   (the page has no hashchange handler) - click #fc-modes [data-m="hi"] instead, or the History card stays hidden and
   looks empty.
+  The collector logged "Forecasting list 2026-12: 40 line(s) added ... 400 on it" at 06:39 UTC; site build #304 (06:35-07:05,
+  25 min: TCGplayer's 400 reads took 10m 47s, the graded view 9m 10s) scored it: Sell check 2026-12, hold 2, 400 lines,
+  Expected 98% within 2 months, nothing known yet (first day). g82: History's window stayed on "Loading the graded data"
+  when the page was opened straight on History with Sell check remembered (fhg-win) and another page had started grLoad -
+  fhgRender only waited for a load it started itself (`!GR.loading`); now it waits on grLoad's promise either way
+  (FHG.grWait). Test g81_t2.js (graded.bin delayed 6 s, fhg-win "sl" stored): failed before, passes after.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
