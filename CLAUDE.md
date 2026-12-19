@@ -5206,6 +5206,32 @@ and the site password once), and the old screen's two other jobs kept as small b
   Deployed 2026-12-19 10:20 UTC (f519a07, blobs equal the tested); live 10:33 UTC (site build about 13 min): app/app.js
   g26 (91de1594...), the start its last block with nothing declared under it, drawErrHtml and appreload in it; sw.js
   ssc-v47. Not seen on his Pixel yet.
+  (Brett, an hour later: "Great, it worked.")
+- **A LINK TO AN EBAY LISTING SHOWS THE LISTING ITSELF (2026-12-19, g87; phone app g27, sw.js ssc-v48).** Brett scanned a
+  PSA 10 Alakazam EX #25 Fates Collide (cert 128066727); its sheet's "This exact slab on eBay" said Oct 22, 2026 · $850 ·
+  listing, and the link showed him a PSA 7 at $36: "I don't know where you got that number because the eBay link is
+  incorrect". THE NUMBER WAS RIGHT, THE LINK WAS NOT: the sale is in PSA's own list on the cert page (the read's "own")
+  and in Card Ladder's PSA 10 sales of the card (card 959882, page matched-2297263: 2026-10-22 02:14, $850, Best Offer,
+  seller "psa" = the PSA Vault's store, eBay item 117479214726, title "... ALAKAZAM EX PSA 10"). eBay sends a plain
+  ebay.com/itm/<number> link to an ENDED listing on to its PRODUCT page (ebay.com/p/10043375632, "25+ Alakazam EX 25/124
+  ... for sale"), which shows whatever copy is listed today - the PSA 7. With ?nordt=true&orig_cvip=true eBay shows the
+  listing itself (seen in his Chrome on that item: "In the PSA Vault ... PSA 10 ... US $850.00 or Best Offer"). So
+  every link built from an eBay item number goes through ebayItem(id) now: the phone's csCard; the website's
+  Transaction Report (two), the price check's "sales behind the price" and its asks (graded_fc.js), the Sell check's
+  asks (graded_fh.js). No grade was mixed up: Card Ladder files each sale under its grade (PSA 7s of this card: $14-30,
+  their own line). WHAT THE CARD ITSELF SHOWS (his "the trend chart looks fishy"): PSA 10 sold $180-260 to September,
+  $300-400 in early October, then $660, $650, $1,000, $800, $850, $1,007 (Oct 10-27), then auctions at $658, $367,
+  $305, $305 (Nov 1-23); Card Ladder's value $287 on Dec 18. A spike that did not hold - the app had it as a SUSPECT
+  PRICE (out of the buys: "two prices at once", "sales well under the price") and its line "fails a rule: extended;
+  still falling". Whether the October sales were real demand or sales that propped the price is not known. Test:
+  fraud/site/g87_t1.js.
+  HIS OTHER POINTS THAT DAY, ANSWERED, NOT BUILT (he asked for thoughts): (1) "does read a video perform just as well as
+  tap to record?" - no: on the Pixel, Record is the phone's main camera at its full 50 megapixels with the shutter
+  and reader the test rounds settled; Read a video is the page's reader on a compressed video of 8 megapixels or
+  fewer, six frames a second - good only close up, never tried on the Pixel. (2) His plan: drop the Scan tab; "New
+  table" on Tables offers record or a video; Test mode on Show above Load sample show. Told him: yes to both, with New
+  table going straight to Record (one tap a table) and "read a video instead" as a small second button, no pop-up.
+  WAITING for his yes before building.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
@@ -5754,6 +5780,28 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   picture, at what distance and size the misses are - the by-row table would have shown this in round 3; (2) a
   replay whose chances are pooled over the picture flatters every focus rule; (3) grain, not blur alone, sets the
   depth that reads: the same lens read 43 of a sheet's 50 in one clean frame at 1/30 s.
+- a12 = STRAIGHT INTO THE SCANNER, THE WHOLE ICON (2026-12-19; Brett, with a screenshot of the first screen and of the
+  home screen: "if I close out of the app and then go again to open it, the screen in the image is what is shown. I'd
+  rather it just go straight to the app. Moreover, my phone app icon doesn't fill out the entire space. It did for my
+  iPhone"). (1) MainActivity, on a fresh start from the home screen (saved == null, the intent's action MAIN, no
+  last-crash.txt waiting), opens ScanActivity over itself at once, its own page kept out of sight meanwhile (cover;
+  shown again in onRestart, or after 2 s should the scanner not have come up). THE FIRST SCREEN IS STILL THERE, behind
+  the scanner: the Back button at the scanner's first level brings it up (update, Send the scanner's data, Test the
+  scanner, the camera report); its "Open the scanner" brings the same scanner back (FLAG_ACTIVITY_REORDER_TO_FRONT).
+  Not forwarded: a start after the app stopped (the first screen shows what happened), Android's answer to an update.
+  (2) THE UPDATE WOULD GO UNSEEN, so the scanner looks itself (ScanActivity.lookForUpdate, on every return to the
+  screen, at most every half hour) and lays a blue bar over the top of the page - "Build N of the app is ready - tap
+  to update" (the first screen with its Update button) and a cross (away for this visit). (3) The page can ask for
+  the first screen: {cmd: "tools"} (Bridge; nothing on the page uses it yet - for a Show-tab button when the tabs are
+  redone; SscAndroid.version() says "a12 build N", so the page can tell an app that knows it). (4) THE ICON: one flat
+  192-dot picture had Android draw it small inside a white circle. Now two layers of 432 dots (108 dp at xxxhdpi),
+  res/mipmap-anydpi-v26/ic_launcher.xml (adaptive-icon) + mipmap-xxxhdpi/ic_launcher_background.png (the sky) and
+  ic_launcher_foreground.png (the slab and the beam at 80% of the iPhone icon's size, inside the 66 dp circle every
+  launcher shape keeps), made from ios/SlabScanner/AppIcon.svg in the scratchpad (icon/render.js: Chromium draws the
+  two halves of the SVG; preview.png shows them under a circle and a rounded square). The old ic_launcher.png stays
+  (unused from Android 8 on). check.sh passes; NOTHING OF IT HAS RUN ON A PHONE - the first start of build 19 is
+  the test (if the app shows a blank dark screen for two seconds and then the first screen, the scanner did not
+  come up: ask for "Send the scanner's data").
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.

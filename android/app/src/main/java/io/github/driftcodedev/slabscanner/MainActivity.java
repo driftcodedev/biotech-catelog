@@ -36,11 +36,18 @@ import java.util.Locale;
  * page and, whole, as a file. a10: "Send the scanner's data" hands over what the scanner wrote of its recordings
  * (ScanLog) - those not sent before, eight at most; when all were sent, the newest again; when there is none, what
  * the scanner's page did the last time it was open.
+ *
+ * a12 (2026-12-19, Brett: "if I close out of the app and then go again to open it, the screen in the image is what is
+ * shown. I'd rather it just go straight to the app"): a start from the phone's home screen goes STRAIGHT INTO THE
+ * SCANNER (ScanActivity is opened on top of this screen at once). This screen stays behind it: the Back button in the
+ * scanner brings it up, and so does the scanner's "Build N is ready" bar. Not when the app stopped the last time
+ * (this screen then shows what happened), and not when Android comes back with the answer to an update.
  */
 public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextView page, upText;
     private Button upButton, scanData;
+    private View cover;                 // this screen, kept out of sight while the app goes straight into the scanner
     private volatile Updater.Latest latest;
     private boolean updating;
     private String pageText = "";
@@ -68,7 +75,7 @@ public class MainActivity extends Activity {
         col.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("“Open the scanner” is the app: your show, the tables, and Record with this phone's camera. After recording there, “Send the scanner's data” hands over what it did. “Test the scanner” opens the camera with the tests. Below: what this phone says of its cameras.");
+        sub.setText("The app opens straight into the scanner; this page sits behind it (the Back button there brings you here). “Open the scanner” goes back to it. After recording, “Send the scanner's data” hands over what it did. “Test the scanner” opens the camera with the tests. Below: what this phone says of its cameras.");
         sub.setTextColor(Color.rgb(170, 176, 186));
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         sub.setPadding(0, dp(6), 0, dp(14));
@@ -91,7 +98,8 @@ public class MainActivity extends Activity {
 
         Button open = button("Open the scanner");
         open.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        open.setOnClickListener(v -> startActivity(new android.content.Intent(this, ScanActivity.class)));
+        // (the scanner already open behind this screen comes back as it is; otherwise it is opened)
+        open.setOnClickListener(v -> startActivity(new android.content.Intent(this, ScanActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)));
         LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(68));
         olp.bottomMargin = dp(10);
         col.addView(open, olp);
@@ -132,8 +140,42 @@ public class MainActivity extends Activity {
         col.addView(page);
 
         setContentView(scroll);
+        // (looked at before fill(), which shows the note of a stop and removes it)
+        boolean stopped = false;
+        try {
+            stopped = new File(getFilesDir(), App.CRASH_FILE).exists();
+        } catch (Throwable ignored) {
+        }
         fill();
         answer(getIntent());
+        // straight into the scanner: a fresh start from the home screen, nothing to show here first
+        android.content.Intent in = getIntent();
+        if (saved == null && !stopped && in != null && android.content.Intent.ACTION_MAIN.equals(in.getAction())) {
+            try {
+                scroll.setVisibility(View.INVISIBLE);       // no flash of this screen on the way in
+                cover = scroll;
+                startActivity(new android.content.Intent(this, ScanActivity.class));
+                overridePendingTransition(0, 0);
+                ui.postDelayed(() -> {                      // (should the scanner not have come up, this screen is not left blank)
+                    if (hasWindowFocus()) uncover();
+                }, 2000);
+            } catch (Throwable e) {
+                scroll.setVisibility(View.VISIBLE);
+                cover = null;
+            }
+        }
+    }
+
+    /** Back from the scanner (or brought up by its update bar): this screen is shown again. */
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        uncover();
+    }
+
+    private void uncover() {
+        if (cover != null) cover.setVisibility(View.VISIBLE);
+        cover = null;
     }
 
     Button button(String text) {
@@ -318,6 +360,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
+        uncover();
         answer(intent);
     }
 

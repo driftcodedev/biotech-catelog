@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's icon in two layers (a12, 2026-12-19), so Android fills the whole shape with it: until then the one
+     flat picture sat small inside a white circle (Brett: "my phone app icon doesn't fill out the entire space. It did
+     for my iPhone"). Each layer is 108 x 108 dp; the phone shows the middle 72 under its own shape. Background = the
+     sky; foreground = the slab and the beam at 80% of the iPhone icon's size, inside the 66 dp circle every shape keeps.
+     Made from ios/SlabScanner/AppIcon.svg. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>

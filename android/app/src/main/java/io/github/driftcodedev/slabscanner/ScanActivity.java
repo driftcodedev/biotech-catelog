@@ -69,7 +69,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * behaves as in the iPhone app: Record posts {cmd: "scanStart", title} and the camera screen below opens; every slab
  * number the app COUNTS goes back as sscNativeIn.read(text, kind), one it takes back as sscNativeIn.unread; the page
  * sends its list of the slabs read ({cmd: "feed"}) for the camera screen to show; Stop calls sscNativeIn.stop(), the
- * page ends its recording and posts {cmd: "scanStop"}. {cmd: "test"} opens the test recorder (TestActivity), {cmd:
+ * page ends its recording and posts {cmd: "scanStop"}. {cmd: "test"} opens the test recorder (TestActivity), {cmd: "tools"}
+ * the app's first screen (a12: its update, the tests, the scanner's data), {cmd:
  * "review"} the website's own Review of a card in a second web view over the app.
  *
  * WHAT READS. The four test rounds settled it: the main camera's full sensor (50 megapixels raw, 1x: 2x's detail with
@@ -104,6 +105,9 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
     private Button stop;
     private ToneGenerator tone;
     private ValueCallback<Uri[]> filePick;
+    private View updateBar;
+    private long updateLookMs;
+    private boolean updateHidden;
 
     private Cam cam;
     private OurReader ours;
@@ -404,6 +408,8 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
                     else if ("feed".equals(cmd)) showFeed(o);
                     else if ("test".equals(cmd)) {
                         if (!scanning) startActivity(new Intent(ScanActivity.this, TestActivity.class));
+                    } else if ("tools".equals(cmd)) {
+                        if (!scanning) openTools();
                     } else if ("review".equals(cmd)) openReview(o.optString("cid"), o.optString("gk"), o.optString("name"));
                 } catch (Throwable e) {
                     note("command-failed", String.valueOf(e));
@@ -415,6 +421,66 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         @JavascriptInterface
         public String version() {
             return BuildConfig.SLAB_VERSION + " build " + BuildConfig.SLAB_BUILD;
+        }
+    }
+
+    // ------------------------------------------------------------------------- the first screen, and a newer build
+
+    /** The first screen (the app's update, the tests, the scanner's data), brought up over the scanner; Back returns here. */
+    private void openTools() {
+        try {
+            startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        } catch (Throwable e) {
+            note("tools-failed", String.valueOf(e));
+        }
+    }
+
+    /**
+     * a12: the app opens straight into the scanner, so the first screen's "Build N is ready" would go unseen. The scanner
+     * looks for a newer build itself (at most every half hour) and, when there is one, lays a bar over the top of the
+     * page: a tap goes to the first screen with its Update button, the cross puts the bar away for this visit.
+     */
+    private void lookForUpdate() {
+        long now = SystemClock.elapsedRealtime();
+        if (updateHidden || updateBar != null || (updateLookMs != 0 && now - updateLookMs < 30 * 60 * 1000L)) return;
+        updateLookMs = now;
+        new Thread(() -> {
+            try {
+                final Updater.Latest l = Updater.latest();
+                if (l.run > Updater.ownBuild() && "success".equals(l.status)) ui.post(() -> showUpdateBar(l.run));
+            } catch (Throwable ignored) {       // no signal: the next look
+            }
+        }, "update-look").start();
+    }
+
+    private void showUpdateBar(int run) {
+        if (updateBar != null || updateHidden || isFinishing()) return;
+        try {
+            LinearLayout bar = new LinearLayout(this);
+            bar.setOrientation(LinearLayout.HORIZONTAL);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setBackgroundColor(Color.rgb(36, 84, 190));
+            TextView t = text(15, Color.WHITE);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            t.setText("Build " + run + " of the app is ready - tap to update");
+            t.setPadding(dp(14), dp(12), dp(8), dp(12));
+            t.setOnClickListener(v -> openTools());
+            bar.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            TextView x = text(18, Color.WHITE);
+            x.setText("✕");
+            x.setPadding(dp(14), dp(10), dp(16), dp(10));
+            x.setOnClickListener(v -> {
+                updateHidden = true;
+                if (updateBar != null) root.removeView(updateBar);
+                updateBar = null;
+            });
+            bar.addView(x);
+            // over the page, under the camera screen and the Review
+            root.addView(bar, Math.max(0, root.indexOfChild(web)) + 1, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+            updateBar = bar;
+            note("update-bar", "build " + run);
+        } catch (Throwable e) {
+            note("update-bar-failed", String.valueOf(e));
         }
     }
 
@@ -850,6 +916,7 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         resumed = true;
         web.onResume();
         maybeStart();
+        lookForUpdate();
     }
 
     @Override

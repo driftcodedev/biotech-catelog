@@ -1,0 +1,108 @@
+diff --git a/page/app.js b/page/app.js
+index 65047db..3cd9a2a 100644
+--- a/page/app.js
++++ b/page/app.js
+@@ -50,6 +50,11 @@ const fmtMoney = v => v == null ? dash : '$' + v.toLocaleString('en-US', {minimu
+ const fmtInt = v => v == null ? dash : v.toLocaleString('en-US');
+ const fmtPct = (v, signed = true, nd = 1) => v == null ? dash : '<span class="' + (signed ? (v > 0 ? 'up' : v < 0 ? 'down' : '') : '') + '">' + (signed && v > 0 ? '+' : '') + v.toFixed(nd) + '%</span>';
+ const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
++// AN EBAY LISTING BY ITS NUMBER, AS IT WAS (2026-12-19). A plain ebay.com/itm/<number> link to a listing that has ended is sent
++// on by eBay to its page for the PRODUCT, which shows whatever copy is for sale today - Brett followed the $850 sale of a PSA 10
++// Alakazam EX and landed on a PSA 7 at $36: "the eBay link is incorrect". With these two words eBay shows the listing itself
++// (checked on that sale: item 117479214726, the PSA 10, US $850.00 or Best Offer). A listing still up is shown as ever.
++function ebayItem(id) { return 'https://www.ebay.com/itm/' + encodeURIComponent(String(id)) + '?nordt=true&orig_cvip=true'; }
+ 
+ /* ---------------- Tables ----------------
+    Three tables share one controller. The first four cells (Card, Set, #, Released) are the same
+@@ -394,11 +399,11 @@ const TABLES = {
+        extra: r => PERIOD.rv ? PERIOD.rv.test(r[7] || r[4]) : true,
+        hay: r => r[1] + ' ' + r[2] + ' ' + (r[18] || '') + ' ' + (r[20] || ''),
+        after: () => rvSummary(),
+-       row: r => '<td>' + (r[19] ? '<a href="https://www.ebay.com/itm/' + esc(r[19]) + '" target="_blank" rel="noopener" title="' + esc(r[18] || '') + '">' + esc(r[1]) + '</a>' : esc(r[1])) + '</td>' +
++       row: r => '<td>' + (r[19] ? '<a href="' + esc(ebayItem(r[19])) + '" target="_blank" rel="noopener" title="' + esc(r[18] || '') + '">' + esc(r[1]) + '</a>' : esc(r[1])) + '</td>' +
+       '<td>' + esc(String(r[2] || '').replace('Pokemon ', '')) + '</td><td class="num">' + esc(r[3] || '') + '</td>' +
+       '<td>' + badge(r[17], r[17] === 'sold' ? 'pass' : r[17] === 'holding' ? 'hot' : '') + '</td>' +
+       '<td>' + rvWhen(r[4]) + '</td><td class="num">' + fmtMoney(r[5]) + '</td><td class="num">' + (r[6] == null ? dash : r[6]) + '</td>' +
+-      '<td>' + (r[21] ? '<a href="https://www.ebay.com/itm/' + esc(r[21]) + '" target="_blank" rel="noopener" title="' + esc(r[20] || '') + '">' + rvWhen(r[7]) + '</a>' : rvWhen(r[7])) + '</td>' +
++      '<td>' + (r[21] ? '<a href="' + esc(ebayItem(r[21])) + '" target="_blank" rel="noopener" title="' + esc(r[20] || '') + '">' + rvWhen(r[7]) + '</a>' : rvWhen(r[7])) + '</td>' +
+       '<td class="num">' + fmtMoney(r[8]) + '</td><td class="num">' + (r[9] == null ? dash : r[9]) + '</td><td class="num">' + (r[10] == null ? dash : r[10]) + '</td>' +
+       '<td class="num">' + fmtMoney(r[11]) + '</td><td class="num">' + fmtMoney(r[12]) + '</td>' +
+       '<td class="num">' + (r[13] == null ? dash : '<b class="' + (r[13] > 0 ? 'up' : r[13] < 0 ? 'down' : '') + '">' + (r[13] < 0 ? '−' : '') + fmtMoney(Math.abs(r[13])) + '</b>') + '</td>' +
+diff --git a/page/app/app.js b/page/app/app.js
+index 91de159..8d17c31 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -36,6 +36,11 @@
+ 'use strict';
+ const $ = id => document.getElementById(id);
+ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
++// AN EBAY LISTING BY ITS NUMBER, AS IT WAS (2026-12-19). A plain ebay.com/itm/<number> link to a listing that has ended is sent
++// on by eBay to its page for the PRODUCT, which shows whatever copy is for sale today - Brett followed the $850 sale of a PSA 10
++// Alakazam EX and landed on a PSA 7 at $36: "the eBay link is incorrect". With these two words eBay shows the listing itself
++// (checked on that sale: item 117479214726, the PSA 10, US $850.00 or Best Offer). A listing still up is shown as ever.
++const ebayItem = id => 'https://www.ebay.com/itm/' + encodeURIComponent(String(id)) + '?nordt=true&orig_cvip=true';
+ const LS = {
+   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+@@ -265,7 +270,7 @@ function csCard(sl, x) {                                   // on a slab's sheet:
+   const lo = Math.min(...L.map(q => q[1])), hi = Math.max(...L.map(q => q[1]));
+   return '<div class="card stack" style="gap:6px"><span class="label">This exact slab on eBay</span>' +
+     '<span class="small muted">' + (L.length === 1 ? 'A sale' : L.length + ' sales') + ' of this very cert number - read off the sale’s photo, or named by PSA’s own list of recent sales:</span>' +
+-    rows.map(q => '<div class="kv"><span class="k">' + esc(dayShort(q[0], 1)) + '</span><span class="v">' + money(q[1]) + (q[2] ? ' · <a href="https://www.ebay.com/itm/' + esc(String(q[2])) + '" target="_blank" rel="noopener">listing</a>' : '') + other(q) + '</span></div>').join('') +
++    rows.map(q => '<div class="kv"><span class="k">' + esc(dayShort(q[0], 1)) + '</span><span class="v">' + money(q[1]) + (q[2] ? ' · <a href="' + esc(ebayItem(q[2])) + '" target="_blank" rel="noopener">listing</a>' : '') + other(q) + '</span></div>').join('') +
+     (L.length > 1 ? '<span class="small muted">Sold ' + L.length + ' times in ' + days(L[0][0], L[L.length - 1][0]) + ' days' + (hi >= lo * 1.15 ? ': ' + money(L[0][1]) + ' first, ' + money(L[L.length - 1][1]) + ' last. One slab at two prices in a short time can mean an earlier sale did not complete - or that it was bought and sold on' : '') + '.</span>' : '') +
+     '<span class="small muted">What the slab last went for is the nearest thing to what it cost the vendor.</span></div>';
+ }
+@@ -867,7 +872,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g26';
++const APP_VERSION = 'g27';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 5b2fc01..c1717c4 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -2,7 +2,7 @@
+    opens it at once. The app's own files: the copy on the phone first, a newer one fetched behind it for the next start.
+    The card data (data.bin) and the slabs' own sales (certsales.bin): the network when it answers within 6 seconds, else
+    the copy on the phone. */
+-const CACHE = 'ssc-v47';
++const CACHE = 'ssc-v48';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+diff --git a/page/graded_fc.js b/page/graded_fc.js
+index b0a4cb5..7482e6f 100644
+--- a/page/graded_fc.js
++++ b/page/graded_fc.js
+@@ -244,11 +244,11 @@ function fcgPkOpen(key) {                                   // the pop-up behind
+   const ncert = {}, certUrl = n => gk.startsWith('cgc') ? 'https://www.cgccards.com/certlookup/' + n + '/' : 'https://www.psacard.com/cert/' + n + '/psa';
+   const seenL = new Set();                                  // two sales under ONE listing (several copies, one photo) are not one slab twice
+   for (const [j, x] of (p[2] || []).entries()) { if (!x[4]) continue; const k = x[4] + '|' + (x[3] || 'n' + j); if (seenL.has(k)) continue; seenL.add(k); ncert[x[4]] = (ncert[x[4]] || 0) + 1; }
+-  const sales = (p[2] || []).map(x => '<tr' + (x[1] >= r[79] * 1.3 ? ' class="hi"' : x[1] <= r[79] * 0.8 ? ' class="lo"' : '') + '><td>' + esc(x[0]) + '</td><td class="num">' + fmtMoneyPlain(x[1]) + '</td><td class="num">' + (r[79] ? fcgPct(x[1] / r[79] - 1, 0) : '') + '</td><td>' + (FCG_KIND_WORD[x[2]] || 'sale') + '</td><td>' + (x[3] ? '<a href="https://www.ebay.com/itm/' + esc(String(x[3])) + '" target="_blank" rel="noopener">eBay listing</a>' : '') + '</td><td>' + (x[4] ? '<a href="' + esc(certUrl(x[4])) + '" target="_blank" rel="noopener">' + esc(String(x[4])) + '</a>' + (ncert[x[4]] > 1 ? ' <span class="fcg-same">same slab ×' + ncert[x[4]] + '</span>' : '') : '') + '</td></tr>').join('');
++  const sales = (p[2] || []).map(x => '<tr' + (x[1] >= r[79] * 1.3 ? ' class="hi"' : x[1] <= r[79] * 0.8 ? ' class="lo"' : '') + '><td>' + esc(x[0]) + '</td><td class="num">' + fmtMoneyPlain(x[1]) + '</td><td class="num">' + (r[79] ? fcgPct(x[1] / r[79] - 1, 0) : '') + '</td><td>' + (FCG_KIND_WORD[x[2]] || 'sale') + '</td><td>' + (x[3] ? '<a href="' + esc(ebayItem(x[3])) + '" target="_blank" rel="noopener">eBay listing</a>' : '') + '</td><td>' + (x[4] ? '<a href="' + esc(certUrl(x[4])) + '" target="_blank" rel="noopener">' + esc(String(x[4])) + '</a>' + (ncert[x[4]] > 1 ? ' <span class="fcg-same">same slab ×' + ncert[x[4]] + '</span>' : '') : '') + '</td></tr>').join('');
+   // the copies listed on eBay now (the collector's sweep of open graded listings): [copies in all, [[item, total, best offer, feedback, percent, listed, title]], read]
+   const A = p[3], asksHtml = !A || !(A[1] || []).length ? '' : '<h3>Listed on eBay now <span class="dim">(' + A[0] + ' cop' + (A[0] === 1 ? 'y' : 'ies') + ' within reach of the price' + (A[0] > A[1].length ? ', the cheapest ' + A[1].length : '') + (A[2] ? '; read ' + grDay(new Date(A[2] * 1000).toISOString().slice(0, 10)) : '') + ')</span></h3>' +
+     '<table class="fcg-pks"><thead><tr><th>Asking</th><th></th><th>vs the standard</th><th>Listed</th><th>Seller</th><th>Listing</th></tr></thead><tbody>' +
+-    A[1].map(x => '<tr' + (r[79] && x[1] <= r[79] * 0.75 ? ' class="lo"' : '') + '><td class="num">' + fmtMoneyPlain(x[1]) + '</td><td>' + (x[2] ? 'or Best Offer' : '') + '</td><td class="num">' + (r[79] ? fcgPct(x[1] / r[79] - 1, 0) : '') + '</td><td>' + esc(x[5] ? grDay(x[5]) : '') + '</td><td>' + (x[3] != null ? Number(x[3]).toLocaleString('en-US') + ' ratings' + (x[4] != null ? ', ' + x[4] + '%' : '') : '') + '</td><td><a href="https://www.ebay.com/itm/' + esc(String(x[0])) + '" target="_blank" rel="noopener">' + esc(String(x[6] || 'eBay listing')) + '</a></td></tr>').join('') +
++    A[1].map(x => '<tr' + (r[79] && x[1] <= r[79] * 0.75 ? ' class="lo"' : '') + '><td class="num">' + fmtMoneyPlain(x[1]) + '</td><td>' + (x[2] ? 'or Best Offer' : '') + '</td><td class="num">' + (r[79] ? fcgPct(x[1] / r[79] - 1, 0) : '') + '</td><td>' + esc(x[5] ? grDay(x[5]) : '') + '</td><td>' + (x[3] != null ? Number(x[3]).toLocaleString('en-US') + ' ratings' + (x[4] != null ? ', ' + x[4] + '%' : '') : '') + '</td><td><a href="' + esc(ebayItem(x[0])) + '" target="_blank" rel="noopener">' + esc(String(x[6] || 'eBay listing')) + '</a></td></tr>').join('') +
+     '</tbody></table><p class="dim">Fixed-price listings in the US whose title reads as this card and grade, priced from 40% to 130% of the standard price. A listing can be another printing or a damaged copy: open it before counting it.</p>';
+   const askSign = p[1].some(q => q[0] === 'ak' || q[0] === 'aw'), askOnly = askSign && p[1].every(q => q[0] === 'ak' || q[0] === 'aw');
+   $('bbody').innerHTML = '<div class="fcg-pkbox"><h3>Why</h3><ul>' + fcgSignWords(r).map((x, j) => '<li><b>' + esc(x[0]) + '</b>' + (FCG_STRONG.has(p[1][j][0]) ? '' : ' <span class="dim">(a weaker sign)</span>') + ': ' + esc(x[1]) + '</li>').join('') + '</ul>' +
+diff --git a/page/graded_fh.js b/page/graded_fh.js
+index fde4bd9..a8ee344 100644
+--- a/page/graded_fh.js
++++ b/page/graded_fh.js
+@@ -919,7 +919,7 @@ function fhlCopy(q, std) {                                  // [item, first tota
+   const p = fcMoney2(q[2]) + (q[3] ? ' (best offer)' : ''), lst = q[4] ? 'listed ' + fhlDay(q[4]) : 'seen ' + fhlDay(q[5]);
+   const st = q[7] === 's' ? '<b class="fhl-yes">sold ' + fhlDay(q[8]) + ' for ' + fcMoney2(q[9]) + '</b> after ' + q[10] + ' days'
+     : q[7] === 'e' ? '<span class="fhl-no">gone ' + fhlDay(q[8]) + ', not among Card Ladder’s sales</span>' : q[7] === 'w' ? 'gone ' + fhlDay(q[8]) + ', to be judged at Card Ladder’s next read' : 'still up (' + q[8] + ' days listed)';
+-  return '<li>' + p + (q[2] <= std + 0.005 ? '' : ' <span class="dim">(over the price)</span>') + ' · ' + lst + ' · ' + st + ' · <a href="https://www.ebay.com/itm/' + encodeURIComponent(q[0]) + '" target="_blank" rel="noopener">eBay ' + esc(q[0]) + '</a></li>';
++  return '<li>' + p + (q[2] <= std + 0.005 ? '' : ' <span class="dim">(over the price)</span>') + ' · ' + lst + ' · ' + st + ' · <a href="' + esc(ebayItem(q[0])) + '" target="_blank" rel="noopener">eBay ' + esc(q[0]) + '</a></li>';
+ }
+ function fhlLines(M) {
+   const gk = (GR.doc && GR.doc.gk) || [];
