@@ -36,6 +36,11 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+// AN EBAY LISTING BY ITS NUMBER, AS IT WAS (2026-12-19). A plain ebay.com/itm/<number> link to a listing that has ended is sent
+// on by eBay to its page for the PRODUCT, which shows whatever copy is for sale today - Brett followed the $850 sale of a PSA 10
+// Alakazam EX and landed on a PSA 7 at $36: "the eBay link is incorrect". With these two words eBay shows the listing itself
+// (checked on that sale: item 117479214726, the PSA 10, US $850.00 or Best Offer). A listing still up is shown as ever.
+const ebayItem = id => 'https://www.ebay.com/itm/' + encodeURIComponent(String(id)) + '?nordt=true&orig_cvip=true';
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
@@ -265,7 +270,7 @@ function csCard(sl, x) {                                   // on a slab's sheet:
   const lo = Math.min(...L.map(q => q[1])), hi = Math.max(...L.map(q => q[1]));
   return '<div class="card stack" style="gap:6px"><span class="label">This exact slab on eBay</span>' +
     '<span class="small muted">' + (L.length === 1 ? 'A sale' : L.length + ' sales') + ' of this very cert number - read off the sale’s photo, or named by PSA’s own list of recent sales:</span>' +
-    rows.map(q => '<div class="kv"><span class="k">' + esc(dayShort(q[0], 1)) + '</span><span class="v">' + money(q[1]) + (q[2] ? ' · <a href="https://www.ebay.com/itm/' + esc(String(q[2])) + '" target="_blank" rel="noopener">listing</a>' : '') + other(q) + '</span></div>').join('') +
+    rows.map(q => '<div class="kv"><span class="k">' + esc(dayShort(q[0], 1)) + '</span><span class="v">' + money(q[1]) + (q[2] ? ' · <a href="' + esc(ebayItem(q[2])) + '" target="_blank" rel="noopener">listing</a>' : '') + other(q) + '</span></div>').join('') +
     (L.length > 1 ? '<span class="small muted">Sold ' + L.length + ' times in ' + days(L[0][0], L[L.length - 1][0]) + ' days' + (hi >= lo * 1.15 ? ': ' + money(L[0][1]) + ' first, ' + money(L[L.length - 1][1]) + ' last. One slab at two prices in a short time can mean an earlier sale did not complete - or that it was bought and sold on' : '') + '.</span>' : '') +
     '<span class="small muted">What the slab last went for is the nearest thing to what it cost the vendor.</span></div>';
 }
@@ -867,7 +872,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g26';
+const APP_VERSION = 'g27';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)

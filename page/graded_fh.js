@@ -919,7 +919,7 @@ function fhlCopy(q, std) {                                  // [item, first tota
   const p = fcMoney2(q[2]) + (q[3] ? ' (best offer)' : ''), lst = q[4] ? 'listed ' + fhlDay(q[4]) : 'seen ' + fhlDay(q[5]);
   const st = q[7] === 's' ? '<b class="fhl-yes">sold ' + fhlDay(q[8]) + ' for ' + fcMoney2(q[9]) + '</b> after ' + q[10] + ' days'
     : q[7] === 'e' ? '<span class="fhl-no">gone ' + fhlDay(q[8]) + ', not among Card Ladder’s sales</span>' : q[7] === 'w' ? 'gone ' + fhlDay(q[8]) + ', to be judged at Card Ladder’s next read' : 'still up (' + q[8] + ' days listed)';
-  return '<li>' + p + (q[2] <= std + 0.005 ? '' : ' <span class="dim">(over the price)</span>') + ' · ' + lst + ' · ' + st + ' · <a href="https://www.ebay.com/itm/' + encodeURIComponent(q[0]) + '" target="_blank" rel="noopener">eBay ' + esc(q[0]) + '</a></li>';
+  return '<li>' + p + (q[2] <= std + 0.005 ? '' : ' <span class="dim">(over the price)</span>') + ' · ' + lst + ' · ' + st + ' · <a href="' + esc(ebayItem(q[0])) + '" target="_blank" rel="noopener">eBay ' + esc(q[0]) + '</a></li>';
 }
 function fhlLines(M) {
   const gk = (GR.doc && GR.doc.gk) || [];

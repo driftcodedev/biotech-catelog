@@ -50,6 +50,11 @@ const fmtMoney = v => v == null ? dash : '$' + v.toLocaleString('en-US', {minimu
 const fmtInt = v => v == null ? dash : v.toLocaleString('en-US');
 const fmtPct = (v, signed = true, nd = 1) => v == null ? dash : '<span class="' + (signed ? (v > 0 ? 'up' : v < 0 ? 'down' : '') : '') + '">' + (signed && v > 0 ? '+' : '') + v.toFixed(nd) + '%</span>';
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+// AN EBAY LISTING BY ITS NUMBER, AS IT WAS (2026-12-19). A plain ebay.com/itm/<number> link to a listing that has ended is sent
+// on by eBay to its page for the PRODUCT, which shows whatever copy is for sale today - Brett followed the $850 sale of a PSA 10
+// Alakazam EX and landed on a PSA 7 at $36: "the eBay link is incorrect". With these two words eBay shows the listing itself
+// (checked on that sale: item 117479214726, the PSA 10, US $850.00 or Best Offer). A listing still up is shown as ever.
+function ebayItem(id) { return 'https://www.ebay.com/itm/' + encodeURIComponent(String(id)) + '?nordt=true&orig_cvip=true'; }
 
 /* ---------------- Tables ----------------
    Three tables share one controller. The first four cells (Card, Set, #, Released) are the same
@@ -394,11 +399,11 @@ const TABLES = {
        extra: r => PERIOD.rv ? PERIOD.rv.test(r[7] || r[4]) : true,
        hay: r => r[1] + ' ' + r[2] + ' ' + (r[18] || '') + ' ' + (r[20] || ''),
        after: () => rvSummary(),
-       row: r => '<td>' + (r[19] ? '<a href="https://www.ebay.com/itm/' + esc(r[19]) + '" target="_blank" rel="noopener" title="' + esc(r[18] || '') + '">' + esc(r[1]) + '</a>' : esc(r[1])) + '</td>' +
+       row: r => '<td>' + (r[19] ? '<a href="' + esc(ebayItem(r[19])) + '" target="_blank" rel="noopener" title="' + esc(r[18] || '') + '">' + esc(r[1]) + '</a>' : esc(r[1])) + '</td>' +
       '<td>' + esc(String(r[2] || '').replace('Pokemon ', '')) + '</td><td class="num">' + esc(r[3] || '') + '</td>' +
       '<td>' + badge(r[17], r[17] === 'sold' ? 'pass' : r[17] === 'holding' ? 'hot' : '') + '</td>' +
       '<td>' + rvWhen(r[4]) + '</td><td class="num">' + fmtMoney(r[5]) + '</td><td class="num">' + (r[6] == null ? dash : r[6]) + '</td>' +
-      '<td>' + (r[21] ? '<a href="https://www.ebay.com/itm/' + esc(r[21]) + '" target="_blank" rel="noopener" title="' + esc(r[20] || '') + '">' + rvWhen(r[7]) + '</a>' : rvWhen(r[7])) + '</td>' +
+      '<td>' + (r[21] ? '<a href="' + esc(ebayItem(r[21])) + '" target="_blank" rel="noopener" title="' + esc(r[20] || '') + '">' + rvWhen(r[7]) + '</a>' : rvWhen(r[7])) + '</td>' +
       '<td class="num">' + fmtMoney(r[8]) + '</td><td class="num">' + (r[9] == null ? dash : r[9]) + '</td><td class="num">' + (r[10] == null ? dash : r[10]) + '</td>' +
       '<td class="num">' + fmtMoney(r[11]) + '</td><td class="num">' + fmtMoney(r[12]) + '</td>' +
       '<td class="num">' + (r[13] == null ? dash : '<b class="' + (r[13] > 0 ? 'up' : r[13] < 0 ? 'down' : '') + '">' + (r[13] < 0 ? '−' : '') + fmtMoney(Math.abs(r[13])) + '</b>') + '</td>' +
