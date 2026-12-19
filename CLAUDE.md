@@ -5323,6 +5323,11 @@ and the site password once), and the old screen's two other jobs kept as small b
   Pixel is the test - if the small window is black, frozen or the camera stops when Browse is tapped, the SurfaceView
   did not take the resize: ask for "Send the scanner's data" (the record has "mini" marks) and fall back to scaling
   the layer (setScaleX / Y) or a TextureView.
+  Deployed 2026-12-19 17:31 UTC (5089a71 = the app + the patch; 9cffc3d = the page applied, blobs equal the tested):
+  ANDROID BUILD 20 (a13, 2026-12-19T17:32:27Z, 15,046,683 bytes, sha256 d0a77062...d47a; the APK downloaded and
+  checked - "Browse the app", miniHide, scanFull in classes.dex); the page live 17:46 UTC: app/app.js g30
+  (8e3a6e08...), sw.js ssc-v51 (3f208816...). He needs both: the update bar in the scanner ("Build 20 of the app is
+  ready") and the app opened twice for g30 (Show's last line: "This page is g30, the app build 20").
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
