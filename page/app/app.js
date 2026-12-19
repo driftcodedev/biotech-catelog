@@ -544,7 +544,7 @@ async function recordPurchases(name) {
 const SCAN_LIVE = 'https://raw.githubusercontent.com/driftcodedev/biotech-catelog/live/';
 const READ_WHY = {'no card': 'Read: not a card in our data (under $50, or one we don’t follow)', several: 'Read: the grader’s name fits more than one of our cards - find it by name',
   'no grade data': 'Read: our card, but no figures for this grade', 'no grade': 'Read: the cert page shows no grade', 'not pokemon': 'Read: not a Pokémon card', wait: 'Read - waiting for the site’s match index'};
-const READS = {map: new Map(Object.entries(LS.get(READS_STORE, {}) || {})), since: '12h', fileB: -1, sync: {}, clearDone: 0, busy: false, ch: null};
+const READS = {map: new Map(Object.entries(LS.get(READS_STORE, {}) || {})), since: '12h', fileB: -1, sync: {}, clearDone: 0, busy: 0, ch: null, last: 0, redraw: false, how: ''};
 function readPut(r) {
   if (!r || !r.g || !r.c) return false;
   const k = r.g + ':' + r.c, o = READS.map.get(k);
@@ -556,15 +556,24 @@ function readsSave() {                                   // the newest 3,000 on 
   const all = [...READS.map.entries()].sort((a, b) => String(b[1].at || '').localeCompare(String(a[1].at || ''))).slice(0, 3000);
   LS.set(READS_STORE, Object.fromEntries(all));
 }
+// A fetch that cannot hang (2026-12-19). A phone back from sleep, or one that changed networks, can leave a request pending
+// for good: readsTick waited on scan.bin with no limit, so one such request stopped every later look for reads until the
+// app was closed and opened again - Brett: "after I scan a table ... I have to close out of the app and then reopen it to
+// see it". Given up after ms; the whole answer (its body too) is read inside that time.
+async function fetchT(url, opt, ms) {
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms || 12000);
+  try { const r = await fetch(url, Object.assign({}, opt || {}, {signal: ac.signal})); return {ok: r.ok, status: r.status, buf: await r.arrayBuffer()}; }
+  finally { clearTimeout(tm); }
+}
 async function readsFile(force) {                        // scan.bin, once a minute
   if (!KEY) return false;
   const b = Math.floor(Date.now() / 60000);
   if (!force && READS.fileB === b) return false;
   READS.fileB = b;
   try {
-    const res = await fetch(SCAN_LIVE + 'scan.bin?t=' + b, {cache: 'no-store'});
+    const res = await fetchT(SCAN_LIVE + 'scan.bin?t=' + (force ? Date.now() : b), {cache: 'no-store'}, 10000);
     if (!res.ok) return false;
-    const f = await decryptGz(new Uint8Array(await res.arrayBuffer()), KEY);
+    const f = await decryptGz(new Uint8Array(res.buf), KEY);
     let ch = false;
     (f.reads || []).forEach(r => { if (readPut(r)) ch = true; });
     for (const [k, x] of Object.entries(f.sync || {})) if (x && (!READS.sync[k] || x.t > READS.sync[k].t)) READS.sync[k] = x;
@@ -579,7 +588,11 @@ async function readsPoll() {                              // the channel: new re
   const ch = READS.ch || (READS.ch = await alChannel()), enc = new TextEncoder();
   const hexBytes = h => new Uint8Array((String(h).match(/../g) || []).map(x => parseInt(x, 16)));
   let lines = [], got = false;
-  try { const r = await doorFetch('/' + ch.topic + '-scr,' + ch.topic + '/json?poll=1&since=' + READS.since, {cache: 'no-store'}); if (r.ok) lines = (await r.text()).split('\n').filter(Boolean); } catch (e) { return false; }
+  try {
+    const r = await doorFetch('/' + ch.topic + '-scr,' + ch.topic + '/json?poll=1&since=' + READS.since, {cache: 'no-store'});
+    if (r.ok) lines = (await Promise.race([r.text(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 12000))])).split('\n').filter(Boolean);
+    READS.how = r.ok ? '' : 'door ' + r.status;
+  } catch (e) { READS.how = 'door'; return false; }
   for (const line of lines) {
     try {
       const ev = JSON.parse(line); if (ev.event !== 'message') continue;
@@ -615,18 +628,44 @@ function readsApply() {                                   // each real slab with
   if (ch) save();
   return ch;
 }
-async function readsTick(force) {
-  if (READS.busy || !KEY || !D || (!force && document.visibilityState !== 'visible')) return;
-  if (!force && !slabsArr().some(sl => !sl.demo)) return;
-  READS.busy = true;
-  try {
-    const a = await readsFile(force), b = await readsPoll();
-    if (a || b) readsSave();
-    if (readsApply() && !UI.rec) render();
-  } catch (e) { /* the next tick */ }
-  READS.busy = false;
+// Slabs still shown as links, scanned lately: their reads are on the way (the cert pages take a few minutes to be read)
+const readsDue = () => slabsArr().some(sl => linkOnly(sl) && !sl.rdWhy && Date.now() - (sl.at || 0) < 20 * 60000);
+// the table is drawn again - unless a box on it is being typed in (the redraw would take the keyboard away): then when the box is left
+function readsRedraw() {
+  if (UI.rec) return;
+  if (UI.modal || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) { READS.redraw = true; return; }   // (any tap draws the page again anyway)
+  READS.redraw = false; render();
 }
-setInterval(() => readsTick(false), 15000);
+document.addEventListener('focusout', () => { if (READS.redraw) setTimeout(() => { if (READS.redraw && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) readsRedraw(); }, 120); });
+async function readsTick(force) {
+  if (!KEY || !D || (!force && document.visibilityState !== 'visible')) return false;
+  if (READS.busy && Date.now() - READS.busy < 45000) return false;   // (a look that never came back gives way after 45 s)
+  if (!force && !slabsArr().some(sl => !sl.demo)) return false;
+  if (!force && Date.now() - READS.last < (readsDue() ? 5000 : 15000) - 300) return false;   // every 5 s while reads are on the way, else every 15
+  const me = READS.busy = READS.last = Date.now();
+  let got = false;
+  try {
+    if (await readsPoll()) { got = true; readsSave(); if (readsApply()) readsRedraw(); }   // the channel first: seconds
+    if (await readsFile(force)) { got = true; readsSave(); }                                 // then scan.bin (GitHub may hold it some minutes)
+    if (readsApply()) readsRedraw();
+  } catch (e) { /* the next tick */ }
+  if (READS.busy === me) READS.busy = 0;
+  return got;
+}
+setInterval(() => readsTick(false), 5000);
+// back in front (the phone unlocked, the app switched to), or signal back: look at once instead of at the next tick
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => readsTick(true), 300); });
+window.addEventListener('pageshow', () => setTimeout(() => readsTick(true), 300));
+window.addEventListener('online', () => setTimeout(() => readsTick(true), 800));
+async function readsNow() {                              // the table's Refresh
+  const n0 = slabsArr().filter(linkOnly).length;
+  toast('Looking for the reads…');
+  READS.busy = 0;
+  await readsTick(true);
+  const n1 = slabsArr().filter(linkOnly).length;
+  render();
+  toast(n1 < n0 ? (n0 - n1) + ' more slab' + (n0 - n1 === 1 ? '' : 's') + ' read.' + (n1 ? ' ' + n1 + ' still to come.' : '') : READS.how ? 'Could not reach your collector just now (no signal, or it is restarting) - try again in a moment.' : !KEY ? 'Unlock the app first (Show tab).' : 'Nothing new yet: the cert pages are still being read.');
+}
 
 /* ---------------- RECORD SCANS (2026-11-14, Brett: "underneath the records purchases button, I would like there to be a record
    scans button. when i press this button, i want all of the scans to go to the website forcast tab> graded cards > history
@@ -828,7 +867,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g24';
+const APP_VERSION = 'g25';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -1659,7 +1698,9 @@ function finishTable(id, emptyMsg) {         // after a recording or a video: to
   const count = slabsArr().filter(sl => sl.t === id).length;
   if (!count) { S.tables = S.tables.filter(t => t.id !== id); save(); Object.assign(UI, {rec: false, recTable: null, feed: [], dup: null, scanMsg: emptyMsg || null}); return render(); }
   Object.assign(UI, {rec: false, recTable: null, tab: 'tables', openTable: id, feed: [], dup: null, draftVendor: '', sort: 'best', scanMsg: null});
+  try { readsApply(); } catch (e) { /* the next look */ }      // a slab read before (the same cert at an earlier show) is a card at once
   render();
+  setTimeout(() => readsTick(true), 1200);                     // and the first look for this table's reads now, not at the next tick
 }
 // a video recorded with the Camera app (its own focus, steadying and 4K), read frame by frame - six frames a second
 const VIDEO_STEP_S = 1 / 6;
@@ -2016,7 +2057,7 @@ function tableHtml() {
     '<label class="field"><span class="label">Vendor or booth</span><input class="input" type="text" placeholder="Optional" value="' + esc(T.vendor) + '" data-in="tableVendor"></label>' +
     sellerBox(T) + tcgBox(T) +
     (lk.length ? '<div class="card stack" style="gap:0"><div class="spread"><span class="label">Cert links · scans.csv</span><span class="small muted">' + lk.length + ' slab' + (lk.length === 1 ? '' : 's') + ', as scanned</span></div>' + lk.map(linkRowHtml).join('') +
-      '<p class="note" style="margin:8px 0 0">Not looked up (Show › Look slabs up is off). Each link goes to card-data’s scans.csv once.</p></div>' : '') +
+      '<div class="spread" style="align-items:center;margin-top:8px"><p class="note" style="margin:0">' + (lk.some(sl => !sl.rdWhy) ? 'Waiting for their cert pages to be read - usually a few minutes after the scan. Each one turns into a card here by itself; no need to close the app.' : 'Their cert pages are read; these are not cards in our data (the reason is under each).') + '</p><button class="btn sm" style="flex:none" data-a="readsnow">Refresh</button></div></div>' : '') +
     '<div class="stats"><span class="stat"><b>' + (os.length + lk.length) + '</b> slabs</span><span class="stat"><b>' + here.length + '</b> in your buys</span><span class="stat"><b>' + money(here.reduce((a, o) => a + o.x.pay, 0)) + '</b> to spend here</span></div>' +
     '<div class="seg" role="group" aria-label="Sort">' + [['best', 'Best first'], ['price', 'Price'], ['scan', 'As scanned']].map(p => '<button class="' + (k === p[0] ? 'on' : '') + '" data-a="sort" data-v="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>' +
     os.map(o => rowHtml(o, P, false)).join('') +
@@ -2482,6 +2523,7 @@ async function act(a, ds, el) {
     case 'rng': s.rng = RNG_OPTS.includes(+ds.v) ? +ds.v : 90; save(); planChanged('rng'); break;
     case 'sellercheck': { const T = tableOf(UI.openTable); if (T) sellerAsk(T, !!ds.force); break; }
     case 'sellerslab': if (sl) { UI.sheet = null; UI.tab = 'tables'; UI.openTable = sl.t; } break;
+    case 'readsnow': return readsNow();
     case 'tcgopen': { const T = tableOf(UI.openTable); if (!T) break; if (!tcgName(T.tcg).s) { toast('Type the vendor’s TCGplayer store name first (or paste the store’s link).'); break; }
       const r = tcgOf(T.tcg); if (ds.again && r) T.tcgf = {pct: r.pct == null ? '' : String(r.pct), sales: r.sales + (r.sp ? '+' : ''), yrs: r.yrs == null ? '' : String(r.yrs), gold: !!r.gold, hobby: !!r.hobby, label: r.label || 'none'};
       UI.tcgForm = T.id; UI.tcgErr = ''; save(); break; }
