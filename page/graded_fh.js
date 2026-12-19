@@ -909,7 +909,7 @@ function fhlRender() {
       '<td class="num">' + sm.lines + '</td><td class="num">' + (sm.st != null ? Math.round(sm.st / 10) + '%' + '<span class="fcg-rng">within ' + Math.max(1, M.h || 1) + ' mo</span>' : '-') + '</td>' +
       W.map((w, i) => '<td class="num' + (i === hix ? ' fhl-h' : '') + '">' + (sm.dec[i] ? '<b>' + fhlPct(sm.yes[i], sm.dec[i]) + '</b><span class="fcg-rng">' + sm.yes[i] + ' of ' + sm.dec[i] + (sm.dec[i] < sm.lines ? ' known' : '') + '</span>' : '<span class="dim" title="Not known yet: Card Ladder’s pages have not been read that long after">…</span>') + '</td>').join('') +
       '<td class="num">' + sm.le + '</td><td class="num">' + sm.le_s + (sm.wait != null ? '<span class="fcg-rng">' + sm.wait + ' days</span>' : '') + '</td><td class="num">' + sm.le_e + (sm.le_w ? '<span class="fcg-rng">+' + sm.le_w + ' to judge</span>' : '') + '</td><td class="num">' + sm.le_u + '</td></tr>';
-    if (open) html += '<tr class="fhl-x"><td colspan="' + (7 + W.length) + '">' + fhlLines(M) + '</td></tr>';
+    if (open) html += '<tr class="fhl-x"><td colspan="' + (7 + W.length) + '"><div class="fhx-in">' + fhlLines(M) + '</div></td></tr>';
   }
   body.innerHTML = html + '</tbody></table></div>';
 }
