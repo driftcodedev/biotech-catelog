@@ -5203,6 +5203,9 @@ and the site password once), and the old screen's two other jobs kept as small b
   scan.bin left hanging on purpose a read can take ~15 s; they allowed 12 - they failed about 1 run in 6 on g25 too). NOT
   CHECKED: the website's own pages for the same kind of ordering (its start is deferred where this was met before:
   showTab). The phone needs the app opened twice to take g26.
+  Deployed 2026-12-19 10:20 UTC (f519a07, blobs equal the tested); live 10:33 UTC (site build about 13 min): app/app.js
+  g26 (91de1594...), the start its last block with nothing declared under it, drawErrHtml and appreload in it; sw.js
+  ssc-v47. Not seen on his Pixel yet.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
