@@ -5054,6 +5054,16 @@ and the site password once), and the old screen's two other jobs kept as small b
   KEEP_W, following, gone at the sweep's end, a line out of the plan not marked gone, back again, live_doc, gwatch.bin
   published once, HELP_KEY, the log names counts only); the earlier suites (g79 t11-t15, ph1/ph2/ph4, web2, t_coll.py)
   pass but for web1's and t12's hard-coded column layouts and the known by-design t12 two.
+  DEPLOYED 2026-12-19: the Python side 2e553c7 (the collector restarted on it 06:23 UTC), page patch g80 (ba501b4, site
+  build #303), card-data make_refresh 6410e24; then g81 (1eb3db6): Sell check's month rows may wrap and an opened month
+  scrolls inside the table (#fhl-body .fhx-in contain:inline-size) - before, the window was 1,043 px wide beside Your
+  plan's 928 px box and opening a month made it 1,340. LIVE CHECK 06:45 UTC (Brett's Chrome, the site already unlocked):
+  boxes 3 / 48, the two columns after Sold on 4,118 slabs on view (Buyer within hold on all, median 97.8%; eBay copies on
+  2,622, at least one at or under the price on 591), the list sent once for 2026-12-19 at a 2-month hold and gwatch.bin
+  on the live branch 6.5 KB a minute later; History > Sell check says "No Forecasting list yet" until a build scores it
+  (the daily 10:00 UTC one); README's two pages. TESTING NOTE: setting location.hash from a script does not change NAV
+  (the page has no hashchange handler) - click #fc-modes [data-m="hi"] instead, or the History card stays hidden and
+  looks empty.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
