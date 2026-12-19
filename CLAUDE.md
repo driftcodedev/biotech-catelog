@@ -4891,7 +4891,7 @@ and the site password once), and the old screen's two other jobs kept as small b
   route, handed_not_taken 80), so new cards get no cert lookups and the PriceCharting scans are lost unless the tab stays
   open until a route exists. page/app g20 at least says so: sendWhy() (after a failed send: is ntfy.sh reachable?) ->
   "the message service is refusing what the app sends (it is not your signal)" instead of "no signal?" (ph4.js).
-  THE WAYS BACK IN (Brett was asked on Dec 19; NOTHING IS BUILT YET): (1) the collector's own door - a small HTTPS endpoint
+  THE WAYS BACK IN (Brett was asked on Dec 19 and chose the first: BUILT THE SAME NIGHT, see THE COLLECTOR'S DOOR below): (1) the collector's own door - a small HTTPS endpoint
   on the droplet (Caddy for the certificate in front of a local listener in collector.py; the same signed {m, s} body, so
   no key or token on any device; answers keep coming over ntfy, which pages can still read) - needs root work on the
   droplet through the DigitalOcean console and ports 80 / 443 open, no extra cost; this is what ntfy's own post recommends
@@ -4899,8 +4899,50 @@ and the site password once), and the old screen's two other jobs kept as small b
   as the Card Ladder tab does its batches, the collector fetches it every 15 s with a read key - needs the card-inbox key
   pasted once into every device (or one Actions secret in this repo so the build can hand it out encrypted) and a deploy
   key for the droplet; (3) native code in the two phone apps posting for the page (works for ntfy today, needs new app
-  builds, leaves the website and the run tabs out, and ntfy says more limits are coming). Until one is built the phone
-  app and the website are read-only towards the collector.
+  builds, leaves the website and the run tabs out, and ntfy says more limits are coming).
+- **THE COLLECTOR'S DOOR (2026-12-19; Brett: "I'm okay with recommendation 1").** What a page sends no longer goes to
+  ntfy.sh but to a small mailbox on the droplet, and the pages read the answers there too.
+  door.py (repo root; stdlib only, no secrets, checks no signature - the collector verifies as before, the run tabs'
+  messages are encrypted by the tabs): the part of ntfy's interface the pages used - POST | PUT /<topic> (text up to
+  4,096 bytes; a Filename header or a longer body = a file, up to 6 MB), GET /<topic>[,<topic>...]/json?poll=1&since=<12h |
+  unix time | message id | all> (one JSON object a line, ntfy's shape, a file's address in "attachment.url"), GET
+  /file/<id>, GET /v1/health; CORS open. A topic is 16-90 letters / digits / - / _ and its name is its only key. Kept
+  in /opt/pokemon-collector/data/door (msgs.jsonl + files/) across restarts: a message 12 h, one with a file 48 h (ntfy:
+  3 h - the "ingest within 3 hours" worry is gone); at most 3,000 messages a topic, 30,000 and 600 MB in all, the oldest
+  go first; a ration per address (240 publishes at once then 2 a second, reads 600 / 10 a second, 150 MB an hour; 429
+  with the CORS header) - the collector's own calls on 127.0.0.1 have none. No request line, topic or message ever in
+  its journal; one line of counts an hour. It stops itself when door.py changes on disk (the collector's pull brings
+  the new file; systemd starts it again within seconds; nothing is lost).
+  ON THE DROPLET (door_setup.sh, run once as root in the DigitalOcean web console on 2026-12-19 04:46 UTC - `bash
+  /opt/pokemon-collector/repo/door_setup.sh`, safe to run again, its output in /root/door_setup.log): service
+  pokemon-door (user collector, /usr/bin/python3 door.py on 127.0.0.1:8787, Restart=always, MemoryMax 300M) and CADDY
+  2.6.2 from apt in front of it (/etc/caddy/Caddyfile: the two names, request bodies up to 8 MB, reverse_proxy
+  127.0.0.1:8787; it gets and renews the certificates by itself; ports 80 and 443 now listen). THE DOOR'S TWO NAMES - two
+  free address services for the droplet's one address, either may be down, the pages try them in turn and keep the one
+  that answered: https://165-22-191-104.sslip.io and https://165.22.191.104.nip.io (both certificates were issued within
+  a minute). ufw was and is off; there is no DigitalOcean cloud firewall in the way. After setup: 800 MB available, the
+  door 21 MB, Caddy 38 MB. If the droplet's address ever changes, the names change with it (door_setup.sh refuses to
+  run on another address): the pages, hit.html, card-data's common.js, cl_ingest.py and make_refresh.py all carry them.
+  THE COLLECTOR (collector.py): DOOR_URL (http://127.0.0.1:8787); read_requests reads ntfy as before AND the door's
+  copy of the main topic (each with its own place: req_since / door_since; one replay guard for both; ntfy out of
+  reach no longer stops the function); the picture worker reads the door's -pc topic every DOOR_POLL_S = 4 s (ntfy's
+  every 20 s as before); every answer (scan_post -> -scr, site_reply and the picture answer -> -pcr) goes to the door
+  and to ntfy. Hourly log line "Door: N messages from the website and the phone app this hour"; "Door: no answer on
+  ..." once an hour while it is down (systemctl status pokemon-door). The pushes to Brett's phone (alerts) stay on ntfy.
+  THE PAGES (g79): page/app.js DOORS + doorFetch(path, opt) (the two names in turn, 12 s each, a 5xx or a network error
+  moves on, the one that answered goes first next time); alSend, the Review's two waits (-pcr) and graded_fh.js's
+  scanPoll (-scr + the main topic) use it. page/app (g21, sw.js ssc-v42): the same doorFetch; alSend and readsPoll use
+  it; sendWhy(e) after a failed send - "your collector's door refused it (too many messages at once)" on a 429, "you
+  have signal, but your collector did not answer (its machine may be restarting)" when the site itself answers, else
+  "no signal". page/hit.html: the check screen's answers go to the door (first name, then the second). Nothing in a
+  page talks to ntfy.sh any more.
+  CHECKED: ut-style tests in $S/g79 - t_door.py (the door over real HTTP: the since forms, several topics, files,
+  CORS, what is refused, the ration, the limits, expiry, a restart, the self-update), t_coll.py (collector.py against a
+  real door and a second door standing in for ntfy), e2e.js (the built website and phone app -> a real door.py -> the
+  collector's own read_requests / scan_post and back: a plan, a seller check answered within seconds, Sync both ways,
+  the first name down, the door down), ph4.js (the three failure lines), and the g78 tests with their stubs moved to the
+  door's names. LIVE from Brett's Chrome on the site's own address (04:48 UTC): both names - health 200, a POST 200 in
+  46-69 ms, the poll, a 200 KB file up and back, a short topic 400.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect

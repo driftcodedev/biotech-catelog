@@ -589,7 +589,7 @@ async function scanPoll() {                               // the channel: the re
   const ch = SCAN.ch || (SCAN.ch = await alChannel()), enc = new TextEncoder();
   const hexBytes = h => new Uint8Array((String(h).match(/../g) || []).map(x => parseInt(x, 16)));
   let lines = [];
-  try { const r = await fetch('https://ntfy.sh/' + ch.topic + '-scr,' + ch.topic + '/json?poll=1&since=' + SCAN.since, {cache: 'no-store'}); if (r.ok) lines = (await r.text()).split('\n').filter(Boolean); } catch (e) { return; }
+  try { const r = await doorFetch('/' + ch.topic + '-scr,' + ch.topic + '/json?poll=1&since=' + SCAN.since, {cache: 'no-store'}); if (r.ok) lines = (await r.text()).split('\n').filter(Boolean); } catch (e) { return; }
   for (const line of lines) {
     try {
       const ev = JSON.parse(line); if (ev.event !== 'message') continue;

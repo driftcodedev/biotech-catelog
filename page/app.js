@@ -10,6 +10,27 @@ const GATE = __GATE__;
 // no timers, and reads the phone version of the graded data.
 const SHELL = typeof window !== 'undefined' && !!window.__SHELL;
 if (SHELL) document.documentElement.classList.add('shell');
+// THE DOOR (2026-12-19). Until 2026-12-16 this page talked to the collector through ntfy.sh: it posted signed messages to a
+// private topic and read the answers there. That day ntfy.sh stopped accepting messages PUBLISHED from other websites'
+// pages (an abuse measure, for everybody: HTTP 403), so nothing sent from here arrived. Brett's fix ("I'm okay with
+// recommendation 1"): the collector's own door - door.py on the droplet, a small mailbox that speaks the same interface
+// (POST /<topic>, GET /<topic>/json?poll=1&since=...), behind Caddy for the certificate. It has two names (two free
+// address services for the droplet's one address), tried in turn: the one that answered last goes first.
+const DOORS = ['https://165-22-191-104.sslip.io', 'https://165.22.191.104.nip.io'];
+let DOOR_AT = 0;
+async function doorFetch(path, opt) {
+  let err = null;
+  for (let k = 0; k < DOORS.length; k++) {
+    const i = (DOOR_AT + k) % DOORS.length, ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000);
+    try {
+      const r = await fetch(DOORS[i] + path, Object.assign({}, opt || {}, {signal: ac.signal}));
+      clearTimeout(tm);
+      if (r.status < 500) { DOOR_AT = i; return r; }
+      err = new Error('HTTP ' + r.status);
+    } catch (e) { clearTimeout(tm); err = e; }
+  }
+  throw err || new Error('the door did not answer');
+}
 const PHONE = (() => { try { const u = navigator.userAgent || ''; return /iPhone|iPod|Android/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); } catch (e) { return false; } })();   // a phone or an iPad (2026-12-09: memory - graded.js grLoad)
 const PAGE = PHONE ? 100 : 300;                          // rows a table draws at a time (fewer on a phone: every cell is memory)
 const RANGE_COLS = [5, 6, 7, 8, 9, 10, 12, 13, 16, 18, 19, 20, 21, 22, 23];
@@ -1841,7 +1862,7 @@ async function pcWait(cid, t0) {
     await new Promise(r => setTimeout(r, 4000));
     if (!$('bov').classList.contains('open') || LIVE.rvCard !== cid) return;
     let lines = [];
-    try { const r = await fetch('https://ntfy.sh/' + ch.topic + '-pcr/json?poll=1&since=' + since, {cache: 'no-store'}); if (r.ok) lines = (await r.text()).split('\n').filter(Boolean); } catch (e) { continue; }
+    try { const r = await doorFetch('/' + ch.topic + '-pcr/json?poll=1&since=' + since, {cache: 'no-store'}); if (r.ok) lines = (await r.text()).split('\n').filter(Boolean); } catch (e) { continue; }
     for (const line of lines) {
       try {
         const ev = JSON.parse(line); if (ev.event !== 'message') continue;
@@ -1883,7 +1904,7 @@ async function readWait(iid, t0) {
     await new Promise(r => setTimeout(r, 5000));
     if (!$('bov').classList.contains('open') || LIVE.rvItem !== iid) return;
     let lines = [];
-    try { const r = await fetch('https://ntfy.sh/' + ch.topic + '-pcr/json?poll=1&since=' + since, {cache: 'no-store'}); if (r.ok) lines = (await r.text()).split('\n').filter(Boolean); } catch (e) { continue; }
+    try { const r = await doorFetch('/' + ch.topic + '-pcr/json?poll=1&since=' + since, {cache: 'no-store'}); if (r.ok) lines = (await r.text()).split('\n').filter(Boolean); } catch (e) { continue; }
     for (const line of lines) {
       try {
         const ev = JSON.parse(line); if (ev.event !== 'message') continue;
@@ -3965,7 +3986,7 @@ async function alSend(msg, suffix) {                // suffix: a side topic of t
   const ch = await alChannel(), body = JSON.stringify(msg);
   if (msg && typeof msg.t === 'number' && msg.t > AL_T) AL_T = msg.t;
   const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', ch.key, new TextEncoder().encode(body)))].map(b => b.toString(16).padStart(2, '0')).join('');
-  const run = async () => { const r = await fetch('https://ntfy.sh/' + ch.topic + (suffix || ''), {method: 'POST', body: JSON.stringify({m: body, s: sig})}); if (!r.ok) throw new Error('HTTP ' + r.status); };
+  const run = async () => { const r = await doorFetch('/' + ch.topic + (suffix || ''), {method: 'POST', body: JSON.stringify({m: body, s: sig})}); if (!r.ok) throw new Error('HTTP ' + r.status); };
   const p = AL_CHAIN.then(run, run);
   AL_CHAIN = p.catch(() => {});
   return p;

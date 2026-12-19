@@ -430,7 +430,28 @@ function plan() {
   return {all, picks, chosen, missed, few, low, sus, blocked, gated, spent, left, cap, per, minS, minR, minN};
 }
 
-/* ---------------- the collector's channel (app.js alChannel / alSend: ntfy, HMAC-signed with the key) ---------------- */
+/* ---------------- the collector's channel (app.js alChannel / alSend: the collector's door, HMAC-signed with the key) ---------------- */
+// THE DOOR (2026-12-19). Until 2026-12-16 this app talked to the collector through ntfy.sh: it posted signed messages to a
+// private topic and read the answers there. That day ntfy.sh stopped accepting messages PUBLISHED from other websites'
+// pages (an abuse measure, for everybody: HTTP 403), so nothing sent from here arrived. Brett's fix ("I'm okay with
+// recommendation 1"): the collector's own door - door.py on the droplet, a small mailbox that speaks the same interface
+// (POST /<topic>, GET /<topic>/json?poll=1&since=...), behind Caddy for the certificate. It has two names (two free
+// address services for the droplet's one address), tried in turn: the one that answered last goes first.
+const DOORS = ['https://165-22-191-104.sslip.io', 'https://165.22.191.104.nip.io'];
+let DOOR_AT = 0;
+async function doorFetch(path, opt) {
+  let err = null;
+  for (let k = 0; k < DOORS.length; k++) {
+    const i = (DOOR_AT + k) % DOORS.length, ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000);
+    try {
+      const r = await fetch(DOORS[i] + path, Object.assign({}, opt || {}, {signal: ac.signal}));
+      clearTimeout(tm);
+      if (r.status < 500) { DOOR_AT = i; return r; }
+      err = new Error('HTTP ' + r.status);
+    } catch (e) { clearTimeout(tm); err = e; }
+  }
+  throw err || new Error('the door did not answer');
+}
 let AL_T = 0, AL_CHAIN = Promise.resolve();
 const nextT = () => { AL_T = Math.max(Date.now(), AL_T + 1); return AL_T; };
 async function alChannel() {
@@ -443,16 +464,18 @@ async function alSend(msg) {
   const ch = await alChannel(), body = JSON.stringify(msg);
   if (msg && typeof msg.t === 'number' && msg.t > AL_T) AL_T = msg.t;
   const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', ch.key, new TextEncoder().encode(body)))].map(b => b.toString(16).padStart(2, '0')).join('');
-  const run = async () => { const r = await fetch('https://ntfy.sh/' + ch.topic, {method: 'POST', body: JSON.stringify({m: body, s: sig})}); if (!r.ok) throw new Error('HTTP ' + r.status); };
+  const run = async () => { const r = await doorFetch('/' + ch.topic, {method: 'POST', body: JSON.stringify({m: body, s: sig})}); if (!r.ok) throw new Error('HTTP ' + r.status); };
   const p = AL_CHAIN.then(run, run); AL_CHAIN = p.catch(() => {}); return p;
 }
-// why a message did not go (2026-12-19): no signal - or the message service answering, but refusing what a web page sends
-// (ntfy.sh takes no messages from other websites' pages since 2026-12-16; reading still works)
-async function sendWhy() {
-  if (navigator.onLine === false) return 'signal';
-  try { await fetch('https://ntfy.sh/v1/health', {mode: 'no-cors', cache: 'no-store'}); return 'refused'; } catch (e) { return 'signal'; }
+// why a message did not go: no signal (-> null: the caller says so) - or signal, but the collector's door not answering
+// (the droplet down or restarting), or the door answering with a refusal (429 = its ration of messages a minute)
+async function sendWhy(e) {
+  const m = /^HTTP (4\d\d)$/.exec(String(e && e.message || ''));
+  if (m) return 'your collector’s door refused it (' + (m[1] === '429' ? 'too many messages at once' : 'HTTP ' + m[1]) + ') - wait a minute and try again';
+  if (navigator.onLine === false) return null;
+  try { await fetch(new URL('../hit.html?probe=' + Date.now(), location.href).href, {cache: 'no-store'}); } catch (x) { return null; }   // (the site itself, outside the app's saved copy)
+  return 'you have signal, but your collector did not answer (its machine may be restarting) - try again in a minute';
 }
-const REFUSED = 'the message service is refusing what the app sends (it is not your signal), so nothing reaches the collector for now';
 // the basket's expected net, likely range and chance (graded_fc.js fcgMonteCarlo) at hold h
 function basket(rows, h, n = 2000) {
   const fc = D && D.fc; if (!fc) return null;
@@ -496,7 +519,7 @@ async function recordPurchases(name) {
     for (let k = 0; k < n; k++) await alSend(Object.assign({type: 'gplan', t: k ? nextT() : id, id, k, n, s: slabs.slice(k * PART, (k + 1) * PART)}, k ? {} : head));
     xs.forEach(x => { x.sl.rec = id; }); save();
     UI.recMsg = ['ok', 'Recorded “' + head.name + '”: ' + xs.length + ' slab' + (xs.length > 1 ? 's' : '') + ', ' + money(spent) + ', ' + (s.hold ? 'held ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') : 'no hold') + '. It shows on the website under History › Recorded Purchases in a minute or two.'];
-  } catch (e) { UI.recMsg = ['warn', await sendWhy() === 'refused' ? 'Nothing was recorded: ' + REFUSED + '.' : 'Could not reach the collector (' + (e.message || e) + '). Nothing was recorded - try again when you have signal.']; }
+  } catch (e) { const w = await sendWhy(e); UI.recMsg = ['warn', w ? 'Nothing was recorded: ' + w + '.' : 'Could not reach the collector (' + (e.message || e) + '). Nothing was recorded - try again when you have signal.']; }
   UI.sending = false; render();
 }
 /* ---------------- THE READS OF THE SCANS (2026-11-14, Brett: "those readings should also be uploaded to reflect in the app
@@ -544,7 +567,7 @@ async function readsPoll() {                              // the channel: new re
   const ch = READS.ch || (READS.ch = await alChannel()), enc = new TextEncoder();
   const hexBytes = h => new Uint8Array((String(h).match(/../g) || []).map(x => parseInt(x, 16)));
   let lines = [], got = false;
-  try { const r = await fetch('https://ntfy.sh/' + ch.topic + '-scr,' + ch.topic + '/json?poll=1&since=' + READS.since, {cache: 'no-store'}); if (r.ok) lines = (await r.text()).split('\n').filter(Boolean); } catch (e) { return false; }
+  try { const r = await doorFetch('/' + ch.topic + '-scr,' + ch.topic + '/json?poll=1&since=' + READS.since, {cache: 'no-store'}); if (r.ok) lines = (await r.text()).split('\n').filter(Boolean); } catch (e) { return false; }
   for (const line of lines) {
     try {
       const ev = JSON.parse(line); if (ev.event !== 'message') continue;
@@ -631,7 +654,7 @@ async function recordScans(name) {
     LS.set(SHOW_N, showNext());
     const known = slabs.filter(x => x[0] != null).length;
     UI.scanRecMsg = ['ok', 'Recorded “' + head.name + '”: ' + real.length + ' slab' + (real.length > 1 ? 's' : '') + (known < real.length ? ' (' + known + ' named so far - the rest are named on the website as their cert pages are read)' : '') + '. It shows on the website under History › Pre-Sales Spotcheck in a minute or two.'];
-  } catch (e) { UI.scanRecMsg = ['warn', await sendWhy() === 'refused' ? 'The set was not recorded: ' + REFUSED + '.' : 'Could not reach the collector (' + (e.message || e) + '). The set was not recorded - try again when you have signal.']; }
+  } catch (e) { const w = await sendWhy(e); UI.scanRecMsg = ['warn', w ? 'The set was not recorded: ' + w + '.' : 'Could not reach the collector (' + (e.message || e) + '). The set was not recorded - try again when you have signal.']; }
   UI.sending = false; render();
 }
 
@@ -685,7 +708,7 @@ async function sendMark(cid, v) {
   const c = D && D.cards[String(cid)]; if (!c || !KEY) return;
   S.marks[cid] = v; save(); render();
   try { await alSend({type: 'gmark', t: nextT(), c: cid, g: 'card', p: c[5] || '', v, reason: null, note: null}); toast('Sent to the website.'); }
-  catch (e) { toast(await sendWhy() === 'refused' ? 'Kept on this phone, not sent: ' + REFUSED + '.' : 'Not sent (no signal) - kept on this phone.'); }
+  catch (e) { const w = await sendWhy(e); toast(w ? 'Kept on this phone, not sent: ' + w + '.' : 'Not sent (no signal) - kept on this phone.'); }
 }
 // scans.csv (Brett: "when I scan a barcode, the link will appear in the CSV file"): every real slab read is queued here
 // and sent as {type: 'scan', t, c: [[grader, cert], ...]}; the collector turns each into its PSA / CGC cert link and adds
@@ -792,7 +815,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g20';
+const APP_VERSION = 'g21';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2657,7 +2680,7 @@ async function sellerAsk(T, force) {
   SELLER_WAIT = {u, n, t0: Date.now(), until: Date.now() + 90000};
   render();
   try { await alSend({type: 'seller', t: nextT(), u, n, p: Math.round(dear), src: 'ph', force: force ? 1 : 0}); }
-  catch (e) { SELLER_WAIT = null; render(); return toast(await sendWhy() === 'refused' ? 'Not sent: ' + REFUSED + '.' : 'Not sent (no signal) - try again.'); }
+  catch (e) { SELLER_WAIT = null; render(); const w = await sendWhy(e); return toast(w ? 'Not sent: ' + w + '.' : 'Not sent (no signal) - try again.'); }
   const step = async () => {
     if (!SELLER_WAIT || SELLER_WAIT.n !== n) { render(); return; }
     if (Date.now() > SELLER_WAIT.until) { SELLER_WAIT = null; render(); return toast('No answer from the collector yet - it may be busy; try again in a minute.'); }

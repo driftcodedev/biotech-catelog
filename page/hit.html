@@ -141,7 +141,10 @@ try { const h = location.hash.slice(1), i = h.indexOf('.'); flag = i < 0 ? '' : 
 const LAB = {p50: 'priced under 50% of the card\'s price', p65: 'priced 50-65% of the card\'s price', p75: 'priced 65-75% of the card\'s price', fb0: 'seller feedback under 10', fb1: 'seller feedback 10-49',
   fbq: 'seller feedback unknown', pct: 'feedback % below the bar for its count', img: 'one photo only', qty: '3+ copies available of a $75+ card', dup: 'photo also used by another seller',
   ret: 'no returns and priced under 65%', slow: 'delivery window over 10 days', top: 'Top Rated Plus', est: '500+ feedback at 99%+', burst: 'same-day burst from an unseen seller'};
-const tell = a => { try { if (d && d.rq && d.tk) fetch('https://ntfy.sh/' + d.rq, {method: 'POST', keepalive: true, body: JSON.stringify({dec: Object.assign({i: d.i, tk: d.tk}, typeof a === 'object' ? a : {d: a})})}); } catch (e) {} };   // {d} or {d, st, note}
+// the answers go to the collector's own door (door.py on the droplet, 2026-12-19: ntfy.sh takes no messages from web pages since 2026-12-16); its two names in turn
+const DOORS = ['https://165-22-191-104.sslip.io', 'https://165.22.191.104.nip.io'];
+const tell = a => { try { if (d && d.rq && d.tk) { const o = {method: 'POST', keepalive: true, body: JSON.stringify({dec: Object.assign({i: d.i, tk: d.tk}, typeof a === 'object' ? a : {d: a})})};
+  fetch(DOORS[0] + '/' + d.rq, o).then(r => { if (r.status >= 500) throw new Error('HTTP ' + r.status); }).catch(() => fetch(DOORS[1] + '/' + d.rq, o).catch(() => {})); } } catch (e) {} };   // {d} or {d, st, note}
 function show(id) { for (const k of ['s1', 's2', 'msg']) $(k).classList.toggle('hide', k !== id); window.scrollTo(0, 0); }
 function done(text) { $('msg').innerHTML = text; show('msg'); }
 if (!d) done('This link has no hit in it. Open the alert again.');
