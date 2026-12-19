@@ -210,6 +210,14 @@ button.rvb{font:600 14px Inter,sans-serif;min-height:38px;padding:0 16px;border:
 button.rvb.same{color:var(--gr);border-color:var(--gr)}
 button.rvb.diff{color:var(--rd);border-color:var(--rd)}
 .btn.sm{min-height:38px;font-size:14px;padding:0 12px;border-radius:8px}
+/* Review and Trend at the top of a slab's sheet, and small beside each slab of How the model did (g19) */
+.rtbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.rtbar button.rvb,.rtbar button.tbtn{flex:1;min-height:44px;font-size:15px}
+.rtbar .small{flex-basis:100%}
+button.tbtn{font:600 14px Inter,sans-serif;min-height:38px;padding:0 16px;border:1px solid var(--ln);border-radius:20px;background:var(--s2);color:var(--bl);cursor:pointer;white-space:nowrap}
+button.rvb:disabled,button.tbtn:disabled{opacity:.4;cursor:default}
+.rtmini{display:flex;gap:8px;margin:5px 0 9px}
+.rtmini button.rvb,.rtmini button.tbtn{min-height:28px;font-size:12px;padding:0 10px}
 /* links only (g15b): a table's slabs as their cert links */
 .lrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #222A35}
 .lrow:last-of-type{border-bottom:0}

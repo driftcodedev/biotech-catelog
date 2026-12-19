@@ -1515,6 +1515,7 @@ tables.rv.apply();
 // itself is the scroller - the tables sit in no box of their own - and the header row sticks to the top of the
 // window. More rows load as the bottom of the page comes near.
 window.addEventListener('scroll', () => {
+  if (document.documentElement.classList.contains('ovsolo')) return;   // (the page is not drawn behind a phone's Review / Trend: graded.js grSheetSolo)
   const p = document.querySelector('.panel:not([hidden])'), id = p && p.id === 'p-fv' ? FV.cur : p && p.id.slice(2), t = id && tables[id];
   if (t && !$('more-' + id).hidden && window.innerHeight + window.scrollY > document.documentElement.scrollHeight - 900) t.renderMore();
 }, {passive: true});

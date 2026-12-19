@@ -45,7 +45,7 @@ const FCG_SEL_DEFAULT = ['psa|g10', 'psa|g9', 'psa|g8_5', 'psa|g8', 'psa|g7', 'p
   'cgc|g4_5', 'cgc|g4', 'cgc|g3_5', 'cgc|g3', 'cgc|g2_5', 'cgc|g2', 'cgc|g1_5', 'cgc|g1'];
 { const old = ['psa|g10', 'psa|g9', 'psa|g8', 'psa|g7', 'cgc|g9_5', 'cgc|g9', 'cgc|g8', 'cgc|g7'], sv = grLS('fcg-pcg-grades', null);
   if (Array.isArray(sv) && sv.length === old.length && old.every(k => sv.includes(k))) { try { localStorage.removeItem('fcg-pcg-grades'); } catch (e) {} } }
-const FCG_IN_DEFAULT = {cap: 1000, h: 3, disc: 14.1, rdisc: 14.1, ship: 5.2, pmin: 50, pmax: 5000, share: 20, minp: 50, minroi: 0, minnet: 0, minsales: 5, copies: 1, gate: true, order: 'money', rng: 90, fold: false};   // order: Buy first (money | chance); rng: Range covers, %; rdisc: Recording's % under for new rows; minroi (%) / minnet ($): the minimum per slab, 0 = none; minsales: Card Ladder sales last month (the phone's default, 5)
+const FCG_IN_DEFAULT = {cap: 1000, h: 3, disc: 14.1, rdisc: 14.1, ship: 5.2, pmin: 50, pmax: 5000, share: 20, minp: 55, minroi: 0, minnet: 0, minsales: 5, copies: 1, gate: true, order: 'money', rng: 90, fold: false};   // order: Buy first (money | chance); rng: Range covers, %; rdisc: Recording's % under for new rows; minroi (%) / minnet ($): the minimum per slab, 0 = none; minsales: Card Ladder sales last month (the phone's default, 5)
 // what a refresh keeps (2026-11-04, Brett: "Capital to spend" and "Hold" "should hold the modification ... even at the expense
 // of a page refresh"; every other box of the pane returns to its default on a refresh). Within a visit every box stays
 // shared by Forecasting, Recording, Planning and History. The fold (Hide) is not a box: it is kept too, and so are the two
@@ -156,7 +156,7 @@ function fcgInputs() {
   const n = (id, dflt) => { const v = parseFloat($(id).value); return isNaN(v) ? dflt : v; };
   return {cap: Math.max(0, n('fcg-cap', 1000)), h: (v => isNaN(v) ? 3 : Math.min(6, Math.max(0, v)))(parseInt($('fcg-h').value, 10)), disc: Math.min(0.6, Math.max(0, (+FCG_IN.disc || 0) / 100)),
           ship: Math.max(0, n('fcg-ship', 5.2)), pmin: Math.max(0, n('fcg-pmin', 50)), pmax: Math.max(0, n('fcg-pmax', 5000)), share: Math.min(1, Math.max(0.001, n('fcg-share', 20) / 100)),
-          minp: Math.min(0.85, Math.max(0, n('fcg-minp', 50) / 100)), minroi: Math.max(0, n('fcg-minroi', 0)) / 100, minnet: Math.max(0, n('fcg-minnet', 0)), minsales: Math.max(0, Math.round(n('fcg-minsales', 5))),
+          minp: Math.min(0.85, Math.max(0, n('fcg-minp', 55) / 100)), minroi: Math.max(0, n('fcg-minroi', 0)) / 100, minnet: Math.max(0, n('fcg-minnet', 0)), minsales: Math.max(0, Math.round(n('fcg-minsales', 5))),
           copies: Math.min(5, Math.max(1, Math.round(n('fcg-copies', 1)))), gate: $('fcg-gate').checked,
           order: $('fcg-order').value === 'chance' ? 'chance' : 'money',
           rng: (v => FCG_RNG_OPTS.includes(v) ? v / 100 : 0.9)(parseInt($('fcg-rng').value, 10))};
@@ -488,6 +488,7 @@ function fcgCells(r, I) {
   return {flag: '<td class="gflc">' + (r[42] ? '<button class="gflag on" data-k="' + k + '" title="' + esc('Your flag: ' + r[42] + '. Click to change it or take it off.') + '">⚑ ' + esc(r[42]) + '</button>' : '<button class="gflag" data-k="' + k + '" title="Flag this row with a reason - the same flags as the PriceCharting tab’s graded rows">⚐</button>') + '</td>',
     review: (!c.pid ? '<td><span class="dim" title="Review puts PriceCharting’s card beside Card Ladder’s - this card has no Card Ladder card yet">-</span></td>'
       : '<td><button class="rvb grvb' + (r[41] === 1 ? ' same' : r[41] === 0 ? ' diff' : '') + '" data-k="' + k + '" title="Compare PriceCharting’s card with Card Ladder’s">Review</button></td>'),
+    trend: '<td><button class="tbtn gtbtn" data-k="' + k + '" title="This slab month by month: Card Ladder’s price and sales of the grade, PriceCharting’s beside them">Trend</button></td>',
     name: '<td class="fcr-nm">' + esc(r[1]) + '<br><span class="dim">' + esc(String(r[2] || '').replace(/^Pokemon /, '')) + (r[3] ? ' · #' + esc(r[3]) : '') + '</span></td>',
     grade: '<td><b>' + esc(r[25]) + '</b></td>',
     std: fcg2(fcgM(r.fcS) + fcgClv(r) + fcgPkTag(r) + fcgOldTag(r), fcgM(r.fcSc) + (pcDown && r.fcSc != null ? '<sup class="gdown">↓</sup>' : ''), clFrom, pcFrom, r),
@@ -507,7 +508,7 @@ const fcgRngS = (lo, hi, f) => lo == null || hi == null ? '' : '<span class="fcg
 const fcgRngTip = (lo, hi, f, I) => lo == null || hi == null ? '' : ' Under it, the slab’s own range: of past slabs like it, ' + fcgRngWord((I && I.rng) || 0.9) + ' - here ' + f(lo) + ' to ' + f(hi) + '. Above the top is a win, not a miss. Range covers in Your plan sets how much it holds.';
 function fcgRow(r) {
   const x = fcgCells(r, FCG.I);
-  return x.flag + x.review + x.name + x.grade + x.std + x.buy + x.sold + x.chance + x.bb + x.bc + x.qty + x.net + x.roi + fcgPcx(r).join('');
+  return x.flag + x.review + x.trend + x.name + x.grade + x.std + x.buy + x.sold + x.chance + x.bb + x.bc + x.qty + x.net + x.roi + fcgPcx(r).join('');
 }
 function fcgFlagWords(f) {                                 // a row's flags in words (doc.fc.sig)
   const F = FCG_F, o = [];
@@ -584,37 +585,40 @@ $('fcg-hits').addEventListener('click', () => {
    added at the end of Forecasting's, Recording's and Planning's tables (and of History's recorded-plan slab lists), off at
    first; their headers are copies of the PriceCharting tab's (same ? help, same data-k, so they sort and filter alike) and
    their cells are its own (grRow's). Which columns show is ONE choice for the four pages, kept by column (FCG_COLS:
-   'pc:<n>' the PriceCharting column n of grRow, 'k:<data-k>', 'l:<label>'), so a column a page does not have is left alone. ---- */
-const FCG_PCX = [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
-  31, 32, 33, 34, 35, 36, 37, 38, 39, 42, 43, 50];        // grRow's cells: all but PC Card Name (3), PC / CL sales (40, 41: in Sold), the eBay six (44-49), Review (51), Flag (52)
-const FCG_PCN = 53;                                        // grRow's cells (the PriceCharting graded header has two more: Row and the star)
-const FCG_PCH = (() => {                                   // the copied headers, by grRow index (none if the PriceCharting header is not the one expected)
+   'pc:k<data-k>' a PriceCharting column by its own key, 'k:<data-k>', 'l:<label>'), so a column a page does not have is left alone. ---- */
+const FCG_PC_OWN = new Set(['1', '16', '37', '18', '19', '20', '21', '22', '23', '42']);   // not copied: PC Card Name, PC / CL sales (in Sold), the eBay six, Flag - and Review / PSA Trend (no data-k): the pages have their own
+// The copies go by the PriceCharting header AS IT IS (2026-12-19): until then they went by a fixed count of its columns (53), and
+// when that header grew (the CL Cert columns, November) the count no longer fitted and the copies were silently not added at all.
+const FCG_PCH = (() => {                                   // the copied headers, by grRow index (a header's place in the row as built: data-ci, else where it stands)
   const ths = [...document.querySelectorAll('#pcv-g thead tr:last-child th')], out = {};
-  if (ths.length !== FCG_PCN + 2) { console.warn('graded forecast: the PriceCharting graded header has ' + ths.length + ' columns, not ' + (FCG_PCN + 2) + ' - its columns are not added'); return null; }
-  for (const i of FCG_PCX) {
-    const src = ths.find(th => +th.dataset.ci === i + 2) || ths[i + 2]; if (!src) return null;
+  ths.forEach((src, j) => {
+    const i = (src.dataset.ci != null ? +src.dataset.ci : j) - 2, k = src.dataset.k;
+    if (i < 0 || k == null || k === 'fav' || FCG_PC_OWN.has(k)) return;
     const th = src.cloneNode(true);
     th.querySelectorAll('.eye, .hlb, .rsz').forEach(x => x.remove());
     ['data-ci', 'draggable', 'style'].forEach(a => th.removeAttribute(a)); th.classList.remove('col-hidden', 'hl', 'sized', 'on', 'resizing', 'dragging');
     const st = th.querySelector('.s'); if (st) st.textContent = '⇅';
-    th.classList.add('pcx'); th.dataset.col = 'pc:' + i; out[i] = th;
-  }
-  return out;
+    th.classList.add('pcx'); th.dataset.col = 'pc:k' + k; out[i] = th;
+  });
+  return Object.keys(out).length ? out : null;
 })();
+const FCG_PCN = document.querySelectorAll('#pcv-g thead tr:last-child th').length - 2;   // grRow's cells (the PriceCharting graded header has two more: Row and the star)
+const FCG_PCX = FCG_PCH ? Object.keys(FCG_PCH).map(Number).sort((a, b) => a - b) : [];   // grRow's cells that are copied, in its order
 const FCG_TPL = document.createElement('template');
 function fcgPcx(r) {                                       // a row's PriceCharting cells, in FCG_PCX order
   if (!FCG_PCH) return [];
   if (!r || r[48] || !GR.doc) return FCG_PCX.map(() => gdash);
   FCG_TPL.innerHTML = '<table><tbody><tr>' + grRow(r) + '</tr></tbody></table>';
   const tds = FCG_TPL.content.querySelector('tr').children;
+  if (tds.length !== FCG_PCN) return FCG_PCX.map(() => gdash);   // the row and the header do not agree: dashes, never another column's cell
   return FCG_PCX.map(i => tds[i] ? tds[i].outerHTML : gdash);
 }
 function fcgAddPcHeads(rootSel, store) {                   // the copies onto a table's header (before makeTable); a saved column order keeps its place
   if (!FCG_PCH) return;
   const row = document.querySelector(rootSel + ' thead tr:last-child'), n0 = row.children.length;
   FCG_PCX.forEach(i => row.appendChild(FCG_PCH[i].cloneNode(true)));
-  const sv = grLS('order-' + store, null);
-  if (Array.isArray(sv) && sv.length === n0) grSave('order-' + store, sv.concat([...Array(row.children.length - n0).keys()].map(k => n0 + k)));
+  const sv = grLS('order-' + store, null), n1 = n0 - (localStorage.getItem('cols-' + store + '-vtrend') ? 0 : 1);   // (a saved order from before the Trend column is one short: makeTable's `inserted` moves it next)
+  if (Array.isArray(sv) && sv.length === n1) grSave('order-' + store, sv.concat([...Array(row.children.length - n0).keys()].map(k => n1 + k)));
 }
 const fcgColText = th => { const tn = [...th.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); return (tn ? tn.textContent : th.textContent).replace(/[⇅?]/g, '').trim(); };
 const fcgColKey = th => th.dataset.col || (th.classList.contains('rn') ? 'row' : th.dataset.k ? 'k:' + th.dataset.k : 'l:' + fcgColText(th));
@@ -644,7 +648,7 @@ $('fcg').addEventListener('click', e => { const hb = e.target.closest('th.pcx bu
 const FCG_RANGES = ['fcS', 'fcSc', 'fcB', 16, 37, 'fcP', 'fcN', 'fcR'];
 const FCG_LABELS = {fcS: 'Standard CL $', fcSc: 'PC price $ (reference)', fcB: 'Buy price $', 16: 'Sold PC (last mo)', 37: 'Sold CL (last mo)', fcP: 'Chance of profit %', fcN: 'Net $', fcR: 'ROI %'};
 fcgAddPcHeads('#fcg-main', 'fcg');
-tables.fcg = makeTable('fcg', {rows: () => fcgRows(), noun: 'graded rows', ranges: FCG_RANGES, labels: FCG_LABELS, defaults: {}, root: '#fcg-main', name: 'Forecast · graded', onCols: h => fcgColsTake('fcg', h), inserted: [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 10, n: 2}],   // the + column went, Best to Buy / Best Chance came after Chance (2026-11-05): saved order / widths / highlights move with them
+tables.fcg = makeTable('fcg', {rows: () => fcgRows(), noun: 'graded rows', ranges: FCG_RANGES, labels: FCG_LABELS, defaults: {}, root: '#fcg-main', name: 'Forecast · graded', onCols: h => fcgColsTake('fcg', h), inserted: [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 10, n: 2}, {v: 'trend', at: 4, n: 1}],   // the + column went, Best to Buy / Best Chance came after Chance (2026-11-05), Trend after Review (2026-12-19): saved order / widths / highlights move with them
   fav: {s: 'pc', k: r => r[0], c: r => r[0]}, key: r => r[0] + '|' + r[50],
   extra: r => grPass(r, GF.fc) && (FCG_SUS.on || !FCG.I || fcgRowMinOk(r, FCG.I)),   // the minimum ROI / net per slab: Forecasting lists only the slabs that clear it (the Suspect prices list shows every one)
   rowClass: r => r.fcQ ? 'fcg-buy' : FCG_SUS.on ? 'fcg-susrow' : grWrong(r) ? 'grwrong' : grUnsure(r) ? 'grunsure' : '',
@@ -958,9 +962,10 @@ Object.assign(HELP, {
     '   … and go on down the list until the money runs out.',
     '4. **The gate comes first:** in a red market with “Buy only when the market is green or amber” on, nothing is bought, whatever the bar.',
     '## What it means in practice',
-    'Every slab of the same kind of line shares one chance at a given hold and % under, so the bar really decides which kinds qualify. Example in an amber month, bar 50%: a Vintage line at 80% and a newer line that passes the rules at 68% get money; a busy newer line that fails a rule at 43% and a new card at 23% don’t. Buying deeper under raises every chance.',
+    'Every slab of the same kind of line shares one chance at a given hold and % under, so the bar really decides which kinds qualify. Example in an amber month, bar 55%: a Vintage line at 80% and a newer line that passes the rules at 68% get money; a busy newer line that fails a rule at 43% and a new card at 23% don’t. Buying deeper under raises every chance.',
     '## Keep in mind',
     '- A higher bar buys fewer, surer slabs; a lower one spreads the money wider. No Chance is shown above 85%, so the bar stops there.',
+    '- **It starts at 55%** (since 2026-12-19). Looked back on every past month with the chance the page would have shown then: slabs shown 50-55% made a profit about 4 times in 10 and lost about 2% on average; from 55% up, about 6 in 10 and about +15%. Under 55 adds weak slabs; much above 65 leaves few to choose from at a show.',
     '- On Recording each row has its own % under, so a vendor’s price can lift a slab over the bar.'].join('\n'),
     now: () => { const I = fcgInputs(); return 'bar <b>' + Math.round(I.minp * 100) + '%</b> · on Forecasting ' + Number(FCG.elig || 0).toLocaleString('en-US') + ' slab' + (FCG.elig === 1 ? '' : 's') + ' on view clear it' + (FCG.gated ? ', but the gate is red: nothing is bought' : '; the plan buys ' + (FCG.picks || []).length); }},
   fcg_bb: {t: 'Best to Buy', md: 1, m: [

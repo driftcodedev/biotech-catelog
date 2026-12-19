@@ -858,11 +858,16 @@ input.fcr-px:focus, input.fcr-d:focus { border-color:var(--link); outline:none; 
 .fhd tr.grp th.band { text-align:center; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); background:var(--band); }
 .fhd td.fh-cardc { white-space:normal; min-width:260px; max-width:440px; }
 #fhg tr.fhx .fhd td { font-weight:400; }
+html.ovsolo body > :not(.ov) { display:none !important; }   /* a phone's Review / Trend sheet: nothing behind the open overlay (graded.js grSheetSolo, 2026-12-19) */
+html.ovsolo .ov { padding:0; align-items:flex-start; }
+html.ovsolo .ov .modal { border-radius:0; max-height:100vh; min-height:100vh; width:100%; }
+.fh-rt { display:inline-flex; gap:6px; align-items:center; white-space:nowrap; }   /* a History slab's Review and Trend (2026-12-19) */
+#fhc-pop .fhc-bar { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; }
 .fhc-open { font:inherit; font-weight:600; padding:0; border:0; background:none; color:var(--link); cursor:pointer; text-align:left; }
 .fhc-open:hover { text-decoration:underline; }
 #fhg .fh-dnote { margin:4px 0 6px; font-weight:400; }
 #fhg .fh-stats { margin:6px 0 6px; }
-#fhc-pop { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000; display:flex; align-items:flex-start; justify-content:center; padding:40px 16px; overflow:auto; }
+#fhc-pop { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:46; display:flex; align-items:flex-start; justify-content:center; padding:40px 16px; overflow:auto; }
 #fhc-pop .fhc-box { background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:12px; max-width:1000px; width:100%; padding:16px 20px; position:relative; box-shadow:0 12px 40px rgba(0,0,0,.35); }
 #fhc-pop .fhs-popx { position:absolute; top:10px; right:12px; font:inherit; border:none; background:none; font-size:18px; cursor:pointer; color:var(--muted); }
 #fhc-pop h3 { margin:0 30px 2px 0; font-size:18px; }

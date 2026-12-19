@@ -180,15 +180,25 @@ function fhCardName(cid, gk) {                            // a slab's card name,
   const nm = base ? [base[1], String(base[2] || '').replace(/^Pokemon /, '') + no] : fhgName(cid);
   return {name: nm[0], set: nm[1], grade: base ? base[25] : grLabel(gk)};
 }
+// Review and Trend for a slab of a History list (2026-12-19, Brett: "i want the review button and trend button for each slab
+// available for me to click"): the graded view's own Review and Trend of that card and grade - they went from these lists
+// with the 2026-11-23 redesign. A slab that is no row of the graded view as it is now has none to open.
+function fhRvTr(cid, gk) {
+  const k = cid + '|' + gk, base = GR.doc ? fcrMap().get(k) : null;
+  if (!base) return '<span class="dim" title="This card and grade is not a row of the graded view as it is now, so there is no Review or Trend to open">-</span>';
+  const c = (GR.doc.cards || {})[String(cid)] || {};
+  return '<span class="fh-rt">' + (c.pid ? '<button type="button" class="rvb fh-rv' + (base[41] === 1 ? ' same' : base[41] === 0 ? ' diff' : '') + '" data-k="' + esc(k) + '" title="Compare PriceCharting’s card with Card Ladder’s">Review</button>' : '') +
+    '<button type="button" class="tbtn fh-tr" data-k="' + esc(k) + '" title="This slab month by month: Card Ladder’s price and sales of the grade, PriceCharting’s beside them">Trend</button></span>';
+}
 // a card row of an opened row: the name opens its pop-up (the % under, shipping and fee it is looked back with ride on the button)
 function fhCardRow(k, P, A) {
   const N = fhCardName(k.cid, k.gk);
   return '<tr><td class="fh-cardc"><button type="button" class="fhc-open" data-cid="' + esc(k.cid) + '" data-gk="' + esc(k.gk) + '" data-d="' + k.d + '" data-ship="' + k.ship + '" data-fee="' + k.fee + '" title="This card month by month">' + esc(N.name) + '</button>' +
     '<br><span class="dim">' + esc(N.set) + ' · </span><b>' + esc(N.grade) + '</b>' + (k.down ? '<span class="dim" title="' + esc('No Card Ladder line of its own for this half grade: looked back on as ' + grLabel(k.down) + ' (rounded down)') + '"> as ' + esc(grLabel(k.down)) + ' ↓</span>' : '') +
-    (k.sub ? '<span class="dim"> · ' + esc(k.sub) + '</span>' : '') + (k.html || '') + '</td>' + fhCells(P, A, fcMoney2) + '</tr>';
+    (k.sub ? '<span class="dim"> · ' + esc(k.sub) + '</span>' : '') + (k.html || '') + '</td>' + fhCells(P, A, fcMoney2) + '<td class="fh-rtc">' + fhRvTr(k.cid, k.gk) + '</td></tr>';
 }
-const fhCardTable = (rows, first) => '<table class="fhd"><thead><tr class="grp"><th></th><th colspan="2" class="band">Predicted</th><th colspan="2" class="band">Actual</th></tr>' +
-  '<tr><th>' + (first || 'Card') + '</th><th class="num">Net</th><th class="num">ROI</th><th class="num">Net</th><th class="num">ROI</th></tr></thead><tbody>' + rows + '</tbody></table>';
+const fhCardTable = (rows, first) => '<table class="fhd"><thead><tr class="grp"><th></th><th colspan="2" class="band">Predicted</th><th colspan="2" class="band">Actual</th><th></th></tr>' +
+  '<tr><th>' + (first || 'Card') + '</th><th class="num">Net</th><th class="num">ROI</th><th class="num">Net</th><th class="num">ROI</th><th>Review · Trend</th></tr></thead><tbody>' + rows + '</tbody></table>';
 // the Hold buttons (History's and the pop-up's): Your plan's Hold for
 const fhHoldBar = () => { const h = fhH(); return '<span class="fh-hold"><b>Hold</b><span class="fh-seg" role="group" aria-label="Hold in months">' + [1, 2, 3, 4, 5, 6].map(k => '<button type="button" data-fhh="' + k + '"' + (k === h ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + k + ' mo</button>').join('') + '</span>' + (fcgInputs().h === 0 ? '<span class="dim"> Your plan is on No hold, which has nothing to look back on: History shows 1 month.</span>' : '') + '</span>'; };
 function fhSetHold(h) { const sel = $('fcg-h'); if (!sel || +sel.value === h) return; sel.value = String(h); fcgChanged(); if (FHC.k) fhcPaint(); }
@@ -295,19 +305,25 @@ function fhcPaint() {
   }
   const html = '<div class="fhs-popbox fhc-box" role="dialog" aria-label="' + esc(N.name + ', ' + N.grade + ', month by month') + '"><button type="button" class="fhs-popx" title="Close" aria-label="Close">✕</button>' +
     '<h3>' + esc(N.name) + ' <span class="fhc-grade">' + esc(N.grade) + '</span></h3><p class="dim">' + esc(N.set) + ' · one copy, bought each month it had a price: the month after, ' + fcgDiscWord(k.d) + ' under that month’s price less ' + fmtMoneyPlain(k.ship) + ' shipping; sold the hold later on eBay (fee ' + (Math.round(k.fee * 1000) / 10) + '%).</p>' +
-    '<div class="fhc-bar">' + fhHoldBar() + '</div>' + body + '<p class="dim fhc-foot">Predicted = what the model would have said that month (the odds of its kind known then): the middle outcome, and under it the slab’s range - Range covers ' + Math.round(fhRngC() * 100) + '% in Your plan: ' + esc(fcgRngWord(fhRngC())) + '. Actual = Card Ladder’s price when the hold was up; above the top is a win.</p></div>';
+    '<div class="fhc-bar">' + fhHoldBar() + fhRvTr(k.cid, k.gk) + '</div>' + body + '<p class="dim fhc-foot">Predicted = what the model would have said that month (the odds of its kind known then): the middle outcome, and under it the slab’s range - Range covers ' + Math.round(fhRngC() * 100) + '% in Your plan: ' + esc(fcgRngWord(fhRngC())) + '. Actual = Card Ladder’s price when the hold was up; above the top is a win.</p></div>';
   let p = $('fhc-pop');
   if (!p) { document.body.insertAdjacentHTML('beforeend', '<div id="fhc-pop" class="fc"></div>'); p = $('fhc-pop'); }
   p.innerHTML = html;
 }
 document.addEventListener('click', e => {
+  const rv = e.target.closest('.fh-rv'); if (rv) { grOpenReview(rv.dataset.k); return; }   // a History slab's Review and Trend (fhRvTr): the graded view's own, over whatever is open
+  const tr = e.target.closest('.fh-tr'); if (tr) { grOpenTrend(tr.dataset.k); return; }
   const b = e.target.closest('.fhc-open');
   if (b) { fhcOpen({cid: +b.dataset.cid, gk: b.dataset.gk, d: +b.dataset.d, ship: +b.dataset.ship, fee: +b.dataset.fee}); return; }
   const hb = e.target.closest('[data-fhh]');
   if (hb && (hb.closest('#fhg') || hb.closest('#fhc-pop'))) { fhSetHold(+hb.dataset.fhh); return; }
   if (e.target.closest('#fhc-pop .fhs-popx') || e.target.id === 'fhc-pop') fhcClose();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && FHC.k) fhcClose(); });
+// Esc closes the pop-up - but not while a Review or a Trend opened from it is over it (that Esc is theirs: FHC_OVER holds a moment past their closing)
+const fhcOver = () => !!document.querySelector('#bov.open, #gov.open');
+let FHC_OVER = false;
+for (const id of ['bov', 'gov']) if ($(id)) new MutationObserver(() => { if (fhcOver()) FHC_OVER = true; else setTimeout(() => { if (!fhcOver()) FHC_OVER = false; }, 80); }).observe($(id), {attributes: true, attributeFilter: ['class']});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && FHC.k && !FHC_OVER && !fhcOver()) fhcClose(); });
 
 /* ---- History's Archive and show names (2026-11-23, Brett: "if I remove it, maybe it can go into a folder, like an archive
    button ... and have the option to restore it"; "on the website next to the date, I also want the it to show the show
@@ -726,8 +742,8 @@ function fhsDetail(r) {                                   // a set opened: its s
   const rows = S.slabs.map(x => {
     const sl = x.sl, certHtml = ph && sl[9] ? ' · <a href="' + esc(scanLink(sl[9], sl[10])) + '" target="_blank" rel="noopener">' + esc(String(sl[9]).toUpperCase() + ' ' + sl[10]) + '</a>' : '';
     if (x.nx) return '';
-    if (!x.L || x.L.loading) return '<tr><td class="fh-cardc">' + esc(fhCardName(x.cid, x.gk).name) + certHtml + '</td><td class="num" colspan="4"><span class="dim">loading its months…</span></td></tr>';
-    if (!x.L.months) return '<tr><td class="fh-cardc">' + esc(fhCardName(x.cid, x.gk).name) + ' <b>' + esc(fhCardName(x.cid, x.gk).grade) + '</b>' + certHtml + '</td><td colspan="4"><span class="dim">' + esc('Not looked back: ' + x.L.why + '.') + '</span></td></tr>';
+    if (!x.L || x.L.loading) return '<tr><td class="fh-cardc">' + esc(fhCardName(x.cid, x.gk).name) + certHtml + '</td><td class="num" colspan="5"><span class="dim">loading its months…</span></td></tr>';
+    if (!x.L.months) return '<tr><td class="fh-cardc">' + esc(fhCardName(x.cid, x.gk).name) + ' <b>' + esc(fhCardName(x.cid, x.gk).grade) + '</b>' + certHtml + '</td><td colspan="4"><span class="dim">' + esc('Not looked back: ' + x.L.why + '.') + '</span></td><td class="fh-rtc">' + fhRvTr(x.cid, x.gk) + '</td></tr>';
     const A = x.avg;
     return fhCardRow({cid: x.cid, gk: x.gk, d: x.d, ship: rec.ship || 0, fee: rec.fee || fcgFee(), down: x.down, sub: x.n + ' month' + (x.n === 1 ? '' : 's') + ' with a result' + (Math.abs(x.d - (rec.disc || 0)) > 0.0005 ? ' · ' + fcgDiscWord(x.d) + ' under' : ''), html: certHtml},
       A ? {net: A.pn, roi: A.pr, lo: A.lo, hi: A.hi, base: A.base} : null, A ? {net: A.an, roi: A.ar, mark: x.ins + ' of ' + x.n + ' at or above the low end'} : {msg: 'no month with a result yet'});

@@ -51,7 +51,7 @@ const capOf = fc => (fc && fc.cap) || FC_P_CAP;
 const KEY_STORE = 'ssc-key', STATE_STORE = 'ssc-state-1', PSA_TOKEN = 'ssc-psa-token', PSA_DAY = 'ssc-psa-day', PSA_MAX = 100;
 const SCANQ = 'ssc-scan-q', SCANN = 'ssc-scan-n';   // cert links waiting for the collector / sent so far (scans.csv)
 const READS_STORE = 'ssc-reads', SHOW_N = 'ssc-show-n', SYNC_STORE = 'ssc-sync', GSET_DAY = 'ssc-gset-day';   // the reads of the scans; shows recorded; Sync from website; the plan sent today (2026-11-14)
-const DEFAULTS = {show: 'Saturday Card Show', capital: 10000, hold: 3, under: 14.1, ship: 5.2, bar: 50, share: 20, minSales: 5, minRoi: 0, minNet: 0, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10)
+const DEFAULTS = {show: 'Saturday Card Show', capital: 10000, hold: 3, under: 14.1, ship: 5.2, bar: 55, share: 20, minSales: 5, minRoi: 0, minNet: 0, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10)
 // How the model did (the Buys tab's card, 2026-12-10; its code is at the end of the file): open or not, the months, the replay
 const HMD_OPEN = 'ssc-hmd-open', HMD_N = 'ssc-hmd-n';
 const HMD = {on: !!LS.get(HMD_OPEN, false), n: Math.min(60, Math.max(3, +LS.get(HMD_N, 30) || 30)), doc: null, st: 'idle', err: '', key: '', res: null, open: new Set()};
@@ -143,6 +143,13 @@ function demoState() {
 }
 let S = LS.get(STATE_STORE, null) || demoState();
 S.settings = Object.assign({}, DEFAULTS, S.settings || {});
+// THE CHANCE BAR STARTS AT 55% (2026-12-19, Brett: "i want it defaulted to 55 as the built in starting on mobile app and website"; the
+// research behind it: card-data research E152). A phone keeps its settings, so the new start is put in once; yours to change after.
+if (!LS.get('ssc-bar55', 0)) {
+  S.settings.bar = 55;
+  const sy = LS.get(SYNC_STORE, null); if (sy && sy.prev && 'bar' in sy.prev) { sy.prev.bar = 55; LS.set(SYNC_STORE, sy); }   // (a Sync from website in force today goes back to 55 at midnight, not to the old 50)
+  LS.set('ssc-bar55', 1); LS.set(STATE_STORE, S);
+}
 S.marks = S.marks || {};
 let UI = {tab: S.tables.length ? 'tables' : 'scan', openTable: null, sheet: null, view: 'slab', rec: false, recTable: null, recStart: 0,
   feed: [], feedN: 0, dup: null, draftVendor: '', sort: 'best', q: '', pickGk: null, confirmNew: false, sending: false, recMsg: null, addCert: '', camErr: null,
@@ -778,7 +785,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g18';
+const APP_VERSION = 'g19';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2120,7 +2127,7 @@ function slabHtml(sl, x) {
     else idbox = '<div class="warnbox">' + esc(WHY[sl.lookWhy] || 'Not identified yet.') + '</div><button class="btn primary" data-a="search">Find the card</button>';
   }
   const status = [['asked', 'Asked'], ['declined', 'No deal'], ['agreed', 'Agreed'], ['bought', 'Bought']].map(q => '<button class="' + (sl.st === q[0] ? 's-' + q[0] : '') + '" data-a="st" data-v="' + q[0] + '">' + q[1] + '</button>').join('');
-  return idbox + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
+  return idbox + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
     (x.std == null ? '' : '<div class="card stack" style="gap:12px"><div class="spread" style="align-items:center"><span class="label">The vendor’s price</span><div class="seg" style="width:150px" role="group" aria-label="Price as">' +
       '<button class="' + (mode === 'pct' ? 'on' : '') + '" data-a="mode" data-v="pct">% under</button><button class="' + (mode === 'usd' ? 'on' : '') + '" data-a="mode" data-v="usd">$ price</button></div></div>' +
       (mode === 'pct' ? '<div class="stepper"><button class="stepbtn" data-a="pctstep" data-d="-0.5" aria-label="Half a percent less">−</button><div class="stepval"><div class="pctwrap"><input class="pctin" type="text" inputmode="decimal" value="' + cur.toFixed(1) + '" data-in="pct" data-ch="pct" aria-label="Percent under the Card Ladder price"><span class="pctsign">%</span></div><div class="small muted">under CL price · tap to type</div></div><button class="stepbtn" data-a="pctstep" data-d="0.5" aria-label="Half a percent more">+</button></div>' +
@@ -2134,8 +2141,7 @@ function slabHtml(sl, x) {
     '<div class="kv"><span class="k">PriceCharting (reference)</span><span class="v">' + money(x.pc) + '</span></div>' +
     '<div class="kv"><span class="k">Sold last month</span><span class="v">CL ' + (x.sold == null ? '-' : x.sold) + ' · PC ' + (x.soldPC == null ? '-' : x.soldPC) + '</span></div>' +
     (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder sales a year</span><span class="v">' + x.n12 + '</span></div>' : '') + '</div>' +
-    (NATIVE && !sl.demo && identified(sl) ? nativeReviewHtml(sl, x)
-      : identified(sl) || sl.demo ? '<button class="btn" data-a="review">Review: is it the right card?' + (!sl.demo && sl.look === 'check' ? ' <span class="tag t-check">Check it</span>' : '') + '</button>' : '') +
+    (NATIVE && !sl.demo && identified(sl) ? nativeReviewHtml(sl, x) : '') +   // (Review itself is at the top of the sheet now, beside Trend: rtBarHtml)
     realCard(sl, x) + graderCard(sl) + pkCard(sl, x) + csCard(sl, x) + lineCard(sl, x) +
     '<button class="linkbtn" style="color:var(--rdt);align-self:flex-start" data-a="remove">Remove this slab from the table</button>';
 }
@@ -2166,11 +2172,31 @@ function lineCard(sl, x) {
 // inside the iPhone app: the website's own Review button (its look, its same / not-the-same colours), and beside it the two
 // jobs the old Review screen did that the website's cannot - confirming PSA's best guess, and picking another card
 function nativeReviewHtml(sl, x) {
-  const mark = S.marks[sl.cid] !== undefined ? S.marks[sl.cid] : (x.card || [])[9];
-  return '<div class="nrv"><button class="rvb' + (mark === 1 ? ' same' : mark === 0 ? ' diff' : '') + '" data-a="sitereview">Review</button>' +
-    (sl.look === 'check' ? '<button class="btn sm green" data-a="confirm">Yes, this card</button><button class="btn sm" data-a="search">No - find it</button>' : '') +
+  return '<div class="nrv">' + (sl.look === 'check' ? '<button class="btn sm green" data-a="confirm">Yes, this card</button><button class="btn sm" data-a="search">No - find it</button>' : '') +
     '<button class="linkbtn" data-a="search">Wrong card? Find the right one</button></div>';
 }
+/* REVIEW AND TREND, FIRST THING ON A SLAB'S SHEET (2026-12-19, Brett: "in the phone app, and website, i want the review button and
+   trend button for each slab available for me to click and review"). Review: in the phone apps the website's own Review of the
+   card and grade (the app's sheet over the page); in a browser this app's own Review screen. Trend: the website's Trend of the
+   slab - Card Ladder's price and sales of the grade month by month, PriceCharting's beside them - in the same sheet (it goes in
+   as the grade + _trend, which both apps pass through as it is: the website's grReviewOpen), or a new tab in a browser. Both need
+   signal, and the website its password once. A slab whose card is not known yet has neither: the buttons are there, greyed. */
+function rtBarHtml(sl, x) {
+  if (sl.demo) return '<div class="rtbar"><button class="rvb" data-a="review">Review</button><button class="tbtn" data-a="sitetrend">Trend</button></div>';
+  if (!identified(sl)) return '<div class="rtbar"><button class="rvb" disabled>Review</button><button class="tbtn" disabled>Trend</button><span class="small muted">once this slab’s card is known</span></div>';
+  const mark = S.marks[sl.cid] !== undefined ? S.marks[sl.cid] : (x.card || [])[9];
+  return '<div class="rtbar"><button class="rvb' + (mark === 1 ? ' same' : mark === 0 ? ' diff' : '') + '" data-a="' + (NATIVE ? 'sitereview' : 'review') + '">Review' + (sl.look === 'check' ? ' <span class="tag t-check">Check it</span>' : '') + '</button>' +
+    '<button class="tbtn" data-a="sitetrend">Trend</button></div>';
+}
+// the website's Review or Trend of a card and grade: the phone apps' sheet, or a new tab
+function siteOpen(cid, gk, trend, name) {
+  if (cid == null || !gk || String(gk).indexOf('|') < 0) return toast('This slab’s card or grade is not known yet.');
+  const g = String(gk).split('|'), tail = trend ? '_trend' : '';
+  if (NATIVE) return nativePost({cmd: 'review', cid: String(cid), gk: gk + tail, name: (name || '') + (trend ? ' · Trend' : '')});
+  try { window.open(new URL('../#review/' + cid + '/' + g[0] + '/' + g[1] + tail, location.href).href, '_blank'); } catch (e) { toast('Could not open the website.'); }
+}
+const rtMini = (cid, gk, name) => '<span class="rtmini"><button class="rvb" data-a="siteopen" data-cid="' + esc(cid) + '" data-gk="' + esc(gk) + '" data-nm="' + esc(name) + '">Review</button>' +
+  '<button class="tbtn" data-a="siteopen" data-t="1" data-cid="' + esc(cid) + '" data-gk="' + esc(gk) + '" data-nm="' + esc(name) + '">Trend</button></span>';
 function reviewHtml(sl, x) {
   const back = '<button class="back" data-a="view" data-v="slab">' + ICON.back + 'Slab</button>';
   if (sl.demo) {
@@ -2287,6 +2313,13 @@ async function act(a, ds, el) {
     case 'remove': if (sl) { delete S.slabs[sl.id]; UI.sheet = null; save(); } break;
     case 'review': UI.view = 'review'; break;
     case 'sitereview': if (sl && sl.cid != null) { const x = calc(sl); nativePost({cmd: 'review', cid: String(sl.cid), gk: x.gk || '', name: x.name + (x.gk ? ' · ' + gkLabel(x.gk) : '')}); } return;
+    case 'sitetrend': {                                    // the slab's Trend on the website (its own grade's row; a half grade without one: the grade it is priced as)
+      if (!sl) return;
+      if (sl.demo) return toast('A sample slab has no trend: its data is invented.');
+      const x = calc(sl), gk = x.gk && IDX && IDX.row.get(sl.cid + '|' + x.gk) ? x.gk : x.down || x.gk;
+      return siteOpen(sl.cid, gk, true, x.name + (gk ? ' · ' + gkLabel(gk) : ''));
+    }
+    case 'siteopen': return siteOpen(ds.cid, ds.gk, ds.t === '1', ds.nm);   // a slab of How the model did: its Review or its Trend
     case 'search': UI.view = 'search'; UI.q = UI.q || (sl && sl.auth ? norm(sl.auth.subject + ' ' + sl.auth.num) : ''); UI.pickGk = sl ? sl.gk : null; break;
     case 'pickgk': UI.pickGk = ds.v; break;
     case 'pickcid': if (sl) { sl.cid = +ds.v; sl.gk = UI.pickGk || sl.gk; sl.look = sl.gk ? 'ok' : 'manual'; sl.how = 'manual'; sl.lookWhy = sl.gk ? null : 'nf'; sl.cands = null; UI.view = sl.gk ? 'slab' : 'search'; save(); if (!sl.gk) toast('Pick the grade too.'); } break;
@@ -2496,7 +2529,8 @@ function hmdHtml() {
     return '<div class="hmdrow"><button class="hmdm" data-a="hmdm" data-v="' + esc(r.m) + '"' + (r.n ? '' : ' disabled') + '><b>' + esc(r.m) + '</b> <span class="small muted">' + esc(r.lv || '') + (r.first ? ' *' : '') + '</span><br><span class="small">' + sub + '</span></button>' +
       (open ? '<div class="hmdslabs">' + r.picks.map(p => { const c = D && D.cards[String(p.cid)], real = p.y == null || r.pend ? null : netOf(p.std, p.y, o.P.disc);
         return '<div class="small"><b>' + esc(c ? c[0] : 'card ' + p.cid) + '</b> · ' + esc(gl(p.li)) + ' · chance ' + Math.round(p.p * 100) + '% · predicted ' + signed(p.en) + ' (' + signed(p.lo) + ' to ' + signed(p.hi) + ')' +
-          (real == null ? '' : ' · actual <b>' + signed(real) + '</b>' + (real >= p.hi ? ' <span style="color:var(--grt)">above</span>' : real >= p.lo ? ' <span class="muted">in range</span>' : ' <span style="color:var(--rdt,#f87171)">below</span>')) + '</div>'; }).join('') + '</div>' : '') + '</div>';
+          (real == null ? '' : ' · actual <b>' + signed(real) + '</b>' + (real >= p.hi ? ' <span style="color:var(--grt)">above</span>' : real >= p.lo ? ' <span class="muted">in range</span>' : ' <span style="color:var(--rdt,#f87171)">below</span>')) +
+          ((doc.lines || [])[p.li] ? rtMini(p.cid, doc.lines[p.li], (c ? c[0] : 'card ' + p.cid) + ' · ' + gl(p.li)) : '') + '</div>'; }).join('') + '</div>' : '') + '</div>';
   }).join('');
   return '<div class="card stack hmd" style="gap:10px">' + head +
     '<div class="frow" style="border:0;padding:0"><span>The last</span><span style="display:flex;align-items:center;gap:6px"><input class="input" style="width:72px;text-align:right" type="text" inputmode="numeric" value="' + HMD.n + '" data-in="hmdN" aria-label="Months"> months</span></div>' +

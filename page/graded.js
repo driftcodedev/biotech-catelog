@@ -856,7 +856,7 @@ grSyncChips();
 
 /* ---- more rows as the page nears the bottom (the tab's own scroll loader knows only the raw table) ---- */
 window.addEventListener('scroll', () => {
-  if ($('p-pc').hidden || PCMODE === 'raw') return;
+  if ($('p-pc').hidden || PCMODE === 'raw' || document.documentElement.classList.contains('ovsolo')) return;
   const id = PCMODE === 'graded' ? 'pcg' : 'pca', t = tables[id];
   if (t && !$('more-' + id).hidden && window.innerHeight + window.scrollY > document.documentElement.scrollHeight - 900) t.renderMore();
 }, {passive: true});
@@ -1281,7 +1281,19 @@ grShowMode();
 // (or, once the page is open, calls grReviewOpen) and this card's Review opens - the same Review as the graded view's
 // button, its Same card / Not the same card answers saved the same way. When the Review is closed the app is told, and
 // it closes its sheet.
+// THE PHONE APPS' TREND BUTTON (2026-12-19; Brett: "in the phone app, and website, i want the review button and trend button for
+// each slab"): the same way in, with _trend on the end of the grade (#review/<card>/<grader>/<grade>_trend, or grReviewOpen
+// with that key) - the apps pass the grade through as it is, so neither needed an update - and the slab's Trend opens instead.
+// ONLY THE REVIEW OR THE TREND ON THE SCREEN (same day): opened this way the page is on a phone, in the app's sheet or a new
+// tab, and the page behind is several times a phone's width - a phone browser that can zoom out lays the overlay out over that
+// whole width, and the box sat off the screen. So while a Review or a Trend opened this way is up, the page behind is not
+// drawn (html.ovsolo, style.css); it comes back when both are shut.
+let GR_SHEET = false;
+function grSheetSolo() { document.documentElement.classList.toggle('ovsolo', GR_SHEET && !!document.querySelector('#bov.open, #gov.open')); }
 async function grReviewOpen(key) {
+  GR_SHEET = true;
+  const trend = /_trend$/.test(String(key));
+  if (trend) key = String(key).replace(/_trend$/, '');
   try { await grLoad(); } catch (e) {}
   if (GR.slim) { try { await grDetail(+String(key).split('|')[0]); } catch (e) {} }   // the phone version: the card in whole, every grade
   if (!GR.rows || !grRowOfKey(key)) {
@@ -1289,16 +1301,21 @@ async function grReviewOpen(key) {
     $('btitle').textContent = 'Not in the graded view';
     $('bsub').textContent = '';
     $('bbody').innerHTML = GR.err ? '<p>The graded view’s data did not load: ' + esc(GR.err) + '</p>'
-      : '<p>The graded view has no ' + esc(String(g || '').toUpperCase() + ' ' + String(k || '').replace(/^g/, '').replace('_', '.')) + ' row for this card (PriceCharting card ' + esc(c) + '), so there is no Review to show for it yet.</p>';
-    $('bov').classList.add('open');
+      : '<p>The graded view has no ' + esc(String(g || '').toUpperCase() + ' ' + String(k || '').replace(/^g/, '').replace('_', '.')) + ' row for this card (PriceCharting card ' + esc(c) + '), so there is no ' + (trend ? 'Trend' : 'Review') + ' to show for it yet.</p>';
+    $('gov').classList.remove('open'); $('bov').classList.add('open');
     return;
   }
-  grOpenReview(key);
+  // (the app's sheet may have been shut with its own Done while the last Review or Trend was still up in here: that one goes
+  // as this one opens - in the same step, so the app is not told 'closed' in between)
+  if (trend) { $('bov').classList.remove('open'); grOpenTrend(key); } else { $('gov').classList.remove('open'); grOpenReview(key); }
 }
 (() => {
   const app = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.sscReview;
-  if (app) new MutationObserver(() => { if (!$('bov').classList.contains('open')) { try { app.postMessage({cmd: 'closed'}); } catch (e) {} } })
+  if (app) new MutationObserver(() => { if (!$('bov').classList.contains('open') && !($('gov') && $('gov').classList.contains('open'))) { try { app.postMessage({cmd: 'closed'}); } catch (e) {} } })
     .observe($('bov'), {attributes: true, attributeFilter: ['class']});
+  for (const id of ['bov', 'gov']) if ($(id)) new MutationObserver(grSheetSolo).observe($(id), {attributes: true, attributeFilter: ['class']});
+  if (app && $('gov')) new MutationObserver(() => { if (!$('gov').classList.contains('open') && !$('bov').classList.contains('open')) { try { app.postMessage({cmd: 'closed'}); } catch (e) {} } })   // a Trend opened by itself, closed
+    .observe($('gov'), {attributes: true, attributeFilter: ['class']});
   const fromHash = h => { const m = /^#review\/(\d+)\/([a-z]+)\/(g[0-9a-z_]+)$/.exec(h || ''); return m ? m[1] + '|' + m[2] + '|' + m[3] : null; };
   const first = fromHash(typeof START_HASH === 'string' ? START_HASH : location.hash);
   if (first) grReviewOpen(first);

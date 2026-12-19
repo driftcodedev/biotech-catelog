@@ -4778,7 +4778,43 @@ and the site password once), and the old screen's two other jobs kept as small b
   buys, Recording, Purchases); Chance as a column (it is one already); and my suggestion - fix the chance and show a "pay up
   to" price per slab (the % under each kind needs for the target: for 60% at 2 months, newer PSA that passes 7%, Vintage
   10.5%, fails-busy and CGC 20%, a card under a year old 30%), to be mocked up on the design canvas first if he wants it.
-  STILL OPEN: whether the built-in default becomes 55 (website FCG_IN_DEFAULT.minp, phone DEFAULTS.bar; both 50).
+  The default: answered the same day - 55 on both, next bullet.
+- **g77: THE BAR STARTS AT 55; REVIEW AND TREND FOR EVERY SLAB, WEBSITE AND PHONE (2026-12-19).** Brett: "when i refresh the
+  page, i want it defaulted to 55 as the built in starting on mobile app and website. moreover, in the phone app, and website,
+  i want the review button and trend button for each slab available for me to click and review. idk why you removed them but
+  please add them back." WHAT HAD GONE: (a) on Forecasting / Recording / Purchases the only Trend was "PSA Trend", one of the
+  PriceCharting tab's columns borrowed under Columns... (off until ticked) - and the borrowing went by a fixed count of that
+  tab's columns (FCG_PCN 53): when its header grew to 67 (the CL Cert columns, Nov 10-17) the count no longer fitted and
+  graded_fc.js quietly added none of them (a console warning only); (b) History's slab lists lost their Review with the
+  2026-11-23 redesign and never had a Trend; (c) the phone showed Review low on a slab's sheet, only for an identified slab,
+  and had no Trend. WHAT IS BUILT. WEBSITE: FCG_IN_DEFAULT.minp 55 (the box, fcgInputs' fallback, the help's example and a
+  line on why 55); a **Trend** column of its own right after Review on fcg / fcr / fcp (fcgCells().trend, button.tbtn.gtbtn
+  with the row's key - the handlers were already there; makeTable `inserted` {v: 'trend', at: 4, n: 1} keeps saved orders,
+  widths and eyes on their columns, and fcgAddPcHeads allows for a saved order that is one short until that has run); the
+  borrowed PriceCharting columns are back, now BY THE HEADER AS IT IS (FCG_PCH: every #pcv-g header with a data-k but PC Card
+  Name, the PC / CL sales, the eBay six and Flag - Review and PSA Trend have no data-k and the pages have their own; keys
+  'pc:k<data-k>' in fcg-cols, so a later column in that header cannot shift them; fcgPcx gives dashes if a row's cells and
+  the header ever disagree); History: fhRvTr(cid, gk) = Review + Trend for a slab, as a last column of every slab list
+  (fhCardRow / fhCardTable: Forecasting Replay's month, Recorded Purchases, Pre-Sales Spotcheck, and the month lists of How
+  the model did) and beside the Hold buttons in a card's pop-up; a slab that is no row of the graded view now shows a dash;
+  #fhc-pop sits at z-index 46 so Review (#bov) and Trend (#gov) open over it, and Esc closes the top one only (FHC_OVER).
+  THE PHONE (page/app g19, sw.js ssc-v40): DEFAULTS.bar 55 and, once per phone (ssc-bar55), the saved bar set to 55 (a Sync
+  from website in force that day goes back to 55 at midnight too) - his to change after; rtBarHtml(): **Review | Trend** as
+  the first thing on a slab's sheet (greyed, with the reason, while the slab's card is not known; the old lower Review
+  button is gone, the "Wrong card? Find the right one" link and the Yes / No of a guessed card stay); rtMini() the same two
+  under every slab of How the model did. Review inside the apps = the website's Review as before (in a browser: the app's own
+  Review screen). TREND ON THE PHONE NEEDED NO APP UPDATE: both apps pass the grade through as it is when they open the
+  website's Review (#review/<card>/<grader>/<grade>, or grReviewOpen(key)), so the page sends the grade + "_trend" and the
+  website's grReviewOpen opens the slab's Trend instead (graded.js; a half grade without a row of its own: the grade it is
+  priced as); closing a Trend opened by itself tells the iPhone app 'closed' like a Review; in a browser the Trend opens in a
+  new tab. ONLY THE REVIEW OR THE TREND ON A PHONE'S SCREEN: opened this way (GR_SHEET) the page behind an open #bov / #gov
+  is not drawn (html.ovsolo) and the box fills the screen - the page is several times a phone's width, and a phone browser
+  that can zoom out (Chromium's phone emulation here; Chrome on Android) laid the overlay out over that whole width, the box
+  off the screen; the two window scroll handlers stand still meanwhile. NOT TRIED ON A REAL PHONE (nothing here can be): the
+  Trend inside the iPhone and Android sheets - checked in Chromium at phone size with the apps' message objects stubbed.
+  Tests ($S/g77: web1.js the three tables, the saved-layout move, a PC column ticked; web2.js History, the pop-up, Esc, How
+  the model did, the _trend address at phone size; ph1.js the phone app). Two old checks now differ on purpose (t12.js: the
+  bar after a refresh is 55; a month's slab list has the "Review · Trend" column).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect

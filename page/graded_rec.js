@@ -154,7 +154,7 @@ function fcrRow(r, pl) {
   const cl = r.fcDc == null ? '<span class="dim">PC -</span>' : '<span class="dim" title="' + esc('The same price against PriceCharting’s price of ' + fmtMoneyPlain(r.fcSc) + ' (shown only; the chance uses Card Ladder’s)') + '">PC ' + (Math.round(r.fcDc * 1000) / 10) + '% under</span>';
   const pxCell = '<td class="num fcr-pxc"><span class="fcr-pxw"><span class="unit">$</span><input type="number" class="fcr-px" data-id="' + id + '" min="0" step="0.01" value="' + pv + '" title="' + esc(pl ? 'What you paid the vendor. Change it and the % under follows.' : 'The vendor’s price: type it and the % under (CL) follows - as do the chance, the order and the green rows. The most to pay at your % under, until you type one.') + '"></span>' + cl + '</td>';
   const puCell = '<td><span class="fcr-pu"><button type="button" class="yes' + (pur === 1 ? ' on' : '') + '" data-id="' + id + '" data-v="1" title="' + (pur === 1 ? 'Bought - click to undo' : 'You bought it at this price: the money comes off the capital and it goes to Purchases') + '">Yes</button><button type="button" class="no' + (pur === 0 ? ' on' : '') + '" data-id="' + id + '" data-v="0" title="' + (pur === 0 ? 'Not bought - click to undo' : 'The vendor wants more: not bought - the row goes to the bottom and its money to the next row') + '">No</button></span></td>';
-  return x.flag + x.review + x.name + x.grade + fcrRankCell(r) + x.std + dCell + pxCell + x.sold + x.chance + (pl ? '' : x.bb + x.bc) + x.qty + x.net + x.roi + puCell + fcgPcx(r).join('');
+  return x.flag + x.review + x.trend + x.name + x.grade + fcrRankCell(r) + x.std + dCell + pxCell + x.sold + x.chance + (pl ? '' : x.bb + x.bc) + x.qty + x.net + x.roi + puCell + fcgPcx(r).join('');
 }
 const fcrClass = r => (r.rec.pur === 1 ? 'fcr-yes' : r.rec.pur === 0 ? 'fcr-no' : r.fcQ ? 'fcg-buy' : grWrong(r) ? 'grwrong' : grUnsure(r) ? 'grunsure' : '') + (r.rec.smp ? ' fcr-smp' : '');
 function fcrRedraw(t, id) {                               // the QTY column and the green follow the plan: draw the rows again
@@ -162,7 +162,7 @@ function fcrRedraw(t, id) {                               // the QTY column and 
   const n = t.shown; $('rows-' + id).innerHTML = ''; t.shown = 0; t.renderMore(Math.max(PAGE, n));
 }
 const FCR_CFG = (id, kind) => ({rows: () => fcrRows(kind), noun: kind === 'pl' ? 'bought slabs' : 'recorded slabs', ranges: FCG_RANGES, labels: FCG_LABELS, defaults: {}, root: '#' + id + '-main', onCols: h => fcgColsTake(id, h),
-  inserted: kind === 'pl' ? {v: 'noplus', at: 2, n: -1} : [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 12, n: 2}],   // Recording: Best to Buy / Best Chance after Chance (2026-11-05)
+  inserted: (kind === 'pl' ? [{v: 'noplus', at: 2, n: -1}] : [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 12, n: 2}]).concat([{v: 'trend', at: 4, n: 1}]),   // Recording: Best to Buy / Best Chance after Chance (2026-11-05); Trend after Review (2026-12-19)
   name: kind === 'pl' ? 'Forecast · graded purchases' : 'Forecast · graded recording',
   fav: {s: 'pc', k: r => r[0], c: r => r[0]}, key: r => r.rec.id,
   extra: r => fcrInBand(r) && grPass(r, GF.fc), rowClass: fcrClass,
@@ -236,7 +236,7 @@ for (const id of ['fcr', 'fcp']) {
   tb.addEventListener('click', e => {
     const fl = e.target.closest('.gflag'); if (fl) { grFlagPop(fl); return; }
     const rv = e.target.closest('.grvb'); if (rv) { grOpenReview(rv.dataset.k); return; }
-    const gt = e.target.closest('.gtbtn'); if (gt) { grOpenTrend(gt.dataset.k); return; }   // PSA Trend (the PriceCharting columns)
+    const gt = e.target.closest('.gtbtn'); if (gt) { grOpenTrend(gt.dataset.k); return; }   // Trend
     const pu = e.target.closest('.fcr-pu button'); if (pu) { fcrSetPur(pu.dataset.id, +pu.dataset.v); return; }
   });
   tb.addEventListener('change', e => { const i = e.target.closest('input.fcr-d'); if (i) { fcrSetD(i.dataset.id, parseFloat(i.value)); return; } const p = e.target.closest('input.fcr-px'); if (p) fcrSetPx(p.dataset.id, parseFloat(p.value)); });
