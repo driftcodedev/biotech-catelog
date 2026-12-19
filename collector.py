@@ -140,6 +140,44 @@ TRIAL_CLAIMS = [("Finish", "Reverse Holo", "reverse"), ("Features", "1st Edition
 # hit.html on the site, with everything about the hit packed into the link itself (nothing is stored anywhere).
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "").strip()
 NTFY_SERVER = os.environ.get("NTFY_SERVER", "https://ntfy.sh")
+# THE DOOR (2026-12-19, door.py): since 2026-12-16 ntfy.sh takes no messages published from web pages, so the website, the
+# phone app and the check screen send to a small mailbox on this machine instead (the same signed bodies, ntfy's own
+# interface) and read the answers there too. The collector talks to it on 127.0.0.1; ntfy is still polled and answered
+# on as before (a page or a phone app from before the change, the pushes to the phone).
+DOOR_URL = os.environ.get("DOOR_URL", "http://127.0.0.1:8787").rstrip("/")
+_door = {"down": 0.0, "logged": 0.0}
+
+
+def door_lines(topic, since, timeout=4):
+    """The door's messages for a topic since an id (or "12h"). -> the lines, or None when the door does not answer."""
+    if not DOOR_URL or DRY_RUN:
+        return None
+    try:
+        r = requests.get(f"{DOOR_URL}/{topic}/json", params={"poll": "1", "since": since or "12h"}, timeout=timeout)
+        if r.status_code == 200:
+            if _door["down"]:
+                log("Door: answering again on " + DOOR_URL)
+            _door["down"] = 0.0
+            return r.text.splitlines()
+        why = f"HTTP {r.status_code}"
+    except Exception as e:
+        why = type(e).__name__
+    if not _door["down"]:
+        _door["down"] = time.time()
+    if time.time() - _door["logged"] > 3600:                 # once an hour: the site's and the phone's messages come through it
+        _door["logged"] = time.time()
+        log(f"Door: no answer on {DOOR_URL} ({why}) - what the website and the phone app send does not arrive until it is back (systemctl status pokemon-door)")
+    return None
+
+
+def door_post(topic, data, timeout=4):
+    """One message into the door's mailbox (an answer for the pages). Best effort."""
+    if not DOOR_URL or DRY_RUN:
+        return False
+    try:
+        return requests.post(f"{DOOR_URL}/{topic}", data=data, timeout=timeout).status_code == 200
+    except Exception:
+        return False
 CHECK_PAGE = "https://driftcodedev.github.io/biotech-catelog/hit.html"
 ALERTS_PER_HOUR = 20             # a ceiling, so a bug can never flood the phone
 
@@ -1549,8 +1587,8 @@ def read_requests(state, cat=None, cards=None):
         return
     v = state["vps"]
     topic, key = alert_channel()
+    lines = []
     try:
-        import requests
         r = requests.get(f"{NTFY_SERVER}/{topic}/json", params={"poll": "1", "since": v.get("req_since") or "12h"}, timeout=10)
         lines = r.text.splitlines() if r.status_code == 200 else []
         if r.status_code != 200:                             # a refused poll (429 = ntfy's per-address ration) must be visible, not silent
@@ -1559,13 +1597,17 @@ def read_requests(state, cat=None, cards=None):
                 v["req_bad_logged"] = time.time()
                 log(f"Requests: ntfy answered {r.status_code} to the channel poll ({v['req_bad']} refused so far); the site's marks, reviews and stars wait for a poll that gets through")
     except Exception:
-        return
-    for line in lines:
+        pass                                                 # (ntfy out of reach: the door's messages are still read)
+    # the door's mailbox (2026-12-19): where the pages send since ntfy.sh refuses them; each source keeps its own place
+    tagged = [("req_since", x) for x in lines] + [("door_since", x) for x in (door_lines(topic, v.get("door_since")) or [])]
+    for since_key, line in tagged:
         try:
             ev = json.loads(line)
             if ev.get("event") != "message":
                 continue
-            v["req_since"] = ev["id"]
+            v[since_key] = ev["id"]
+            if since_key == "door_since":
+                v["door_n"] = v.get("door_n", 0) + 1         # (counted for the hourly log line)
             env = json.loads(ev["message"])
             if "dec" in env:                      # Brett's Yes / No on the phone's check screen
                 dec = env["dec"]
@@ -1733,8 +1775,10 @@ def scan_post(kind, items=None, **extra):
 
     def send(m):
         body = json.dumps(m, separators=(",", ":"))
+        data = json.dumps({"m": body, "s": hmac.new(key, body.encode(), "sha256").hexdigest()}).encode()
+        door_post(f"{topic}-scr", data)                      # where the pages read since 2026-12-19; ntfy for those from before
         try:
-            requests.post(f"{NTFY_SERVER}/{topic}-scr", data=json.dumps({"m": body, "s": hmac.new(key, body.encode(), "sha256").hexdigest()}).encode(), timeout=5)
+            requests.post(f"{NTFY_SERVER}/{topic}-scr", data=data, timeout=5)
         except Exception:
             pass
     if kind != "reads":
@@ -2116,8 +2160,10 @@ def site_reply(obj):
         return
     topic, key = alert_channel()
     body = json.dumps(dict(obj, t=int(time.time() * 1000)), separators=(",", ":"))
+    data = json.dumps({"m": body, "s": hmac.new(key, body.encode(), "sha256").hexdigest()}).encode()
+    door_post(f"{topic}-pcr", data)
     try:
-        requests.post(f"{NTFY_SERVER}/{topic}-pcr", data=json.dumps({"m": body, "s": hmac.new(key, body.encode(), "sha256").hexdigest()}).encode(), timeout=5)
+        requests.post(f"{NTFY_SERVER}/{topic}-pcr", data=data, timeout=5)
     except Exception:
         pass
 
@@ -2408,6 +2454,7 @@ PC_WORTH = 50.0                  # a card whose highest PriceCharting price of a
 PC_DAY_CAP = 2500                # planned page reads a UTC day at most (2026-11-03, Brett: re-read the busy cards daily, but
                                  # keep the total modest - about 1,300 a day before); pages asked for from the site are not counted
 PC_POLL_S = 20                   # how often the picture worker polls its request topic (-pc); see poll_requests for why not 4 s
+DOOR_POLL_S = 4                  # ... and the door's copy of it (on this machine: no ration)
 PC_HIST_PUBLISH_S = 600          # changed history shards go to the live branch this often
 PCG_KEEP_D = 10                  # graded-sales chunks (pcg/<stamp>.bin) stay on the live branch this long (the archive reads them daily)
 PCGH_PUBLISH_S = 6 * 3600        # the graded lines + population shards (pcgh/<shard>.bin, for the archive only) go out this often
@@ -2610,6 +2657,7 @@ class PcImageWorker(threading.Thread):
         self.errors, self.paused_until, self.read = 0, 0.0, 0
         self.gap, self.streak, self.logged = PC_PREFETCH_GAP_S, 0, 0.0   # the gap adapts to what their site tolerates
         self.req_since, self.polled, self.tries = None, 0.0, {}
+        self.door_since, self.door_polled = None, 0.0
         self.rush = False                                    # the card being read was asked for from the site's chart
         self.from_plan = False                               # ... or came from the plan (counted against PC_DAY_CAP)
         self.day, self.day_n = None, 0                       # planned reads this UTC day
@@ -2645,17 +2693,28 @@ class PcImageWorker(threading.Thread):
             return
         topic, key = alert_channel()
         try:
-            import requests
             r = requests.get(f"{NTFY_SERVER}/{topic}-pc/json", params={"poll": "1", "since": self.req_since or "2m"}, timeout=5)
             lines = r.text.splitlines() if r.status_code == 200 else []
         except Exception:
+            lines = []
+        self.take(lines, "req_since", key)
+
+    def poll_door(self):
+        """The same requests from the door's mailbox (2026-12-19, where the pages send now). It is on this machine and has
+        no ration, so this looks every DOOR_POLL_S: a picture asked for from a Review is read within seconds."""
+        self.door_polled = time.time()
+        if DRY_RUN or not es.PASSWORD:
             return
+        topic, key = alert_channel()
+        self.take(door_lines(f"{topic}-pc", self.door_since or "2m", timeout=3) or [], "door_since", key)
+
+    def take(self, lines, since_attr, key):
         for line in lines:
             try:
                 ev = json.loads(line)
                 if ev.get("event") != "message":
                     continue
-                self.req_since = ev["id"]
+                setattr(self, since_attr, ev["id"])
                 env = json.loads(ev["message"])
                 if not hmac.compare_digest(hmac.new(key, env["m"].encode(), "sha256").hexdigest(), str(env.get("s"))):
                     continue
@@ -2672,9 +2731,10 @@ class PcImageWorker(threading.Thread):
         topic, key = alert_channel()
         m = PC_IMG_ID.search(url or "")
         body = json.dumps({"type": "pcimg", "c": cid, "code": m.group(1) if m else None, "t": int(time.time() * 1000)}, separators=(",", ":"))
+        data = json.dumps({"m": body, "s": hmac.new(key, body.encode(), "sha256").hexdigest()}).encode()
+        door_post(f"{topic}-pcr", data)
         try:
-            import requests
-            requests.post(f"{NTFY_SERVER}/{topic}-pcr", data=json.dumps({"m": body, "s": hmac.new(key, body.encode(), "sha256").hexdigest()}).encode(), timeout=5)
+            requests.post(f"{NTFY_SERVER}/{topic}-pcr", data=data, timeout=5)
         except Exception:
             pass
 
@@ -2783,6 +2843,8 @@ class PcImageWorker(threading.Thread):
             try:
                 if time.time() - self.polled >= PC_POLL_S:
                     self.poll_requests()
+                if time.time() - self.door_polled >= DOOR_POLL_S:
+                    self.poll_door()
                 if time.time() < self.paused_until or not self.step():
                     time.sleep(2)
                 else:
@@ -4484,6 +4546,8 @@ def cycle(state, cat, sched, counters):
         free = disk_check()
         if free is not None:
             log(f"Disk: {free / 1000:.1f} GB free on the data disk (the live checkout is swept below {DISK_MIN_MB / 1000:.1f} GB)")
+        log(f"Door: {v.pop('door_n', 0)} messages from the website and the phone app this hour"
+            + (f"; NOT ANSWERING since {datetime.fromtimestamp(_door['down'], timezone.utc):%H:%M} UTC" if _door["down"] else ""))
         hour_ago = es.ts(now - timedelta(hours=1))
         why = Counter("no card #" if u[5].startswith("no card #") else u[5].split(":")[0]
                       for u in state["unmatched"] if u[0] >= hour_ago)
