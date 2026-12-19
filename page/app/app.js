@@ -875,7 +875,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g28';
+const APP_VERSION = 'g29';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2125,7 +2125,10 @@ function tableHtml() {
     : (a, b) => (!!P.picks[b.sl.id] - !!P.picks[a.sl.id]) || ((b.sl.st !== 'declined') - (a.sl.st !== 'declined')) || ((b.x.chance || -1) - (a.x.chance || -1)));
   const here = os.filter(o => P.picks[o.sl.id]);
   return '<div class="stack"><button class="back" data-a="back">' + ICON.back + 'Tables</button>' +
-    '<div class="spread"><h1 class="h1">Table ' + T.n + '</h1><span class="muted small">' + hhmm(T.at) + '</span></div>' +
+    // REMOVE TABLE (2026-12-19, Brett: "In case I accidentally start a new table, maybe I want to just redo it. Can you give me the
+    // option to remove the table"): at the top, where the table opens after Stop; asks first (renderModal 'rmtable').
+    '<div class="spread"><h1 class="h1">Table ' + T.n + '</h1><span class="muted small" style="display:flex;gap:14px;align-items:center">' + hhmm(T.at) +
+      '<button class="linkbtn" style="color:var(--rdt)" data-a="rmtable" id="rm-table">Remove table</button></span></div>' +
     '<label class="field"><span class="label">Vendor or booth</span><input class="input" type="text" placeholder="Optional" value="' + esc(T.vendor) + '" data-in="tableVendor"></label>' +
     sellerBox(T) + tcgBox(T) +
     (lk.length ? '<div class="card stack" style="gap:0"><div class="spread"><span class="label">Cert links · scans.csv</span><span class="small muted">' + lk.length + ' slab' + (lk.length === 1 ? '' : 's') + ', as scanned</span></div>' + lk.map(linkRowHtml).join('') +
@@ -2230,6 +2233,11 @@ function renderModal() {                                  // Record scans' name 
     : m.kind === 'recpur'
     ? '<h2 class="h2">Record purchases</h2><p class="note" style="margin:0">' + slabsArr().filter(sl => sl.st === 'bought' && !sl.demo && !sl.rec).length + ' slab' + (slabsArr().filter(sl => sl.st === 'bought' && !sl.demo && !sl.rec).length === 1 ? '' : 's') + ' you bought go to the website (History › Recorded Purchases), with what you paid and your plan, under this name.</p>' +
       nameBox + '<div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-a="modalno">Cancel</button><button class="btn green" style="flex:1" data-a="recpurgo">Record</button></div>'
+    : m.kind === 'rmtable'
+    ? (() => { const T = tableOf(m.id) || {}, L = slabsArr().filter(sl => sl.t === m.id), nb = L.filter(sl => sl.st === 'bought').length, nr = L.filter(sl => sl.st === 'bought' && sl.rec).length;
+        return '<h2 class="h2">Remove Table ' + (T.n || '?') + '?</h2><p class="note" style="margin:0">Table ' + (T.n || '?') + (T.vendor ? ' (' + esc(T.vendor) + ')' : '') + ' and its ' + L.length + ' slab' + (L.length === 1 ? '' : 's') + ' come off this phone' +
+          (nb ? ' - ' + nb + ' of them marked bought, which leave' + (nb === 1 ? 's' : '') + ' your buys too' + (nr ? ' (what is already recorded on the website stays there)' : '') : '') + '. You can scan the table again with New table. The slabs’ links stay in scans.csv: a slab scanned again is not sent twice.</p>' +
+          '<div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-a="modalno">Cancel</button><button class="btn danger" style="flex:1" data-a="rmtablego">Yes, remove it</button></div>'; })()
     : '<h2 class="h2">Start a new show?</h2><p class="note" style="margin:0">Are you sure you would like to continue? This clears every table on this phone and erases the links in scans.csv. A slab from this show can be scanned again at the next one.</p>' +
       '<div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-a="modalno">Cancel</button><button class="btn danger" style="flex:1" data-a="newshowgo">Yes, start a new show</button></div>';
   box.dataset.kind = m.kind;
@@ -2642,6 +2650,17 @@ async function act(a, ds, el) {
     case 'demo': { if (UI.rec) stopRec(); const d = demoState(); d.settings = S.settings; d.marks = S.marks; Object.values(S.slabs).filter(x => !x.demo).forEach(x => { d.slabs[x.id] = x; });
       S.tables.filter(t => !t.id.startsWith('d')).forEach(t => { t.n += 3; d.tables.push(t); }); S = d; save(); UI.tab = 'tables'; UI.openTable = null; break; }
     case 'newshow': UI.modal = {kind: 'newshow'}; break;
+    case 'rmtable': if (UI.rec || VREAD.on) return; if (tableOf(UI.openTable)) UI.modal = {kind: 'rmtable', id: UI.openTable}; break;
+    case 'rmtablego': {                                  // the table and its slabs off this phone; the next New table takes its number again if it was the last
+      const m = UI.modal, T = m && m.kind === 'rmtable' ? tableOf(m.id) : null; UI.modal = null;
+      if (!T) break;
+      const ids = slabsArr().filter(sl => sl.t === T.id).map(sl => sl.id);
+      ids.forEach(id => { delete S.slabs[id]; }); S.tables = S.tables.filter(t => t.id !== T.id); save();
+      if (UI.sheet && !S.slabs[UI.sheet]) UI.sheet = null;
+      if (UI.tcgForm === T.id) UI.tcgForm = null;
+      UI.openTable = null; UI.tab = 'tables'; UI.addCert = '';
+      render(); toast('Table ' + T.n + ' removed' + (ids.length ? ' with its ' + ids.length + ' slab' + (ids.length === 1 ? '' : 's') : '') + '.'); return;
+    }
     default: return;
   }
   render();
