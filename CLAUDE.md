@@ -5173,6 +5173,8 @@ and the site password once), and the old screen's two other jobs kept as small b
   and back, Refresh with the door down and up, the same slabs at a new show, the 45 s, a read that is no card of ours).
   The same waiting-on-scan.bin exists on the website's Pre-Sales Spotcheck (graded_fh.js scanFileLoad / scanPoll) - not
   touched: nobody reported it there.
+  Deployed 2026-12-19 09:23 UTC (d4ed7c4, blobs equal the tested; site build #308); live: app/app.js g25 with fetchT, the
+  Refresh and the 5 s looks, sw.js ssc-v46. Not seen on a real phone yet.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
