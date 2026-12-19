@@ -1,0 +1,996 @@
+diff --git a/page/app/app.js b/page/app/app.js
+index c31f1d5..349e56d 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -51,7 +51,7 @@ const capOf = fc => (fc && fc.cap) || FC_P_CAP;
+ const KEY_STORE = 'ssc-key', STATE_STORE = 'ssc-state-1', PSA_TOKEN = 'ssc-psa-token', PSA_DAY = 'ssc-psa-day', PSA_MAX = 100;
+ const SCANQ = 'ssc-scan-q', SCANN = 'ssc-scan-n';   // cert links waiting for the collector / sent so far (scans.csv)
+ const READS_STORE = 'ssc-reads', SHOW_N = 'ssc-show-n', SYNC_STORE = 'ssc-sync', GSET_DAY = 'ssc-gset-day';   // the reads of the scans; shows recorded; Sync from website; the plan sent today (2026-11-14)
+-const DEFAULTS = {show: 'Saturday Card Show', capital: 10000, hold: 3, under: 14.1, ship: 5.2, bar: 55, share: 20, minSales: 5, minRoi: 0, minNet: 0, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10)
++const DEFAULTS = {show: 'Saturday Card Show', capital: 10000, hold: 3, under: 14.1, ship: 5.2, bar: 55, share: 20, minSales: 3, minSales12: 48, minRoi: 0, minNet: 0, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10)
+ // How the model did (the Buys tab's card, 2026-12-10; its code is at the end of the file): open or not, the months, the replay
+ const HMD_OPEN = 'ssc-hmd-open', HMD_N = 'ssc-hmd-n';
+ const HMD = {on: !!LS.get(HMD_OPEN, false), n: Math.min(60, Math.max(3, +LS.get(HMD_N, 30) || 30)), doc: null, st: 'idle', err: '', key: '', res: null, open: new Set()};
+@@ -80,9 +80,9 @@ const gkShort = gk => !gk ? '?' : gk.endsWith('pristine') ? '10P' : gk.endsWith(
+ const titleCase = s => String(s || '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+ // numbers typed in Show's boxes are kept as typed ("10,000") and read as numbers where used
+ // the four stepped-or-typed boxes of Show: their limits [low, high, decimals], how they read, how a typed number is kept
+-const SET_LIM = {under: [0, 60, 1], bar: [5, 85, 1], share: [0.1, 100, 1], minSales: [0, 999, 0], minRoi: [0, 500, 1], minNet: [0, 100000, 0]};   // the bar stops at the chance's cap (85%); minRoi (%) / minNet ($): the minimum per slab, 0 = none
++const SET_LIM = {under: [0, 60, 1], bar: [5, 85, 1], share: [0.1, 100, 1], minSales: [0, 999, 0], minSales12: [0, 9999, 0], minRoi: [0, 500, 1], minNet: [0, 100000, 0]};   // the bar stops at the chance's cap (85%); minRoi (%) / minNet ($): the minimum per slab, 0 = none
+ const setClamp = (k, n) => { const L = SET_LIM[k], f = Math.pow(10, L[2]); return Math.max(L[0], Math.min(L[1], Math.round(n * f) / f)); };
+-const setTxt = k => { const v = +S.settings[k] || 0; return k === 'minSales' ? String(Math.round(v)) : k === 'minNet' ? '$' + Math.round(v) : (k === 'under' ? v.toFixed(1) : String(Math.round(v * 10) / 10)) + '%'; };
++const setTxt = k => { const v = +S.settings[k] || 0; return k === 'minSales' || k === 'minSales12' ? String(Math.round(v)) : k === 'minNet' ? '$' + Math.round(v) : (k === 'under' ? v.toFixed(1) : String(Math.round(v * 10) / 10)) + '%'; };
+ const numSet = k => { const n = parseFloat(String(S.settings[k]).replace(/[$,\s]/g, '')); return isFinite(n) ? n : 0; };
+ let TOAST_T = 0;
+ function toast(msg) { const el = $('toast'); el.innerHTML = '<div class="toast">' + esc(msg) + '</div>'; clearTimeout(TOAST_T); TOAST_T = setTimeout(() => { el.innerHTML = ''; }, Math.min(9000, Math.max(3200, 55 * String(msg).length))); }   // (a long line stays long enough to read)
+@@ -150,6 +150,15 @@ if (!LS.get('ssc-bar55', 0)) {
+   const sy = LS.get(SYNC_STORE, null); if (sy && sy.prev && 'bar' in sy.prev) { sy.prev.bar = 55; LS.set(SYNC_STORE, sy); }   // (a Sync from website in force today goes back to 55 at midnight, not to the old 50)
+   LS.set('ssc-bar55', 1); LS.set(STATE_STORE, S);
+ }
++// WILL IT SELL? (2026-12-19, Brett: "for the mobile app and website, lets set the default min sales per year to 48 ..... and for the
++// min sales for last month.... please choose whatever default you htink is best"): Min sales a year (Card Ladder) is new at 48; Min
++// sales last mo went from 5 to 3 (with 48+ a year, last month's count hardly mattered - card-data research E153). A phone keeps its
++// settings, so a minimum still at the old 5 is put to 3 once; a number you chose stays.
++if (!LS.get('ssc-ms1219', 0)) {
++  if (+S.settings.minSales === 5) S.settings.minSales = 3;
++  const sy = LS.get(SYNC_STORE, null); if (sy && sy.prev && +sy.prev.minSales === 5) { sy.prev.minSales = 3; LS.set(SYNC_STORE, sy); }
++  LS.set('ssc-ms1219', 1); LS.set(STATE_STORE, S);
++}
+ S.marks = S.marks || {};
+ let UI = {tab: S.tables.length ? 'tables' : 'scan', openTable: null, sheet: null, view: 'slab', rec: false, recTable: null, recStart: 0,
+   feed: [], feedN: 0, dup: null, draftVendor: '', sort: 'best', q: '', pickGk: null, confirmNew: false, sending: false, recMsg: null, addCert: '', camErr: null,
+@@ -403,7 +412,7 @@ function pkWords(x) {                        // each sign in a sentence (the web
+ // best chance (to the whole percent), the tie-breaker, dearer slab; at most the
+ // per-slab share each, up to the capital; the chance bar, the min sales last month, and the market gate as the website's
+ function plan() {
+-  const s = S.settings, cap = numSet('capital'), per = cap * (s.share / 100), bar = Math.min(capOf(D && D.fc), s.bar / 100), minS = Math.max(0, +s.minSales || 0);   // a bar above the cap (set before 2026-11-23) counts as the cap
++  const s = S.settings, cap = numSet('capital'), per = cap * (s.share / 100), bar = Math.min(capOf(D && D.fc), s.bar / 100), minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0);   // a bar above the cap (set before 2026-11-23) counts as the cap
+   const gated = !!(s.gate && marketDown());
+   const all = slabsArr().map(sl => ({sl, x: calc(sl)}));
+   let spent = 0; all.forEach(o => { if (o.sl.st === 'bought' && o.x.pay > 0) spent += o.x.pay; });
+@@ -413,7 +422,7 @@ function plan() {
+   // under either it stays on its table, dimmed, and out of your buys - as the website's Recording does
+   const minR = Math.max(0, +s.minRoi || 0) / 100, minN = Math.max(0, +s.minNet || 0);
+   const lowOf = x => (minR > 0 && !(x.roi != null && x.roi >= minR - 1e-9)) || (minN > 0 && !(x.net != null && x.net >= minN - 1e-9));
+-  const picks = {}, chosen = [], missed = [], few = {}, low = {}, blocked = [], sus = {};
++  const picks = {}, chosen = [], missed = [], few = {}, few12 = {}, low = {}, blocked = [], sus = {};
+   const ret = x => x.net != null && x.std > 0 && x.d < 1 ? Math.round(x.net / (x.std * (1 - x.d)) * 1000) : -1e9;   // std x (1 - % under) = the price plus the shipping
+   // BUY FIRST (2026-12-10, as the website's Your plan): Most money = the return on the money first; Best chance of profit = the chance first
+   const byChance = (a, b) => (Math.round(b.x.chance * 100) - Math.round(a.x.chance * 100)) || ((b.x.pct || 0) - (a.x.pct || 0)) || ((b.x.std || 0) - (a.x.std || 0));
+@@ -422,12 +431,13 @@ function plan() {
+     .sort(order).forEach(o => {
+       if (susOf(o.sl, o.x)) return;                         // a suspect price: on its table, never in your buys
+       if ((o.x.sold || 0) < minS) { few[o.sl.id] = 1; return; }
++      if (!o.sl.demo && minS12 > 0 && (o.x.n12 || 0) < minS12) { few12[o.sl.id] = 1; return; }   // under your min sales a year (2026-12-19; a sample has no year)
+       if (lowOf(o.x)) { low[o.sl.id] = 1; return; }
+       if (gated && !o.sl.demo) { blocked.push(o); return; }
+       if (o.x.pay <= per && o.x.pay <= left) { picks[o.sl.id] = 1; left -= o.x.pay; chosen.push(o); } else missed.push(o);
+     });
+-  all.forEach(o => { if ((o.x.sold || 0) < minS && o.x.std != null) few[o.sl.id] = 1; if (o.x.chance != null && lowOf(o.x)) low[o.sl.id] = 1; if (o.sl.st !== 'bought' && susOf(o.sl, o.x)) sus[o.sl.id] = 1; });
+-  return {all, picks, chosen, missed, few, low, sus, blocked, gated, spent, left, cap, per, minS, minR, minN};
++  all.forEach(o => { if ((o.x.sold || 0) < minS && o.x.std != null) few[o.sl.id] = 1; if (!o.sl.demo && minS12 > 0 && (o.x.n12 || 0) < minS12 && o.x.std != null && !few[o.sl.id]) few12[o.sl.id] = 1; if (o.x.chance != null && lowOf(o.x)) low[o.sl.id] = 1; if (o.sl.st !== 'bought' && susOf(o.sl, o.x)) sus[o.sl.id] = 1; });
++  return {all, picks, chosen, missed, few, few12, low, sus, blocked, gated, spent, left, cap, per, minS, minS12, minR, minN};
+ }
+ 
+ /* ---------------- the collector's channel (app.js alChannel / alSend: the collector's door, HMAC-signed with the key) ---------------- */
+@@ -646,7 +656,7 @@ async function recordScans(name) {
+   });
+   const d = new Date(), day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+   const head = {src: 'ph', name: String(name || recName()).slice(0, 80), day, h: s.hold, cap: numSet('capital'), disc: Math.round((s.under / 100) * 10000) / 10000, ship: numSet('ship'),
+-    fee: Math.round(FEE * 10000) / 10000, minp: s.bar / 100, gate: s.gate ? 1 : 0, minsales: +s.minSales || 0, share: s.share, month: fc ? fc.month : '', reg: fc ? regOf(fc) : '',
++    fee: Math.round(FEE * 10000) / 10000, minp: s.bar / 100, gate: s.gate ? 1 : 0, minsales: +s.minSales || 0, minsales12: +s.minSales12 || 0, share: s.share, month: fc ? fc.month : '', reg: fc ? regOf(fc) : '',
+     model: fc ? fc.model : '', spent: 0, smp: 0, holds: [], nall: real.length};
+   UI.sending = true; UI.scanRecMsg = ['', 'Sending ' + real.length + ' slab' + (real.length > 1 ? 's' : '') + '…']; render();
+   try {
+@@ -663,10 +673,10 @@ async function recordScans(name) {
+    Every change to Your Plan here goes to the collector ({type: 'gset', src: 'ph'}) for the website's Sync from phone; Sync
+    from website copies the website's capital, hold, % under, shipping, bar, share and gate here. Those boxes keep the
+    website's values until midnight, then go back to what they were; one you change by hand is yours again at once. */
+-const PLAN_KEYS = ['capital', 'hold', 'under', 'ship', 'bar', 'share', 'gate', 'minRoi', 'minNet', 'minSales', 'order', 'rng'];   // minSales: the website has the box too since 2026-11-23; order / rng: Buy first and Range covers (2026-12-10)
++const PLAN_KEYS = ['capital', 'hold', 'under', 'ship', 'bar', 'share', 'gate', 'minRoi', 'minNet', 'minSales', 'minSales12', 'order', 'rng'];   // minSales: the website has the box too since 2026-11-23; order / rng: Buy first and Range covers (2026-12-10)
+ const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+ let GSET_T = 0;
+-function planOut() { const s = S.settings; return {capital: numSet('capital'), hold: s.hold, under: s.under, ship: numSet('ship'), bar: s.bar, share: s.share, gate: !!s.gate, minSales: +s.minSales || 0, minRoi: +s.minRoi || 0, minNet: +s.minNet || 0, order: s.order === 'chance' ? 'chance' : 'money', rng: Math.round(rngC() * 100)}; }
++function planOut() { const s = S.settings; return {capital: numSet('capital'), hold: s.hold, under: s.under, ship: numSet('ship'), bar: s.bar, share: s.share, gate: !!s.gate, minSales: +s.minSales || 0, minSales12: +s.minSales12 || 0, minRoi: +s.minRoi || 0, minNet: +s.minNet || 0, order: s.order === 'chance' ? 'chance' : 'money', rng: Math.round(rngC() * 100)}; }
+ function gsetSoon(now) {
+   clearTimeout(GSET_T);
+   GSET_T = setTimeout(() => { if (!KEY) return; alSend({type: 'gset', t: nextT(), src: 'ph', v: planOut()}).then(() => LS.set(GSET_DAY, todayStr())).catch(() => {}); }, now ? 50 : 2000);
+@@ -815,7 +825,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g21';
++const APP_VERSION = 'g22';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -1787,7 +1797,7 @@ const ICON = {
+ const pillCls = x => x.chance == null ? 'pill lo' : x.chance >= 0.6 ? 'pill hi' : x.chance >= S.settings.bar / 100 ? 'pill mid' : 'pill lo';
+ const badge = x => '<span class="badge ' + (x.grader === 'PSA' ? 'psa' : x.grader === 'CGC' ? 'cgc' : 'unk') + '"><small>' + esc(x.grader || '?') + '</small>' + esc(x.gk ? gkShort(x.gk) : '?') + '</span>';
+ function rowHtml(o, P, withTable) {
+-  const sl = o.sl, x = o.x, inPlan = !!P.picks[sl.id], isSus = !!(P.sus && P.sus[sl.id]), few = !!P.few[sl.id] || !!(P.low && P.low[sl.id]) || isSus;
++  const sl = o.sl, x = o.x, inPlan = !!P.picks[sl.id], isSus = !!(P.sus && P.sus[sl.id]), few = !!P.few[sl.id] || !!(P.few12 && P.few12[sl.id]) || !!(P.low && P.low[sl.id]) || isSus;
+   const tagMap = {new: 'Not asked', asked: 'Asked', declined: 'No deal', agreed: 'Agreed', bought: 'Bought'};
+   let tag = tagMap[sl.st], tc = 't-' + sl.st;
+   if (sl.st === 'new' && inPlan) { tag = 'Buy'; tc = 't-buy'; }
+@@ -2019,7 +2029,7 @@ function planHtml() {
+   }).join('');
+   const bought = P.all.filter(o => o.sl.st === 'bought'), avg = P.chosen.length ? P.chosen.reduce((a, o) => a + o.x.chance, 0) / P.chosen.length : 0;
+   const net = P.chosen.reduce((a, o) => a + (o.x.net || 0), 0), toRec = bought.filter(o => !o.sl.demo && !o.sl.rec && identified(o.sl)).length;
+-  const nfew = Object.keys(P.few).length, nlow = Object.keys(P.low || {}).filter(id => !P.few[id]).length, nreal = slabsArr().filter(sl => !sl.demo && sl.cert).length, nsus = Object.keys(P.sus || {}).length;
++  const nfew = Object.keys(P.few).length, nfew12 = Object.keys(P.few12 || {}).length, nlow = Object.keys(P.low || {}).filter(id => !P.few[id] && !(P.few12 || {})[id]).length, nreal = slabsArr().filter(sl => !sl.demo && sl.cert).length, nsus = Object.keys(P.sus || {}).length;
+   return '<div class="stack" style="gap:14px"><h1 class="h1">Your buys</h1>' +
+     '<div class="card stack" style="gap:10px"><div class="spread"><span class="label">Spend</span><span class="small muted">of ' + money(P.cap) + (P.spent ? ' · ' + money(P.spent) + ' already bought' : '') + '</span></div>' +
+     '<div style="font:700 30px \'Space Grotesk\',Inter,sans-serif;font-variant-numeric:tabular-nums">' + money(total) + '</div>' +
+@@ -2039,6 +2049,7 @@ function planHtml() {
+     (P.missed.length ? '<div class="group"><div class="ghead"><span class="h2">Just missed</span><span class="small muted">over budget or per-slab cap</span></div>' + P.missed.slice(0, 4).map(o => rowHtml(o, P, true)).join('') + '</div>' : '') +
+     (nsus ? '<div class="warnbox"><b>' + nsus + ' slab' + (nsus > 1 ? 's have' : ' has') + ' a suspect price</b> and stay' + (nsus > 1 ? '' : 's') + ' out of your buys (dimmed on their table): the sales behind the Card Ladder price show a warning sign. Open the slab to see why, or to count it anyway.</div>' : '') +
+     (nfew ? '<p class="note">' + nfew + ' slab' + (nfew > 1 ? 's have' : ' has') + ' fewer than ' + s.minSales + ' Card Ladder sales last month and stay' + (nfew > 1 ? '' : 's') + ' out of your buys (dimmed on their table).</p>' : '') +
++    (nfew12 ? '<p class="note">' + nfew12 + ' slab' + (nfew12 > 1 ? 's have' : ' has') + ' fewer than ' + s.minSales12 + ' Card Ladder sales in the last 12 months and stay' + (nfew12 > 1 ? '' : 's') + ' out of your buys (dimmed on their table).</p>' : '') +
+     (nlow ? '<p class="note">' + nlow + ' slab' + (nlow > 1 ? 's are' : ' is') + ' expected to make less than your minimum (' + [P.minR > 0 ? (Math.round(P.minR * 1000) / 10) + '% ROI' : '', P.minN > 0 ? money(P.minN) + ' net' : ''].filter(Boolean).join(', ') + ') ' + (s.hold ? 'over ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') : 'with no hold') + ' and stay' + (nlow > 1 ? '' : 's') + ' out of your buys (dimmed on their table). A longer hold lets more through.</p>' : '') + '</div>';
+ }
+ function syncNote() {
+@@ -2061,7 +2072,7 @@ function showHtml() {
+     '<div class="field" style="padding:12px 0;border-bottom:1px solid #222A35"><span>Hold before selling</span><div class="seg" role="group" aria-label="Hold in months">' +
+     [0, 1, 2, 3, 4, 5, 6].map(h => '<button class="' + (s.hold === h ? 'on' : '') + '" data-a="hold" data-v="' + h + '"' + (h ? '' : ' title="No hold: sold the day you buy it - a check of the % under, not a forecast"') + '>' + (h ? h + ' mo' : 'None') + '</button>').join('') + '</div></div>' +
+     mini('under', 'Your ask (% under)') + mini('bar', 'Buy only at a chance of profit of at least') + mini('minRoi', 'Min expected ROI per slab') + mini('minNet', 'Min expected net per slab') + mini('share', 'At most per slab') +
+-    mini('minSales', 'Min sales last mo (Card Ladder)') +
++    mini('minSales', 'Min sales last mo (Card Ladder)') + mini('minSales12', 'Min sales a year (Card Ladder)') +
+     '<div class="frow"><span>eBay shipping</span><input class="input" style="width:110px;text-align:right" type="text" inputmode="decimal" value="' + esc(s.ship) + '" data-in="set:ship" aria-label="eBay shipping"></div>' +
+     '<div class="frow"><span>Buy only when the market is green or amber</span><button class="btn" style="min-width:76px" data-a="gate">' + (s.gate ? 'On' : 'Off') + '</button></div>' +
+     '<div class="field" style="padding:12px 0;border-bottom:1px solid #222A35"><span>Buy first</span><div class="seg" role="group" aria-label="Buy first">' +
+@@ -2137,6 +2148,7 @@ function planLine(sl, x) {
+   if (P.picks[sl.id]) return 'In your buys';
+   if (P.sus && P.sus[sl.id]) return 'Suspect price - left out of your buys (see below)';
+   if (P.few[sl.id]) return 'Only ' + (x.sold || 0) + ' Card Ladder sale' + (x.sold === 1 ? '' : 's') + ' last month (your min is ' + s.minSales + ')';
++  if (P.few12 && P.few12[sl.id]) return 'Only ' + (x.n12 || 0) + ' Card Ladder sale' + (x.n12 === 1 ? '' : 's') + ' in the last 12 months (your min is ' + s.minSales12 + ' a year)';
+   if (!sl.demo && (x.flags || 0) & 256) return 'No chance given: its era has run beyond anything in the history';
+   if (!sl.demo && x.chance == null) return 'No chance for this slab - not in your buys';
+   if (x.chance != null && x.chance < s.bar / 100) return 'Below your ' + s.bar + '% bar';
+@@ -2170,11 +2182,30 @@ function slabHtml(sl, x) {
+     '<div class="kv"><span class="k">Card Ladder value</span><span class="v">' + money(x.clv) + (x.conf ? ' (confidence ' + x.conf + '/5)' : '') + (Math.abs(gap) >= 0.25 ? '<span class="flag">≠ CLV</span>' : '') + '</span></div>' +
+     '<div class="kv"><span class="k">PriceCharting (reference)</span><span class="v">' + money(x.pc) + '</span></div>' +
+     '<div class="kv"><span class="k">Sold last month</span><span class="v">CL ' + (x.sold == null ? '-' : x.sold) + ' · PC ' + (x.soldPC == null ? '-' : x.soldPC) + '</span></div>' +
+-    (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder sales a year</span><span class="v">' + x.n12 + '</span></div>' : '') + '</div>' +
++    (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder sales a year</span><span class="v">' + x.n12 + '</span></div>' : '') + sellKv(sl, x) + '</div>' +
+     (!sl.demo && identified(sl) ? nativeReviewHtml(sl, x) : '') +   // (Review itself is at the top of the sheet, beside Trend: rtBarHtml)
+     realCard(sl, x) + graderCard(sl) + pkCard(sl, x) + csCard(sl, x) + lineCard(sl, x) +
+     '<button class="linkbtn" style="color:var(--rdt);align-self:flex-start" data-a="remove">Remove this slab from the table</button>';
+ }
++// WILL IT SELL? (2026-12-19, as the website's two columns): of past lines with the same Card Ladder sales last month and in the
++// year, in a market like this one, the share that had a buyer pay the going price or more within your hold (the card data's
++// fc.st - graded_forecast.sell_table); and the copies listed on eBay at or under the price at the collector's last sweep (row 12)
++const ST_LM = [0, 1, 3, 5, 10, 20], ST_YR = [0, 12, 24, 48, 96];
++const stBucket = (v, e) => { let i = 0; for (let k = 0; k < e.length; k++) if ((v || 0) >= e[k]) i = k; return i; };
++function stOf(fc, lm, yr, h) {
++  const st = fc && fc.st; if (!st || !st.cells || lm == null) return null;
++  const hi = Math.max(1, Math.min(6, h || 1)) - 1, k = stBucket(lm, st.lm || ST_LM) + '|' + stBucket(yr, st.yr || ST_YR), lv = levelOf(fc) || 'all';
++  const own = st.cells[lv + '|' + k], all = st.cells['all|' + k];
++  if (own && own[hi] && own[hi][0] >= (st.min_n || 200) && own[hi][1] != null) return [own[hi][1] / 1000, own[hi][0]];
++  if (all && all[hi] && all[hi][0] >= 30 && all[hi][1] != null) return [all[hi][1] / 1000, all[hi][0]];
++  return null;
++}
++function sellKv(sl, x) {
++  if (sl.demo || x.std == null) return '';
++  const h = Math.max(1, S.settings.hold || 0), st = stOf(D && D.fc, x.sold, x.n12, h), a = x.row && x.row[12];
++  return '<div class="kv"><span class="k">Buyer within ' + h + ' mo</span><span class="v">' + (st ? pctS(st[0]) + ' <span class="muted small">(of ' + st[1].toLocaleString() + ' past lines like it)</span>' : '-') + '</span></div>' +
++    '<div class="kv"><span class="k">eBay copies at or under</span><span class="v">' + (a ? a[0] + ' <span class="muted small">(' + a[1] + ' up to 1.3x' + (a[2] != null ? ', cheapest ' + money(a[2]) : '') + ')</span>' : '<span class="muted small">' + (x.std < 100 ? 'not followed under $100' : 'not followed') + '</span>') + '</span></div>';
++}
+ // the price check on a slab's sheet: why its price is suspect (or only worth a look), and the way to count it anyway
+ function pkCard(sl, x) {
+   if (sl.demo || !x.pk) return '';
+@@ -2453,7 +2484,7 @@ async function act(a, ds, el) {
+     case 'hmdm': if (HMD.open.has(ds.v)) HMD.open.delete(ds.v); else HMD.open.add(ds.v); break;
+     case 'lookup': s.lookup = !s.lookup; save(); if (s.lookup) pumpLookups(); break;
+     case 'bump': {
+-      const k = ds.k, d = +ds.d, step = {under: 0.5, bar: 5, share: 5, minSales: 1, minRoi: 5, minNet: 5}[k];
++      const k = ds.k, d = +ds.d, step = {under: 0.5, bar: 5, share: 5, minSales: 1, minSales12: 6, minRoi: 5, minNet: 5}[k];
+       if (!step) break;
+       const cur = +s[k] || 0;
+       let nv = cur + d * step;
+@@ -2569,6 +2600,7 @@ function hmdPlan(doc, mi, h, P) {                        // graded_fh.js fhgPlan
+   for (const c of doc.cands[mi] || []) {
+     const std = c[2], buy = std * (1 - P.disc) - P.ship; if (!(buy > 0)) continue;
+     if (P.minS > 0 && !(c[10] != null && c[10] >= P.minS)) continue;
++    if (P.minS12 > 0 && c.length > 11 && !(c[11] >= P.minS12)) continue;   // the 12 months to that month (2026-12-19; an older replay file has no count)
+     const v = c[3], fl = v >> 14; if (fl & 256) continue;   // beyond the history as it read that month
+     const g = (v >> 10) & 15, grid = tabs[g]; if (!grid) continue;
+     const t = [grid[0], grid.slice(1)], en = netOf(std, draw(qd, t, 0.5), P.disc);
+@@ -2596,7 +2628,7 @@ function hmdBasket(doc, picks, P, n = 1000) {            // graded_fc.js fcgMont
+ function hmdRun() {                                      // the last N months at Show's plan; kept until the plan or N changes
+   const doc = HMD.doc, s = S.settings, h = Math.max(1, +s.hold || 0);
+   const P = {cap: numSet('capital'), disc: (+s.under || 0) / 100, ship: numSet('ship'), share: (+s.share || 20) / 100, bar: Math.min(capOf(D && D.fc), (+s.bar || 0) / 100),
+-             minR: Math.max(0, +s.minRoi || 0) / 100, minN: Math.max(0, +s.minNet || 0), minS: Math.max(0, +s.minSales || 0), gate: !!s.gate, order: s.order === 'chance' ? 'chance' : 'money', c: rngC()};
++             minR: Math.max(0, +s.minRoi || 0) / 100, minN: Math.max(0, +s.minNet || 0), minS: Math.max(0, +s.minSales || 0), minS12: Math.max(0, +s.minSales12 || 0), gate: !!s.gate, order: s.order === 'chance' ? 'chance' : 'money', c: rngC()};
+   const key = JSON.stringify(P) + '|' + h + '|' + HMD.n + '|' + doc.t;
+   if (HMD.key === key && HMD.res) return HMD.res;
+   const M = doc.months.length, N = Math.min(HMD.n, M), o = {N, h, P, rows: [], red: 0, none: 0, pend: 0, k: 0, at: 0, above: 0, slabs: 0, sAt: 0, prof: 0, pSum: 0, pr: 0, ar: 0, first: 0};
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 916284a..5ba7d33 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -2,7 +2,7 @@
+    opens it at once. The app's own files: the copy on the phone first, a newer one fetched behind it for the next start.
+    The card data (data.bin) and the slabs' own sales (certsales.bin): the network when it answers within 6 seconds, else
+    the copy on the phone. */
+-const CACHE = 'ssc-v42';
++const CACHE = 'ssc-v43';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+diff --git a/page/body.html b/page/body.html
+index e3b2a31..fed2313 100644
+--- a/page/body.html
++++ b/page/body.html
+@@ -706,7 +706,8 @@
+     <div class="al-row"><span class="lab" style="flex:1 1 auto">Buy only slabs with a chance of profit of at least<button class="help" data-h="fcg_conf">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minp" min="0" max="85" step="5" value="55"><span class="unit">%</span></span></div>
+     <div class="al-row"><span class="lab" style="flex:1 1 auto">Min predicted ROI per slab<button class="help" data-h="fcg_min">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minroi" min="0" step="5" value="0"><span class="unit">%</span></span></div>
+     <div class="al-row"><span class="lab" style="flex:1 1 auto">Min predicted net per slab<button class="help" data-h="fcg_min">?</button></span><span style="flex-wrap:nowrap"><span class="unit">$</span><input type="number" id="fcg-minnet" min="0" step="5" value="0"></span></div>
+-    <div class="al-row"><span class="lab" style="flex:1 1 auto">Min Card Ladder sales last month<button class="help" data-h="fcg_minsales">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minsales" min="0" step="1" value="5"></span></div>
++    <div class="al-row"><span class="lab" style="flex:1 1 auto">Min Card Ladder sales last month<button class="help" data-h="fcg_minsales">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minsales" min="0" step="1" value="3"></span></div>
++    <div class="al-row"><span class="lab" style="flex:1 1 auto">Min Card Ladder sales in the last 12 months<button class="help" data-h="fcg_minsales12">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minsales12" min="0" step="1" value="48"></span></div>
+     <div class="al-row"><span class="lab">Copies per card<button class="help" data-h="fcg_copies">?</button></span><span><input type="number" id="fcg-copies" min="1" max="5" step="1" value="1"><span class="dim"> at most</span></span></div>
+     <label class="al-check"><input type="checkbox" id="fcg-gate" checked> Buy only when the market is green or amber<button class="help" data-h="fcg_gate">?</button></label>
+     <div class="al-row"><span class="lab">Buy first<button class="help" data-h="fcg_order">?</button></span><span><select id="fcg-order"><option value="money" selected>Most money</option><option value="chance">Best chance of profit</option></select></span></div>
+@@ -747,7 +748,7 @@
+     <th data-k="24">Grade<span class="s">⇅</span><button class="help" data-h="fcg_grade">?</button></th>
+     <th data-k="fcS" class="num">Standard Price<span class="s">⇅</span><button class="help" data-h="fcg_std">?</button></th>
+     <th data-k="fcB" class="num">Buy Price<span class="s">⇅</span><button class="help" data-h="fcg_buy">?</button></th>
+-    <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th>
++    <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th><th data-k="fcST" class="num">Buyer within hold<span class="s">⇅</span><button class="help" data-h="fcg_st">?</button></th><th data-k="fcAK" class="num">eBay copies at or under<span class="s">⇅</span><button class="help" data-h="fcg_ak">?</button></th>
+     <th data-k="fcP" class="num">Chance of profit (this slab)<span class="s">⇅</span><button class="help" data-h="fcg_chance">?</button></th>
+     <th data-k="fcBB" class="num">Best to Buy<span class="s">⇅</span><button class="help" data-h="fcg_bb">?</button></th>
+     <th data-k="fcBC" class="num">Best Chance<span class="s">⇅</span><button class="help" data-h="fcg_bc">?</button></th>
+@@ -786,7 +787,7 @@
+     <th data-k="fcS" class="num">Standard Price<span class="s">⇅</span><button class="help" data-h="fcg_std">?</button></th>
+     <th data-k="fcD" class="num">% Under (CL)<span class="s">⇅</span><button class="help" data-h="fcr_disc">?</button></th>
+     <th data-k="fcPx" class="num">Buy Price<span class="s">⇅</span><button class="help" data-h="fcr_buy">?</button></th>
+-    <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th>
++    <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th><th data-k="fcST" class="num">Buyer within hold<span class="s">⇅</span><button class="help" data-h="fcg_st">?</button></th><th data-k="fcAK" class="num">eBay copies at or under<span class="s">⇅</span><button class="help" data-h="fcg_ak">?</button></th>
+     <th data-k="fcP" class="num">Chance of profit (this slab)<span class="s">⇅</span><button class="help" data-h="fcg_chance">?</button></th>
+     <th data-k="fcBB" class="num">Best to Buy<span class="s">⇅</span><button class="help" data-h="fcg_bb">?</button></th>
+     <th data-k="fcBC" class="num">Best Chance<span class="s">⇅</span><button class="help" data-h="fcg_bc">?</button></th>
+@@ -826,7 +827,7 @@
+     <th data-k="fcS" class="num">Standard Price<span class="s">⇅</span><button class="help" data-h="fcg_std">?</button></th>
+     <th data-k="fcD" class="num">% Under Paid (CL)<span class="s">⇅</span><button class="help" data-h="fcp_disc">?</button></th>
+     <th data-k="fcPx" class="num">Price Paid<span class="s">⇅</span><button class="help" data-h="fcp_paid">?</button></th>
+-    <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th>
++    <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th><th data-k="fcST" class="num">Buyer within hold<span class="s">⇅</span><button class="help" data-h="fcg_st">?</button></th><th data-k="fcAK" class="num">eBay copies at or under<span class="s">⇅</span><button class="help" data-h="fcg_ak">?</button></th>
+     <th data-k="fcP" class="num">Chance of profit (this slab)<span class="s">⇅</span><button class="help" data-h="fcg_chance">?</button></th>
+     <th data-k="fcQ" class="num">QTY<span class="s">⇅</span><button class="help" data-h="fcr_qty">?</button></th>
+     <th data-k="fcN" class="num">Net<span class="s">⇅</span><button class="help" data-h="fcr_net">?</button></th>
+@@ -842,7 +843,7 @@
+     <button type="button" class="actbtn fc-unfold fcg-unfold" id="fhg-unfold" hidden title="Show the inputs again">&#9656; Inputs</button>
+     <div id="fhg" class="fh" data-win="rp">
+   <!-- History's three windows (2026-11-05, Brett: "instead of have 3 separate panes, we can give them three separate windows") -->
+-  <div class="fhg-wins" id="fhg-wins"><button type="button" class="fvchip on" data-w="rp" title="Graded Forecasting's plan run on every month since 2022, with only what was known then">Forecasting Replay</button><button type="button" class="fvchip" data-w="rec" title="The purchases you recorded on Purchases (Record Purchases), scored when each hold is up">Recorded Purchases<span class="n" id="nfhr">0</span></button><button type="button" class="fvchip" data-w="sc" title="The green rows you sent from Forecasting or Recording, each slab looked back on with the model, month by month since 2022">Pre-Sales Spotcheck<span class="n" id="nfhs">0</span></button></div>
++  <div class="fhg-wins" id="fhg-wins"><button type="button" class="fvchip on" data-w="rp" title="Graded Forecasting's plan run on every month since 2022, with only what was known then">Forecasting Replay</button><button type="button" class="fvchip" data-w="rec" title="The purchases you recorded on Purchases (Record Purchases), scored when each hold is up">Recorded Purchases<span class="n" id="nfhr">0</span></button><button type="button" class="fvchip" data-w="sc" title="The green rows you sent from Forecasting or Recording, each slab looked back on with the model, month by month since 2022">Pre-Sales Spotcheck<span class="n" id="nfhs">0</span></button><button type="button" class="fvchip" data-w="sl" title="Will it sell? Each month’s Forecasting list, followed: did buyers pay the list’s price or more on Card Ladder, and did the copies listed on eBay sell">Sell check<span class="n" id="nfhl">0</span></button></div>
+   <div class="fhg-holdbar" id="fhg-hold"></div>
+   <div class="dim fhg-note" id="fhg-note"></div>
+   <div id="fhg-cards"></div>
+@@ -880,6 +881,11 @@
+   <button class="more" id="more-fhs" hidden>Show more</button>
+   <p class="dim" id="fhs-none"></p>
+   </div>
++  <div id="fhg-sl">
++  <h3>Sell check<button class="help" data-h="fhl_sell">?</button></h3>
++  <div id="fhl-cards"></div>
++  <div id="fhl-body"></div>
++  </div>
+ </div>
+   </div>
+ </div>
+diff --git a/page/graded.js b/page/graded.js
+index b1f6d97..33f5e5a 100644
+--- a/page/graded.js
++++ b/page/graded.js
+@@ -137,6 +137,7 @@ function grBuildRow(d, x) {
+     const vd = ns ? null : x[22] || null;
+     r.vd = vd; r.sx = ns ? null : x[23] === undefined ? null : x[23];   // 0: no sale in 90 days
+     r.pk = ns || cls !== 'read' ? null : x[27] || null;   // the price check: [tier, signs, the window's sales] (graded_site.py x[27], cl_sales.py PRICE CHECKS)
++    r.ak = ns || cls !== 'read' ? null : x[28] || null;   // the eBay copies at or under the price (graded_site.py ask_counts, 2026-12-19)
+     if (vd) { r[11] = vd[0] - vd[1]; r[10] = vd[1] ? Math.round((vd[0] / vd[1] - 1) * 1000) / 10 : null; }
+     if (ns) { r[7] = r[8] = r[9] = r[12] = r[13] = null; }
+     // Card Ladder's figures (2026-11-05): 79 the standard price (the Hodges-Lehmann middle of the grade's sales in the 30 /
+diff --git a/page/graded_fc.js b/page/graded_fc.js
+index 034f210..b0a4cb5 100644
+--- a/page/graded_fc.js
++++ b/page/graded_fc.js
+@@ -45,7 +45,7 @@ const FCG_SEL_DEFAULT = ['psa|g10', 'psa|g9', 'psa|g8_5', 'psa|g8', 'psa|g7', 'p
+   'cgc|g4_5', 'cgc|g4', 'cgc|g3_5', 'cgc|g3', 'cgc|g2_5', 'cgc|g2', 'cgc|g1_5', 'cgc|g1'];
+ { const old = ['psa|g10', 'psa|g9', 'psa|g8', 'psa|g7', 'cgc|g9_5', 'cgc|g9', 'cgc|g8', 'cgc|g7'], sv = grLS('fcg-pcg-grades', null);
+   if (Array.isArray(sv) && sv.length === old.length && old.every(k => sv.includes(k))) { try { localStorage.removeItem('fcg-pcg-grades'); } catch (e) {} } }
+-const FCG_IN_DEFAULT = {cap: 1000, h: 3, disc: 14.1, rdisc: 14.1, ship: 5.2, pmin: 50, pmax: 5000, share: 20, minp: 55, minroi: 0, minnet: 0, minsales: 5, copies: 1, gate: true, order: 'money', rng: 90, fold: false};   // order: Buy first (money | chance); rng: Range covers, %; rdisc: Recording's % under for new rows; minroi (%) / minnet ($): the minimum per slab, 0 = none; minsales: Card Ladder sales last month (the phone's default, 5)
++const FCG_IN_DEFAULT = {cap: 1000, h: 3, disc: 14.1, rdisc: 14.1, ship: 5.2, pmin: 50, pmax: 5000, share: 20, minp: 55, minroi: 0, minnet: 0, minsales: 3, minsales12: 48, copies: 1, gate: true, order: 'money', rng: 90, fold: false};   // order: Buy first (money | chance); rng: Range covers, %; rdisc: Recording's % under for new rows; minroi (%) / minnet ($): the minimum per slab, 0 = none; minsales: Card Ladder sales last month (the phone's default, 5)
+ // what a refresh keeps (2026-11-04, Brett: "Capital to spend" and "Hold" "should hold the modification ... even at the expense
+ // of a page refresh"; every other box of the pane returns to its default on a refresh). Within a visit every box stays
+ // shared by Forecasting, Recording, Planning and History. The fold (Hide) is not a box: it is kept too, and so are the two
+@@ -59,7 +59,7 @@ const FCG_IN = Object.assign({}, FCG_IN_DEFAULT, fcgKept());
+ // the bar, the gate); those boxes keep the phone's values through a refresh until midnight, then go back to what they
+ // were. A synced box you change by hand is yours again at once. The phone's plan comes off the channel (scanPoll, at once)
+ // or the collector's copy (scan.bin); every change here goes the other way ({type: 'gset', src: 'web'}).
+-const FCG_SYNC_MAP = {capital: 'cap', hold: 'h', under: 'disc', ship: 'ship', bar: 'minp', share: 'share', gate: 'gate', minRoi: 'minroi', minNet: 'minnet', minSales: 'minsales', order: 'order', rng: 'rng'};
++const FCG_SYNC_MAP = {capital: 'cap', hold: 'h', under: 'disc', ship: 'ship', bar: 'minp', share: 'share', gate: 'gate', minRoi: 'minroi', minNet: 'minnet', minSales: 'minsales', minSales12: 'minsales12', order: 'order', rng: 'rng'};
+ const fcgToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+ let FCG_SYNC = (() => { const x = grLS('fcg-sync', null); return x && x.day === fcgToday() && x.vals ? x : null; })();
+ if (FCG_SYNC) Object.assign(FCG_IN, FCG_SYNC.vals); else { try { localStorage.removeItem('fcg-sync'); } catch (e) {} }
+@@ -156,7 +156,7 @@ function fcgInputs() {
+   const n = (id, dflt) => { const v = parseFloat($(id).value); return isNaN(v) ? dflt : v; };
+   return {cap: Math.max(0, n('fcg-cap', 1000)), h: (v => isNaN(v) ? 3 : Math.min(6, Math.max(0, v)))(parseInt($('fcg-h').value, 10)), disc: Math.min(0.6, Math.max(0, (+FCG_IN.disc || 0) / 100)),
+           ship: Math.max(0, n('fcg-ship', 5.2)), pmin: Math.max(0, n('fcg-pmin', 50)), pmax: Math.max(0, n('fcg-pmax', 5000)), share: Math.min(1, Math.max(0.001, n('fcg-share', 20) / 100)),
+-          minp: Math.min(0.85, Math.max(0, n('fcg-minp', 55) / 100)), minroi: Math.max(0, n('fcg-minroi', 0)) / 100, minnet: Math.max(0, n('fcg-minnet', 0)), minsales: Math.max(0, Math.round(n('fcg-minsales', 5))),
++          minp: Math.min(0.85, Math.max(0, n('fcg-minp', 55) / 100)), minroi: Math.max(0, n('fcg-minroi', 0)) / 100, minnet: Math.max(0, n('fcg-minnet', 0)), minsales: Math.max(0, Math.round(n('fcg-minsales', 3))), minsales12: Math.max(0, Math.round(n('fcg-minsales12', 48))),
+           copies: Math.min(5, Math.max(1, Math.round(n('fcg-copies', 1)))), gate: $('fcg-gate').checked,
+           order: $('fcg-order').value === 'chance' ? 'chance' : 'money',
+           rng: (v => FCG_RNG_OPTS.includes(v) ? v / 100 : 0.9)(parseInt($('fcg-rng').value, 10))};
+@@ -172,12 +172,19 @@ function fcgInputs() {
+ // sales within the past month. Though for the forecasting replay ... it would be month specific"): the row's Card Ladder sales of
+ // last (calendar) month (r[37], the phone's "sold") against the box - 5 by default, as on the phone; the replay counts each line's
+ // sales in the month it was picked in (its candidates' last figure). Acts where the two minimums do.
+-const fcgMinOn = I => I.minroi > 0 || I.minnet > 0 || I.minsales > 0;
++// THE MIN CARD LADDER SALES IN THE LAST 12 MONTHS (2026-12-19, Brett: "lets set the default min sales per year to 48"; card-data
++// research E153: with 5-9 sales last month a line found a buyer at its going price within 30 days 66% of the time when the year
++// had under 24 sales - last month was a spike - and 90% with 48-95; with 48+ a year, last month's count hardly mattered, so the
++// last-month default went from 5 to 3, the sales the standard price itself rests on): the row's Card Ladder sales in the 12
++// months to its read (r[81]) against the box; the replay counts the 12 months to the month it picks in (its candidates' [11]).
++const fcgMinOn = I => I.minroi > 0 || I.minnet > 0 || I.minsales > 0 || I.minsales12 > 0;
+ const fcgMinOk = (net, roi, I) => (!(I.minroi > 0) || (roi != null && roi >= I.minroi - 1e-9)) && (!(I.minnet > 0) || (net != null && net >= I.minnet - 1e-9));
+ const fcgSalesOk = (n, I) => !(I.minsales > 0) || (n != null && n >= I.minsales);
+-const fcgRowMinOk = (r, I) => fcgMinOk(r.fcN, r.fcR == null ? null : r.fcR / 100, I) && fcgSalesOk(r[37], I);
++const fcgSales12Ok = (n, I) => !(I.minsales12 > 0) || (n != null && n >= I.minsales12);
++const fcgRowMinOk = (r, I) => fcgMinOk(r.fcN, r.fcR == null ? null : r.fcR / 100, I) && fcgSalesOk(r[37], I) && fcgSales12Ok(r[81], I);
+ const fcgMinWord = I => [I.minroi > 0 ? 'a predicted ROI of at least ' + (Math.round(I.minroi * 1000) / 10) + '%' : '', I.minnet > 0 ? 'a predicted net of at least ' + fmtMoneyPlain(I.minnet) : '',
+-  I.minsales > 0 ? I.minsales + '+ Card Ladder sale' + (I.minsales === 1 ? '' : 's') + ' last month' : ''].filter(Boolean).join(' and ');
++  I.minsales > 0 ? I.minsales + '+ Card Ladder sale' + (I.minsales === 1 ? '' : 's') + ' last month' : '',
++  I.minsales12 > 0 ? I.minsales12 + '+ Card Ladder sales in the last 12 months' : ''].filter(Boolean).join(' and ');
+ /* SUSPECT PRICES (2026-12-09). Brett: sellers "sell their own card and then buy their own card ... So that card ladder and price
+    charting consequently overestimates the value"; "I don't want to see those fraudulent ones ... automatically exclude them, and
+    we'll put them in a button"; and "remove listings that were formerly thought to be fraudulent, but were actually true, then
+@@ -282,8 +289,51 @@ function fcgCalc(r, std, pcRef, d, ship, D, I, fee) {
+   r.fcR = r.fcN != null && r.fcB > 0 ? Math.round(r.fcN / (std * (1 - d)) * 1000) / 10 : null;
+   r.fcRl = r.fcNl != null && r.fcB > 0 ? Math.round(r.fcNl / (std * (1 - d)) * 1000) / 10 : null;
+   r.fcRh = r.fcNh != null && r.fcB > 0 ? Math.round(r.fcNh / (std * (1 - d)) * 1000) / 10 : null;
++  fcgSell(r, std, D, I);
+   return r;
+ }
++/* WILL IT SELL? (2026-12-19, Brett: "one of the things that concerns me is buying $20,000 worth of cards, putting them on eBay, and
++   then not getting any sales on eBay"). Two figures beside each slab's sales:
++   BUYER WITHIN HOLD (r.fcST, %): of past lines like it - the same sales last month (0, 1-2, 3-4, 5-9, 10-19, 20+) and in the 12
++   months to it (under 12, 12-23, 24-47, 48-95, 96+), in a month at the same market level - the share that had a buyer pay their
++   going price or more within the hold (graded_forecast.sell_table, doc.fc.st: 2022 on, a month at a time; No hold reads 1
++   month). A level's cell needs st.min_n cases, else every month together. r.fcSTn = the cases, r.fcSTw = which cell.
++   EBAY COPIES AT OR UNDER (r.fcAK): copies of the slab listed on eBay at or under its going price at the collector's last sweep
++   (gasks.py; graded_site.ask_counts -> x[28] -> r.ak = [at or under, up to 1.3x, the cheapest, kept, sweep time, more]);
++   null = a line the sweep does not walk (under $100, or its titles cannot be told apart from another card's). */
++const FCG_ST_LM = [0, 1, 3, 5, 10, 20], FCG_ST_YR = [0, 12, 24, 48, 96];
++const fcgBucket = (v, edges) => { let i = 0; for (let k = 0; k < edges.length; k++) if ((v || 0) >= edges[k]) i = k; return i; };
++function fcgStCell(D, lm, yr, h) {                         // -> [share 0..1, cases, 'level' | 'all'] or null
++  const st = D && D.st; if (!st || !st.cells) return null;
++  const hi = Math.max(1, Math.min(6, h || 1)) - 1, k = fcgBucket(lm, st.lm || FCG_ST_LM) + '|' + fcgBucket(yr, st.yr || FCG_ST_YR), lv = fcgLevel(D);
++  const own = st.cells[lv + '|' + k], all = st.cells['all|' + k], min = st.min_n || 200;
++  if (own && own[hi] && own[hi][0] >= min && own[hi][1] != null) return [own[hi][1] / 1000, own[hi][0], 'level'];
++  if (all && all[hi] && all[hi][0] >= 30 && all[hi][1] != null) return [all[hi][1] / 1000, all[hi][0], 'all'];
++  return null;
++}
++function fcgSell(r, std, D, I) {
++  const c = std != null && r[37] != null ? fcgStCell(D, r[37], r[81], I.h) : null;
++  r.fcST = c ? Math.round(c[0] * 1000) / 10 : null; r.fcSTn = c ? c[1] : 0; r.fcSTw = c ? c[2] : null;
++  const a = r.ak || null;
++  r.fcAK = a ? a[0] : null; r.fcAKn = a ? a[1] : null; r.fcAKc = a ? a[2] : null; r.fcAKt = a ? a[4] : null; r.fcAKm = a ? !!a[5] : false;
++}
++const FCG_LM_WORD = ['no sales', '1-2 sales', '3-4 sales', '5-9 sales', '10-19 sales', '20+ sales'], FCG_YR_WORD = ['under 12', '12-23', '24-47', '48-95', '96 or more'];
++function fcgStCellHtml(r, I) {
++  if (r.fcST == null) return '<td class="num"><span class="dim" title="' + esc(r.fcS == null ? 'No Card Ladder price for this grade' : 'Not in this build of the graded data yet - it comes with the next build') + '">-</span></td>';
++  const D = fcgDoc(), h = Math.max(1, I.h || 0), lv = fcgLevel(D), lm = fcgBucket(r[37], FCG_ST_LM), yr = fcgBucket(r[81], FCG_ST_YR);
++  const tip = 'Buyer within hold: of ' + Number(r.fcSTn).toLocaleString('en-US') + ' past cases of lines like this one - ' + FCG_LM_WORD[lm] + ' on Card Ladder in the month, ' + FCG_YR_WORD[yr] + ' in the 12 months to it' +
++    (r.fcSTw === 'level' ? ', in ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month' : ' (every month together: too few ' + lv + ' months of its own)') + ' - ' + r.fcST.toFixed(0) + '% had a buyer pay their going price or more within ' +
++    (I.h ? I.h + ' month' + (I.h > 1 ? 's' : '') : '1 month (No hold reads one)') + ' (Card Ladder’s sales, 2022 on). Here: ' + (r[37] == null ? '-' : r[37]) + ' sales last month, ' + (r[81] == null ? '-' : r[81]) + ' in the last 12 months. A buyer of SOME copy at that price - not of yours: an upper bound; your price, photos and feedback decide the rest.';
++  return '<td class="num' + (r.fcST < 80 ? ' fcg-stlow' : '') + '" title="' + esc(tip) + '">' + r.fcST.toFixed(0) + '%</td>';
++}
++function fcgAkCellHtml(r) {
++  if (r.fcS == null) return '<td class="num"><span class="dim">-</span></td>';
++  if (r.fcAK == null) return '<td class="num"><span class="dim" title="' + esc(r.fcS < 100 ? 'Not followed on eBay: the collector’s sweep of eBay’s graded listings watches lines priced $100 or more' : 'Not followed on eBay: the card’s titles cannot be told apart from another card’s, or the sweep has not run on it yet') + '">-</span></td>';
++  const when = r.fcAKt ? new Date(r.fcAKt * 1000).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '';
++  const tip = 'Copies of this slab listed on eBay (fixed price, US) at or under its going price of ' + fmtMoneyPlain(r.fcS) + ' at the collector’s last sweep' + (when ? ' (' + when + ')' : '') + ': ' + r.fcAK + (r.fcAKm ? ' or more' : '') +
++    '. Up to 1.3x the price: ' + r.fcAKn + (r.fcAKc != null ? '; the cheapest ' + fmtMoneyPlain(r.fcAKc) : '') + '. Each copy listed at or under the price is a seller ahead of you; few copies and steady sales = a slab that should go. The sweep reads about 4 in 10 listings as a card and grade, and no auctions: a floor, not a full count.';
++  return '<td class="num" title="' + esc(tip) + '">' + (r.fcAK ? '<b>' + r.fcAK + (r.fcAKm ? '+' : '') + '</b>' : '0') + '<span class="fcg-rng">' + r.fcAKn + ' up to 1.3x</span></td>';
++}
+ const fcgOrder = (a, b) => (b.fcP == null ? -1 : Math.round(b.fcP)) - (a.fcP == null ? -1 : Math.round(a.fcP)) || (b.fcPct || 0) - (a.fcPct || 0) || (b.fcS || 0) - (a.fcS || 0);   // the raw tab's buy order: chance to the whole percent, then its rank, then price
+ /* THE GRADED BUY ORDER IS THE MONEY (2026-12-08, Brett: "is the forecast sorted by chance ... I would prefer to have it sorted by
+    what's going to make the most money, being that I already have the chance filter in place"). fcgMoney(r) = the slab's
+@@ -495,6 +545,7 @@ function fcgCells(r, I) {
+     buy: fcg1(fcgM(r.fcB), buyTip, r),
+     sold: fcg2(r[37] == null ? '<span class="dim">-</span>' : fmtInt(r[37]), pcSold, 'Card Ladder’s sales of this grade last month' + (r[81] != null ? ' (' + fmtInt(r[81]) + ' in the 12 months to its read)' : ''), 'PriceCharting’s recorded sales of this grade and grader last month' + (r[76] ? ' (an estimate: its list of sales does not reach back to the start of the month)' : '') + ' - reference', r),
+     chance: fcgChanceCell(r, I),
++    st: fcgStCellHtml(r, I), ak: fcgAkCellHtml(r),
+     bb: r.fcBB == null ? '<td class="num"><span class="dim" title="No chance, so no place in the buy order">-</span></td>'
+       : '<td class="num" title="' + esc('Best to Buy: number ' + r.fcBB + ' in the buy order - ' + (I.order === 'chance' ? 'Buy first is on Best chance of profit: the Chance of profit (to the whole percent, ' + Math.round(r.fcP) + '% here) first, then the tie-breaker (the card’s other grades rose more than this one, a clean month of sales), then the higher price' : 'Buy first is on Most money: the predicted return on the money it takes first (Net ÷ the price plus the shipping: ' + (fcgMoney(r) == null ? '-' : fcgPct(fcgMoney(r))) + '), then the Chance of profit (to the whole percent), then the tie-breaker (the card’s other grades rose more than this one, a clean month of sales), then the higher price') + '. The order the plan spends in; the green rows are the ones the money reaches.') + '"><b>' + r.fcBB + '</b></td>',
+     bc: r.fcBC == null ? '<td class="num"><span class="dim" title="No chance, so no place">-</span></td>'
+@@ -508,7 +559,7 @@ const fcgRngS = (lo, hi, f) => lo == null || hi == null ? '' : '<span class="fcg
+ const fcgRngTip = (lo, hi, f, I) => lo == null || hi == null ? '' : ' Under it, the slab’s own range: of past slabs like it, ' + fcgRngWord((I && I.rng) || 0.9) + ' - here ' + f(lo) + ' to ' + f(hi) + '. Above the top is a win, not a miss. Range covers in Your plan sets how much it holds.';
+ function fcgRow(r) {
+   const x = fcgCells(r, FCG.I);
+-  return x.flag + x.review + x.trend + x.name + x.grade + x.std + x.buy + x.sold + x.chance + x.bb + x.bc + x.qty + x.net + x.roi + fcgPcx(r).join('');
++  return x.flag + x.review + x.trend + x.name + x.grade + x.std + x.buy + x.sold + x.st + x.ak + x.chance + x.bb + x.bc + x.qty + x.net + x.roi + fcgPcx(r).join('');
+ }
+ function fcgFlagWords(f) {                                 // a row's flags in words (doc.fc.sig)
+   const F = FCG_F, o = [];
+@@ -534,6 +585,41 @@ function fcgChanceCell(r, I) {
+     Number(t.n).toLocaleString('en-US') + ' cases in ' + t.nm + ' months' + (own ? '' : ': too few of its own kind, so this level’s seasoned PSA lines together') + '), bought the month after ' + fcgDiscWord(d) + ' under: ' + r.fcP.toFixed(0) + '%' + (Math.round(r.fcP) >= cap ? ' (the most shown)' : '') + '.';   // the chance's own range (the months drawn again) went 2026-12-11: How the model did is the check on the chances
+   return '<td class="num fcg-ch" title="' + esc(tip) + '">' + r.fcP.toFixed(0) + '%' + ((r.fcF || 0) & FCG_F.ext ? '<span class="fcg-warn" title="' + esc(fcgExtTip(r.fcG)) + '">extended</span>' : '') + '</td>';
+ }
++/* THE MONTH'S LIST TO THE COLLECTOR (2026-12-19, "Will it sell?" - Brett: "Maybe we can have the collector prioritize all of the
++   cards that are in the forecasting list for a given month or for the current month. And therefore the collector's priorities will
++   change every subsequent month ... see how many of them sold at or above my selling price, as well as how many did not"). Once a
++   day, and again when the hold changes, the page sends the slabs that clear Your plan - the bar, the price band, the minimums
++   (ROI, net, sales last month and in 12 months), the Grading ticks and the filter buttons; no suspect price, no line beyond the
++   history -, best to buy first, the first FCG_WATCH_N (one per Card Ladder line). The collector keeps each month's list (a line
++   keeps the price and figures of its FIRST day on it), follows its copies on eBay, has its cards read first on Card Ladder each
++   night, and History › Sell check scores it. Not from a page without the key, nor while the Suspect prices list shows. */
++const FCG_WATCH_N = 400, FCG_WATCH_PART = 40;
++function fcgWatchList(I) {
++  const out = [], seen = new Set();
++  for (const r of FCG.rows || []) {                       // Your plan's rows, best to buy first (fcgOrderBy)
++    if (out.length >= FCG_WATCH_N) break;
++    if (r.fcP == null || r.fcS == null || r.fcP < I.minp * 100 - 1e-9 || !fcgRowMinOk(r, I) || ((r.fcF || 0) & FCG_F.beyond) || fcgSus(r) || !grPass(r, GF.fc)) continue;
++    const lk = fcgLineKey(r); if (seen.has(lk)) continue; seen.add(lk);
++    out.push([r[0], r[24], r[50], Math.round(r.fcS * 100) / 100, Math.round(r.fcP * 10), r[37] || 0, r[81] || 0, r.fcST == null ? null : Math.round(r.fcST * 10), r.fcBB || 0]);
++  }
++  return out;
++}
++function fcgWatchSoon() {
++  if (typeof HKEY === 'undefined' || !HKEY || (typeof SHELL !== 'undefined' && SHELL) || FCG_SUS.on || !GR.doc || !fcgDoc() || !FCG.rows || !FCG.rows.length) return;
++  const I = FCG.I || fcgInputs(), tag = fcgToday() + '|' + I.h;
++  if (grLS('fcg-gwatch-day', '') === tag || FCG.gwBusy) return;
++  clearTimeout(FCG.gwT); FCG.gwT = setTimeout(() => fcgWatchSend(tag, I), 4000);
++}
++async function fcgWatchSend(tag, I) {
++  const L = fcgWatchList(I); if (!L.length || FCG.gwBusy) return;
++  FCG.gwBusy = true;
++  const id = Date.now(), n = Math.ceil(L.length / FCG_WATCH_PART), m = fcgToday().slice(0, 7);
++  try {
++    for (let k = 0; k < n; k++) await alSend({type: 'gwatch', t: nextT(), m, h: I.h, id, k, n, s: L.slice(k * FCG_WATCH_PART, (k + 1) * FCG_WATCH_PART)});
++    grSave('fcg-gwatch-day', tag);
++  } catch (e) { /* tried again the next time Forecasting is drawn */ }
++  FCG.gwBusy = false;
++}
+ // a row's line in a few words (Recording and Purchases: the Line column; it was Rank until 2026-11-23)
+ function fcgLineCell(g, f, tb) {
+   if (g == null) return '<td class="num"><span class="dim" title="No reading for this line in this build of the graded data">-</span></td>';
+@@ -613,11 +699,14 @@ function fcgPcx(r) {                                       // a row's PriceChart
+   if (tds.length !== FCG_PCN) return FCG_PCX.map(() => gdash);   // the row and the header do not agree: dashes, never another column's cell
+   return FCG_PCX.map(i => tds[i] ? tds[i].outerHTML : gdash);
+ }
+-function fcgAddPcHeads(rootSel, store) {                   // the copies onto a table's header (before makeTable); a saved column order keeps its place
++function fcgAddPcHeads(rootSel, store, ins) {              // the copies onto a table's header (before makeTable); a saved column order keeps its place
+   if (!FCG_PCH) return;
+   const row = document.querySelector(rootSel + ' thead tr:last-child'), n0 = row.children.length;
+   FCG_PCX.forEach(i => row.appendChild(FCG_PCH[i].cloneNode(true)));
+-  const sv = grLS('order-' + store, null), n1 = n0 - (localStorage.getItem('cols-' + store + '-vtrend') ? 0 : 1);   // (a saved order from before the Trend column is one short: makeTable's `inserted` moves it next)
++  // a saved order from before a column of the page's own came is short by the columns still to be inserted: makeTable's
++  // `inserted` moves it next (it was one short before the Trend column; two more before Buyer within hold / eBay copies)
++  const pend = (ins || []).filter(q => !localStorage.getItem('cols-' + store + '-v' + q.v)).reduce((a, q) => a + (q.reset ? 0 : q.n), 0);
++  const sv = grLS('order-' + store, null), n1 = n0 - pend;
+   if (Array.isArray(sv) && sv.length === n1) grSave('order-' + store, sv.concat([...Array(row.children.length - n0).keys()].map(k => n1 + k)));
+ }
+ const fcgColText = th => { const tn = [...th.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); return (tn ? tn.textContent : th.textContent).replace(/[⇅?]/g, '').trim(); };
+@@ -645,10 +734,11 @@ function fcgColsSeed(id) {                                 // the first time: th
+ // the copied headers' ? buttons (help.js bound the page's own before these existed)
+ $('fcg').addEventListener('click', e => { const hb = e.target.closest('th.pcx button.help, .al-now button.help, .fcg-spotw button.help'); if (hb) { e.stopPropagation(); e.preventDefault(); openHelp(hb.dataset.h); } }, true);
+ // the table: the PriceCharting tab's machinery (eyes, highlight, names, drag, Columns…, Filters…)
+-const FCG_RANGES = ['fcS', 'fcSc', 'fcB', 16, 37, 'fcP', 'fcN', 'fcR'];
+-const FCG_LABELS = {fcS: 'Standard CL $', fcSc: 'PC price $ (reference)', fcB: 'Buy price $', 16: 'Sold PC (last mo)', 37: 'Sold CL (last mo)', fcP: 'Chance of profit %', fcN: 'Net $', fcR: 'ROI %'};
+-fcgAddPcHeads('#fcg-main', 'fcg');
+-tables.fcg = makeTable('fcg', {rows: () => fcgRows(), noun: 'graded rows', ranges: FCG_RANGES, labels: FCG_LABELS, defaults: {}, root: '#fcg-main', name: 'Forecast · graded', onCols: h => fcgColsTake('fcg', h), inserted: [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 10, n: 2}, {v: 'trend', at: 4, n: 1}],   // the + column went, Best to Buy / Best Chance came after Chance (2026-11-05), Trend after Review (2026-12-19): saved order / widths / highlights move with them
++const FCG_RANGES = ['fcS', 'fcSc', 'fcB', 16, 37, 'fcP', 'fcN', 'fcR', 'fcST', 'fcAK'];
++const FCG_LABELS = {fcS: 'Standard CL $', fcSc: 'PC price $ (reference)', fcB: 'Buy price $', 16: 'Sold PC (last mo)', 37: 'Sold CL (last mo)', fcP: 'Chance of profit %', fcN: 'Net $', fcR: 'ROI %', fcST: 'Buyer within hold %', fcAK: 'eBay copies at or under'};
++const FCG_INS = [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 10, n: 2}, {v: 'trend', at: 4, n: 1}, {v: 'sell', at: 10, n: 2}];   // the + column went, Best to Buy / Best Chance came after Chance (2026-11-05), Trend after Review (2026-12-19), Buyer within hold / eBay copies after Sold (2026-12-19)
++fcgAddPcHeads('#fcg-main', 'fcg', FCG_INS);
++tables.fcg = makeTable('fcg', {rows: () => fcgRows(), noun: 'graded rows', ranges: FCG_RANGES, labels: FCG_LABELS, defaults: {}, root: '#fcg-main', name: 'Forecast · graded', onCols: h => fcgColsTake('fcg', h), inserted: FCG_INS,   // saved order / widths / highlights move with the columns added (FCG_INS)
+   fav: {s: 'pc', k: r => r[0], c: r => r[0]}, key: r => r[0] + '|' + r[50],
+   extra: r => grPass(r, GF.fc) && (FCG_SUS.on || !FCG.I || fcgRowMinOk(r, FCG.I)),   // the minimum ROI / net per slab: Forecasting lists only the slabs that clear it (the Suspect prices list shows every one)
+   rowClass: r => r.fcQ ? 'fcg-buy' : FCG_SUS.on ? 'fcg-susrow' : grWrong(r) ? 'grwrong' : grUnsure(r) ? 'grunsure' : '',
+@@ -657,6 +747,7 @@ tables.fcg = makeTable('fcg', {rows: () => fcgRows(), noun: 'graded rows', range
+   after: t => {                                         // the plan follows the rows on view; the Buy column is drawn again with it
+     if (!FCG.I) return;
+     fcgAllocate(t.view);
++    fcgWatchSoon();
+     if (FCG_SUS.on) { $('fcg-hits').classList.toggle('on', FCG_HITS.on); $('fcg-hits-n').textContent = '(0)'; $('count-fcg').textContent = t.view.length.toLocaleString('en-US') + ' of ' + FCG.rows.length.toLocaleString('en-US') + ' suspect prices'; }
+     else fcgHitsView(t, 'fcg', FCG.rows.length, 'graded rows', r => r.fcQ > 0, FCG.picks.length);
+     fcgSusPaint();
+@@ -677,14 +768,14 @@ function fcgInputsPaint() {
+   const I = FCG_IN;
+   $('fcg-cap').value = I.cap; $('fcg-h').value = String(I.h); fcgDiscPaint(); $('fcg-ship').value = I.ship;
+   $('fcg-pmin').value = I.pmin; $('fcg-pmax').value = I.pmax; $('fcg-share').value = I.share; $('fcg-minp').value = I.minp;
+-  $('fcg-minroi').value = I.minroi; $('fcg-minnet').value = I.minnet; $('fcg-minsales').value = I.minsales;
++  $('fcg-minroi').value = I.minroi; $('fcg-minnet').value = I.minnet; $('fcg-minsales').value = I.minsales; $('fcg-minsales12').value = I.minsales12;
+   $('fcg-copies').value = I.copies; $('fcg-gate').checked = !!I.gate;
+   $('fcg-order').value = I.order === 'chance' ? 'chance' : 'money'; $('fcg-rng').value = String(FCG_RNG_OPTS.includes(+I.rng) ? +I.rng : 90);
+   $('fcg').classList.toggle('folded', !!I.fold); document.querySelectorAll('#fcg .fcg-unfold').forEach(b => { b.hidden = !I.fold; });
+ }
+ function fcgChanged() {
+   const I = fcgInputs(), dv = parseFloat($('fcg-disc').value), m = fcgMode();
+-  Object.assign(FCG_IN, {cap: I.cap, h: I.h, ship: I.ship, pmin: I.pmin, pmax: I.pmax, share: Math.round(I.share * 1000) / 10, minp: Math.round(I.minp * 100), minroi: Math.round(I.minroi * 1000) / 10, minnet: I.minnet, minsales: I.minsales, copies: I.copies, gate: I.gate, order: I.order, rng: Math.round(I.rng * 100)});
++  Object.assign(FCG_IN, {cap: I.cap, h: I.h, ship: I.ship, pmin: I.pmin, pmax: I.pmax, share: Math.round(I.share * 1000) / 10, minp: Math.round(I.minp * 100), minroi: Math.round(I.minroi * 1000) / 10, minnet: I.minnet, minsales: I.minsales, minsales12: I.minsales12, copies: I.copies, gate: I.gate, order: I.order, rng: Math.round(I.rng * 100)});
+   if (!isNaN(dv) && m !== 'pl') FCG_IN[m === 'rc' ? 'rdisc' : 'disc'] = Math.round(Math.min(60, Math.max(0, dv)) * 10) / 10;
+   if (FCG_SYNC) {                                          // a synced box changed by hand is yours again
+     for (const k of Object.keys(FCG_SYNC.vals)) if (FCG_IN[k] !== FCG_SYNC.vals[k]) delete FCG_SYNC.vals[k];
+@@ -699,7 +790,7 @@ function fcgChanged() {
+ $('fcg-side').addEventListener('change', e => { if (e.target.closest('input, select')) fcgChanged(); });
+ $('fcg-side').addEventListener('input', e => { if (e.target.type === 'number') { clearTimeout(FCG.tm); FCG.tm = setTimeout(fcgChanged, 400); } });
+ function fcgPlanOut() {                                  // this pane's plan as the phone's Sync from website takes it
+-  return {capital: FCG_IN.cap, hold: FCG_IN.h, under: FCG_IN.disc, ship: FCG_IN.ship, bar: FCG_IN.minp, share: FCG_IN.share, gate: !!FCG_IN.gate, minRoi: FCG_IN.minroi, minNet: FCG_IN.minnet, minSales: FCG_IN.minsales, order: FCG_IN.order === 'chance' ? 'chance' : 'money', rng: FCG_IN.rng};
++  return {capital: FCG_IN.cap, hold: FCG_IN.h, under: FCG_IN.disc, ship: FCG_IN.ship, bar: FCG_IN.minp, share: FCG_IN.share, gate: !!FCG_IN.gate, minRoi: FCG_IN.minroi, minNet: FCG_IN.minnet, minSales: FCG_IN.minsales, minSales12: FCG_IN.minsales12, order: FCG_IN.order === 'chance' ? 'chance' : 'money', rng: FCG_IN.rng};
+ }
+ function fcgGsetSoon(now) {                               // the website's plan to the collector, a moment after the last change
+   clearTimeout(FCG.gsT);
+@@ -940,7 +1031,7 @@ Object.assign(HELP, {
+     '- Not covered: a price pushed up by real, paid sales of different slabs between accounts that leave none of these marks, and a fake or tampered slab. Look at the recent sales before paying for an expensive slab with few sales.'].join('\n'),
+     now: () => 'now: ' + (FCG.nsus || 0).toLocaleString('en-US') + ' slabs kept out within your price range'},
+   fcg_minsales: {t: 'Min Card Ladder sales last month', md: 1, m: [
+-    '> Only slabs whose grade sold at least this many times on Card Ladder last month. 5 by default, as on the phone; 0 = no minimum.',
++    '> Only slabs whose grade sold at least this many times on Card Ladder last month. 3 by default, as on the phone (it was 5 until 2026-12-19); 0 = no minimum.',
+     '## Where it acts',
+     '- **Forecasting:** lists only the slabs that clear it; the plan buys among them.',
+     '- **Recording:** keeps every row you scanned, but gives money only to the ones that clear it.',
+@@ -948,8 +1039,47 @@ Object.assign(HELP, {
+     '- **The phone app** has the same box (Show tab: Min sales last mo); Sync from phone / Sync from website copy it.',
+     '## Why use it',
+     '- A line with few sales has a noisy monthly price, so its reading (extended, still falling) means less, and a slab of it may take longer to sell.',
+-    '- The replay only ever picks lines with 3+ sales in the month (it needs their price), so 1 to 3 changes nothing there.'].join('\n'),
++    '- The replay only ever picks lines with 3+ sales in the month (it needs their price), so 1 to 3 changes nothing there.',
++    '- **Why 3, not 5:** with 48 or more sales in the last 12 months (the box below), last month’s count hardly mattered - lines with 1 to 5 sales last month found a buyer at their going price within 30 days 84-88% of the time (2022-2026). 3 is the number of sales the standard price itself needs to rest on last month alone.'].join('\n'),
+     now: () => { const I = fcgInputs(); return I.minsales > 0 ? 'now: ' + I.minsales + '+ sales last month' : 'now: no minimum'; }},
++  fcg_minsales12: {t: 'Min Card Ladder sales in the last 12 months', md: 1, m: [
++    '> Only slabs whose grade sold at least this many times on Card Ladder in the 12 months to the card’s Card Ladder read. **48 by default** (about 4 a month); 0 = no minimum. The phone app has the same box (Show tab).',
++    '## Why it is there (2026-12-19, “Will it sell?”)',
++    'It tells a rare card that sells steadily from a line whose last month was a spike. Lines with 5-9 sales in a month, 2022-2026, by their sales in the 12 months to it - how often a buyer paid the going price or more:',
++    '| sales in the year | within 30 days | 60 days | 90 days |',
++    '|---|---|---|---|',
++    '| under 24 (a spike month) | 66% | 82% | 87% |',
++    '| 24-47 | 80% | 92% | 96% |',
++    '| 48-95 | 90% | 97% | 98% |',
++    '| 96 or more | 94% | 98% | 99% |',
++    'The same split held in the falling market of 2022.',
++    '## Where it acts',
++    '- **Forecasting:** lists only the slabs that clear it; **Recording:** keeps every row but gives money only to those; **History › Forecasting Replay:** month by month, the 12 months to that month.',
++    '- The **Buyer within hold** column shows the share for each slab’s own sales; the README’s “Will it sell?” page has the rest.'].join('\n'),
++    now: () => { const I = fcgInputs(); return I.minsales12 > 0 ? 'now: ' + I.minsales12 + '+ sales in the last 12 months' : 'now: no minimum'; }},
++  fcg_st: {t: 'Buyer within hold', md: 1, m: [
++    '> Of past slabs like this one, the share that had a buyer pay their going price or more within your hold. “Like this one” = the same Card Ladder sales last month (none, 1-2, 3-4, 5-9, 10-19, 20+) and in the 12 months to it (under 12, 12-23, 24-47, 48-95, 96+), in a month at the same market level (green, amber, red).',
++    '## How it is measured',
++    '1. Every Card Ladder line (a card at one grade) in every month since 2022, priced $50 or more: its going price that month = the middle of its sales.',
++    '2. Did ANY sale of that card and grade in the months after reach that price or more? Within 1, 2 ... 6 months.',
++    '3. Pooled by the two sales counts and the market level of the month: the share that did. A level needs 200 cases of a kind, else every month together.',
++    '## How to read it',
++    '- **90% and up:** buyers at this price come along steadily; a copy at the going price has sold within the hold nearly every time.',
++    '- **Under 80% (shown dimmer):** thin demand at this price - a slab may sit, or sell lower.',
++    '- It is a buyer of **some** copy, not of yours: an upper bound. Your price against the other copies (the next column), your photos and feedback decide the rest.',
++    '- No hold in Your plan reads 1 month. The Chance of profit is a separate question (the price moving); this is only whether the price finds a buyer.'].join('\n'),
++    now: () => { const I = fcgInputs(); return 'now: within ' + Math.max(1, I.h) + ' month' + (Math.max(1, I.h) > 1 ? 's' : '') + ', market ' + fcgLevel(fcgDoc()); }},
++  fcg_ak: {t: 'eBay copies at or under', md: 1, m: [
++    '> How many copies of this slab (same card, same grade, same grader) are listed on eBay at or under its going price right now - the sellers ahead of you if you list at that price. Under it: the copies listed up to 1.3x the price.',
++    '## Where it comes from',
++    '- The collector’s sweep of every fixed-price graded Pokémon listing on eBay US, every day or two (about 560,000 listings a sweep), each title read as a card and grade.',
++    '- **A floor, not a full count:** about 4 in 10 listings are read as a card and grade, and auctions are not swept.',
++    '- It keeps the cheapest 8 copies of a line (40 on a line of the month’s Forecasting list): **8+** means all 8 kept are at or under the price.',
++    '- **-** = a line the sweep does not walk: priced under $100, or a card whose titles cannot be told apart from another card’s.',
++    '## How to read it',
++    '- **0** with steady sales (Buyer within hold 90%+): buyers come and nobody is cheaper - the best case.',
++    '- **Many** copies at or under the price against few sales a month: a queue. At 5 sales a month and 10 copies under you, the queue alone is two months.'].join('\n'),
++    now: () => 'the sweep of ' + (((FCG.rows || []).find(r => r.fcAKt) || {}).fcAKt ? new Date(FCG.rows.find(r => r.fcAKt).fcAKt * 1000).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : 'none yet')},
+   fcg_conf: {t: 'Buy only slabs with a chance of profit of at least …', md: 1, m: [
+     '> The bar: a slab gets money only when its Chance of profit (this slab) is at least this. Slabs under it stay listed, in order, but aren’t green. It is the chance of breaking even or better - not of any target ROI, and not connected to Range covers.',
+     '## How the plan spends',
+diff --git a/page/graded_fh.js b/page/graded_fh.js
+index 68c87b6..4ebbfe6 100644
+--- a/page/graded_fh.js
++++ b/page/graded_fh.js
+@@ -27,7 +27,7 @@
+    PriceCharting's) froze PriceCharting's price as std and Card Ladder's value as stdc; one after, Card Ladder's
+    standard as std and PriceCharting's price as stdc - fhrBasis() tells them apart. */
+ const FHG = {doc: null, err: null, loaded: null, key: '', cells: null, todo: 0, busy: null, open: new Set(), trendBusy: false, trendMiss: new Set(),
+-  win: ['rp', 'rec', 'sc'].includes(grLS('fhg-win', 'rp')) ? grLS('fhg-win', 'rp') : 'rp'};   // History's window: Forecasting Replay / Recorded Purchases / Pre-Sales Spotcheck
++  win: ['rp', 'rec', 'sc', 'sl'].includes(grLS('fhg-win', 'rp')) ? grLS('fhg-win', 'rp') : 'rp'};   // History's window: Forecasting Replay / Recorded Purchases / Pre-Sales Spotcheck
+ const FHG_LINE = {psa_10: 'PSA 10', grade_9_5: 'Grade 9.5', grade_9: 'Grade 9', grade_8: 'Grade 8', grade_7: 'Grade 7'};
+ const fhgLineName = l => FHG_LINE[l] || (/\|/.test(String(l)) ? grLabel(l) : String(l));
+ // a line's month-by-month figures from the model (trend file cf[gk] = [first YYYY-MM, price then, buy, month's median,
+@@ -89,6 +89,7 @@ function fhgPlan(mi, h, S) {
+     if (!S.lines.has(li) || std < S.pmin || std > S.pmax) continue;
+     const buy = std * (1 - S.disc) - S.ship; if (!(buy > 0)) continue;
+     if (!fcgSalesOk(c[10], S)) continue;                              // fewer Card Ladder sales THAT month than your minimum
++    if (c.length > 11 && !fcgSales12Ok(c[11], S)) continue;           // ... or in the 12 months to it (2026-12-19; a replay file from before has no count)
+     const sg = fcgSigOf(c[3]); if (sg.f & FCG_F.beyond) continue;      // beyond the history as it read that month: no Chance, no money
+     const g = sg.g, grid = tabs[g]; if (!grid) continue;
+     const t = ts[g] || (ts[g] = {mean: grid[0], q: grid.slice(1)});
+@@ -96,7 +97,7 @@ function fhgPlan(mi, h, S) {
+     if (!fcgMinOk(en, en / (buy + S.ship), S)) continue;            // the ROI on the price plus the shipping (2026-12-08)                          // under your minimum ROI / net per slab that month
+     const y = c[4 + h - 1];
+     rows.push({cid: c[0], li, std, pct: sg.tb == null ? -1 : sg.tb, g, t, buy, en, lo: fcgNet(std, fhgQ(t, 1 - rc), S.disc, S.fee), hi: fcgNet(std, fhgQ(t, rc), S.disc, S.fee),
+-               p: Math.min(cap, 1 - fcgCdf(QD, t, be)), y: y == null ? null : y / (doc.yscale || 1000), q: 0});
++               p: Math.min(cap, 1 - fcgCdf(QD, t, be)), y: y == null ? null : y / (doc.yscale || 1000), q: 0, s: c.length > 12 ? c[12] : null});
+   }
+   const byChance = (a, b) => Math.round(b.p * 100) - Math.round(a.p * 100) || b.pct - a.pct || b.std - a.std;
+   rows.sort(S.order === 'chance' ? byChance : (a, b) => Math.round(b.en / (b.buy + S.ship) * 1000) - Math.round(a.en / (a.buy + S.ship) * 1000) || byChance(a, b));   // Buy first (2026-12-10, graded_fc.js fcgOrderBy): most money = the predicted return on the money, then Chance, the tie-breaker, the price; best chance of profit = Chance, the tie-breaker, the price
+@@ -111,8 +112,9 @@ const fhgDone = (mi, h) => mi + 1 + h <= FHG.doc.months.length - 1;
+ function fhgCell(mi, h, S) {
+   const doc = FHG.doc, P = fhgPlan(mi, h, S), picks = P.picks, done = fhgDone(mi, h);
+   const c = {n: picks.length, copies: picks.reduce((s, r) => s + r.q, 0), spent: P.spent, gated: P.gated, best: P.best, done, out: P.spent + picks.reduce((s, r) => s + r.q, 0) * S.ship,   // out: the prices plus the shipping, the ROI's base (2026-12-08)
+-             picks: picks.map(r => [r.cid, r.li, r.std, r.buy, r.q, r.p, r.en, r.y, r.lo, r.hi])};
++             picks: picks.map(r => [r.cid, r.li, r.std, r.buy, r.q, r.p, r.en, r.y, r.lo, r.hi, r.s])};
+   if (!picks.length) return c;
++  c.sold = fhSold(picks.map(r => r.s), h);
+   const mc = fcgBasket({qs: doc.qs, cap: doc.cap || 0.85}, picks.map(r => ({fcQ: r.q, fcS: r.std, fcT: r.t, fcD: S.disc})), S, S.fee, 1000);   // exp: the picks' predicted nets added up (2026-12-08); the draws give the range and the chance
+   Object.assign(c, {exp: mc.mean, lo: mc.lo, hi: mc.hi, p: mc.p});
+   const priced = picks.filter(r => r.y != null);
+@@ -141,6 +143,23 @@ function fhgRun() {
+   };
+   setTimeout(step, 0);
+ }
++/* DID IT SELL? (2026-12-19, Brett: "see how many of them sold at or above my selling price, as well as how many did not"): each
++   replay candidate carries the months after the month it was bought in to the first Card Ladder sale of its line at the price it
++   was bought at (the month's middle price) or more - 1..6 - or, when none, minus the months known (graded_forecast._first_buyer).
++   fhSold -> {yes, no, n}: of the slabs picked, how many found such a buyer within the hold, how many did not (the hold over),
++   the rest not known yet. A buyer of SOME copy at that price: an upper bound on a seller's chance. */
++function fhSold(ss, h) {
++  let yes = 0, no = 0;
++  for (const s of ss) { if (s == null) continue; if (s > 0 && s <= h) yes++; else if ((s > 0 && s > h) || (s <= 0 && -s >= h)) no++; }
++  return {yes, no, n: yes + no};
++}
++const fhSoldWord = (sd, h) => !sd || !sd.n ? '' : sd.yes + ' of ' + sd.n + ' found a buyer at or above their price within ' + h + ' mo';
++function fhSoldOne(s, h) {
++  if (s == null) return '';
++  if (s > 0 && s <= h) return 'a buyer at or above the price after ' + s + ' mo';
++  if ((s > 0 && s > h) || (s <= 0 && -s >= h)) return 'no buyer at or above the price within ' + h + ' mo' + (s > 0 ? ' (one after ' + s + ')' : '');
++  return 'buyer not known yet';
++}
+ /* ---- the five figures, the same in the three windows, their opened rows and the pop-up ---- */
+ const fhDash = '<span class="dim">-</span>';
+ const fhCls = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
+@@ -171,7 +190,8 @@ function fhStats(L, o) {
+   return '<div class="stats fc-stats fh-stats">' + box(esc(o.what), String(n), esc(o.of || '')) +
+     box('Predicted, average ' + o.one, n ? fcPct(avg('pr'), 1) : '-', n ? money(avg('pn')) + ' net' : '') +
+     box('Actual, average ' + o.one, n ? fcPct(ar, 1) : '-', n ? money(avg('an')) + ' net' : '', n ? fhCls(ar) : '') +
+-    box('Actual at or above the predicted low end', n ? ins + ' of ' + n : '-', esc(o.unit) + ' · Range covers ' + Math.round(fhRngC() * 100) + '%') + '</div>';
++    box('Actual at or above the predicted low end', n ? ins + ' of ' + n : '-', esc(o.unit) + ' · Range covers ' + Math.round(fhRngC() * 100) + '%') +
++    (o.sold && o.sold.n ? box('Slabs with a buyer at or above their price', Math.round(o.sold.yes / o.sold.n * 100) + '%', o.sold.yes + ' of ' + o.sold.n + ' within the hold (Card Ladder’s sales)') : '') + '</div>';
+ }
+ const fhgName = cid => { const r = idRow.get(+cid); return r ? [r[1], String(r[2] || '').replace(/^Pokemon /, '')] : ['card ' + cid, '']; };   // the catalog's name and set
+ function fhCardName(cid, gk) {                            // a slab's card name, set (and number) and grade, as the graded pages show them
+@@ -207,8 +227,9 @@ function fhgCards() {
+   const box = $('fhg-cards'); if (!box) return;
+   if (!FHG.doc || !FHG.cells || FHG.todo) { box.innerHTML = ''; return; }
+   const cs = FHG.cells.filter(c => c && c.n), done = cs.filter(c => c.roi != null), red = FHG.cells.filter(c => c && c.gated).length;
++  const sold = cs.reduce((a, c) => { if (c.sold) { a.yes += c.sold.yes; a.n += c.sold.n; } return a; }, {yes: 0, n: 0});
+   box.innerHTML = fhStats(done.map(c => ({pn: c.exp, pr: c.out ? c.exp / c.out : 0, an: c.actual, ar: c.roi, lo: c.lo, hi: c.hi})),
+-    {what: 'Months with a result', of: 'of ' + cs.length + ' with buys' + (red ? ' · ' + red + ' red months sat out (the gate)' : ''), one: 'month', unit: 'months'});
++    {what: 'Months with a result', of: 'of ' + cs.length + ' with buys' + (red ? ' · ' + red + ' red months sat out (the gate)' : ''), one: 'month', unit: 'months', sold});
+ }
+ function fhgRowsData() {
+   if (!FHG.doc || !FHG.cells || FHG.todo) return [];
+@@ -224,7 +245,7 @@ function fhgRowsData() {
+ function fhgRow(r) {
+   const doc = FHG.doc, c = r.c, first = doc.first && doc.first[r.mi];
+   const sub = !c.n ? (c.gated ? 'market red: the gate keeps the plan out' : 'no slab cleared your boxes' + (c.best ? ' · best chance ' + Math.round(c.best * 100) + '%' : ''))
+-    : c.n + ' slab' + (c.n > 1 ? 's' : '') + (c.copies !== c.n ? ' (' + c.copies + ' copies)' : '') + ' · ' + fcMoney(c.spent) + ' spent';
++    : c.n + ' slab' + (c.n > 1 ? 's' : '') + (c.copies !== c.n ? ' (' + c.copies + ' copies)' : '') + ' · ' + fcMoney(c.spent) + ' spent' + (c.sold && c.sold.n ? ' · ' + fhSoldWord(c.sold, FHG.h || 1) : '');
+   const A = !c.n ? {msg: ''} : c.actual != null ? {net: c.actual, roi: c.roi, tip: c.priced < c.n ? c.priced + ' of the ' + c.n + ' slabs had a Card Ladder price when the hold was up' : ''} : {msg: c.done ? 'no price' : 'hold not up yet'};
+   return '<td><span class="fh-tw"></span><b>' + esc(r.m) + '</b> ' + fhLevel(r.g) + (first ? ' <span class="dim" title="Too few outcomes at this market level were known yet that month: the odds of the whole period stand in (hindsight - the predictions here look ahead)">*</span>' : '') +
+     '<br><span class="dim fh-sub">' + esc(sub) + '</span></td>' + fhCells(c.n ? {net: c.exp, roi: c.out ? c.exp / c.out : null, lo: c.lo, hi: c.hi, base: c.out} : null, A, fcMoney);
+@@ -233,8 +254,8 @@ function fhgDetail(r) {                                  // a month opened: the
+   const doc = FHG.doc, c = r.c, S = fhgSettings(), h = FHG.h || S.h;
+   if (!c || !c.n) return '<p class="dim">' + (c && c.gated ? 'No buys: the market was red and “Buy only when the market is green or amber” is on.' : 'No buys: no slab cleared your boxes that month' + (c && c.best ? ' (best chance ' + Math.round(c.best * 100) + '%)' : '') + '.') + '</p>';
+   const j = fhsYi(r.m), rows = c.picks.map(p => {
+-    const [cid, li, std, buy, q, ch, en, y, lo, hi] = p, real = y == null ? null : fcgNet(std, y, S.disc, S.fee);
+-    return fhCardRow({cid, gk: doc.lines[li], d: S.disc, ship: S.ship, fee: S.fee, sub: 'paid ' + (q > 1 ? q + ' × ' : '') + fcMoney2(buy) + ' · chance ' + Math.round(ch * 100) + '%'},
++    const [cid, li, std, buy, q, ch, en, y, lo, hi, sd] = p, real = y == null ? null : fcgNet(std, y, S.disc, S.fee), sw = fhSoldOne(sd, h);
++    return fhCardRow({cid, gk: doc.lines[li], d: S.disc, ship: S.ship, fee: S.fee, sub: 'paid ' + (q > 1 ? q + ' × ' : '') + fcMoney2(buy) + ' · chance ' + Math.round(ch * 100) + '%' + (sw ? ' · ' + sw : '')},
+       {net: q * en, roi: en / (buy + S.ship), lo: lo == null ? null : q * lo, hi: hi == null ? null : q * hi, base: q * (buy + S.ship)}, real == null ? {msg: c.done ? 'no price when the hold was up' : 'hold not up yet'} : {net: q * real, roi: real / (buy + S.ship)});
+   }).join('');
+   return '<p class="dim fh-dnote">The ' + c.n + ' slab' + (c.n > 1 ? 's' : '') + ' the model picked at the end of ' + fhMonthWord(r.m) + ' - bought in ' + fhMonthWord(fhsYm(j + 1)) + ' at that month’s price, ' + fcgDiscWord(S.disc) + ' under less the shipping, sold in ' + fhMonthWord(fhsYm(j + 1 + h)) + '. <b>Click a card to see it month by month.</b></p>' + fhCardTable(rows);
+@@ -777,6 +798,7 @@ function fhsCount() {                                     // the windows' counts
+   const S = fhsRecs(), R = fhrRecs(), put = (id, n) => { const el = $(id); if (el) el.textContent = String(n); };
+   put('nfhs', S.filter(r => !r.arch).length); put('nfhr', R.filter(r => !r.arch).length);
+   put('nfhs-a', S.filter(r => r.arch).length); put('nfhr-a', R.filter(r => r.arch).length);
++  fhlCount();
+   for (const [w, id] of [['rec', 'fhr'], ['sc', 'fhs']]) { const b = $(id + '-archb'), n = $(id + '-archnote'); if (b) b.classList.toggle('on', FHA.arch[w]); if (n) n.hidden = !FHA.arch[w]; }
+ }
+ // Add to Pre-Sales Spotcheck: the green rows of the page showing, in parts of 20 slabs (the channel carries about 4 KB)
+@@ -836,11 +858,100 @@ function fhgPaint() {                                     // the cards and the r
+   const run = $('fhg-run'); if (run && !FHG.todo) run.textContent = FHG.doc ? '' : FHG.err ? FHG.err : 'Loading the replay…';
+   tables.fhg.apply(true);
+ }
++/* ---- HISTORY › SELL CHECK (2026-12-19, "Will it sell?"). Brett: "Maybe we can have the collector prioritize all of the cards that
++   are in the forecasting list for a given month ... And then if we were to evaluate all of these cards, maybe we could see how many
++   of them sold at or above my selling price, as well as how many did not. Maybe this will help get a better idea, and we can figure
++   out like which ones I should and shouldn't buy". Graded Forecasting sends its list to the collector once a day (graded_fc.js
++   fcgWatchSend); each month's list is scored by the site's build (graded_site.py sell_check -> graded.bin doc.sell):
++   - BUYER AT OR ABOVE THE PRICE: Card Ladder's sales of the line after the day it went on the list - did one pay the list's going
++     price or more within 30 / 60 / 90 / 180 days (yes / no / not known yet: Card Ladder's page not read that long after). The
++     collector has the list's cards read first each night, so this fills in steadily;
++   - THE COPIES LISTED ON EBAY at or under that price, followed by the collector day by day (gasks.py): each copy that went is
++     looked up among Card Ladder's sales by its eBay item number - sold (when, for how much, after how many days listed), ended
++     without a sale (the page read a few days after and the item not among its sales), gone but not judged yet, or still up.
++   "Expected" is the list's own Buyer within hold on the day each line went on it. ---- */
++const FHL = {open: new Set()};
++const fhlMonths = () => ((GR.doc && GR.doc.sell) || {}).months || [];
++function fhlCount() { const el = $('nfhl'); if (el) { const M = fhlMonths()[0]; el.textContent = String(M ? M.sum.lines : 0); } }
++const fhlPct = (y, d) => d ? Math.round(y / d * 100) + '%' : '-';
++const fhlYN = b => b === 1 ? '<span class="fhl-yes" title="A Card Ladder sale at the list’s price or more in this window">✓</span>' : b === 0 ? '<span class="fhl-no" title="No Card Ladder sale at the list’s price or more in this window">✗</span>' : '<span class="fhl-wait" title="Not known yet: Card Ladder’s page has not been read that long after the line went on the list">…</span>';
++const fhlDay = d => { if (!d) return ''; const x = new Date(d + 'T00:00:00Z'); return MONTHS_S[x.getUTCMonth()] + ' ' + x.getUTCDate(); };
++function fhlCards() {
++  const Ms = fhlMonths(), box = $('fhl-cards'); if (!box) return;
++  if (!Ms.length) { box.innerHTML = ''; return; }
++  const W = (GR.doc.sell.wins || [30, 60, 90, 180]), tot = Ms.reduce((a, M) => { M.sum.dec.forEach((d, i) => { a.d[i] = (a.d[i] || 0) + d; a.y[i] = (a.y[i] || 0) + M.sum.yes[i]; }); a.le += M.sum.le; a.s += M.sum.le_s; a.e += M.sum.le_e; a.lines += M.sum.lines; return a; }, {d: [], y: [], le: 0, s: 0, e: 0, lines: 0});
++  const box_ = (k, v, d) => '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="d">' + d + '</div></div>';
++  const w0 = Ms.find(M => M.sum.wait != null);
++  box.innerHTML = '<div class="stats fc-stats fh-stats">' + box_('Lines on the lists', tot.lines.toLocaleString('en-US'), Ms.length + ' month' + (Ms.length > 1 ? 's' : '')) +
++    box_('Buyer at or above the price in ' + W[0] + ' days', fhlPct(tot.y[0] || 0, tot.d[0] || 0), (tot.y[0] || 0) + ' of ' + (tot.d[0] || 0) + ' lines known') +
++    box_('... in ' + W[2] + ' days', fhlPct(tot.y[2] || 0, tot.d[2] || 0), (tot.y[2] || 0) + ' of ' + (tot.d[2] || 0) + ' lines known') +
++    box_('eBay copies at or under the price that sold', tot.s + tot.e ? Math.round(tot.s / (tot.s + tot.e) * 100) + '%' : '-', tot.s + ' sold, ' + tot.e + ' ended without a sale (' + tot.le + ' followed)' + (w0 ? ' · ' + w0.sum.wait + ' days listed to sold, middle (' + fhMonthWord(w0.m) + ')' : '')) + '</div>';
++}
++function fhlRender() {
++  const body = $('fhl-body'); if (!body) return;
++  fhlCount();
++  if (!GR.doc) { body.innerHTML = '<p class="dim">' + (GR.err ? esc(GR.err) : 'Loading the graded data…') + '</p>'; fhlCards(); return; }
++  const sell = GR.doc.sell, Ms = fhlMonths();
++  fhlCards();
++  if (!sell || !Ms.length) {
++    body.innerHTML = '<p class="dim">No Forecasting list yet. Graded Forecasting sends its list (the slabs that clear Your plan, best to buy first) to the collector once a day while it is open; the next site build scores it here. ' +
++      'Each month’s list is followed from the day a slab goes on it: its Card Ladder sales and its copies on eBay.</p>';
++    return;
++  }
++  const W = sell.wins || [30, 60, 90, 180], hi = h => ({1: 0, 2: 1, 3: 2, 6: 3})[h];
++  let html = '<div class="wrap fhg-wrap"><table class="wide fhgt fhl-t"><thead><tr class="grp"><th colspan="3"></th><th colspan="' + W.length + '" class="band">Buyer at or above the list’s price</th><th colspan="4" class="band">eBay copies at or under the price</th></tr>' +
++    '<tr><th>Month</th><th class="num" title="Lines on the month’s list (a card at one grade)">Lines</th><th class="num" title="The list’s own Buyer within hold, on average, the day each line went on it: the share the past said would find a buyer within the hold set then">Expected</th>' +
++    W.map(w => '<th class="num" title="Of the lines known so far, how many had a Card Ladder sale at the list’s price or more within ' + w + ' days of going on the list">' + w + ' days</th>').join('') +
++    '<th class="num" title="Copies at or under the price the collector followed on eBay">Followed</th><th class="num" title="Found among Card Ladder’s sales by their eBay item number; under it, the middle number of days from listed to sold">Sold</th><th class="num" title="Gone from eBay and not among Card Ladder’s sales when its page was read a few days later: ended without a sale (or taken down)">Ended unsold</th><th class="num" title="Still listed at the last sweep">Still up</th></tr></thead><tbody>';
++  for (const M of Ms) {
++    const sm = M.sum, open = FHL.open.has(M.m), hix = hi(M.h);
++    html += '<tr class="fhl-m' + (open ? ' open' : '') + '" data-m="' + esc(M.m) + '"><td><span class="fh-tw"></span><b>' + esc(fhMonthWord(M.m)) + '</b><br><span class="dim fh-sub">hold ' + (M.h || 0) + ' mo · sent ' + (M.t0 ? fhlDay(new Date(M.t0).toISOString().slice(0, 10)) : '') + (M.t && M.t !== M.t0 ? ' to ' + fhlDay(new Date(M.t).toISOString().slice(0, 10)) : '') + '</span></td>' +
++      '<td class="num">' + sm.lines + '</td><td class="num">' + (sm.st != null ? Math.round(sm.st / 10) + '%' + '<span class="fcg-rng">within ' + Math.max(1, M.h || 1) + ' mo</span>' : '-') + '</td>' +
++      W.map((w, i) => '<td class="num' + (i === hix ? ' fhl-h' : '') + '">' + (sm.dec[i] ? '<b>' + fhlPct(sm.yes[i], sm.dec[i]) + '</b><span class="fcg-rng">' + sm.yes[i] + ' of ' + sm.dec[i] + (sm.dec[i] < sm.lines ? ' known' : '') + '</span>' : '<span class="dim" title="Not known yet: Card Ladder’s pages have not been read that long after">…</span>') + '</td>').join('') +
++      '<td class="num">' + sm.le + '</td><td class="num">' + sm.le_s + (sm.wait != null ? '<span class="fcg-rng">' + sm.wait + ' days</span>' : '') + '</td><td class="num">' + sm.le_e + (sm.le_w ? '<span class="fcg-rng">+' + sm.le_w + ' to judge</span>' : '') + '</td><td class="num">' + sm.le_u + '</td></tr>';
++    if (open) html += '<tr class="fhl-x"><td colspan="' + (7 + W.length) + '">' + fhlLines(M) + '</td></tr>';
++  }
++  body.innerHTML = html + '</tbody></table></div>';
++}
++function fhlCopy(q, std) {                                  // [item, first total, last total, best offer, listed, first seen, last seen, status, ...]
++  const p = fcMoney2(q[2]) + (q[3] ? ' (best offer)' : ''), lst = q[4] ? 'listed ' + fhlDay(q[4]) : 'seen ' + fhlDay(q[5]);
++  const st = q[7] === 's' ? '<b class="fhl-yes">sold ' + fhlDay(q[8]) + ' for ' + fcMoney2(q[9]) + '</b> after ' + q[10] + ' days'
++    : q[7] === 'e' ? '<span class="fhl-no">gone ' + fhlDay(q[8]) + ', not among Card Ladder’s sales</span>' : q[7] === 'w' ? 'gone ' + fhlDay(q[8]) + ', to be judged at Card Ladder’s next read' : 'still up (' + q[8] + ' days listed)';
++  return '<li>' + p + (q[2] <= std + 0.005 ? '' : ' <span class="dim">(over the price)</span>') + ' · ' + lst + ' · ' + st + ' · <a href="https://www.ebay.com/itm/' + encodeURIComponent(q[0]) + '" target="_blank" rel="noopener">eBay ' + esc(q[0]) + '</a></li>';
++}
++function fhlLines(M) {
++  const gk = (GR.doc && GR.doc.gk) || [];
++  const rows = M.lines.map(L => {
++    const g = gk[L.g] || '', N = fhCardName(L.c, g), le = (L.cp || []).filter(q => q[2] <= L.s + 0.005);
++    const cnt = k => le.filter(q => q[7] === k).length;
++    const cps = (L.cp || []).length ? '<details class="fhl-cp"><summary>' + (L.cp.length) + ' cop' + (L.cp.length === 1 ? 'y' : 'ies') + ' followed on eBay</summary><ul>' + L.cp.map(q => fhlCopy(q, L.s)).join('') + '</ul></details>' : '';
++    return '<tr><td class="fh-cardc">' + esc(N.name) + '<br><span class="dim">' + esc(N.set) + ' · </span><b>' + esc(N.grade) + '</b>' + (L.r ? '<span class="dim"> · #' + L.r + ' on the list</span>' : '') + cps + '</td>' +
++      '<td class="num">' + fcMoney2(L.s) + '<span class="fcg-rng">' + fhlDay(L.d0) + '</span></td>' +
++      '<td class="num">' + L.lm + '<span class="fcg-rng">' + L.yr + ' a year</span></td>' +
++      '<td class="num">' + (L.p != null ? Math.round(L.p / 10) + '%' : '-') + '</td><td class="num">' + (L.st != null ? Math.round(L.st / 10) + '%' : '-') + '</td>' +
++      L.b.map(b => '<td class="num">' + fhlYN(b) + '</td>').join('') +
++      '<td class="num">' + (L.fb ? fcMoney2(L.fb[1]) + '<span class="fcg-rng">' + fhlDay(L.fb[0]) + '</span>' : L.n != null ? '<span class="dim">' + L.n + ' sale' + (L.n === 1 ? '' : 's') + ', none at the price</span>' : '<span class="dim">-</span>') + '</td>' +
++      '<td class="num">' + (le.length ? cnt('s') + ' / ' + cnt('e') + ' / ' + cnt('u') + (cnt('w') ? '<span class="fcg-rng">+' + cnt('w') + ' to judge</span>' : '') : '<span class="dim">0</span>') + '</td>' +
++      '<td class="fh-rtc">' + fhRvTr(L.c, g) + '</td></tr>';
++  }).join('');
++  const W = (GR.doc.sell.wins || [30, 60, 90, 180]);
++  return '<p class="dim fh-dnote">The ' + M.lines.length + ' line' + (M.lines.length === 1 ? '' : 's') + ' on the list of ' + esc(fhMonthWord(M.m)) + ', in the order they were best to buy on their first day. The price is the going price that day; a ✓ means a Card Ladder sale at that price or more within the days shown; … not known yet (Card Ladder’s page not read that long after).</p>' +
++    '<table class="fhd"><thead><tr><th>Card</th><th class="num">List price</th><th class="num">Sales last mo</th><th class="num">Chance</th><th class="num">Expected buyer</th>' + W.map(w => '<th class="num">' + w + ' d</th>').join('') +
++    '<th class="num">First buyer at or above</th><th class="num" title="Of the copies listed on eBay at or under the price: sold / ended without a sale / still up">eBay at or under: sold / ended / up</th><th>Review · Trend</th></tr></thead><tbody>' + rows + '</tbody></table>';
++}
++$('fhl-body').addEventListener('click', e => {
++  if (e.target.closest('a, button, details, summary')) return;
++  const tr = e.target.closest('tr.fhl-m'); if (!tr) return;
++  const m = tr.dataset.m; if (FHL.open.has(m)) FHL.open.delete(m); else FHL.open.add(m);
++  fhlRender();
++});
++
+ function fhgWinPaint() {
+   $('fhg').dataset.win = FHG.win;
+   document.querySelectorAll('#fhg-wins .fvchip').forEach(b => b.classList.toggle('on', b.dataset.w === FHG.win));
+ }
+-const FHG_HOLD_WORD = {rp: 'each month’s own cards, picked by the model as it stood then', rec: 'the slabs you bought, at what you paid', sc: 'the same slabs in every month since 2022'};
++const FHG_HOLD_WORD = {rp: 'each month’s own cards, picked by the model as it stood then', rec: 'the slabs you bought, at what you paid', sc: 'the same slabs in every month since 2022',
++  sl: 'Sell check counts days after each line went on the list (30, 60, 90, 180), whatever the hold'};
+ function fhgHoldPaint() {
+   const box = $('fhg-hold'); if (!box) return;
+   box.innerHTML = fhHoldBar() + '<span class="dim">one hold at a time - Hold for in Your plan · ' + FHG_HOLD_WORD[FHG.win] + '</span>';
+@@ -850,10 +961,11 @@ function fhgRender() {
+   if ($('p-fc').hidden || NAV.fc !== 'graded' || NAV.gm !== 'hi') return;
+   fhsCount();
+   const w = FHG.win;
+-  if (!GR.doc && !GR.loading) grLoad().then(() => { if (FHG.win === 'rec') tables.fhr.apply(true); if (FHG.win === 'sc') tables.fhs.apply(true); if (FHC.k) fhcPaint(); });
++  if (!GR.doc && !GR.loading) grLoad().then(() => { if (FHG.win === 'rec') tables.fhr.apply(true); if (FHG.win === 'sc') tables.fhs.apply(true); if (FHG.win === 'sl') fhlRender(); fhlCount(); if (FHC.k) fhcPaint(); });
+   if (!FHG.doc && !FHG.err) fhgLoad();                    // the replay file: the replay, the Spotcheck, and the cards' months everywhere
+   if (FHC.k) fhcPaint();
+   if (w === 'rec') { tables.fhr.apply(true); return; }
++  if (w === 'sl') { fhlRender(); return; }
+   if (!FHG.doc) $('fhg-run').textContent = FHG.err || 'Loading the replay…';
+   if (w === 'sc') { tables.fhs.apply(true); if (Date.now() - SCAN.at > 5000) scanTick(true); return; }
+   fhgNote();
+@@ -869,7 +981,25 @@ $('fhg-wins').addEventListener('click', e => {
+ { const rb = rebuildLive; rebuildLive = function () { const out = rb.apply(this, arguments); if (!$('p-fc').hidden && NAV.fc === 'graded' && NAV.gm === 'hi') { fhsCount(); if (FHG.win === 'rec') tables.fhr.apply(true); else if (FHG.win === 'sc') tables.fhs.apply(true); } return out; }; }
+ fhgRender();
+ 
++
+ Object.assign(HELP, {
++  fhl_sell: {t: 'Sell check', md: 1, m: [
++    '> Will it sell? Each month’s Graded Forecasting list, followed from the day each slab went on it: did buyers pay the list’s price or more on Card Ladder, and did the copies listed on eBay at or under that price sell.',
++    '## Where the list comes from',
++    '- Graded Forecasting sends its list to the collector once a day while it is open: the slabs that clear Your plan (the bar, the price band, the minimums, the Grading ticks and the filter buttons), best to buy first, up to 400 lines.',
++    '- A month’s list is every line sent in that month; each keeps the price and the figures of its FIRST day on the list.',
++    '- The collector puts the list’s cards first in the nightly Card Ladder reading and follows their copies on eBay - no extra eBay calls.',
++    '## The columns',
++    '- **Expected:** the list’s own Buyer within hold, on average, the day each line went on it.',
++    '- **30 / 60 / 90 / 180 days:** of the lines known so far, how many had a Card Ladder sale at the list’s price or more within that many days. “Known” = Card Ladder’s page was read at least that long after. Compare with Expected.',
++    '- **eBay copies at or under the price:** the copies the collector saw listed at or under the list’s price. **Sold** = found among Card Ladder’s sales by the eBay item number (under it, the middle number of days from listed to sold). **Ended unsold** = gone from eBay and not among Card Ladder’s sales when its page was read a few days later. **Still up** = listed at the last sweep.',
++    '- Click a month for its lines: each with its price, sales, chance, expected buyer, the windows, the first buyer at or above the price, and the copies (open “copies followed on eBay” for each one, with its eBay link).',
++    '## Keep in mind',
++    '- A buyer of SOME copy at the price is not a buyer of yours: the second column tells you how many sellers were ahead.',
++    '- The sweep reads about 4 in 10 eBay listings as a card and grade, and no auctions; lines under $100 are not followed on eBay.',
++    '- A gone copy can also be one the seller took down, or repriced over 1.3x the price.',
++    '- History › Forecasting Replay now also shows, for every past month since 2022, how many of the plan’s slabs found a buyer at or above their price within the hold.'].join('\n'),
++    now: () => { const M = fhlMonths()[0]; return M ? 'newest list: ' + fhMonthWord(M.m) + ', ' + M.sum.lines + ' lines' : 'no list yet'; }},
+   fhg_replay: {t: 'Forecasting Replay', md: 1, m: [
+     '> How the model would have done if you had used it every month since 2022: each month it picks its own cards, knowing only what was known that month, and you see what it predicted against what they made.',
+     '## Each month',
+@@ -886,6 +1016,7 @@ Object.assign(HELP, {
+     '| Actual Net | what the slabs made when the hold was up: “above the top” (a win), “in range”, or “below” the low end |',
+     '| Actual ROI | that on the money spent |',
+     'The boxes above the table average the months whose hold is over. Click a month for its slabs, and a slab for its months (a pop-up).',
++    '**Did it sell (2026-12-19):** under each month, how many of its slabs found a buyer at or above the price they were bought at (that month’s Card Ladder price) within the hold - any Card Ladder sale of that card and grade at that price or more; the fifth box adds them up over the months. A buyer of some copy, not of yours: an upper bound. The plan also leaves out a slab under Your plan’s Min Card Ladder sales in the last 12 months, counted to that month.',
+     '## Keep in mind',
+     '- One hold at a time: History’s Hold buttons are Your plan’s Hold for.',
+     '- A line whose era had run further than any era had until then gets no prediction that month, as on Forecasting.',
+@@ -941,17 +1072,24 @@ Object.assign(HELP, {
+    in this browser as a draft. Text sizes are stored as <span class="fs-1..7"> (the cleaner keeps only classes) and
+    edited as <font size> (what the browser's own size command makes); 3 is normal. The box's size is remembered. ---- */
+ const GD = {dirty: false, tm: null, base: ''};
+-const GD_KEY = 'r:fcg';
++// THE README'S PAGES (2026-12-19, Brett: "i really like response you gave and the fun facts and etc, so please add it as a page to
++// the readme notes on the website. but yeah dont put the readme notes on the mobile app"): page 1 is the README as it was (key
++// r:fcg), page 2 "Will it sell?" (key r:fcgsell, collector.py HELP_KEY) - each its own saved text, draft and Restore.
++const GD_PAGES = {main: {key: 'r:fcg', draft: 'fcg-readme-draft', name: 'How the pages fit together'}, sell: {key: 'r:fcgsell', draft: 'fcg-readme-draft-sell', name: 'Will it sell?'}};
++GD.page = GD_PAGES[grLS('fcg-readme-page', 'main')] ? grLS('fcg-readme-page', 'main') : 'main';
++const gdP = () => GD_PAGES[GD.page] || GD_PAGES.main;
++const gdOrig = () => GD.page === 'sell' ? README_FCG_SELL : README_FCG;
+ const README_FCG = '<h3>Graded Forecast · how the four pages fit together</h3>' +
+   '<p>Every page here works on PSA and CGC slabs with the same plan pane on the left (capital, hold, % under, shipping, the price band, the per-card share, the chance-of-profit bar, the minimums, the copies, the gate, <b>Buy first</b> - most money or best chance of profit - and <b>Range covers</b>, how wide the range under each Net and ROI is) and the same filter buttons.</p>' +
+   '<h4>Forecasting</h4><p>Every slab Card Ladder prices (each card at each PSA and CGC grade), assumed for sale, best to buy first. The green rows are what your capital buys. Prices, chances and the money are Card Ladder’s; PriceCharting’s price and sales are shown under them for reference. Use it before a show to see what is worth looking for. <b>How the model did</b>, above the list, runs your plan as it is set on the last months of history and says how often it did at least its predicted low end.</p>' +
+   '<h4>Recording</h4><p>The slabs you record at a show, one row each. Type the vendor’s price (or their % under Card Ladder’s price) into the row: its chance and its place follow, and the green rows re-plan. Mark <b>Yes</b> when you buy (the money comes off the capital), <b>No</b> when the vendor wants more (the row drops to the bottom).</p>' +
+   '<h4>Purchases</h4><p>The slabs you marked Yes, at what you paid. <b>Record Purchases</b> keeps them on History.</p>' +
+-  '<h4>History</h4><ul><li><b>Forecasting Replay</b>: the plan run on every month since 2022 with only what was known then.</li><li><b>Recorded Purchases</b>: your records, scored when each hold is up.</li><li><b>Pre-Sales Spotcheck</b>: the green rows you sent with Add to Pre-Sales Spotcheck, each slab looked back on month by month.</li></ul>' +
++  '<h4>History</h4><ul><li><b>Forecasting Replay</b>: the plan run on every month since 2022 with only what was known then.</li><li><b>Sell check</b>: each month’s Forecasting list, followed - did buyers pay the list’s price or more, and did the copies on eBay sell (see the “Will it sell?” page).</li><li><b>Recorded Purchases</b>: your records, scored when each hold is up.</li><li><b>Pre-Sales Spotcheck</b>: the green rows you sent with Add to Pre-Sales Spotcheck, each slab looked back on month by month.</li></ul>' +
+   '<h4>At a show</h4><ol><li>Record the slabs you see.</li><li>Ask each vendor; type their price into the row.</li><li>Check the green rows (and Add to Pre-Sales Spotcheck if you want the look back first).</li><li>Mark Yes or No as you go; Record Purchases at the end.</li></ol>' +
+   '<p><i>Edit this page like a document: select text and use the toolbar or ⌘B / ⌘I / ⌘U, ⌘⇧. / ⌘⇧, for size, then Save.</i></p>';
+-const gdSaved = () => { const o = ovr(GD_KEY); return o ? cleanHtml(o) : README_FCG; };
+-const gdDraft = () => { const d = grLS('fcg-readme-draft', null); return d && typeof d.html === 'string' ? d : null; };
++const README_FCG_SELL = "<h3>Will it sell?</h3><p><i>Written on 2026-12-19 from your question: “buying $20,000 worth of cards, putting them on eBay, and then not getting any sales.” The figures are Card Ladder’s sales from 2022 to 2026 and the collector’s eBay sweep of that day. They are statistics, not financial advice.</i></p><h4>The short answer</h4><p>It can be measured. For slabs like the ones on the list, “nobody buys it at the going price” has been uncommon. The real risk was that the list filled up from the thinnest lines the filter allowed. The <b>Min Card Ladder sales in the last 12 months</b> box (48 by default) now guards against that.</p><h4>Do buyers show up at the going price?</h4><p>This looks at every Card Ladder sale from 2022 to 2026 for slabs priced $100–5,000, about 220,000 cases. After a month with this many sales, how often at least one buyer paid the going price or more:</p><table><thead><tr><th>Sales last month</th><th>Within 30 days</th><th>60 days</th><th>90 days</th></tr></thead><tbody><tr><td>1–2</td><td>51%</td><td>70%</td><td>80%</td></tr><tr><td>3–4</td><td>64%</td><td>81%</td><td>88%</td></tr><tr><td>5–9</td><td>83%</td><td>93%</td><td>96%</td></tr><tr><td>10–19</td><td>95%</td><td>98%</td><td>98%</td></tr></tbody></table><p>In the falling market of 2022 the 5–9 row was 78% / 90% / 94%, and the 1–2 row dropped to 38% / 55% / 65%.</p><h4>Rare or unwanted?</h4><p>The sales over the whole year tell them apart. For lines with 5–9 sales last month:</p><table><thead><tr><th>Sales in the past 12 months</th><th>Within 30 days</th><th>60 days</th><th>90 days</th></tr></thead><tbody><tr><td>Under 24 (last month was a spike)</td><td>66%</td><td>82%</td><td>87%</td></tr><tr><td>24–47</td><td>80%</td><td>92%</td><td>96%</td></tr><tr><td>48 or more (5 a month is its normal pace)</td><td>90%</td><td>97%</td><td>98%</td></tr></tbody></table><p>The same split held in 2022. With 48 or more sales a year, last month’s count hardly mattered: lines with 1–5 sales last month found a buyer at the going price within 30 days 84–88% of the time. That is why <b>Min Card Ladder sales last month</b> now defaults to 3 (it was 5). Three is also the number of sales the standard price needs to rest on last month alone.</p><h4>Copies in the way</h4><p>The collector reads every fixed-price graded listing on eBay every day or two. For lines with 5–9 sales a month, 87% had no copy listed at or under the going price. That count is low: the sweep reads only about 4 in 10 listings as a card and grade, and it does not see auctions.</p><h4>The list of 2026-12-19</h4><p>Your settings ($20,000, 2-month hold, 14.1% under, 55% bar, at least 5 sales last month, amber market) gave 19 slabs for $19,966.</p><ul><li><b>Sales last month:</b> all 19 had 5–9, and ten had exactly 5, the minimum. The model gives thin older lines the highest chance, so the list fills from the thinnest lines the filter lets through.</li><li><b>Sales in the year:</b> two were spike lines (21 and 22), ten had 24–47, and seven had 48 or more.</li><li><b>Competition:</b> 17 had no copy listed at or under the going price, and 2 had one.</li><li><b>By the history above:</b> about 3 or 4 of the 19 would see no buyer at the going price in the first 30 days, 1 or 2 after 60 days, and about 1 after 90.</li></ul><h4>Asking price and the worst case</h4><ul><li>Asking 10% above the going price cut the 90-day figure from 96% to 91% (85% in the falling market). Asking 10% under raised it to 98%.</li><li>Half of all sales are auctions, which closed about 9% under fixed-price sales in the earlier research. A slab bought 14.1% under and auctioned 9% under the going price loses about 9% of what you paid, if the price has not moved. The worst case is a lower price, not a slab that never sells.</li></ul><h4>What this does not show</h4><ul><li>It counts a buyer for <i>some</i> copy of the card, not necessarily yours.</li><li>It says nothing about how your own eBay account sells (feedback, photos).</li><li>The eBay listing data started on 2026-12-09, so how long a listed copy waits is still being measured (History › Sell check).</li></ul><h4>What was built from it (2026-12-19)</h4><ul><li><b>Min Card Ladder sales in the last 12 months</b> in Your plan (48 by default), on the website and the phone app; the last-month default is now 3.</li><li><b>Buyer within hold</b> column: of past lines with the same sales last month and in the year, in a market like this one, the share that had a buyer pay the going price or more within your hold.</li><li><b>eBay copies at or under</b> column: how many copies are listed on eBay at or under the going price right now (under it, the copies up to 1.3x).</li><li><b>The collector follows each month’s list:</b> Graded Forecasting sends it once a day. The collector has the list’s cards read first on Card Ladder each night and follows their copies on eBay at no extra eBay calls.</li><li><b>History › Sell check:</b> each month’s list scored. It shows whether buyers paid the list’s price or more within 30, 60, 90 and 180 days, and whether the copies listed at or under it sold (by their eBay item number among Card Ladder’s sales), ended without a sale, or are still up.</li><li><b>History › Forecasting Replay</b> now also shows how many of each past month’s slabs found a buyer at or above their price within the hold, since 2022.</li></ul><h4>How to use it</h4><ol><li>Before a show, look at <b>Buyer within hold</b> and <b>eBay copies at or under</b> next to the chance. Steady sales and few copies ahead of you mean a slab that should go.</li><li>Each month, open <b>History › Sell check</b> and compare <i>Expected</i> with the 30 / 60 / 90-day columns. If the lists sell as expected, trust the columns. If not, raise the minimums.</li><li>Your own first sales are the real test: the Transaction Report reads your eBay account. A smaller first round shows how your listings sell before the full amount is out. That is your call.</li></ol>";
++const gdSaved = () => { const o = ovr(gdP().key); return o ? cleanHtml(o) : gdOrig(); };
++const gdDraft = () => { const d = grLS(gdP().draft, null); return d && typeof d.html === 'string' ? d : null; };
+ // sizes: stored as span.fs-N, edited as font[size=N]
+ function gdToEdit(html) {
+   const t = document.createElement('template'); t.innerHTML = html;
+@@ -971,14 +1109,21 @@ function gdPaintTools() {
+   ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'].forEach(c => { const b = $('gdtools').querySelector('[data-c="' + c + '"]'); if (b) b.classList.toggle('on', document.queryCommandState(c)); });
+   const blk = String(document.queryCommandValue('formatBlock') || '').toLowerCase(); $('gdblock').value = blk === 'h3' || blk === 'h4' ? blk : 'p';
+ }
++function gdPagesPaint() {
++  let bar = $('gdpages');
++  if (!bar) { bar = document.createElement('div'); bar.className = 'gdpages'; bar.id = 'gdpages'; $('gdtitle').after(bar);
++    bar.addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (!b || b.dataset.p === GD.page) return; gdKeepDraft(); GD.page = b.dataset.p; grSave('fcg-readme-page', GD.page); gdOpen(); }); }
++  bar.innerHTML = Object.entries(GD_PAGES).map(([k, p]) => '<button type="button" data-p="' + k + '"' + (k === GD.page ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + esc(p.name) + '</button>').join('');
++}
+ function gdOpen() {
++  gdPagesPaint();
+   const saved = gdSaved(), d = gdDraft();
+   GD.base = saved;
+   const useDraft = d && d.html !== saved;
+   $('gdbody').innerHTML = gdToEdit(useDraft ? d.html : saved);
+   GD.dirty = !!useDraft;
+-  gdSay(useDraft ? 'Unsaved changes from ' + fhrDate(d.t) + ' (kept in this browser) - Save to keep them' : ovr(GD_KEY) ? 'Saved' : 'The original README', useDraft ? 'warn' : '');
+-  $('gdrestore').hidden = !ovr(GD_KEY); $('gdrestore').classList.remove('arm'); $('gdrestore').textContent = 'Restore the original';
++  gdSay(useDraft ? 'Unsaved changes from ' + fhrDate(d.t) + ' (kept in this browser) - Save to keep them' : ovr(gdP().key) ? 'Saved' : 'The original README', useDraft ? 'warn' : '');
++  $('gdrestore').hidden = !ovr(gdP().key); $('gdrestore').classList.remove('arm'); $('gdrestore').textContent = 'Restore the original';
+   const sz = grLS('fcg-readme-size', null), box = $('gdbox');
+   if (sz && sz.w && sz.h) { box.style.width = Math.min(sz.w, innerWidth - 24) + 'px'; box.style.height = Math.min(sz.h, innerHeight - 24) + 'px'; }
+   $('gdov').classList.add('open');
+@@ -989,12 +1134,12 @@ function gdClose() { gdKeepDraft(); $('gdov').classList.remove('open'); }
+ function gdKeepDraft() {
+   clearTimeout(GD.tm);
+   if (!GD.dirty) return;
+-  grSave('fcg-readme-draft', {html: gdFromEdit($('gdbody').innerHTML), t: Date.now()});
++  grSave(gdP().draft, {html: gdFromEdit($('gdbody').innerHTML), t: Date.now()});
+ }
+ async function gdSave() {
+   const html = gdFromEdit($('gdbody').innerHTML);
+-  if (await sendEdit(GD_KEY, html, gdSay)) {
+-    GD.dirty = false; GD.base = html; try { localStorage.removeItem('fcg-readme-draft'); } catch (e) {}
++  if (await sendEdit(gdP().key, html, gdSay)) {
++    GD.dirty = false; GD.base = html; try { localStorage.removeItem(gdP().draft); } catch (e) {}
+     gdSay('Saved - it shows on every device in a minute or two', 'ok'); $('gdrestore').hidden = false;
+   }
+ }
+@@ -1022,7 +1167,7 @@ $('gdsave').addEventListener('click', gdSave);
+ $('gdrestore').addEventListener('click', async () => {
+   const b = $('gdrestore');
+   if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = 'Click again: your edits go'; setTimeout(() => { if (b.isConnected) { b.classList.remove('arm'); b.textContent = 'Restore the original'; } }, 4000); return; }
+-  if (await sendEdit(GD_KEY, null, gdSay)) { try { localStorage.removeItem('fcg-readme-draft'); } catch (e) {} GD.dirty = false; $('gdbody').innerHTML = gdToEdit(README_FCG); b.hidden = true; gdSay('Restored the original', 'ok'); }
++  if (await sendEdit(gdP().key, null, gdSay)) { try { localStorage.removeItem(gdP().draft); } catch (e) {} GD.dirty = false; $('gdbody').innerHTML = gdToEdit(gdOrig()); b.hidden = true; gdSay('Restored the original', 'ok'); }
+ });
+ $('gdtools').addEventListener('mousedown', e => { if (e.target.closest('button[data-c]')) e.preventDefault(); });   // the selection stays in the text
+ $('gdtools').addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (b) gdCmd(b.dataset.c); });
+diff --git a/page/graded_rec.js b/page/graded_rec.js
+index 9844f14..2a76c48 100644
+--- a/page/graded_rec.js
++++ b/page/graded_rec.js
+@@ -50,7 +50,7 @@ const fcrRec = id => (FCR.recs || []).find(x => x.id === id);
+ const fcrFrozen = rec => rec.sb === 'cl' ? [rec.std, rec.stdc] : [rec.stdc, rec.std];   // a Yes's [Card Ladder, PriceCharting] (older ones the other way round)
+ function fcrBuild(rec, D, I, fee) {
+   const base = fcrMap().get(rec.c + '|' + rec.gk); if (!base) return null;
+-  const r = base.slice(); r.rec = rec; r.pk = base.pk;   // pk: the price check rides along (fcgSus)
++  const r = base.slice(); r.rec = rec; r.pk = base.pk; r.ak = base.ak;   // pk: the price check rides along (fcgSus); ak: the eBay copies (2026-12-19)
+   let std, pcRef, ship, d = rec.d || 0;
+   const frozen = rec.pur === 1 && rec.std !== undefined;
+   if (frozen) { [std, pcRef] = fcrFrozen(rec); ship = rec.ship; } else { [std, pcRef] = fcgStd(base); ship = I.ship; }
+@@ -154,15 +154,16 @@ function fcrRow(r, pl) {
+   const cl = r.fcDc == null ? '<span class="dim">PC -</span>' : '<span class="dim" title="' + esc('The same price against PriceCharting’s price of ' + fmtMoneyPlain(r.fcSc) + ' (shown only; the chance uses Card Ladder’s)') + '">PC ' + (Math.round(r.fcDc * 1000) / 10) + '% under</span>';
+   const pxCell = '<td class="num fcr-pxc"><span class="fcr-pxw"><span class="unit">$</span><input type="number" class="fcr-px" data-id="' + id + '" min="0" step="0.01" value="' + pv + '" title="' + esc(pl ? 'What you paid the vendor. Change it and the % under follows.' : 'The vendor’s price: type it and the % under (CL) follows - as do the chance, the order and the green rows. The most to pay at your % under, until you type one.') + '"></span>' + cl + '</td>';
+   const puCell = '<td><span class="fcr-pu"><button type="button" class="yes' + (pur === 1 ? ' on' : '') + '" data-id="' + id + '" data-v="1" title="' + (pur === 1 ? 'Bought - click to undo' : 'You bought it at this price: the money comes off the capital and it goes to Purchases') + '">Yes</button><button type="button" class="no' + (pur === 0 ? ' on' : '') + '" data-id="' + id + '" data-v="0" title="' + (pur === 0 ? 'Not bought - click to undo' : 'The vendor wants more: not bought - the row goes to the bottom and its money to the next row') + '">No</button></span></td>';
+-  return x.flag + x.review + x.trend + x.name + x.grade + fcrRankCell(r) + x.std + dCell + pxCell + x.sold + x.chance + (pl ? '' : x.bb + x.bc) + x.qty + x.net + x.roi + puCell + fcgPcx(r).join('');
++  return x.flag + x.review + x.trend + x.name + x.grade + fcrRankCell(r) + x.std + dCell + pxCell + x.sold + x.st + x.ak + x.chance + (pl ? '' : x.bb + x.bc) + x.qty + x.net + x.roi + puCell + fcgPcx(r).join('');
+ }
+ const fcrClass = r => (r.rec.pur === 1 ? 'fcr-yes' : r.rec.pur === 0 ? 'fcr-no' : r.fcQ ? 'fcg-buy' : grWrong(r) ? 'grwrong' : grUnsure(r) ? 'grunsure' : '') + (r.rec.smp ? ' fcr-smp' : '');
+ function fcrRedraw(t, id) {                               // the QTY column and the green follow the plan: draw the rows again
+   if (t.sortKey === 'fcQ') t.view.sort((a, b) => (a.fcQ - b.fcQ) * t.sortDir);
+   const n = t.shown; $('rows-' + id).innerHTML = ''; t.shown = 0; t.renderMore(Math.max(PAGE, n));
+ }
++const FCR_INS = kind => (kind === 'pl' ? [{v: 'noplus', at: 2, n: -1}] : [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 12, n: 2}]).concat([{v: 'trend', at: 4, n: 1}, {v: 'sell', at: 12, n: 2}]);   // Recording: Best to Buy / Best Chance after Chance (2026-11-05); Trend after Review (2026-12-19); Buyer within hold / eBay copies after Sold (2026-12-19)
+ const FCR_CFG = (id, kind) => ({rows: () => fcrRows(kind), noun: kind === 'pl' ? 'bought slabs' : 'recorded slabs', ranges: FCG_RANGES, labels: FCG_LABELS, defaults: {}, root: '#' + id + '-main', onCols: h => fcgColsTake(id, h),
+-  inserted: (kind === 'pl' ? [{v: 'noplus', at: 2, n: -1}] : [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 12, n: 2}]).concat([{v: 'trend', at: 4, n: 1}]),   // Recording: Best to Buy / Best Chance after Chance (2026-11-05); Trend after Review (2026-12-19)
++  inserted: FCR_INS(kind),
+   name: kind === 'pl' ? 'Forecast · graded purchases' : 'Forecast · graded recording',
+   fav: {s: 'pc', k: r => r[0], c: r => r[0]}, key: r => r.rec.id,
+   extra: r => fcrInBand(r) && grPass(r, GF.fc), rowClass: fcrClass,
+@@ -172,7 +173,7 @@ const FCR_CFG = (id, kind) => ({rows: () => fcrRows(kind), noun: kind === 'pl' ?
+     if (kind === 'pl') { FCR.res.pl = fcpFigures(t.view); fcpSummary(FCR.res.pl); }
+     else { FCR.res.rc = fcrAllocate(t.view); fcgHitsView(t, 'fcr', FCR.rows.rc.length, 'recorded slabs', r => r.fcQ > 0 && r.rec.pur == null, FCR.res.rc.green.length); fcrRedraw(t, id); fcrSummary(FCR.res.rc); }
+   }});
+-fcgAddPcHeads('#fcr-main', 'fcr'); fcgAddPcHeads('#fcp-main', 'fcp');   // the PriceCharting tab's graded columns, off at first (graded_fc.js)
++fcgAddPcHeads('#fcr-main', 'fcr', FCR_INS('rc')); fcgAddPcHeads('#fcp-main', 'fcp', FCR_INS('pl'));   // the PriceCharting tab's graded columns, off at first (graded_fc.js)
+ tables.fcr = makeTable('fcr', FCR_CFG('fcr', 'rc'));
+ tables.fcp = makeTable('fcp', FCR_CFG('fcp', 'pl'));
+ fcgColsApply('fcr'); fcgColsApply('fcp');
+diff --git a/page/style.css b/page/style.css
+index b940de5..d0273e9 100644
+--- a/page/style.css
++++ b/page/style.css
+@@ -790,7 +790,24 @@ input.fcr-px:focus, input.fcr-d:focus { border-color:var(--link); outline:none;
+ /* History's three windows (2026-11-05): Forecasting Replay / Recorded Purchases / Pre-Sales Spotcheck */
+ .fhg-wins { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:2px 0 8px; }
+ #fhg:not([data-win="rp"]) #fhg-rp, #fhg:not([data-win="rp"]) #fhg-note, #fhg:not([data-win="rp"]) #fhg-cards,
+-#fhg:not([data-win="rec"]) #fhg-rec, #fhg:not([data-win="sc"]) #fhg-sc { display:none !important; }
++#fhg:not([data-win="rec"]) #fhg-rec, #fhg:not([data-win="sc"]) #fhg-sc, #fhg:not([data-win="sl"]) #fhg-sl { display:none !important; }
++/* History > Sell check (2026-12-19) and the "Will it sell?" columns */
++.fcg-stlow { opacity:.75; }
++.fhl-t td, .fhl-t th { vertical-align:top; }
++.fhl-t tr.fhl-m { cursor:pointer; }
++.fhl-t tr.fhl-m:hover td { background:var(--hover); }
++.fhl-t tr.fhl-m.open td { border-bottom-color:transparent; }
++.fhl-t td.fhl-h { box-shadow: inset 0 0 0 999px rgba(11, 92, 173, .07); }
++.fhl-t .fhl-x > td { padding:6px 10px 14px; }
++.fhl-yes { color:var(--up); font-weight:600; }
++.fhl-no { color:var(--down); font-weight:600; }
++.fhl-wait { color:var(--muted); }
++.fhl-cp { margin:4px 0 0; padding-left:16px; font-size:11.5px; color:var(--muted); }
++.fhl-cp li { margin:1px 0; }
++.fhl-cp summary { cursor:pointer; }
++.gdpages { display:flex; gap:6px; margin:0 0 8px; flex-wrap:wrap; }
++.gdpages button { font:inherit; font-size:12.5px; padding:4px 10px; border:1px solid var(--line); border-radius:999px; background:transparent; color:inherit; cursor:pointer; }
++.gdpages button.on { background:var(--link); border-color:var(--link); color:var(--bg); }
+ #fhg tr.fhs-row { cursor:pointer; }
+ #fhg tr.fhx tr.fhs-slab { cursor:pointer; }
+ #fhg tr.fhx tr.fhs-slab:hover > td { background:color-mix(in srgb, var(--link) 8%, transparent); }
