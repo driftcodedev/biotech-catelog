@@ -4861,6 +4861,14 @@ and the site password once), and the old screen's two other jobs kept as small b
   green button, what the frame fetches and sends, a sample slab, a locked app), ph3.js (the picture from the live file's
   table, one fetch), ph1.js (the buttons everywhere; nothing posted to the apps), ph4.js (below), web1 / web2 / web5 and
   t11-t15 as after g77.
+  DEPLOYED 2026-12-19 04:01 UTC as patch g78 (commit 18d30de; the nine files' blobs equal the tested ones), site build #301
+  (success, 13 min), live 04:15 UTC: app/app.js says g20, rv.html is there (1,288 KB) and does not hold the page's key.
+  LIVE CHECK, read-only, in a tab of mine on the unlocked site (the same address as the app, so it can stand in for it:
+  window.sscShell handing out the page's key and app/data.bin's cards, a frame on rv.html): ready in 0.5 s, the Review of
+  Lugia V #186 Silver Tempest PSA 10 - the sample slab of Brett's screenshot - up 9.5 s after that the first time (the
+  graded phone file, the card's detail, the live file's pictures table), both pictures, the four columns, 13 rows, Trend /
+  Same card / Not the same card; its Trend by grReviewOpen(key + '_trend') in 0.24 s; messages ready, opened, closed,
+  opened. app/data.bin carries a release date for 21,420 of 23,486 cards. The frame was removed after.
 - **NTFY.SH TAKES NO MESSAGES FROM OTHER WEBSITES' PAGES SINCE 2026-12-16 - NOTHING THE SITE OR THE PHONE APP SENDS REACHES
   THE COLLECTOR (found 2026-12-19).** Brett: "when I try to like check a eBay seller name ... it says the collector isn't
   working ... can you get the collector back on and working?" The collector was running all along (publishing every few
