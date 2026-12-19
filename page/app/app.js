@@ -51,7 +51,7 @@ const capOf = fc => (fc && fc.cap) || FC_P_CAP;
 const KEY_STORE = 'ssc-key', STATE_STORE = 'ssc-state-1', PSA_TOKEN = 'ssc-psa-token', PSA_DAY = 'ssc-psa-day', PSA_MAX = 100;
 const SCANQ = 'ssc-scan-q', SCANN = 'ssc-scan-n';   // cert links waiting for the collector / sent so far (scans.csv)
 const READS_STORE = 'ssc-reads', SHOW_N = 'ssc-show-n', SYNC_STORE = 'ssc-sync', GSET_DAY = 'ssc-gset-day';   // the reads of the scans; shows recorded; Sync from website; the plan sent today (2026-11-14)
-const DEFAULTS = {show: 'Saturday Card Show', capital: 10000, hold: 3, under: 14.1, ship: 5.2, bar: 55, share: 20, minSales: 5, minRoi: 0, minNet: 0, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10)
+const DEFAULTS = {show: 'Saturday Card Show', capital: 10000, hold: 3, under: 14.1, ship: 5.2, bar: 55, share: 20, minSales: 3, minSales12: 48, minRoi: 0, minNet: 0, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10)
 // How the model did (the Buys tab's card, 2026-12-10; its code is at the end of the file): open or not, the months, the replay
 const HMD_OPEN = 'ssc-hmd-open', HMD_N = 'ssc-hmd-n';
 const HMD = {on: !!LS.get(HMD_OPEN, false), n: Math.min(60, Math.max(3, +LS.get(HMD_N, 30) || 30)), doc: null, st: 'idle', err: '', key: '', res: null, open: new Set()};
@@ -80,9 +80,9 @@ const gkShort = gk => !gk ? '?' : gk.endsWith('pristine') ? '10P' : gk.endsWith(
 const titleCase = s => String(s || '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
 // numbers typed in Show's boxes are kept as typed ("10,000") and read as numbers where used
 // the four stepped-or-typed boxes of Show: their limits [low, high, decimals], how they read, how a typed number is kept
-const SET_LIM = {under: [0, 60, 1], bar: [5, 85, 1], share: [0.1, 100, 1], minSales: [0, 999, 0], minRoi: [0, 500, 1], minNet: [0, 100000, 0]};   // the bar stops at the chance's cap (85%); minRoi (%) / minNet ($): the minimum per slab, 0 = none
+const SET_LIM = {under: [0, 60, 1], bar: [5, 85, 1], share: [0.1, 100, 1], minSales: [0, 999, 0], minSales12: [0, 9999, 0], minRoi: [0, 500, 1], minNet: [0, 100000, 0]};   // the bar stops at the chance's cap (85%); minRoi (%) / minNet ($): the minimum per slab, 0 = none
 const setClamp = (k, n) => { const L = SET_LIM[k], f = Math.pow(10, L[2]); return Math.max(L[0], Math.min(L[1], Math.round(n * f) / f)); };
-const setTxt = k => { const v = +S.settings[k] || 0; return k === 'minSales' ? String(Math.round(v)) : k === 'minNet' ? '$' + Math.round(v) : (k === 'under' ? v.toFixed(1) : String(Math.round(v * 10) / 10)) + '%'; };
+const setTxt = k => { const v = +S.settings[k] || 0; return k === 'minSales' || k === 'minSales12' ? String(Math.round(v)) : k === 'minNet' ? '$' + Math.round(v) : (k === 'under' ? v.toFixed(1) : String(Math.round(v * 10) / 10)) + '%'; };
 const numSet = k => { const n = parseFloat(String(S.settings[k]).replace(/[$,\s]/g, '')); return isFinite(n) ? n : 0; };
 let TOAST_T = 0;
 function toast(msg) { const el = $('toast'); el.innerHTML = '<div class="toast">' + esc(msg) + '</div>'; clearTimeout(TOAST_T); TOAST_T = setTimeout(() => { el.innerHTML = ''; }, Math.min(9000, Math.max(3200, 55 * String(msg).length))); }   // (a long line stays long enough to read)
@@ -149,6 +149,15 @@ if (!LS.get('ssc-bar55', 0)) {
   S.settings.bar = 55;
   const sy = LS.get(SYNC_STORE, null); if (sy && sy.prev && 'bar' in sy.prev) { sy.prev.bar = 55; LS.set(SYNC_STORE, sy); }   // (a Sync from website in force today goes back to 55 at midnight, not to the old 50)
   LS.set('ssc-bar55', 1); LS.set(STATE_STORE, S);
+}
+// WILL IT SELL? (2026-12-19, Brett: "for the mobile app and website, lets set the default min sales per year to 48 ..... and for the
+// min sales for last month.... please choose whatever default you htink is best"): Min sales a year (Card Ladder) is new at 48; Min
+// sales last mo went from 5 to 3 (with 48+ a year, last month's count hardly mattered - card-data research E153). A phone keeps its
+// settings, so a minimum still at the old 5 is put to 3 once; a number you chose stays.
+if (!LS.get('ssc-ms1219', 0)) {
+  if (+S.settings.minSales === 5) S.settings.minSales = 3;
+  const sy = LS.get(SYNC_STORE, null); if (sy && sy.prev && +sy.prev.minSales === 5) { sy.prev.minSales = 3; LS.set(SYNC_STORE, sy); }
+  LS.set('ssc-ms1219', 1); LS.set(STATE_STORE, S);
 }
 S.marks = S.marks || {};
 let UI = {tab: S.tables.length ? 'tables' : 'scan', openTable: null, sheet: null, view: 'slab', rec: false, recTable: null, recStart: 0,
@@ -403,7 +412,7 @@ function pkWords(x) {                        // each sign in a sentence (the web
 // best chance (to the whole percent), the tie-breaker, dearer slab; at most the
 // per-slab share each, up to the capital; the chance bar, the min sales last month, and the market gate as the website's
 function plan() {
-  const s = S.settings, cap = numSet('capital'), per = cap * (s.share / 100), bar = Math.min(capOf(D && D.fc), s.bar / 100), minS = Math.max(0, +s.minSales || 0);   // a bar above the cap (set before 2026-11-23) counts as the cap
+  const s = S.settings, cap = numSet('capital'), per = cap * (s.share / 100), bar = Math.min(capOf(D && D.fc), s.bar / 100), minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0);   // a bar above the cap (set before 2026-11-23) counts as the cap
   const gated = !!(s.gate && marketDown());
   const all = slabsArr().map(sl => ({sl, x: calc(sl)}));
   let spent = 0; all.forEach(o => { if (o.sl.st === 'bought' && o.x.pay > 0) spent += o.x.pay; });
@@ -413,7 +422,7 @@ function plan() {
   // under either it stays on its table, dimmed, and out of your buys - as the website's Recording does
   const minR = Math.max(0, +s.minRoi || 0) / 100, minN = Math.max(0, +s.minNet || 0);
   const lowOf = x => (minR > 0 && !(x.roi != null && x.roi >= minR - 1e-9)) || (minN > 0 && !(x.net != null && x.net >= minN - 1e-9));
-  const picks = {}, chosen = [], missed = [], few = {}, low = {}, blocked = [], sus = {};
+  const picks = {}, chosen = [], missed = [], few = {}, few12 = {}, low = {}, blocked = [], sus = {};
   const ret = x => x.net != null && x.std > 0 && x.d < 1 ? Math.round(x.net / (x.std * (1 - x.d)) * 1000) : -1e9;   // std x (1 - % under) = the price plus the shipping
   // BUY FIRST (2026-12-10, as the website's Your plan): Most money = the return on the money first; Best chance of profit = the chance first
   const byChance = (a, b) => (Math.round(b.x.chance * 100) - Math.round(a.x.chance * 100)) || ((b.x.pct || 0) - (a.x.pct || 0)) || ((b.x.std || 0) - (a.x.std || 0));
@@ -422,12 +431,13 @@ function plan() {
     .sort(order).forEach(o => {
       if (susOf(o.sl, o.x)) return;                         // a suspect price: on its table, never in your buys
       if ((o.x.sold || 0) < minS) { few[o.sl.id] = 1; return; }
+      if (!o.sl.demo && minS12 > 0 && (o.x.n12 || 0) < minS12) { few12[o.sl.id] = 1; return; }   // under your min sales a year (2026-12-19; a sample has no year)
       if (lowOf(o.x)) { low[o.sl.id] = 1; return; }
       if (gated && !o.sl.demo) { blocked.push(o); return; }
       if (o.x.pay <= per && o.x.pay <= left) { picks[o.sl.id] = 1; left -= o.x.pay; chosen.push(o); } else missed.push(o);
     });
-  all.forEach(o => { if ((o.x.sold || 0) < minS && o.x.std != null) few[o.sl.id] = 1; if (o.x.chance != null && lowOf(o.x)) low[o.sl.id] = 1; if (o.sl.st !== 'bought' && susOf(o.sl, o.x)) sus[o.sl.id] = 1; });
-  return {all, picks, chosen, missed, few, low, sus, blocked, gated, spent, left, cap, per, minS, minR, minN};
+  all.forEach(o => { if ((o.x.sold || 0) < minS && o.x.std != null) few[o.sl.id] = 1; if (!o.sl.demo && minS12 > 0 && (o.x.n12 || 0) < minS12 && o.x.std != null && !few[o.sl.id]) few12[o.sl.id] = 1; if (o.x.chance != null && lowOf(o.x)) low[o.sl.id] = 1; if (o.sl.st !== 'bought' && susOf(o.sl, o.x)) sus[o.sl.id] = 1; });
+  return {all, picks, chosen, missed, few, few12, low, sus, blocked, gated, spent, left, cap, per, minS, minS12, minR, minN};
 }
 
 /* ---------------- the collector's channel (app.js alChannel / alSend: the collector's door, HMAC-signed with the key) ---------------- */
@@ -646,7 +656,7 @@ async function recordScans(name) {
   });
   const d = new Date(), day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const head = {src: 'ph', name: String(name || recName()).slice(0, 80), day, h: s.hold, cap: numSet('capital'), disc: Math.round((s.under / 100) * 10000) / 10000, ship: numSet('ship'),
-    fee: Math.round(FEE * 10000) / 10000, minp: s.bar / 100, gate: s.gate ? 1 : 0, minsales: +s.minSales || 0, share: s.share, month: fc ? fc.month : '', reg: fc ? regOf(fc) : '',
+    fee: Math.round(FEE * 10000) / 10000, minp: s.bar / 100, gate: s.gate ? 1 : 0, minsales: +s.minSales || 0, minsales12: +s.minSales12 || 0, share: s.share, month: fc ? fc.month : '', reg: fc ? regOf(fc) : '',
     model: fc ? fc.model : '', spent: 0, smp: 0, holds: [], nall: real.length};
   UI.sending = true; UI.scanRecMsg = ['', 'Sending ' + real.length + ' slab' + (real.length > 1 ? 's' : '') + '…']; render();
   try {
@@ -663,10 +673,10 @@ async function recordScans(name) {
    Every change to Your Plan here goes to the collector ({type: 'gset', src: 'ph'}) for the website's Sync from phone; Sync
    from website copies the website's capital, hold, % under, shipping, bar, share and gate here. Those boxes keep the
    website's values until midnight, then go back to what they were; one you change by hand is yours again at once. */
-const PLAN_KEYS = ['capital', 'hold', 'under', 'ship', 'bar', 'share', 'gate', 'minRoi', 'minNet', 'minSales', 'order', 'rng'];   // minSales: the website has the box too since 2026-11-23; order / rng: Buy first and Range covers (2026-12-10)
+const PLAN_KEYS = ['capital', 'hold', 'under', 'ship', 'bar', 'share', 'gate', 'minRoi', 'minNet', 'minSales', 'minSales12', 'order', 'rng'];   // minSales: the website has the box too since 2026-11-23; order / rng: Buy first and Range covers (2026-12-10)
 const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 let GSET_T = 0;
-function planOut() { const s = S.settings; return {capital: numSet('capital'), hold: s.hold, under: s.under, ship: numSet('ship'), bar: s.bar, share: s.share, gate: !!s.gate, minSales: +s.minSales || 0, minRoi: +s.minRoi || 0, minNet: +s.minNet || 0, order: s.order === 'chance' ? 'chance' : 'money', rng: Math.round(rngC() * 100)}; }
+function planOut() { const s = S.settings; return {capital: numSet('capital'), hold: s.hold, under: s.under, ship: numSet('ship'), bar: s.bar, share: s.share, gate: !!s.gate, minSales: +s.minSales || 0, minSales12: +s.minSales12 || 0, minRoi: +s.minRoi || 0, minNet: +s.minNet || 0, order: s.order === 'chance' ? 'chance' : 'money', rng: Math.round(rngC() * 100)}; }
 function gsetSoon(now) {
   clearTimeout(GSET_T);
   GSET_T = setTimeout(() => { if (!KEY) return; alSend({type: 'gset', t: nextT(), src: 'ph', v: planOut()}).then(() => LS.set(GSET_DAY, todayStr())).catch(() => {}); }, now ? 50 : 2000);
@@ -815,7 +825,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g21';
+const APP_VERSION = 'g22';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -1787,7 +1797,7 @@ const ICON = {
 const pillCls = x => x.chance == null ? 'pill lo' : x.chance >= 0.6 ? 'pill hi' : x.chance >= S.settings.bar / 100 ? 'pill mid' : 'pill lo';
 const badge = x => '<span class="badge ' + (x.grader === 'PSA' ? 'psa' : x.grader === 'CGC' ? 'cgc' : 'unk') + '"><small>' + esc(x.grader || '?') + '</small>' + esc(x.gk ? gkShort(x.gk) : '?') + '</span>';
 function rowHtml(o, P, withTable) {
-  const sl = o.sl, x = o.x, inPlan = !!P.picks[sl.id], isSus = !!(P.sus && P.sus[sl.id]), few = !!P.few[sl.id] || !!(P.low && P.low[sl.id]) || isSus;
+  const sl = o.sl, x = o.x, inPlan = !!P.picks[sl.id], isSus = !!(P.sus && P.sus[sl.id]), few = !!P.few[sl.id] || !!(P.few12 && P.few12[sl.id]) || !!(P.low && P.low[sl.id]) || isSus;
   const tagMap = {new: 'Not asked', asked: 'Asked', declined: 'No deal', agreed: 'Agreed', bought: 'Bought'};
   let tag = tagMap[sl.st], tc = 't-' + sl.st;
   if (sl.st === 'new' && inPlan) { tag = 'Buy'; tc = 't-buy'; }
@@ -2019,7 +2029,7 @@ function planHtml() {
   }).join('');
   const bought = P.all.filter(o => o.sl.st === 'bought'), avg = P.chosen.length ? P.chosen.reduce((a, o) => a + o.x.chance, 0) / P.chosen.length : 0;
   const net = P.chosen.reduce((a, o) => a + (o.x.net || 0), 0), toRec = bought.filter(o => !o.sl.demo && !o.sl.rec && identified(o.sl)).length;
-  const nfew = Object.keys(P.few).length, nlow = Object.keys(P.low || {}).filter(id => !P.few[id]).length, nreal = slabsArr().filter(sl => !sl.demo && sl.cert).length, nsus = Object.keys(P.sus || {}).length;
+  const nfew = Object.keys(P.few).length, nfew12 = Object.keys(P.few12 || {}).length, nlow = Object.keys(P.low || {}).filter(id => !P.few[id] && !(P.few12 || {})[id]).length, nreal = slabsArr().filter(sl => !sl.demo && sl.cert).length, nsus = Object.keys(P.sus || {}).length;
   return '<div class="stack" style="gap:14px"><h1 class="h1">Your buys</h1>' +
     '<div class="card stack" style="gap:10px"><div class="spread"><span class="label">Spend</span><span class="small muted">of ' + money(P.cap) + (P.spent ? ' · ' + money(P.spent) + ' already bought' : '') + '</span></div>' +
     '<div style="font:700 30px \'Space Grotesk\',Inter,sans-serif;font-variant-numeric:tabular-nums">' + money(total) + '</div>' +
@@ -2039,6 +2049,7 @@ function planHtml() {
     (P.missed.length ? '<div class="group"><div class="ghead"><span class="h2">Just missed</span><span class="small muted">over budget or per-slab cap</span></div>' + P.missed.slice(0, 4).map(o => rowHtml(o, P, true)).join('') + '</div>' : '') +
     (nsus ? '<div class="warnbox"><b>' + nsus + ' slab' + (nsus > 1 ? 's have' : ' has') + ' a suspect price</b> and stay' + (nsus > 1 ? '' : 's') + ' out of your buys (dimmed on their table): the sales behind the Card Ladder price show a warning sign. Open the slab to see why, or to count it anyway.</div>' : '') +
     (nfew ? '<p class="note">' + nfew + ' slab' + (nfew > 1 ? 's have' : ' has') + ' fewer than ' + s.minSales + ' Card Ladder sales last month and stay' + (nfew > 1 ? '' : 's') + ' out of your buys (dimmed on their table).</p>' : '') +
+    (nfew12 ? '<p class="note">' + nfew12 + ' slab' + (nfew12 > 1 ? 's have' : ' has') + ' fewer than ' + s.minSales12 + ' Card Ladder sales in the last 12 months and stay' + (nfew12 > 1 ? '' : 's') + ' out of your buys (dimmed on their table).</p>' : '') +
     (nlow ? '<p class="note">' + nlow + ' slab' + (nlow > 1 ? 's are' : ' is') + ' expected to make less than your minimum (' + [P.minR > 0 ? (Math.round(P.minR * 1000) / 10) + '% ROI' : '', P.minN > 0 ? money(P.minN) + ' net' : ''].filter(Boolean).join(', ') + ') ' + (s.hold ? 'over ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') : 'with no hold') + ' and stay' + (nlow > 1 ? '' : 's') + ' out of your buys (dimmed on their table). A longer hold lets more through.</p>' : '') + '</div>';
 }
 function syncNote() {
@@ -2061,7 +2072,7 @@ function showHtml() {
     '<div class="field" style="padding:12px 0;border-bottom:1px solid #222A35"><span>Hold before selling</span><div class="seg" role="group" aria-label="Hold in months">' +
     [0, 1, 2, 3, 4, 5, 6].map(h => '<button class="' + (s.hold === h ? 'on' : '') + '" data-a="hold" data-v="' + h + '"' + (h ? '' : ' title="No hold: sold the day you buy it - a check of the % under, not a forecast"') + '>' + (h ? h + ' mo' : 'None') + '</button>').join('') + '</div></div>' +
     mini('under', 'Your ask (% under)') + mini('bar', 'Buy only at a chance of profit of at least') + mini('minRoi', 'Min expected ROI per slab') + mini('minNet', 'Min expected net per slab') + mini('share', 'At most per slab') +
-    mini('minSales', 'Min sales last mo (Card Ladder)') +
+    mini('minSales', 'Min sales last mo (Card Ladder)') + mini('minSales12', 'Min sales a year (Card Ladder)') +
     '<div class="frow"><span>eBay shipping</span><input class="input" style="width:110px;text-align:right" type="text" inputmode="decimal" value="' + esc(s.ship) + '" data-in="set:ship" aria-label="eBay shipping"></div>' +
     '<div class="frow"><span>Buy only when the market is green or amber</span><button class="btn" style="min-width:76px" data-a="gate">' + (s.gate ? 'On' : 'Off') + '</button></div>' +
     '<div class="field" style="padding:12px 0;border-bottom:1px solid #222A35"><span>Buy first</span><div class="seg" role="group" aria-label="Buy first">' +
@@ -2137,6 +2148,7 @@ function planLine(sl, x) {
   if (P.picks[sl.id]) return 'In your buys';
   if (P.sus && P.sus[sl.id]) return 'Suspect price - left out of your buys (see below)';
   if (P.few[sl.id]) return 'Only ' + (x.sold || 0) + ' Card Ladder sale' + (x.sold === 1 ? '' : 's') + ' last month (your min is ' + s.minSales + ')';
+  if (P.few12 && P.few12[sl.id]) return 'Only ' + (x.n12 || 0) + ' Card Ladder sale' + (x.n12 === 1 ? '' : 's') + ' in the last 12 months (your min is ' + s.minSales12 + ' a year)';
   if (!sl.demo && (x.flags || 0) & 256) return 'No chance given: its era has run beyond anything in the history';
   if (!sl.demo && x.chance == null) return 'No chance for this slab - not in your buys';
   if (x.chance != null && x.chance < s.bar / 100) return 'Below your ' + s.bar + '% bar';
@@ -2170,10 +2182,29 @@ function slabHtml(sl, x) {
     '<div class="kv"><span class="k">Card Ladder value</span><span class="v">' + money(x.clv) + (x.conf ? ' (confidence ' + x.conf + '/5)' : '') + (Math.abs(gap) >= 0.25 ? '<span class="flag">≠ CLV</span>' : '') + '</span></div>' +
     '<div class="kv"><span class="k">PriceCharting (reference)</span><span class="v">' + money(x.pc) + '</span></div>' +
     '<div class="kv"><span class="k">Sold last month</span><span class="v">CL ' + (x.sold == null ? '-' : x.sold) + ' · PC ' + (x.soldPC == null ? '-' : x.soldPC) + '</span></div>' +
-    (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder sales a year</span><span class="v">' + x.n12 + '</span></div>' : '') + '</div>' +
+    (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder sales a year</span><span class="v">' + x.n12 + '</span></div>' : '') + sellKv(sl, x) + '</div>' +
     (!sl.demo && identified(sl) ? nativeReviewHtml(sl, x) : '') +   // (Review itself is at the top of the sheet, beside Trend: rtBarHtml)
     realCard(sl, x) + graderCard(sl) + pkCard(sl, x) + csCard(sl, x) + lineCard(sl, x) +
     '<button class="linkbtn" style="color:var(--rdt);align-self:flex-start" data-a="remove">Remove this slab from the table</button>';
+}
+// WILL IT SELL? (2026-12-19, as the website's two columns): of past lines with the same Card Ladder sales last month and in the
+// year, in a market like this one, the share that had a buyer pay the going price or more within your hold (the card data's
+// fc.st - graded_forecast.sell_table); and the copies listed on eBay at or under the price at the collector's last sweep (row 12)
+const ST_LM = [0, 1, 3, 5, 10, 20], ST_YR = [0, 12, 24, 48, 96];
+const stBucket = (v, e) => { let i = 0; for (let k = 0; k < e.length; k++) if ((v || 0) >= e[k]) i = k; return i; };
+function stOf(fc, lm, yr, h) {
+  const st = fc && fc.st; if (!st || !st.cells || lm == null) return null;
+  const hi = Math.max(1, Math.min(6, h || 1)) - 1, k = stBucket(lm, st.lm || ST_LM) + '|' + stBucket(yr, st.yr || ST_YR), lv = levelOf(fc) || 'all';
+  const own = st.cells[lv + '|' + k], all = st.cells['all|' + k];
+  if (own && own[hi] && own[hi][0] >= (st.min_n || 200) && own[hi][1] != null) return [own[hi][1] / 1000, own[hi][0]];
+  if (all && all[hi] && all[hi][0] >= 30 && all[hi][1] != null) return [all[hi][1] / 1000, all[hi][0]];
+  return null;
+}
+function sellKv(sl, x) {
+  if (sl.demo || x.std == null) return '';
+  const h = Math.max(1, S.settings.hold || 0), st = stOf(D && D.fc, x.sold, x.n12, h), a = x.row && x.row[12];
+  return '<div class="kv"><span class="k">Buyer within ' + h + ' mo</span><span class="v">' + (st ? pctS(st[0]) + ' <span class="muted small">(of ' + st[1].toLocaleString() + ' past lines like it)</span>' : '-') + '</span></div>' +
+    '<div class="kv"><span class="k">eBay copies at or under</span><span class="v">' + (a ? a[0] + ' <span class="muted small">(' + a[1] + ' up to 1.3x' + (a[2] != null ? ', cheapest ' + money(a[2]) : '') + ')</span>' : '<span class="muted small">' + (x.std < 100 ? 'not followed under $100' : 'not followed') + '</span>') + '</span></div>';
 }
 // the price check on a slab's sheet: why its price is suspect (or only worth a look), and the way to count it anyway
 function pkCard(sl, x) {
@@ -2453,7 +2484,7 @@ async function act(a, ds, el) {
     case 'hmdm': if (HMD.open.has(ds.v)) HMD.open.delete(ds.v); else HMD.open.add(ds.v); break;
     case 'lookup': s.lookup = !s.lookup; save(); if (s.lookup) pumpLookups(); break;
     case 'bump': {
-      const k = ds.k, d = +ds.d, step = {under: 0.5, bar: 5, share: 5, minSales: 1, minRoi: 5, minNet: 5}[k];
+      const k = ds.k, d = +ds.d, step = {under: 0.5, bar: 5, share: 5, minSales: 1, minSales12: 6, minRoi: 5, minNet: 5}[k];
       if (!step) break;
       const cur = +s[k] || 0;
       let nv = cur + d * step;
@@ -2569,6 +2600,7 @@ function hmdPlan(doc, mi, h, P) {                        // graded_fh.js fhgPlan
   for (const c of doc.cands[mi] || []) {
     const std = c[2], buy = std * (1 - P.disc) - P.ship; if (!(buy > 0)) continue;
     if (P.minS > 0 && !(c[10] != null && c[10] >= P.minS)) continue;
+    if (P.minS12 > 0 && c.length > 11 && !(c[11] >= P.minS12)) continue;   // the 12 months to that month (2026-12-19; an older replay file has no count)
     const v = c[3], fl = v >> 14; if (fl & 256) continue;   // beyond the history as it read that month
     const g = (v >> 10) & 15, grid = tabs[g]; if (!grid) continue;
     const t = [grid[0], grid.slice(1)], en = netOf(std, draw(qd, t, 0.5), P.disc);
@@ -2596,7 +2628,7 @@ function hmdBasket(doc, picks, P, n = 1000) {            // graded_fc.js fcgMont
 function hmdRun() {                                      // the last N months at Show's plan; kept until the plan or N changes
   const doc = HMD.doc, s = S.settings, h = Math.max(1, +s.hold || 0);
   const P = {cap: numSet('capital'), disc: (+s.under || 0) / 100, ship: numSet('ship'), share: (+s.share || 20) / 100, bar: Math.min(capOf(D && D.fc), (+s.bar || 0) / 100),
-             minR: Math.max(0, +s.minRoi || 0) / 100, minN: Math.max(0, +s.minNet || 0), minS: Math.max(0, +s.minSales || 0), gate: !!s.gate, order: s.order === 'chance' ? 'chance' : 'money', c: rngC()};
+             minR: Math.max(0, +s.minRoi || 0) / 100, minN: Math.max(0, +s.minNet || 0), minS: Math.max(0, +s.minSales || 0), minS12: Math.max(0, +s.minSales12 || 0), gate: !!s.gate, order: s.order === 'chance' ? 'chance' : 'money', c: rngC()};
   const key = JSON.stringify(P) + '|' + h + '|' + HMD.n + '|' + doc.t;
   if (HMD.key === key && HMD.res) return HMD.res;
   const M = doc.months.length, N = Math.min(HMD.n, M), o = {N, h, P, rows: [], red: 0, none: 0, pend: 0, k: 0, at: 0, above: 0, slabs: 0, sAt: 0, prof: 0, pSum: 0, pr: 0, ar: 0, first: 0};

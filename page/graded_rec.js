@@ -50,7 +50,7 @@ const fcrRec = id => (FCR.recs || []).find(x => x.id === id);
 const fcrFrozen = rec => rec.sb === 'cl' ? [rec.std, rec.stdc] : [rec.stdc, rec.std];   // a Yes's [Card Ladder, PriceCharting] (older ones the other way round)
 function fcrBuild(rec, D, I, fee) {
   const base = fcrMap().get(rec.c + '|' + rec.gk); if (!base) return null;
-  const r = base.slice(); r.rec = rec; r.pk = base.pk;   // pk: the price check rides along (fcgSus)
+  const r = base.slice(); r.rec = rec; r.pk = base.pk; r.ak = base.ak;   // pk: the price check rides along (fcgSus); ak: the eBay copies (2026-12-19)
   let std, pcRef, ship, d = rec.d || 0;
   const frozen = rec.pur === 1 && rec.std !== undefined;
   if (frozen) { [std, pcRef] = fcrFrozen(rec); ship = rec.ship; } else { [std, pcRef] = fcgStd(base); ship = I.ship; }
@@ -154,15 +154,16 @@ function fcrRow(r, pl) {
   const cl = r.fcDc == null ? '<span class="dim">PC -</span>' : '<span class="dim" title="' + esc('The same price against PriceCharting’s price of ' + fmtMoneyPlain(r.fcSc) + ' (shown only; the chance uses Card Ladder’s)') + '">PC ' + (Math.round(r.fcDc * 1000) / 10) + '% under</span>';
   const pxCell = '<td class="num fcr-pxc"><span class="fcr-pxw"><span class="unit">$</span><input type="number" class="fcr-px" data-id="' + id + '" min="0" step="0.01" value="' + pv + '" title="' + esc(pl ? 'What you paid the vendor. Change it and the % under follows.' : 'The vendor’s price: type it and the % under (CL) follows - as do the chance, the order and the green rows. The most to pay at your % under, until you type one.') + '"></span>' + cl + '</td>';
   const puCell = '<td><span class="fcr-pu"><button type="button" class="yes' + (pur === 1 ? ' on' : '') + '" data-id="' + id + '" data-v="1" title="' + (pur === 1 ? 'Bought - click to undo' : 'You bought it at this price: the money comes off the capital and it goes to Purchases') + '">Yes</button><button type="button" class="no' + (pur === 0 ? ' on' : '') + '" data-id="' + id + '" data-v="0" title="' + (pur === 0 ? 'Not bought - click to undo' : 'The vendor wants more: not bought - the row goes to the bottom and its money to the next row') + '">No</button></span></td>';
-  return x.flag + x.review + x.trend + x.name + x.grade + fcrRankCell(r) + x.std + dCell + pxCell + x.sold + x.chance + (pl ? '' : x.bb + x.bc) + x.qty + x.net + x.roi + puCell + fcgPcx(r).join('');
+  return x.flag + x.review + x.trend + x.name + x.grade + fcrRankCell(r) + x.std + dCell + pxCell + x.sold + x.st + x.ak + x.chance + (pl ? '' : x.bb + x.bc) + x.qty + x.net + x.roi + puCell + fcgPcx(r).join('');
 }
 const fcrClass = r => (r.rec.pur === 1 ? 'fcr-yes' : r.rec.pur === 0 ? 'fcr-no' : r.fcQ ? 'fcg-buy' : grWrong(r) ? 'grwrong' : grUnsure(r) ? 'grunsure' : '') + (r.rec.smp ? ' fcr-smp' : '');
 function fcrRedraw(t, id) {                               // the QTY column and the green follow the plan: draw the rows again
   if (t.sortKey === 'fcQ') t.view.sort((a, b) => (a.fcQ - b.fcQ) * t.sortDir);
   const n = t.shown; $('rows-' + id).innerHTML = ''; t.shown = 0; t.renderMore(Math.max(PAGE, n));
 }
+const FCR_INS = kind => (kind === 'pl' ? [{v: 'noplus', at: 2, n: -1}] : [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 12, n: 2}]).concat([{v: 'trend', at: 4, n: 1}, {v: 'sell', at: 12, n: 2}]);   // Recording: Best to Buy / Best Chance after Chance (2026-11-05); Trend after Review (2026-12-19); Buyer within hold / eBay copies after Sold (2026-12-19)
 const FCR_CFG = (id, kind) => ({rows: () => fcrRows(kind), noun: kind === 'pl' ? 'bought slabs' : 'recorded slabs', ranges: FCG_RANGES, labels: FCG_LABELS, defaults: {}, root: '#' + id + '-main', onCols: h => fcgColsTake(id, h),
-  inserted: (kind === 'pl' ? [{v: 'noplus', at: 2, n: -1}] : [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 12, n: 2}]).concat([{v: 'trend', at: 4, n: 1}]),   // Recording: Best to Buy / Best Chance after Chance (2026-11-05); Trend after Review (2026-12-19)
+  inserted: FCR_INS(kind),
   name: kind === 'pl' ? 'Forecast · graded purchases' : 'Forecast · graded recording',
   fav: {s: 'pc', k: r => r[0], c: r => r[0]}, key: r => r.rec.id,
   extra: r => fcrInBand(r) && grPass(r, GF.fc), rowClass: fcrClass,
@@ -172,7 +173,7 @@ const FCR_CFG = (id, kind) => ({rows: () => fcrRows(kind), noun: kind === 'pl' ?
     if (kind === 'pl') { FCR.res.pl = fcpFigures(t.view); fcpSummary(FCR.res.pl); }
     else { FCR.res.rc = fcrAllocate(t.view); fcgHitsView(t, 'fcr', FCR.rows.rc.length, 'recorded slabs', r => r.fcQ > 0 && r.rec.pur == null, FCR.res.rc.green.length); fcrRedraw(t, id); fcrSummary(FCR.res.rc); }
   }});
-fcgAddPcHeads('#fcr-main', 'fcr'); fcgAddPcHeads('#fcp-main', 'fcp');   // the PriceCharting tab's graded columns, off at first (graded_fc.js)
+fcgAddPcHeads('#fcr-main', 'fcr', FCR_INS('rc')); fcgAddPcHeads('#fcp-main', 'fcp', FCR_INS('pl'));   // the PriceCharting tab's graded columns, off at first (graded_fc.js)
 tables.fcr = makeTable('fcr', FCR_CFG('fcr', 'rc'));
 tables.fcp = makeTable('fcp', FCR_CFG('fcp', 'pl'));
 fcgColsApply('fcr'); fcgColsApply('fcp');

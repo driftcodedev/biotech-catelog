@@ -137,6 +137,7 @@ function grBuildRow(d, x) {
     const vd = ns ? null : x[22] || null;
     r.vd = vd; r.sx = ns ? null : x[23] === undefined ? null : x[23];   // 0: no sale in 90 days
     r.pk = ns || cls !== 'read' ? null : x[27] || null;   // the price check: [tier, signs, the window's sales] (graded_site.py x[27], cl_sales.py PRICE CHECKS)
+    r.ak = ns || cls !== 'read' ? null : x[28] || null;   // the eBay copies at or under the price (graded_site.py ask_counts, 2026-12-19)
     if (vd) { r[11] = vd[0] - vd[1]; r[10] = vd[1] ? Math.round((vd[0] / vd[1] - 1) * 1000) / 10 : null; }
     if (ns) { r[7] = r[8] = r[9] = r[12] = r[13] = null; }
     // Card Ladder's figures (2026-11-05): 79 the standard price (the Hodges-Lehmann middle of the grade's sales in the 30 /

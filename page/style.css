@@ -790,7 +790,24 @@ input.fcr-px:focus, input.fcr-d:focus { border-color:var(--link); outline:none; 
 /* History's three windows (2026-11-05): Forecasting Replay / Recorded Purchases / Pre-Sales Spotcheck */
 .fhg-wins { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:2px 0 8px; }
 #fhg:not([data-win="rp"]) #fhg-rp, #fhg:not([data-win="rp"]) #fhg-note, #fhg:not([data-win="rp"]) #fhg-cards,
-#fhg:not([data-win="rec"]) #fhg-rec, #fhg:not([data-win="sc"]) #fhg-sc { display:none !important; }
+#fhg:not([data-win="rec"]) #fhg-rec, #fhg:not([data-win="sc"]) #fhg-sc, #fhg:not([data-win="sl"]) #fhg-sl { display:none !important; }
+/* History > Sell check (2026-12-19) and the "Will it sell?" columns */
+.fcg-stlow { opacity:.75; }
+.fhl-t td, .fhl-t th { vertical-align:top; }
+.fhl-t tr.fhl-m { cursor:pointer; }
+.fhl-t tr.fhl-m:hover td { background:var(--hover); }
+.fhl-t tr.fhl-m.open td { border-bottom-color:transparent; }
+.fhl-t td.fhl-h { box-shadow: inset 0 0 0 999px rgba(11, 92, 173, .07); }
+.fhl-t .fhl-x > td { padding:6px 10px 14px; }
+.fhl-yes { color:var(--up); font-weight:600; }
+.fhl-no { color:var(--down); font-weight:600; }
+.fhl-wait { color:var(--muted); }
+.fhl-cp { margin:4px 0 0; padding-left:16px; font-size:11.5px; color:var(--muted); }
+.fhl-cp li { margin:1px 0; }
+.fhl-cp summary { cursor:pointer; }
+.gdpages { display:flex; gap:6px; margin:0 0 8px; flex-wrap:wrap; }
+.gdpages button { font:inherit; font-size:12.5px; padding:4px 10px; border:1px solid var(--line); border-radius:999px; background:transparent; color:inherit; cursor:pointer; }
+.gdpages button.on { background:var(--link); border-color:var(--link); color:var(--bg); }
 #fhg tr.fhs-row { cursor:pointer; }
 #fhg tr.fhx tr.fhs-slab { cursor:pointer; }
 #fhg tr.fhx tr.fhs-slab:hover > td { background:color-mix(in srgb, var(--link) 8%, transparent); }

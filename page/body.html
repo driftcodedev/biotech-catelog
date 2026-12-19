@@ -706,7 +706,8 @@
     <div class="al-row"><span class="lab" style="flex:1 1 auto">Buy only slabs with a chance of profit of at least<button class="help" data-h="fcg_conf">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minp" min="0" max="85" step="5" value="55"><span class="unit">%</span></span></div>
     <div class="al-row"><span class="lab" style="flex:1 1 auto">Min predicted ROI per slab<button class="help" data-h="fcg_min">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minroi" min="0" step="5" value="0"><span class="unit">%</span></span></div>
     <div class="al-row"><span class="lab" style="flex:1 1 auto">Min predicted net per slab<button class="help" data-h="fcg_min">?</button></span><span style="flex-wrap:nowrap"><span class="unit">$</span><input type="number" id="fcg-minnet" min="0" step="5" value="0"></span></div>
-    <div class="al-row"><span class="lab" style="flex:1 1 auto">Min Card Ladder sales last month<button class="help" data-h="fcg_minsales">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minsales" min="0" step="1" value="5"></span></div>
+    <div class="al-row"><span class="lab" style="flex:1 1 auto">Min Card Ladder sales last month<button class="help" data-h="fcg_minsales">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minsales" min="0" step="1" value="3"></span></div>
+    <div class="al-row"><span class="lab" style="flex:1 1 auto">Min Card Ladder sales in the last 12 months<button class="help" data-h="fcg_minsales12">?</button></span><span style="flex-wrap:nowrap"><input type="number" id="fcg-minsales12" min="0" step="1" value="48"></span></div>
     <div class="al-row"><span class="lab">Copies per card<button class="help" data-h="fcg_copies">?</button></span><span><input type="number" id="fcg-copies" min="1" max="5" step="1" value="1"><span class="dim"> at most</span></span></div>
     <label class="al-check"><input type="checkbox" id="fcg-gate" checked> Buy only when the market is green or amber<button class="help" data-h="fcg_gate">?</button></label>
     <div class="al-row"><span class="lab">Buy first<button class="help" data-h="fcg_order">?</button></span><span><select id="fcg-order"><option value="money" selected>Most money</option><option value="chance">Best chance of profit</option></select></span></div>
@@ -747,7 +748,7 @@
     <th data-k="24">Grade<span class="s">⇅</span><button class="help" data-h="fcg_grade">?</button></th>
     <th data-k="fcS" class="num">Standard Price<span class="s">⇅</span><button class="help" data-h="fcg_std">?</button></th>
     <th data-k="fcB" class="num">Buy Price<span class="s">⇅</span><button class="help" data-h="fcg_buy">?</button></th>
-    <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th>
+    <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th><th data-k="fcST" class="num">Buyer within hold<span class="s">⇅</span><button class="help" data-h="fcg_st">?</button></th><th data-k="fcAK" class="num">eBay copies at or under<span class="s">⇅</span><button class="help" data-h="fcg_ak">?</button></th>
     <th data-k="fcP" class="num">Chance of profit (this slab)<span class="s">⇅</span><button class="help" data-h="fcg_chance">?</button></th>
     <th data-k="fcBB" class="num">Best to Buy<span class="s">⇅</span><button class="help" data-h="fcg_bb">?</button></th>
     <th data-k="fcBC" class="num">Best Chance<span class="s">⇅</span><button class="help" data-h="fcg_bc">?</button></th>
@@ -786,7 +787,7 @@
     <th data-k="fcS" class="num">Standard Price<span class="s">⇅</span><button class="help" data-h="fcg_std">?</button></th>
     <th data-k="fcD" class="num">% Under (CL)<span class="s">⇅</span><button class="help" data-h="fcr_disc">?</button></th>
     <th data-k="fcPx" class="num">Buy Price<span class="s">⇅</span><button class="help" data-h="fcr_buy">?</button></th>
-    <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th>
+    <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th><th data-k="fcST" class="num">Buyer within hold<span class="s">⇅</span><button class="help" data-h="fcg_st">?</button></th><th data-k="fcAK" class="num">eBay copies at or under<span class="s">⇅</span><button class="help" data-h="fcg_ak">?</button></th>
     <th data-k="fcP" class="num">Chance of profit (this slab)<span class="s">⇅</span><button class="help" data-h="fcg_chance">?</button></th>
     <th data-k="fcBB" class="num">Best to Buy<span class="s">⇅</span><button class="help" data-h="fcg_bb">?</button></th>
     <th data-k="fcBC" class="num">Best Chance<span class="s">⇅</span><button class="help" data-h="fcg_bc">?</button></th>
@@ -826,7 +827,7 @@
     <th data-k="fcS" class="num">Standard Price<span class="s">⇅</span><button class="help" data-h="fcg_std">?</button></th>
     <th data-k="fcD" class="num">% Under Paid (CL)<span class="s">⇅</span><button class="help" data-h="fcp_disc">?</button></th>
     <th data-k="fcPx" class="num">Price Paid<span class="s">⇅</span><button class="help" data-h="fcp_paid">?</button></th>
-    <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th>
+    <th data-k="16" class="num">Sold (last month)<span class="s">⇅</span><button class="help" data-h="fcg_sold">?</button></th><th data-k="fcST" class="num">Buyer within hold<span class="s">⇅</span><button class="help" data-h="fcg_st">?</button></th><th data-k="fcAK" class="num">eBay copies at or under<span class="s">⇅</span><button class="help" data-h="fcg_ak">?</button></th>
     <th data-k="fcP" class="num">Chance of profit (this slab)<span class="s">⇅</span><button class="help" data-h="fcg_chance">?</button></th>
     <th data-k="fcQ" class="num">QTY<span class="s">⇅</span><button class="help" data-h="fcr_qty">?</button></th>
     <th data-k="fcN" class="num">Net<span class="s">⇅</span><button class="help" data-h="fcr_net">?</button></th>
@@ -842,7 +843,7 @@
     <button type="button" class="actbtn fc-unfold fcg-unfold" id="fhg-unfold" hidden title="Show the inputs again">&#9656; Inputs</button>
     <div id="fhg" class="fh" data-win="rp">
   <!-- History's three windows (2026-11-05, Brett: "instead of have 3 separate panes, we can give them three separate windows") -->
-  <div class="fhg-wins" id="fhg-wins"><button type="button" class="fvchip on" data-w="rp" title="Graded Forecasting's plan run on every month since 2022, with only what was known then">Forecasting Replay</button><button type="button" class="fvchip" data-w="rec" title="The purchases you recorded on Purchases (Record Purchases), scored when each hold is up">Recorded Purchases<span class="n" id="nfhr">0</span></button><button type="button" class="fvchip" data-w="sc" title="The green rows you sent from Forecasting or Recording, each slab looked back on with the model, month by month since 2022">Pre-Sales Spotcheck<span class="n" id="nfhs">0</span></button></div>
+  <div class="fhg-wins" id="fhg-wins"><button type="button" class="fvchip on" data-w="rp" title="Graded Forecasting's plan run on every month since 2022, with only what was known then">Forecasting Replay</button><button type="button" class="fvchip" data-w="rec" title="The purchases you recorded on Purchases (Record Purchases), scored when each hold is up">Recorded Purchases<span class="n" id="nfhr">0</span></button><button type="button" class="fvchip" data-w="sc" title="The green rows you sent from Forecasting or Recording, each slab looked back on with the model, month by month since 2022">Pre-Sales Spotcheck<span class="n" id="nfhs">0</span></button><button type="button" class="fvchip" data-w="sl" title="Will it sell? Each month’s Forecasting list, followed: did buyers pay the list’s price or more on Card Ladder, and did the copies listed on eBay sell">Sell check<span class="n" id="nfhl">0</span></button></div>
   <div class="fhg-holdbar" id="fhg-hold"></div>
   <div class="dim fhg-note" id="fhg-note"></div>
   <div id="fhg-cards"></div>
@@ -879,6 +880,11 @@
   <tbody id="rows-fhs"></tbody></table></div>
   <button class="more" id="more-fhs" hidden>Show more</button>
   <p class="dim" id="fhs-none"></p>
+  </div>
+  <div id="fhg-sl">
+  <h3>Sell check<button class="help" data-h="fhl_sell">?</button></h3>
+  <div id="fhl-cards"></div>
+  <div id="fhl-body"></div>
   </div>
 </div>
   </div>
