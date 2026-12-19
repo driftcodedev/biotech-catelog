@@ -1689,6 +1689,11 @@ def read_requests(state, cat=None, cards=None):
             gwatch_record(v, msg, t)
         elif msg.get("type") == "seller":                            # an eBay seller check (seller_check.py, 2026-12-10)
             seller_check.enqueue(v, msg)
+        elif msg.get("type") == "tcgseller":                         # a TCGplayer store check, judged on the phone / the website from what Brett typed in (2026-12-19)
+            r = seller_check.tcg_record(v, msg)
+            if r:
+                scan_post("tcg", r=r)                                # the other device has it at once
+                log("TCGplayer store check filed (from the " + ("website" if r["src"] == "web" else "phone") + ")")   # never the name: the log is public
         elif msg.get("type") == "read" and msg.get("i"):            # Review pressed on a listing with an incomplete eBay record
             q = v.setdefault("site_read_q", [])
             if str(msg["i"])[:60] not in q:
@@ -1837,7 +1842,7 @@ def fast_tick(state, cat, counters):
     if v.get("scan_cleared_t", 0) and v.get("scan_cleared_t") != v.get("scan_cleared_sent"):
         v["scan_cleared_sent"] = v["scan_cleared_t"]
         scan_post("cleared", asked=v.get("scan_clear_t", 0), done=v["scan_cleared_t"])
-    sig = (v.get("sr_rev", 0), v.get("gspot_t", 0), v.get("gset_t", 0), v.get("scan_clear_t", 0), v.get("scan_cleared_t", 0), v.get("seller_t", 0), v.get("gwatch_t", 0),
+    sig = (v.get("sr_rev", 0), v.get("gspot_t", 0), v.get("gset_t", 0), v.get("scan_clear_t", 0), v.get("scan_cleared_t", 0), v.get("seller_t", 0), v.get("gwatch_t", 0), v.get("tcg_t", 0),
            bool(v.get("sr_ok")), v.get("sr_err", ""), v.get("sr_pub", ""))
     if sig == v.get("fast_sig") or DRY_RUN or push_running():
         return
@@ -1867,7 +1872,8 @@ def scan_file(v):
     return {"t": int(time.time() * 1000), "reads": [scans.compact(r) for r in (v.get("scan_reads") or {}).values()],
             "key": {"pub": v.get("sr_pub") or "", "ok": bool(v.get("sr_ok")), "err": v.get("sr_err", "")},
             "clear": {"asked": v.get("scan_clear_t", 0), "done": v.get("scan_cleared_t", 0)},
-            "sync": v.get("gsets") or {}, "spots_t": v.get("gspot_t", 0), "sellers": v.get("sellers") or []}
+            "sync": v.get("gsets") or {}, "spots_t": v.get("gspot_t", 0), "sellers": v.get("sellers") or [],
+            "tcg": v.get("tcg_sellers") or []}                   # TCGplayer store checks (seller_check.tcg_record)
 
 
 def forecast_fees(cfg):

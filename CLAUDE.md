@@ -5070,6 +5070,60 @@ and the site password once), and the old screen's two other jobs kept as small b
   when the page was opened straight on History with Sell check remembered (fhg-win) and another page had started grLoad -
   fhgRender only waited for a load it started itself (`!GR.loading`); now it waits on grLoad's promise either way
   (FHG.grWait). Test g81_t2.js (graded.bin delayed 6 s, fhg-win "sl" stored): failed before, passes after.
+- **THE TCGPLAYER STORE CHECK (2026-12-19, g83; the phone app g23, sw.js ssc-v44).** Brett: "I really like ... on the mobile app
+  where you can check the eBay username. However, in some cases, vendors may be using TCG Player instead of eBay ... set up
+  something in the same exact way as we did for eBay username"; then "Don't build yet. First, give me a simulation demo ... in
+  the chat that I can interact with and click" (an inline widget: a table's store box -> open the store -> type what the page
+  shows -> verdict; the fake store was "Hunter's Cards"); then "i like it! please integrate".
+  WHY IT IS NOT THE EBAY WAY: TCGplayer's developer page says no new API access is granted (and a Sept 2026 post tightens the
+  access existing users have); its Terms of Service (last updated 2023-09-27) say not to crawl, scrape or spider its websites
+  without express permission. So NOTHING ASKS TCGPLAYER ANYTHING: Brett opens the store's page himself and types in what it
+  shows; the phone app / the website judge it on the spot. (The same clause arguably covers the site build's TCGplayer Artist
+  read, tcg_details.py - 400 product reads a build, the slowest step, 10m 47s of 25 in build #304. Brett was told and offered
+  to have it switched off; no answer yet - leave it as it is until he says.)
+  WHAT A STORE PAGE SHOWS (one look in Brett's Chrome, 2026-12-19, www.tcgplayer.com/sellers/<Store-Name>/<8-character key>;
+  the old shop.tcgplayer.com/sellerfeedback/<key> redirects there; there is no page by name alone): the name with badge icons
+  (TCGplayer Direct, Certified Hobby Shop, Gold Star Seller, Wizards Play Network), the city, and one line - "100% positive
+  rating | 50000+ sales | 10 years on TCGplayer"; a Feedback tab with the last 12 months' star counts. Gold Star = 99.5%+
+  positive and 100+ orders in the last 90 days, checked daily; Certified Hobby Shop = a licensed reseller with a physical
+  store, verified by TCGplayer; "Newly Launched" / "No recent ratings" stand where the rating would be; an order nobody rates
+  counts as 5 stars after five days (TCGplayer's help pages). Graded cards are sold there only through Listings with Photos.
+  THE CORE (one block of text, the same in page/app/app.js and page/graded_fh.js between "TCG CORE >>>" and "<<< TCG CORE";
+  tcg/t_core.js runs it and the page test compares the two copies - change both together): TCG_RULE {pctOk 99.5, pctRed 98,
+  salesOk 1000, salesRed 100, yrsOk 3, yrsRed 1}; tcgKey (a store's key: its name, spaces squeezed, lower case); tcgName(raw)
+  -> {s, u} (the box holds a name, or the store's link: the name is read off the link); tcgLink(raw) = the store's link, else
+  a web search for 'tcgplayer.com sellers "<name>"'; tcgFacts(typed) -> {pct, sales, sp (the page said "N+"), yrs, gold,
+  hobby, label none | new | stale} or {err}; tcgJudge(facts) -> {v green | amber | red, why [[level, text]]}: red = Newly
+  Launched, No recent ratings, under 98%, under 100 sales, under a year; amber = 98-99.4%, 100-999 sales, 1-2 years or years
+  not typed, neither badge, a Gold Star tick with under 99.5% ("check what you typed"); else green. The figures are judgement
+  (the demo's, which he liked, plus years on TCGplayer - a fact the real page shows and the demo lacked); Direct and WPN do
+  not count. Verdict words and colours are the eBay check's (SELLER_WORD / SELW_WORD).
+  PHONE: a table's second card "Vendor's TCGplayer store" under the eBay one (tcgBox: T.tcg = the box, T.tcgf = the form's
+  typed values, UI.tcgForm / UI.tcgErr; actions tcgopen (data-again fills the boxes from the record), tcgtog, tcglabel,
+  tcgcancel, tcgcheck; inputs data-in tableTcg and tcgf:pct|sales|yrs). The verdict shows at once and WITHOUT SIGNAL; the
+  record {s, t, pct, sales, sp, yrs, gold, hobby, label, src, u?} is kept by store name (localStorage ssc-tcg, 80 newest) and
+  queued (ssc-tcg-unsent) for tcgFlush: {type 'tcgseller', t: nextT(), at: the record's t, ...facts, src 'ph'} over the
+  door, retried in 30 s, on 'online', at start and after an unlock; the result says "it reaches the website when there is
+  signal" while it waits. The tables list carries "TCGplayer <store> <verdict>"; a slab's Real or fake? names the TCGplayer
+  verdict beside (or instead of) eBay's.
+  WEBSITE: Check a seller (#fcg-seller) has an eBay | TCGplayer switch (#selw-kind, sellerWebKind, remembered as selw-kind);
+  the TCGplayer side (#selw-tcg: #selt-s name or link, #selt-open, #selt-pct / -sales / -yrs, #selt-label, #selt-gold /
+  -hobby, #selt-go, #selt-out) judges at once (tcgWebCheck) and sends the same message with src 'web' ("Shown here only" when
+  the collector cannot be reached); "Checked lately" lists both kinds, newest first, each marked eBay / TCGplayer (a TCGplayer
+  row fills the boxes again). Help g_seller has "A vendor on TCGplayer instead".
+  COLLECTOR: seller_check.tcg_record(v, msg) cleans the facts and keeps the newest of each store (by lower-case name; an older
+  check than the one on file is dropped) in v["tcg_sellers"] (TCG_KEEP 60; TCG_URL_RE lets only TCGplayer's own store
+  addresses through), v["tcg_t"]; read_requests posts it at once on the scan topic ({type 'tcg', r}) and logs "TCGplayer
+  store check filed (from the phone | website)" - NEVER the store's name (the log is public); scan.bin carries "tcg" (fast_tick's
+  sig has tcg_t). The collector does not judge: each device judges from the facts, so a change of the rules re-judges every
+  check on file alike.
+  TESTS (scratchpad): tcg/t_core.js (the core on either file: the real page's line, the cut-offs, bad input, links),
+  tcg/t_tcg.py (through a local door: cleaning, one record a store, older dropped, the scan topic, scan.bin, the log without
+  the name), fraud/site/g83_t1.js (website: the switch, the link, nothing typed, the verdict and the message, the list, a
+  phone check arriving signed and a forged one refused, a row filling the boxes, a store link, Newly Launched, the collector
+  unreachable, the eBay side as before, the help; phone: the box, the form, what is missing, the verdict with no signal, sent
+  once when signal is back, the list tag, Real or fake?, Again, a website check arriving); the eBay suites as before (g79_t14,
+  g72/ut/test_seller.py, g79/t_coll.py, sellt/t_watch.py) and the phone / website suites pass.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect

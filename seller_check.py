@@ -17,7 +17,14 @@ figures are in RULES), returning green "Trusted seller" / amber "Be careful" / r
 The answer goes out at once on the scan topic and stays in the last SELLER_KEEP checks (scan.bin), so the other device
 sees it too. What it cannot do: tell whether the person in front of you owns the account (the reply says how to check:
 ask them to open the eBay app signed in and show this profile), or whether the slab is real (that is the grader's photo
-and the slab itself)."""
+and the slab itself).
+
+THE TCGPLAYER STORE CHECK (2026-12-19, Brett: "in some cases, vendors may be using TCG Player instead of eBay ... set up
+something in the same exact way"). TCGplayer grants no new API access and its terms say not to crawl, scrape or spider its
+sites, so nothing here asks TCGplayer anything: Brett opens the store's page himself and types in what it shows (positive
+rating, sales, years on TCGplayer, the Gold Star and Certified Hobby Shop badges, or "Newly Launched" / "No recent
+ratings"), and the phone app / the website judge it on the spot (tcgJudge in page/app/app.js and page/graded_fh.js).
+tcg_record() only KEEPS those facts (the last TCG_KEEP stores, scan.bin "tcg") so the other device shows the same check."""
 import re
 import time
 import xml.etree.ElementTree as ET
@@ -320,3 +327,43 @@ def tick(state, log=print):
         done.append(r)
     v["seller_q"] = q
     return done
+
+
+TCG_KEEP = 60                    # TCGplayer store checks kept (newest), published in scan.bin
+TCG_LABELS = ("none", "new", "stale")
+TCG_URL_RE = re.compile(r"^https://(?:www\.tcgplayer\.com/sellers/[A-Za-z0-9._~%\-]{1,90}/|shop\.tcgplayer\.com/sellerfeedback/)[A-Za-z0-9]{6,12}$")
+
+
+def tcg_record(v, msg, now_ms=None):
+    """A TCGplayer store check made on the phone or the website: {type 'tcgseller', s: the store's name, at: when it was
+    judged (ms), pct, sales, sp (the page said "N+"), yrs, gold, hobby, label none | new | stale, u: the store's link,
+    src}. The facts are cleaned and kept by store name (a newer check replaces an older one; an older one is dropped).
+    -> the record kept, or None."""
+    now_ms = now_ms or int(time.time() * 1000)
+    s = " ".join(str(msg.get("s") or "").split())[:80]
+    if not s:
+        return None
+
+    def num(x, lo, hi):
+        try:
+            x = float(x)
+        except (TypeError, ValueError):
+            return None
+        return x if lo <= x <= hi else None
+    at = num(msg.get("at"), 1, now_ms + 600000)
+    label = msg.get("label") if msg.get("label") in TCG_LABELS else "none"
+    pct, yrs, sales = num(msg.get("pct"), 0, 100), num(msg.get("yrs"), 0, 60), num(msg.get("sales"), 0, 999999999)
+    r = {"s": s, "t": int(at or now_ms), "pct": None if label != "none" or pct is None else round(pct, 1), "sales": int(sales or 0), "sp": 1 if msg.get("sp") else 0,
+         "yrs": None if yrs is None else round(yrs, 2), "gold": 1 if msg.get("gold") else 0, "hobby": 1 if msg.get("hobby") else 0, "label": label,
+         "src": "web" if msg.get("src") == "web" else "ph"}
+    u = str(msg.get("u") or "")
+    if TCG_URL_RE.match(u):
+        r["u"] = u
+    keep = v.setdefault("tcg_sellers", [])
+    old = next((x for x in keep if x["s"].lower() == s.lower()), None)
+    if old and old.get("t", 0) >= r["t"]:
+        return None
+    keep[:] = [x for x in keep if x["s"].lower() != s.lower()] + [r]
+    del keep[:-TCG_KEEP]
+    v["tcg_t"] = now_ms
+    return r
