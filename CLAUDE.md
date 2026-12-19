@@ -5233,7 +5233,38 @@ and the site password once), and the old screen's two other jobs kept as small b
   fewer, six frames a second - good only close up, never tried on the Pixel. (2) His plan: drop the Scan tab; "New
   table" on Tables offers record or a video; Test mode on Show above Load sample show. Told him: yes to both, with New
   table going straight to Record (one tap a table) and "read a video instead" as a small second button, no pop-up.
-  WAITING for his yes before building.
+  (His yes came an hour later, with the icon and the $850 link confirmed on the Pixel: g88, next entry.)
+- **THREE TABS, NEW TABLE ON TABLES, THE SEARCH, TEST MODE ON SHOW (2026-12-19, g88; phone app g28, sw.js ssc-v49).** Brett:
+  "The app icon worked. And the link now shows 850 ... yes, you can go straight to the build. I like your suggestions",
+  and one more: "say if I scanned like 2,000 cards ... what was that one? Oh yeah, it was a Mewtwo. Oh, what table was
+  it? I forget ... a little search option to search by text for the scans". WHAT CHANGED in page/app (app.js, app.css):
+  (1) TABS: Tables · Buys · Show (renderTabs; three grid columns, set from the script too so an old cached style sheet
+  cannot leave a gap). The camera's screen (scanHtml / paintScan, UI.tab 'scan') has NO TAB: it shows only while a
+  table is recorded, a video is read, or in Test mode - render() sends an idle 'scan' back to Tables; a tab tapped
+  while recording says "Stop recording first". The app starts on Tables always. (2) TABLES (tablesHtml ->
+  tablesBodyHtml): "New table" (action newtable -> startRec(null): recording at once; on the phones the app's camera
+  opens) and under it the small "or read a video instead" (the file box #vid-in moved here; readVideo as before). The
+  vendor's name is typed on the table after the scan (the box before the scan is gone; newTable has no vendor). After
+  Stop the table opens as before; a recording or a video that read nothing adds no table and says so in a toast
+  (finishTable; UI.scanMsg is no longer shown anywhere). NO CAMERA on a real, unlocked show (a desktop, a refused
+  permission): startRec stops at once and the new table opens EMPTY with "No camera ... Type certs on the table
+  instead" - before, the empty table was dropped; locked (sample mode) it still shows sample reads. (3) THE SEARCH: a
+  box on top of Tables (once the show has a slab; UI.find, input data-in "find"): every word typed must be in the
+  slab's words - the card's name, set and number, the grader and grade, the cert, what the grader's page calls it,
+  the table's vendor and "table N" (findRows; letters match anywhere, a number of 1-4 digits only as a whole word -
+  a card's number, a grade, a table - a longer one also inside a cert). The slabs found are listed under their
+  tables, newest table first (findHtml; 80 at most, "type more to narrow it down"): a tap on a slab opens its sheet,
+  a tap on the table's line ("N found · open ›") opens the table, Back returns to what was found; ✕ clears. While
+  typing only #tables-body is drawn again, never the box, so the keyboard stays. A slab still a link is found by
+  its cert. Start a new show empties the box. (4) SHOW: "Test mode" above Load the sample show - in the phone apps
+  it asks the app for its test recorder ({cmd: 'test'}, as the old Scan button did); in a browser it opens the
+  camera's screen in Test mode, where "Read a video" and "Leave Test mode" are (action testoff; any tab leaves it
+  too). On the Pixel from build 19 (ANDROID_BUILD, read from SscAndroid.version()) also "App tools & updates" ->
+  {cmd: 'tools'} = the app's first page. The last line of Show names the page's version and the app's build.
+  Tests: fraud/site/g88_t1.js (30 checks: inside the Android app at build 19 and 18, a browser with no camera, with
+  a made-up camera, locked), shot88.js (g88_tables.png, g88_find.png, g88_show.png); g85 - g87 and the g79 phone
+  suites pass (their version checks loosened). NOT TRIED ON A PHONE: "or read a video instead" inside the Android
+  app (its file picker has never been used there), and the look of the search with the Pixel's keyboard up.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect

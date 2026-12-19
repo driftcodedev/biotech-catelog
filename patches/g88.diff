@@ -1,0 +1,279 @@
+diff --git a/page/app/app.css b/page/app/app.css
+index 0a30f1c..088aefd 100644
+--- a/page/app/app.css
++++ b/page/app/app.css
+@@ -12,7 +12,7 @@ a{color:var(--blt)}
+ .showname{font-family:'Space Grotesk',Inter,sans-serif;font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .spend{flex:none;font-size:12px;color:#B7C1CC;background:var(--s1);border:1px solid var(--ln);border-radius:999px;padding:5px 10px;font-variant-numeric:tabular-nums}
+ .scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 16px 28px}
+-.tabs{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #222A35;background:#0F141B;padding-bottom:env(safe-area-inset-bottom);min-height:64px}
++.tabs{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #222A35;background:#0F141B;padding-bottom:env(safe-area-inset-bottom);min-height:64px}
+ .tab{background:none;border:0;color:#8C98A6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 11px Inter,sans-serif;cursor:pointer;position:relative;min-height:60px}
+ .tab.on{color:var(--tx)}
+ .tab .count{position:absolute;top:6px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--gr);color:#06210F;font:700 11px Inter,sans-serif;display:flex;align-items:center;justify-content:center}
+diff --git a/page/app/app.js b/page/app/app.js
+index 8d17c31..5fa69db 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -50,6 +50,9 @@ const LS = {
+ const NATIVE = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.sscNative) ||
+   (window.SscAndroid && typeof window.SscAndroid.post === 'function' ? {postMessage: o => window.SscAndroid.post(JSON.stringify(o))} : null);
+ function nativePost(o) { try { NATIVE.postMessage(o); } catch (e) {} }
++// the Android app's build number (its SscAndroid.version() says "a12 build 19"); 0 anywhere else. From build 19 the app opens
++// straight into this page and knows {cmd: 'tools'} - its first screen (update, tests, the scanner's data).
++const ANDROID_BUILD = (() => { try { const m = /build (\d+)/.exec(window.SscAndroid && window.SscAndroid.version ? String(window.SscAndroid.version()) : ''); return m ? +m[1] : 0; } catch (e) { return 0; } })();
+ const FEE = 0.1325 * 1.065;                 // eBay's final value fee with the buyer tax on it (the website's 14.11%)
+ const FC_RHO = 0.5, FC_P_CAP = 0.85;        // the website's basket: the market's share of a pick's swings; no chance above 85% (95% until the model of 2026-11-23)
+ const capOf = fc => (fc && fc.cap) || FC_P_CAP;
+@@ -165,9 +168,9 @@ if (!LS.get('ssc-ms1219', 0)) {
+   LS.set('ssc-ms1219', 1); LS.set(STATE_STORE, S);
+ }
+ S.marks = S.marks || {};
+-let UI = {tab: S.tables.length ? 'tables' : 'scan', openTable: null, sheet: null, view: 'slab', rec: false, recTable: null, recStart: 0,
++let UI = {tab: 'tables', openTable: null, sheet: null, view: 'slab', rec: false, recTable: null, recStart: 0,
+   feed: [], feedN: 0, dup: null, draftVendor: '', sort: 'best', q: '', pickGk: null, confirmNew: false, sending: false, recMsg: null, addCert: '', camErr: null,
+-  test: false, scanMsg: null, tpol: false, tdist: '', tnote: ''};
++  test: false, scanMsg: null, tpol: false, tdist: '', tnote: '', find: ''};
+ let SAVE_T = 0;
+ function save() { clearTimeout(SAVE_T); SAVE_T = setTimeout(() => LS.set(STATE_STORE, S), 150); }
+ const slabsArr = () => Object.values(S.slabs);
+@@ -872,7 +875,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g27';
++const APP_VERSION = 'g28';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -1634,9 +1637,9 @@ window.sscNativeIn = {
+   stop() { if (UI.rec) stopRec(); },
+   lens(v) { S.settings.lens = v === 'tele' ? 'tele' : 'main'; save(); }
+ };
+-function newTable() {                        // the next table, with the vendor typed on Scan
++function newTable() {                        // the next table (its vendor is typed on the table itself, after the scan)
+   const now = Date.now(), n = S.tables.reduce((m, t) => Math.max(m, t.n), 0) + 1, id = 't' + now.toString(36);
+-  S.tables.push({id, n, vendor: UI.draftVendor || '', at: now}); save();
++  S.tables.push({id, n, vendor: '', at: now}); save();
+   return id;
+ }
+ async function startRec(tableId) {
+@@ -1665,6 +1668,7 @@ async function startRec(tableId) {
+   catch (e) {
+     UI.camErr = 'No camera: ' + (e && e.message || e) + (UI.test ? '.' : DSTATE === 'ok' ? '. Type certs on the table instead.' : '. Showing sample reads instead.');
+     if (DSTATE !== 'ok' && !UI.test) simStart();
++    else if (!UI.test) return stopRec();       // real slabs and no camera: straight to the table, where a cert can be typed
+   }
+   SCAN.tick = setInterval(() => { camWatch(); fwWatch(); paintScan(); }, 1000);
+   paintScan();
+@@ -1700,9 +1704,16 @@ function stopRec() {
+   finishTable(UI.recTable);
+ }
+ function finishTable(id, emptyMsg) {         // after a recording or a video: to the table, or drop it if nothing was read
+-  const count = slabsArr().filter(sl => sl.t === id).length;
+-  if (!count) { S.tables = S.tables.filter(t => t.id !== id); save(); Object.assign(UI, {rec: false, recTable: null, feed: [], dup: null, scanMsg: emptyMsg || null}); return render(); }
+-  Object.assign(UI, {rec: false, recTable: null, tab: 'tables', openTable: id, feed: [], dup: null, draftVendor: '', sort: 'best', scanMsg: null});
++  // (there is no Scan tab any more, 2026-12-19: an empty recording goes back to the Tables list and says so; with no camera
++  // on a real show the table is kept, empty, so that certs can be typed on it)
++  const count = slabsArr().filter(sl => sl.t === id).length, noCam = UI.camErr && /^No camera/.test(UI.camErr) && DSTATE === 'ok' ? UI.camErr : '';
++  if (!count && !noCam) {
++    S.tables = S.tables.filter(t => t.id !== id); save();
++    Object.assign(UI, {rec: false, recTable: null, tab: 'tables', openTable: null, feed: [], dup: null, scanMsg: null, camErr: null});
++    render(); toast(emptyMsg || 'No slab was read, so no table was added.'); return;
++  }
++  Object.assign(UI, {rec: false, recTable: null, tab: 'tables', openTable: id, feed: [], dup: null, draftVendor: '', sort: 'best', scanMsg: null, camErr: null});
++  if (noCam) setTimeout(() => toast(noCam), 50);
+   try { readsApply(); } catch (e) { /* the next look */ }      // a slab read before (the same cert at an earlier show) is a card at once
+   render();
+   setTimeout(() => readsTick(true), 1200);                     // and the first look for this table's reads now, not at the next tick
+@@ -1872,11 +1883,16 @@ function renderTop() {
+ }
+ function renderTabs() {
+   const P = plan(), n = P.chosen.length, on = k => 'tab' + (UI.tab === k ? ' on' : '');
++  // THREE TABS (2026-12-19, Brett: "scans is a little bit redundant, because if I go to tables and click new table, then it
++  // just goes to the scans ... we could remove the scans thing"): Tables · Buys · Show. The camera's screen (scanHtml) is
++  // still there, without a tab: it shows while a table is recorded and while a video is read (under Tables), and in Test
++  // mode (under Show, where its button is).
++  const cam = UI.tab === 'scan', lit = (k, yes) => 'tab' + (yes ? ' on' : '');
++  $('tabs').style.gridTemplateColumns = 'repeat(3,minmax(0,1fr))';
+   $('tabs').innerHTML =
+-    '<button class="' + on('scan') + '" data-a="tab" data-v="scan">' + ICON.scan + 'Scan</button>' +
+-    '<button class="' + on('tables') + '" data-a="tab" data-v="tables">' + ICON.tables + 'Tables</button>' +
++    '<button class="' + lit('tables', UI.tab === 'tables' || (cam && !UI.test)) + '" data-a="tab" data-v="tables">' + ICON.tables + 'Tables</button>' +
+     '<button class="' + on('plan') + '" data-a="tab" data-v="plan">' + ICON.buys + 'Buys' + (n ? '<span class="count">' + n + '</span>' : '') + '</button>' +
+-    '<button class="' + on('show') + '" data-a="tab" data-v="show">' + ICON.show + 'Show</button>';
++    '<button class="' + lit('show', UI.tab === 'show' || (cam && UI.test)) + '" data-a="tab" data-v="show">' + ICON.show + 'Show</button>';
+ }
+ // A SCREEN THAT CANNOT BE DRAWN SAYS SO (2026-12-19). A fault while a screen was put together used to leave the old screen
+ // standing, with nothing to tell it by: the tab lit up, the screen under it stayed - "the buys screen is the same as the table
+@@ -1890,6 +1906,7 @@ function drawErrHtml(e, what) {
+ }
+ function mainHtml() { return UI.tab === 'scan' ? scanHtml() : UI.tab === 'tables' ? (UI.openTable ? tableHtml() : tablesHtml()) : UI.tab === 'plan' ? planHtml() : showHtml(); }
+ function render() {
++  if (UI.tab === 'scan' && !(UI.rec || VREAD.on || UI.test)) UI.tab = 'tables';   // the camera's screen has no tab: nothing under way = Tables
+   const m = $('main');
+   let bad = null, ok = true;
+   try { renderTop(); renderTabs(); } catch (e) { bad = e; }
+@@ -1906,14 +1923,13 @@ function render() {
+ function scanHtml() {
+   const nextN = S.tables.reduce((m, t) => Math.max(m, t.n), 0) + 1;
+   return '<div class="stack"><div class="spread"><h1 class="h1" id="scan-title">Table ' + nextN + '</h1><span class="muted small" id="scan-sub">next table</span></div>' +
+-    '<label class="field" id="vendor-field"><span class="label">Vendor or booth</span><input class="input" type="text" placeholder="Optional - e.g. Booth 214" value="' + esc(UI.draftVendor) + '" data-in="draftVendor"></label>' +
+     '<div class="viewfinder" id="vf"><div class="vfslabs" id="vfslabs">' + '<div class="fslab"><div class="flabel"><div class="fbar"></div></div><div class="fart"></div></div>'.repeat(8) + '</div>' +
+     '<div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div><canvas class="vfboxes" id="vf-boxes"></canvas>' +
+     '<div id="vf-rec"></div><div id="vf-tools"></div><div class="vfhint" id="vf-hint">Hold about a foot away (with 3x: 2 feet or more) and pause over each group of slabs</div></div>' +
+     '<div id="vid-prog"></div>' +
+     '<div class="recwrap"><div class="livestat" id="live-stat"></div><div class="livemap" id="live-map"></div><button class="recbtn" id="rec-btn" data-a="rec" aria-label="Start recording"><span class="core"></span></button><span class="small muted" id="rec-hint">Tap to record this table</span></div>' +
+     '<div class="toolrow" id="toolrow"><label class="btn" id="vid-btn">Read a video<input class="vh" type="file" accept="video/*" id="vid-in"></label>' +
+-    '<button class="btn" id="test-btn" data-a="test" aria-pressed="false">Test mode: Off</button></div>' +
++    '<button class="btn on" id="test-btn" data-a="testoff">Leave Test mode</button></div>' +
+     '<div id="cam-err"></div><div id="scan-msg"></div><div class="feed" id="feed"></div><div id="test-panel"></div>' +
+     '<p class="note" id="scan-note"></p></div>';
+ }
+@@ -1996,7 +2012,6 @@ function paintScan() {
+   const cam = UI.rec && !!SCAN.stream;
+   $('scan-title').textContent = UI.test ? 'Test mode' : 'Table ' + (t ? t.n : nextN);
+   $('scan-sub').textContent = VREAD.on ? 'reading a video' : UI.rec ? (UI.test ? 'recording' : t && t.vendor ? t.vendor : 'recording') : UI.test ? 'nothing is saved' : 'next table';
+-  $('vendor-field').hidden = busy || UI.test;
+   $('vf').classList.toggle('rec', busy);
+   $('vfslabs').hidden = cam || VREAD.on;
+   const secs = UI.rec ? Math.floor((Date.now() - UI.recStart) / 1000) : 0, cnt = UI.test ? testOk() : t ? slabsArr().filter(sl => sl.t === t.id).length : 0;
+@@ -2030,8 +2045,7 @@ function paintScan() {
+   $('rec-btn').classList.toggle('on', busy);
+   $('rec-btn').setAttribute('aria-label', VREAD.on ? 'Stop reading the video' : UI.rec ? 'Stop recording' : 'Start recording');
+   $('rec-hint').textContent = VREAD.on ? 'Tap to stop reading the video' : UI.rec ? (lensLabel() === '3x' ? '3x focuses from about 2 feet away - tap to stop' : UI.test ? 'Test ' + TEST.step + ' - tap to stop' : 'Tap to stop - the slabs go to this table') : UI.test ? 'Test ' + (TEST_STEP + 1) + ' of ' + TEST_PLAN.length + ': ' + TEST_PLAN[TEST_STEP] + ' - tap to record' : 'Tap to record this table';
+-  $('toolrow').hidden = busy;
+-  $('test-btn').textContent = 'Test mode: ' + (UI.test ? 'On' : 'Off'); $('test-btn').classList.toggle('on', UI.test); $('test-btn').setAttribute('aria-pressed', UI.test ? 'true' : 'false');
++  $('toolrow').hidden = busy || !UI.test;       // (Read a video and New table are on Tables; here only Test mode's own two)
+   $('vid-prog').innerHTML = VREAD.on ? '<div class="progress" style="margin-top:2px"><span style="width:' + Math.round(VREAD.pct * 100) + '%"></span></div>' : '';
+   $('cam-err').innerHTML = UI.camErr ? '<div class="warnbox">' + esc(UI.camErr) + '</div>' : '';
+   $('scan-msg').innerHTML = UI.scanMsg && !busy ? '<div class="warnbox">' + esc(UI.scanMsg) + '</div>' : '';
+@@ -2049,10 +2063,41 @@ function paintScan() {
+   }
+   $('test-panel').innerHTML = UI.test ? testHtml() : '';
+   $('scan-note').innerHTML = UI.test ? '' : DSTATE !== 'ok' ? 'Sample mode: unlock on the Show tab to look real slabs up. Without a camera, sample slabs appear as if read.'
+-    : 'Each slab’s barcode or QR is read once per table; PSA slabs are looked up with PSA right away, and each cert’s link goes to scans.csv. Read a video: a clip you filmed with the Camera app, read frame by frame into a new table.';
++    : 'Each slab’s barcode or QR is read once a show, and each cert’s link goes to scans.csv. After Stop the table opens - the vendor’s name is typed there.';
++}
++/* TABLES IS WHERE A TABLE IS SCANNED, AND WHERE A SLAB IS FOUND AGAIN (2026-12-19, Brett: "when I click new table ... tap to
++   record"; "say if I scanned like 2,000 cards ... what was that one? Oh yeah, it was a Mewtwo. Oh, what table was it? I forget
++   ... a little search option to search by text for the scans"). New table starts the recording at once (one tap a table);
++   "Read a video instead" beside it reads a clip from the Camera app into a new table - the weaker reader, kept small. The
++   box on top finds slabs across every table by any words of the card's name, set, number, grade, cert or vendor: the slabs
++   found are listed under their tables (a tap on a slab opens it, a tap on the table's line opens the table). The list is
++   drawn again under the box while it is typed in; the box itself is not, so the keyboard stays. */
++const FIND_MAX = 80;
++function findRows(P, q) {                                  // the slabs whose words hold every word typed
++  const words = norm(q).split(' ').filter(Boolean); if (!words.length) return null;
++  const T = {}; S.tables.forEach(t => { T[t.id] = t; });
++  return P.all.filter(o => {
++    const sl = o.sl, x = o.x, t = T[sl.t] || {}, a = sl.rd || sl.auth || {};
++    const hay = ' ' + norm([x.name, x.sub, x.grader, x.gk ? gkLabel(x.gk) : '', sl.cert, t.vendor, 'table ' + t.n, a.subject, a.brand, a.num, a.variety].filter(Boolean).join(' ')) + ' ';
++    // a short number is a whole word (a card's number, a grade, a table); a long one may be part of a cert; letters match anywhere
++    return words.every(w => /^\d{1,4}$/.test(w) ? hay.includes(' ' + w + ' ') : hay.includes(w));
++  });
+ }
+-function tablesHtml() {
+-  const P = plan(), ts = tablesSorted().reverse();
++function findHtml(P) {
++  const L = findRows(P, UI.find) || [], by = new Map();
++  L.slice(0, FIND_MAX).forEach(o => { if (!by.has(o.sl.t)) by.set(o.sl.t, []); by.get(o.sl.t).push(o); });
++  const nt = new Set(L.map(o => o.sl.t)).size;
++  if (!L.length) return '<div class="empty">No slab of this show matches “' + esc(UI.find.trim()) + '”. Try fewer words, the card’s number, or the cert.</div>';
++  const groups = tablesSorted().reverse().filter(t => by.has(t.id)).map(t => {
++    const rows = by.get(t.id);
++    return '<div class="group"><button class="ghead" style="width:100%;background:none;border:0;color:inherit;cursor:pointer;text-align:left" data-a="table" data-id="' + esc(t.id) + '"><span class="h2">Table ' + t.n + (t.vendor ? ' · ' + esc(t.vendor) : '') + '</span><span class="small muted">' + rows.length + ' found · open ›</span></button>' +
++      rows.map(o => linkOnly(o.sl) ? linkRowHtml(o.sl) : rowHtml(o, P, false)).join('') + '</div>';
++  }).join('');
++  return '<span class="small muted" id="find-n">' + L.length + ' slab' + (L.length === 1 ? '' : 's') + ' found at ' + nt + ' table' + (nt === 1 ? '' : 's') + (L.length > FIND_MAX ? ' - the first ' + FIND_MAX + ' shown; type more to narrow it down' : '') + '</span>' + groups;
++}
++function tablesBodyHtml(P) {
++  if (norm(UI.find)) return findHtml(P);
++  const ts = tablesSorted().reverse();
+   const cards = ts.map(t => {
+     const os = P.all.filter(o => o.sl.t === t.id), best = os.reduce((m, o) => Math.max(m, o.x.chance || 0), 0);
+     return '<button class="tcard" data-a="table" data-id="' + esc(t.id) + '"><div class="spread"><span class="h2">Table ' + t.n + '</span><span class="small muted">' + hhmm(t.at) + '</span></div>' +
+@@ -2060,8 +2105,17 @@ function tablesHtml() {
+       '<span class="stat"><b>' + os.filter(o => P.picks[o.sl.id]).length + '</b> to buy</span><span class="stat">best <b>' + (os.length && best ? pctS(best) : '-') + '</b></span>' +
+       '<span class="stat"><b>' + os.filter(o => o.sl.st !== 'new').length + '</b> asked</span></div></button>';
+   }).join('');
+-  return '<div class="stack"><div class="spread"><h1 class="h1">Tables</h1><span class="muted small">' + ts.length + ' table' + (ts.length === 1 ? '' : 's') + ' · ' + P.all.length + ' slabs</span></div>' +
+-    (cards || '<div class="empty">No tables yet. Record your first table on Scan.</div>') + '<button class="btn primary" data-a="tab" data-v="scan">Scan a new table</button></div>';
++  return '<div style="display:flex;flex-direction:column;align-items:stretch"><button class="btn primary" style="min-height:56px;font-size:17px" data-a="newtable">New table</button>' +
++    '<label class="linkbtn" id="vid-btn" style="align-self:flex-end;position:relative;display:flex;align-items:center;cursor:pointer;min-height:40px;padding:6px 2px 0">or read a video instead<input class="vh" type="file" accept="video/*" id="vid-in"></label></div>' +
++    (cards || '<div class="empty">No tables yet. Tap New table and move the camera over the first table’s slabs.</div>') +
++    (DSTATE !== 'ok' ? '<p class="note" style="margin:0">Sample mode: unlock on the Show tab to price real slabs. Without a camera, sample slabs appear as if read.</p>' : '');
++}
++function tablesHtml() {
++  const P = plan(), nt = S.tables.length;
++  return '<div class="stack"><div class="spread"><h1 class="h1">Tables</h1><span class="muted small">' + nt + ' table' + (nt === 1 ? '' : 's') + ' · ' + P.all.length + ' slabs</span></div>' +
++    (P.all.length ? '<div style="display:flex;gap:8px"><input class="input" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Find a slab: name, set, number or cert" value="' + esc(UI.find) + '" data-in="find" aria-label="Find a slab" id="find-box">' +
++      '<button class="btn" style="flex:none" data-a="findclear" id="find-x"' + (UI.find ? '' : ' hidden') + ' aria-label="Clear the search">✕</button></div>' : '') +
++    '<div class="stack" id="tables-body">' + tablesBodyHtml(P) + '</div></div>';
+ }
+ function tableHtml() {
+   const P = plan(), T = tableOf(UI.openTable); if (!T) { UI.openTable = null; return tablesHtml(); }
+@@ -2152,10 +2206,15 @@ function showHtml() {
+     (DSTATE === 'ok' ? '<button class="btn" data-a="reload">Refresh the card data</button>' : '<button class="btn primary" data-a="unlock">Unlock with your site password</button>') +
+     '<p class="note">CGC slabs: found by name for now (Card Hedge comes next, through your collector).</p>' +
+     '<div class="note" id="scans-line" style="font-size:13px">' + scansLine() + '</div>' +
+-    '<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><button class="btn" data-a="demo">Load the sample show (3 tables)</button>' +
++    '<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">' +
++    '<button class="btn" data-a="test">Test mode</button>' +
++    (ANDROID_BUILD >= 19 ? '<button class="btn" data-a="apptools">App tools &amp; updates</button>' : '') +
++    '<button class="btn" data-a="demo">Load the sample show (3 tables)</button>' +
+     '<button class="btn danger" data-a="newshow">Start a new show</button>' +
+     (DSTATE === 'ok' ? '<button class="linkbtn" style="align-self:flex-start" data-a="lock">Lock: forget the password on this phone</button>' : '') + '</div>' +
+-    '<p class="note" style="margin-top:10px">Your tables, asks and prices stay on this phone. What leaves it: each real slab’s cert link (to scans.csv), Record purchases and Review answers. Sample slabs and Test mode are never sent. Sample slabs have invented prices.</p></div>';
++    '<p class="note" style="margin-top:10px">Your tables, asks and prices stay on this phone. What leaves it: each real slab’s cert link (to scans.csv), Record purchases and Review answers. Sample slabs and Test mode are never sent. Sample slabs have invented prices.</p>' +
++    '<p class="note" id="app-ver" style="margin-top:0">Test mode: the scanner’s own test recordings - nothing is saved to your show.' + (ANDROID_BUILD >= 19 ? ' App tools &amp; updates: the app’s first page (its update, Send the scanner’s data, the camera report).' : '') +
++    ' This page is ' + APP_VERSION + (ANDROID_BUILD ? ', the app build ' + ANDROID_BUILD : '') + '.</p></div>';
+ }
+ 
+ /* ---- the slab panel, Review and Find the card ---- */
+@@ -2470,9 +2529,13 @@ function paintSheetNumbers() {                // while typing: the numbers only,
+ async function act(a, ds, el) {
+   const sl = UI.sheet ? S.slabs[UI.sheet] : null, s = S.settings;
+   switch (a) {
+-    case 'tab': if ((UI.rec || VREAD.on) && ds.v !== 'scan') return toast(VREAD.on ? 'Stop reading the video first.' : 'Stop recording first.'); UI.tab = ds.v; UI.openTable = null; break;
++    case 'tab': if (UI.rec || VREAD.on) return toast(VREAD.on ? 'Stop reading the video first.' : 'Stop recording first.'); UI.test = false; UI.tab = ds.v; UI.openTable = null; break;
++    case 'newtable': if (UI.rec || VREAD.on) return; UI.test = false; return startRec(null);   // Tables' New table: recording at once
++    case 'findclear': UI.find = ''; break;
+     case 'rec': if (VREAD.on) { VREAD.stop = true; return; } if (UI.rec) return stopRec(); return startRec(null);
+-    case 'test': if (UI.rec || VREAD.on) return; if (NATIVE) return nativePost({cmd: 'test'}); UI.test = !UI.test; UI.scanMsg = null; UI.camErr = null; break;
++    case 'test': if (UI.rec || VREAD.on) return; if (NATIVE) return nativePost({cmd: 'test'}); UI.test = true; UI.tab = 'scan'; UI.openTable = null; UI.scanMsg = null; UI.camErr = null; break;   // Show's Test mode
++    case 'testoff': if (UI.rec || VREAD.on) return; UI.test = false; UI.tab = 'show'; UI.camErr = null; break;
++    case 'apptools': if (ANDROID_BUILD >= 19) nativePost({cmd: 'tools'}); return;                 // the Android app's first screen
+     case 'testclear': testClear(); TEST.zip = null; TEST.zipSeq++; UI.reportText = null; return paintScan();
+     case 'testsave': return saveTestData();
+     case 'testsaveparts': return saveTestData(true);
+@@ -2532,7 +2595,7 @@ async function act(a, ds, el) {
+     case 'syncweb': return syncFromWebsite();
+     case 'newshowgo': {                                  // the erase after this show's waiting slabs, then a clean phone
+       const t = nextT(), q = LS.get(SCANQ, []); q.push(['__clear__', t]); LS.set(SCANQ, q); LS.set('ssc-clear-asked', t);
+-      const b = baseState(); b.settings = S.settings; b.marks = S.marks; S = b; save(); UI.modal = null; UI.recMsg = null; UI.scanRecMsg = null; UI.openTable = null; UI.sheet = null; UI.tcgForm = null; UI.tcgErr = ''; UI.addCert = '';
++      const b = baseState(); b.settings = S.settings; b.marks = S.marks; S = b; save(); UI.modal = null; UI.recMsg = null; UI.scanRecMsg = null; UI.openTable = null; UI.sheet = null; UI.tcgForm = null; UI.tcgErr = ''; UI.addCert = ''; UI.find = '';
+       scheduleScanSend(50); toast('New show started - scans.csv is being emptied.'); break;
+     }
+     case 'hold': s.hold = +ds.v; save(); planChanged('hold'); break;
+@@ -2597,6 +2660,7 @@ document.addEventListener('input', e => {
+   else if (k === 'tableTcg') { const t = tableOf(UI.openTable); if (t) { t.tcg = v.trim(); save(); const a = $('tcg-go'); if (a) { if (tcgName(t.tcg).s) { a.href = tcgLink(t.tcg); a.target = '_blank'; a.rel = 'noopener'; } else a.removeAttribute('href'); } } }
+   else if (k.startsWith('tcgf:')) { const t = tableOf(UI.openTable); if (t) { t.tcgf = t.tcgf || {}; t.tcgf[k.slice(5)] = v; save(); UI.tcgErr = ''; const er = $('tcg-err'); if (er) er.remove(); } }
+   else if (k === 'addCert') UI.addCert = v;
++  else if (k === 'find') { UI.find = v; const b = $('tables-body'), x = $('find-x'); if (b) { try { b.innerHTML = tablesBodyHtml(plan()); } catch (e) { b.innerHTML = '<div class="stack">' + drawErrHtml(e, 'The search') + '</div>'; } } if (x) x.hidden = !v; }
+   else if (k === 'tdist') UI.tdist = v;
+   else if (k === 'tnote') UI.tnote = v;
+   else if (k === 'psaTok') { /* read on Save */ }
+diff --git a/page/app/sw.js b/page/app/sw.js
+index c1717c4..21903a2 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -2,7 +2,7 @@
+    opens it at once. The app's own files: the copy on the phone first, a newer one fetched behind it for the next start.
+    The card data (data.bin) and the slabs' own sales (certsales.bin): the network when it answers within 6 seconds, else
+    the copy on the phone. */
+-const CACHE = 'ssc-v48';
++const CACHE = 'ssc-v49';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
