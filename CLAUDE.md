@@ -4821,6 +4821,78 @@ and the site password once), and the old screen's two other jobs kept as small b
   grReviewOpen(key + '_trend'), a month of How the model did with Review / Trend on 21 of its 23 slabs (the other two are
   no rows of the graded view now: a dash). The phone app's file on the site says g19. Brett was told: the phone picks it
   up at its next start (an Android web view keeps the last copy and fetches the new one behind it: a second start).
+- **g78: THE PHONE APP'S REVIEW AND TREND ARE THE WEBSITE'S OWN POP-UPS, INSIDE THE APP (2026-12-19).** Brett, after g77:
+  "it doesn't work for the sample show on the mobile app ... I want the buttons, when I click them, to reveal a pop-up that
+  is the same as the website ... the same exact functionality as the website", and for slabs he scanned: "it just took me
+  right to the website" (he runs the Android app, build 18, on the Pixel 11 Pro). Before: the phone apps opened the WHOLE
+  website in a sheet of their own (its password asked again in that web view, the site showing before any pop-up), a
+  browser opened a new tab, and a sample slab had only the app's old Review screen and no Trend.
+  THE SHELL, rv.html (build_catalog.py, written unencrypted to public/rv.html at the site's root, so graded_m.bin / gdet /
+  gtrend resolve as on the site): the website's own page - style.css, body.html, every script, stitched as index.html is -
+  with NO catalog and NO key in it (__DATA__ and '__HKEY__' become reads of window.__SHELL; SETS [] / SET_TOTALS {}; the
+  build asserts the key is not in the file; a failure only prints a line and never stops the build). SHELL_BOOT, a small
+  script ahead of the page's own, asks the page that framed it (same origin) for window.sscShell() = {key, cards} - the
+  app's key and its cards' names - and makes the 16-column DATA rows the graded view reads (id, name, set, number, release
+  = cards[id][10], which graded_site.app_doc now adds); opened by itself it shows two lines and nothing else. In the
+  page: `const SHELL = !!window.__SHELL` -> class shell on <html> (style.css: only the .ov overlays are drawn, a pop-up
+  fills the screen); loadLive() and its timers do not start; shellPictures() reads the live file ONCE for the
+  PriceCharting pictures' table alone (a Review opened before it arrives is drawn again when it does: GR_RV_KEY); grLoad
+  reads the phone file (graded_m.bin) and grReviewOpen the card's detail, as on a phone; alSend lets only a Review answer
+  ('gmark') and a picture ask ('-pc') out - no plan, stars or flags from a frame. graded.js: GR_TELL('ready' | 'opened' |
+  'closed') to the framing page's window.sscRvMsg (the iPhone app's old sheet still hears only 'closed'); 'opened' is
+  told by the #bov / #gov watcher when the first pop-up comes up and by grReviewOpen itself when one was up already;
+  grSheetClose() shuts both.
+  THE PHONE APP (page/app g20, sw.js ssc-v41): RV + rvOpen / rvHide / rvMsg - a full-screen #rvov over the app with a
+  loader ("Opening the Review of ...", after 20 s "it needs signal", a Close button) and an iframe on ../rv.html?b=<data's
+  day>; when the frame says ready the app calls its grReviewOpen(card|grader|grade[_trend]); 'opened' hides the loader;
+  the pop-up's own X ('closed'), the app's Close or the phone's Back (a history entry is pushed; popstate) take the overlay
+  away, and an answer given in the pop-up (grMatchV) colours the app's Review button; the frame is kept for the next slab
+  (41-56 ms the second time here) and dropped ten minutes after the last. Needs signal and the app unlocked. Every Review /
+  Trend button uses it - the sheet's Review | Trend (data-a sitereview / sitetrend), How the model did (siteopen) - in the
+  Android app, the iPhone app and a browser alike: nothing is handed to the native apps for this any more (their own
+  Review sheets and the 'review' message stay in the builds, unused; NO APP UPDATE NEEDED). A SAMPLE SLAB opens its REAL
+  card: demoTarget() = guessCards by the sample's number / name / set, the best by a row of its grade, the set's words, the
+  shorter set name; no row of that grade -> the card's first grade (on the live data of 2026-12-19 all 34 sample cards are
+  found, 32 with a row of their grade). The app's own Review screen (reviewHtml) is no longer reached from a button; the
+  "Yes, this card / No - find it" of a guessed card and "Wrong card? Find the right one" show on every platform.
+  NOT TRIED ON A REAL PHONE (nothing here can be): the frame inside the Android WebView and the iPhone's WKWebView (both
+  allow frames of the site's own address; links in the pop-up are target=_blank and go to the phone's browser as before).
+  Tests ($S/g78): ph2.js (the overlay, the frame in shell mode, Trend over Review, X / Back, Same card -> gmark and the
+  green button, what the frame fetches and sends, a sample slab, a locked app), ph3.js (the picture from the live file's
+  table, one fetch), ph1.js (the buttons everywhere; nothing posted to the apps), ph4.js (below), web1 / web2 / web5 and
+  t11-t15 as after g77.
+- **NTFY.SH TAKES NO MESSAGES FROM OTHER WEBSITES' PAGES SINCE 2026-12-16 - NOTHING THE SITE OR THE PHONE APP SENDS REACHES
+  THE COLLECTOR (found 2026-12-19).** Brett: "when I try to like check a eBay seller name ... it says the collector isn't
+  working ... can you get the collector back on and working?" The collector was running all along (publishing every few
+  minutes; one failed cycle, a git fetch, Dec 18 20:03 UTC). What does not work is the way IN: ntfy.sh announced
+  (blog.ntfy.sh/2026/12/16/abuse-cross-site-publishing; issue binwiederhier/ntfy #2324) that it now refuses PUBLISHING
+  from web pages on other websites - an abuse measure, for everybody, tokens included, "a first step" with more to come.
+  Measured in Brett's Chrome on Dec 19: a POST / PUT / GET-publish to any topic from driftcodedev.github.io and from
+  www.pricecharting.com -> 403 {"code":40399,"error":"blocked","origin":"ntlb"} with no CORS header (fetch throws "Failed
+  to fetch"; a no-cors POST is sent and never arrives); the same requests from a page OF ntfy.sh -> 200; reading (GET
+  .../json?poll=1) from any page -> 200. So it is NOT his address and mobile data does not help (a first note to him said
+  his address was blocked - corrected the same hour). Publishing from a server, a script or curl still works: the
+  collector's own posts (reads on -scr, picture answers on -pcr, pushes to his phone) and the card-data workflows' (the
+  nightly lists on -s2, the acks) are fine, and every page can still READ them. DEAD SINCE DEC 16-17, on the website and in
+  the phone app (home-screen, Android, iPhone - all are web pages): seller checks, scans -> scans.csv, Record scans /
+  Record purchases, Sync from phone / website (gset), stars, plans, flags, Review answers, help edits, alert settings,
+  read / picture asks, archive / name changes. The collector's channel had no message for 12 hours and its log no "Seller
+  check:" line. THE NIGHTLY RUN: the Card Ladder tab is unaffected for its batches (card-inbox over GitHub) but its
+  hand-off acks (-s1ack) are refused; the PriceCharting tab can deliver NOTHING - its batches (ntfy attachments; that tab
+  has no card-inbox key) and its hand-offs to the Card Ladder tab (-s1) are refused (Dec 19: 5 batches waiting with no
+  route, handed_not_taken 80), so new cards get no cert lookups and the PriceCharting scans are lost unless the tab stays
+  open until a route exists. page/app g20 at least says so: sendWhy() (after a failed send: is ntfy.sh reachable?) ->
+  "the message service is refusing what the app sends (it is not your signal)" instead of "no signal?" (ph4.js).
+  THE WAYS BACK IN (Brett was asked on Dec 19; NOTHING IS BUILT YET): (1) the collector's own door - a small HTTPS endpoint
+  on the droplet (Caddy for the certificate in front of a local listener in collector.py; the same signed {m, s} body, so
+  no key or token on any device; answers keep coming over ntfy, which pages can still read) - needs root work on the
+  droplet through the DigitalOcean console and ports 80 / 443 open, no extra cost; this is what ntfy's own post recommends
+  ("have your web page call your own server"); (2) GitHub as the mailbox - pages PUT each signed message into card-inbox
+  as the Card Ladder tab does its batches, the collector fetches it every 15 s with a read key - needs the card-inbox key
+  pasted once into every device (or one Actions secret in this repo so the build can hand it out encrypted) and a deploy
+  key for the droplet; (3) native code in the two phone apps posting for the page (works for ntfy today, needs new app
+  builds, leaves the website and the run tabs out, and ntfy says more limits are coming). Until one is built the phone
+  app and the website are read-only towards the collector.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect

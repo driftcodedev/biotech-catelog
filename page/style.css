@@ -310,7 +310,7 @@ sup.dim { font-size:9px; margin-left:1px; }
 .rrow.r4 { grid-template-columns:repeat(4, minmax(0, 1fr)); }   /* the graded Review since 2026-11-20: ... · PC Cert · CL Cert */
 .rrow.r4 b { overflow-wrap:anywhere; }
 .modal.mid:has(.rrow.r4) { width:min(1080px, 100%); }          /* four columns need the room */
-@media (max-width:640px) { .rrow.r4 { gap:5px; padding:7px 4px; } .rrow.r4 b { font-size:13px; } .rrow.r4 small { font-size:10.5px; } .rvpair { gap:5px; } .rvside { padding:5px; } .rvbox a { padding:7px 6px; font-size:12px; } }
+@media (max-width:640px) { .rrow.r4 { gap:5px; padding:7px 4px; } .rrow.r4 b { font-size:13px; } .rrow.r4 small { font-size:10.5px; } .rvpair { gap:5px; } .rvside { padding:5px; min-width:0; } .rvside h4 { font-size:10.5px; letter-spacing:0; overflow-wrap:anywhere; } .rvbox a { padding:7px 6px; font-size:12px; overflow-wrap:anywhere; } .rvbox small { font-size:10.5px; } }
 .rrow .lab { display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:1px; }
 .rrow b { font-size:16px; }
 .rrow small { display:block; font-size:12px; color:var(--muted); margin-top:1px; }
@@ -858,9 +858,10 @@ input.fcr-px:focus, input.fcr-d:focus { border-color:var(--link); outline:none; 
 .fhd tr.grp th.band { text-align:center; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); background:var(--band); }
 .fhd td.fh-cardc { white-space:normal; min-width:260px; max-width:440px; }
 #fhg tr.fhx .fhd td { font-weight:400; }
-html.ovsolo body > :not(.ov) { display:none !important; }   /* a phone's Review / Trend sheet: nothing behind the open overlay (graded.js grSheetSolo, 2026-12-19) */
-html.ovsolo .ov { padding:0; align-items:flex-start; }
-html.ovsolo .ov .modal { border-radius:0; max-height:100vh; min-height:100vh; width:100%; }
+html.ovsolo body > :not(.ov), html.shell body > :not(.ov) { display:none !important; }   /* a phone's Review / Trend: nothing behind the open overlay (graded.js grSheetSolo); in the phone app's frame (the shell, rv.html) nothing but the overlays at any time (2026-12-19) */
+html.ovsolo .ov, html.shell .ov { padding:0; align-items:flex-start; }
+html.ovsolo .ov .modal, html.shell .ov .modal { border-radius:0; max-height:100vh; min-height:100vh; width:100%; }
+html.shell, html.shell body { background:var(--bg); }
 .fh-rt { display:inline-flex; gap:6px; align-items:center; white-space:nowrap; }   /* a History slab's Review and Trend (2026-12-19) */
 #fhc-pop .fhc-bar { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; }
 .fhc-open { font:inherit; font-weight:600; padding:0; border:0; background:none; color:var(--link); cursor:pointer; text-align:left; }

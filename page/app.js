@@ -2,6 +2,14 @@ const DATA = __DATA__;
 const SETS = __SETS__;
 const SET_TOTALS = __SET_TOTALS__;        // printed set sizes from the Pokemon TCG dataset, matched at build time
 const GATE = __GATE__;
+// THE SHELL (2026-12-19, Brett: on the phone "I want the buttons ... to reveal a pop-up that is the same as the website ... the same
+// exact functionality as the website"). rv.html is this same page built with no catalog and no key (build_catalog.py), run in a
+// frame over the phone app (page/app/app.js rvOpen): its first script takes the app's key and its cards' names (window.__SHELL),
+// and the website's own Review and Trend open in it - one code, one pop-up. In the shell the page shows nothing but those two,
+// sends nothing but a Review's answers (alSend), loads no live data but the PriceCharting pictures' table (shellPictures), runs
+// no timers, and reads the phone version of the graded data.
+const SHELL = typeof window !== 'undefined' && !!window.__SHELL;
+if (SHELL) document.documentElement.classList.add('shell');
 const PHONE = (() => { try { const u = navigator.userAgent || ''; return /iPhone|iPod|Android/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); } catch (e) { return false; } })();   // a phone or an iPad (2026-12-09: memory - graded.js grLoad)
 const PAGE = PHONE ? 100 : 300;                          // rows a table draws at a time (fewer on a phone: every cell is memory)
 const RANGE_COLS = [5, 6, 7, 8, 9, 10, 12, 13, 16, 18, 19, 20, 21, 22, 23];
@@ -3615,7 +3623,14 @@ async function loadForecast() {
 $('fc-record').addEventListener('click', fcRecord);
 
 paintLp();
-loadLive();
+if (!SHELL) loadLive();
+// the shell's one piece of live data: the PriceCharting pictures' table (the live file's pcimg), fetched once, when a Review first wants a picture
+let SHELL_PICS = null;
+function shellPictures() {
+  if (!SHELL || !LIVE_URL || !HKEY) return Promise.resolve(false);
+  if (!SHELL_PICS) SHELL_PICS = fetchLive().then(d => { LIVE.data = {pcimg: (d && d.pcimg) || {}}; return true; }).catch(() => { SHELL_PICS = null; return false; });
+  return SHELL_PICS;
+}
 
 /* ---------------- Forecast history tab (Brett, 2026-10-23: "a forecast history tab ... the estimate net profit range, and the
    actual profit ... for a 1-month hold, 3-month hold, 6-month hold for $500 ... $25,000 ... if i wanted to see how much I
@@ -3946,6 +3961,7 @@ async function alChannel() {
 let AL_T = 0, AL_CHAIN = Promise.resolve();
 const nextT = () => { AL_T = Math.max(Date.now(), AL_T + 1); return AL_T; };
 async function alSend(msg, suffix) {                // suffix: a side topic of the same channel ('-pc' = picture requests)
+  if (SHELL && suffix !== '-pc' && !(msg && msg.type === 'gmark')) throw new Error('not sent from the phone app’s Review frame');   // the shell: a Review's answers and picture requests only (never this page's plan, stars or settings in the phone's name)
   const ch = await alChannel(), body = JSON.stringify(msg);
   if (msg && typeof msg.t === 'number' && msg.t > AL_T) AL_T = msg.t;
   const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', ch.key, new TextEncoder().encode(body)))].map(b => b.toString(16).padStart(2, '0')).join('');

@@ -288,8 +288,9 @@ async function grLoad() {
   GR.loading = (async () => {
     try {
       if (!HKEY) throw new Error('This page has no key for the graded data yet.');
-      let res = await fetch(PHONE && !GR_FULL ? 'graded_m.bin' : 'graded.bin', {cache: 'no-store'});
-      if (res.status === 404 && PHONE && !GR_FULL) res = await fetch('graded.bin', {cache: 'no-store'});   // a build from before the phone version
+      const slim = (PHONE || SHELL) && !GR_FULL;           // (the phone app's Review frame reads the phone version wherever it runs)
+      let res = await fetch(slim ? 'graded_m.bin' : 'graded.bin', {cache: 'no-store'});
+      if (res.status === 404 && slim) res = await fetch('graded.bin', {cache: 'no-store'});   // a build from before the phone version
       if (!res.ok) throw new Error(res.status === 404 ? 'No graded data has been built yet.' : 'HTTP ' + res.status);
       GR.doc = await decryptGz(new Uint8Array(await res.arrayBuffer()), HKEY);
       GR.slim = GR.doc.slim || null;
@@ -902,6 +903,7 @@ async function grMarkCard(cid, val) {                       // Review: Same card
   if (tables.fcg) tables.fcg.apply(true);
   return sent;
 }
+let GR_RV_KEY = null;                                      // the Review on view (the shell draws it again once the pictures' table is in)
 function grOpenReview(key) {
   const cid0 = +String(key).split('|')[0];
   if (GR.slim && !grIsFull(cid0) && !GR_DET_FAIL.has(cid0)) {   // the phone version: the card in whole first (grDetail)
@@ -912,7 +914,12 @@ function grOpenReview(key) {
   const r = grRowOfKey(key); if (!r) return;
   const c = (GR.doc.cards || {})[String(r[0])] || {}, cl = c.cl || [], base = idRow.get(r[0]) || [];
   const pcu = pcPicture(r[0]), pcPage = 'https://www.pricecharting.com/game/' + r[0];
-  if (!pcu) pcAsk(r[0]);
+  GR_RV_KEY = key;
+  if (!pcu && SHELL && !LIVE.data) shellPictures().then(ok => {   // the shell has no live file: the pictures' table first, then this Review again with its picture (or the collector is asked)
+    if (GR_RV_KEY !== key || !$('bov').classList.contains('open')) return;
+    if (ok && pcPicture(r[0])) grOpenReview(key); else pcAsk(r[0]);
+  });
+  else if (!pcu) pcAsk(r[0]);
   // Card Ladder's picture of a slab of THIS grade only (2026-10-29, Brett: the picture, its cert and its link must not
   // be another grade's): none of this grade -> no picture, never the page's main picture of some other slab
   const clu = GR_CL_IMG((c.imgs || {})[r[50]]), clPage = grClUrl(c.pid);
@@ -1289,13 +1296,16 @@ grShowMode();
 // whole width, and the box sat off the screen. So while a Review or a Trend opened this way is up, the page behind is not
 // drawn (html.ovsolo, style.css); it comes back when both are shut.
 let GR_SHEET = false;
+let GR_TELL = () => {};                                    // tells the app that holds this page (the iPhone app's sheet, the phone app's frame): ready / opened / closed
 function grSheetSolo() { document.documentElement.classList.toggle('ovsolo', GR_SHEET && !!document.querySelector('#bov.open, #gov.open')); }
+function grSheetClose() { $('gov').classList.remove('open'); $('bov').classList.remove('open'); }   // the app shut its frame (Back): the pop-ups in here go too
 async function grReviewOpen(key) {
   GR_SHEET = true;
   const trend = /_trend$/.test(String(key));
   if (trend) key = String(key).replace(/_trend$/, '');
   try { await grLoad(); } catch (e) {}
   if (GR.slim) { try { await grDetail(+String(key).split('|')[0]); } catch (e) {} }   // the phone version: the card in whole, every grade
+  const already = $('bov').classList.contains('open') || $('gov').classList.contains('open');   // (then no pop-up "comes up": the app is told below)
   if (!GR.rows || !grRowOfKey(key)) {
     const [c, g, k] = String(key).split('|');
     $('btitle').textContent = 'Not in the graded view';
@@ -1303,19 +1313,26 @@ async function grReviewOpen(key) {
     $('bbody').innerHTML = GR.err ? '<p>The graded view’s data did not load: ' + esc(GR.err) + '</p>'
       : '<p>The graded view has no ' + esc(String(g || '').toUpperCase() + ' ' + String(k || '').replace(/^g/, '').replace('_', '.')) + ' row for this card (PriceCharting card ' + esc(c) + '), so there is no ' + (trend ? 'Trend' : 'Review') + ' to show for it yet.</p>';
     $('gov').classList.remove('open'); $('bov').classList.add('open');
+    if (already) GR_TELL('opened');
     return;
   }
   // (the app's sheet may have been shut with its own Done while the last Review or Trend was still up in here: that one goes
   // as this one opens - in the same step, so the app is not told 'closed' in between)
   if (trend) { $('bov').classList.remove('open'); grOpenTrend(key); } else { $('gov').classList.remove('open'); grOpenReview(key); }
+  if (already) GR_TELL('opened');                          // (one was up already, so the watcher below sees no change: the app's frame waits for this)
 }
 (() => {
-  const app = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.sscReview;
-  if (app) new MutationObserver(() => { if (!$('bov').classList.contains('open') && !($('gov') && $('gov').classList.contains('open'))) { try { app.postMessage({cmd: 'closed'}); } catch (e) {} } })
-    .observe($('bov'), {attributes: true, attributeFilter: ['class']});
-  for (const id of ['bov', 'gov']) if ($(id)) new MutationObserver(grSheetSolo).observe($(id), {attributes: true, attributeFilter: ['class']});
-  if (app && $('gov')) new MutationObserver(() => { if (!$('gov').classList.contains('open') && !$('bov').classList.contains('open')) { try { app.postMessage({cmd: 'closed'}); } catch (e) {} } })   // a Trend opened by itself, closed
-    .observe($('gov'), {attributes: true, attributeFilter: ['class']});
+  const ios = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.sscReview;
+  // the phone app's frame (the shell, rv.html): the app is told ready / opened / closed through its own function (page/app/app.js sscRvMsg)
+  let up = null; try { up = SHELL && window.parent !== window && typeof window.parent.sscRvMsg === 'function' ? window.parent : null; } catch (e) {}
+  GR_TELL = cmd => { if (ios && cmd === 'closed') { try { ios.postMessage({cmd}); } catch (e) {} } if (up) { try { up.sscRvMsg(cmd); } catch (e) {} } };   // (the iPhone app's old Review sheet only ever heard 'closed')
+  // opened when the first of the two pop-ups comes up, closed when the last one goes: one message a change (a Review giving way
+  // to a Trend, or a Trend opened over a Review and shut again, is no change)
+  const anyOpen = () => $('bov').classList.contains('open') || !!($('gov') && $('gov').classList.contains('open'));
+  let was = anyOpen();
+  const watch = () => { grSheetSolo(); const now = anyOpen(); if (now === was) return; was = now; if (ios || up) GR_TELL(now ? 'opened' : 'closed'); };
+  for (const id of ['bov', 'gov']) if ($(id)) new MutationObserver(watch).observe($(id), {attributes: true, attributeFilter: ['class']});
+  if (up) setTimeout(() => GR_TELL('ready'), 0);            // (after the whole page's script has run)
   const fromHash = h => { const m = /^#review\/(\d+)\/([a-z]+)\/(g[0-9a-z_]+)$/.exec(h || ''); return m ? m[1] + '|' + m[2] + '|' + m[3] : null; };
   const first = fromHash(typeof START_HASH === 'string' ? START_HASH : location.hash);
   if (first) grReviewOpen(first);

@@ -1731,8 +1731,9 @@ def scan_index(doc, certs, rows, known, pg_c):
 
 def app_doc(doc, pc):
     """The phone app's data (public/app/data.bin, the page's key): Slab Show Scanner looks a scanned slab up here.
-    cards {pc id: [PC name, PC set, PC card number, PSA spec, CGC id, CL page, CL label, CL image, CL status, answer]}
-    (answer: 1 Same card / 0 Not the same card / null), rows [[pc id, grade index, CL standard, its window days, its
+    cards {pc id: [PC name, PC set, PC card number, PSA spec, CGC id, CL page, CL label, CL image, CL status, answer,
+    PriceCharting's release date]} (answer: 1 Same card / 0 Not the same card / null; the release date, 2026-12-19: the
+    app's Review and Trend pop-ups are the website's own, run on these cards - build_catalog.py's shell, rv.html), rows [[pc id, grade index, CL standard, its window days, its
     sales, CL sales in 12 months, CL value confidence, CL sales last month, PC price, PC sales last month, CL value,
     the price check [tier, signs] or null]],
     fc: the Forecast's odds tables ({"hold|level|cell": [mean, q, the range's low grid, its high grid, cases, months]}),
@@ -1744,8 +1745,10 @@ def app_doc(doc, pc):
     names = {}
     if pc is not None and len(pc) and "product-name" in pc.columns:
         sets = pc["console-name"] if "console-name" in pc.columns else None
+        rels = pc["release-date"] if "release-date" in pc.columns else None
         for cid, nm in pc["product-name"].items():
-            names[int(cid)] = (str(nm), str(sets.get(cid, "")) if sets is not None else "")
+            rel = str(rels.get(cid, "") or "")[:10] if rels is not None else ""
+            names[int(cid)] = (str(nm), str(sets.get(cid, "")) if sets is not None else "", "" if rel in ("nan", "None") else rel)
     cards, rows = {}, []
     for x in doc.get("rows") or []:
         cid = int(x[0])
@@ -1759,11 +1762,11 @@ def app_doc(doc, pc):
                      at(4) if at(4) is not None else at(21), None if ns else at(6),
                      at(27)[:2] if (cs and at(27)) else None])   # 11: the price check [tier, signs] (cl_sales.py PRICE CHECKS)
         if str(cid) not in cards:
-            nm, st = names.get(cid, ("", ""))
+            nm, st, rel = names.get(cid, ("", "", ""))
             cl = c.get("cl") or [None] * 7
             cards[str(cid)] = [nm, st, str(c.get("pn") or ""), str(c.get("spec") or ""), str(c.get("cgc") or ""),
                                c.get("pid") or "", cl[0] or "", cl[6] or "", "nomatch" if ns else c.get("cls") or "",
-                               (c.get("ma") or {}).get("v")]
+                               (c.get("ma") or {}).get("v"), rel]
     return {"v": 1, "built": doc.get("built"), "lastm": doc.get("lastm"), "gk": doc.get("gk"), "cards": cards, "rows": rows,
             "fc": {"model": fc.get("model"), "v": fc.get("v"), "month": fc.get("month"), "qs": fc.get("qs"), "lines": fc.get("lines"),
                    "regime": fc.get("regime"), "level": fc.get("level"), "cells": fc.get("cells"), "cap": fc.get("cap"),

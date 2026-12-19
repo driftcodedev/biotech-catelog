@@ -729,8 +729,10 @@ __SCRIPT__</script>
 </body>
 </html>
 """
+page_outer = html                                                # (kept for the shell, below)
+page_script = page_part("app.js") + "\n" + page_part("help.js") + "\n" + page_part("graded_help.js") + "\n" + page_part("graded.js") + "\n" + page_part("graded_fc.js") + "\n" + page_part("graded_rec.js") + "\n" + page_part("graded_fh.js") + "\n" + page_part("raw_fc.js")
 html = (html.replace("__STYLE__", page_part("style.css")).replace("__BODY__", page_part("body.html"))
-            .replace("__SCRIPT__", page_part("app.js") + "\n" + page_part("help.js") + "\n" + page_part("graded_help.js") + "\n" + page_part("graded.js") + "\n" + page_part("graded_fc.js") + "\n" + page_part("graded_rec.js") + "\n" + page_part("graded_fh.js") + "\n" + page_part("raw_fc.js")))   # help.js: README + column help; graded_help.js + graded.js: the PriceCharting tab's graded view; graded_fc.js: the Forecast tab's Graded Forecasting; graded_rec.js: its Recording and Planning; graded_fh.js: Forecast History > Graded cards; raw_fc.js: the Forecast tab's Raw cards pages, graded-style (2026-11-17)
+            .replace("__SCRIPT__", page_script))   # help.js: README + column help; graded_help.js + graded.js: the PriceCharting tab's graded view; graded_fc.js: the Forecast tab's Graded Forecasting; graded_rec.js: its Recording and Planning; graded_fh.js: Forecast History > Graded cards; raw_fc.js: the Forecast tab's Raw cards pages, graded-style (2026-11-17)
 html = (html.replace("__UPDATED__", today)
             .replace("__HKEY__", hist_key_hex)
             .replace("__LIVE_URL__", LIVE_URL)
@@ -750,6 +752,58 @@ with open(os.path.join(SITE_DIR, "index.html"), "w", encoding="utf-8") as f:
     f.write(html)
 print(f"Wrote {SITE_DIR}/index.html ({len(html) / 1e6:.1f} MB) - "
       f"{n_cards:,} cards in {len(sets_in_order)} sets, release order.")
+
+# THE SHELL: public/rv.html (2026-12-19, Brett: on the phone "I want the buttons, when I click them, to reveal a pop-up that is
+# the same as the website ... the same exact functionality as the website"). The same page - its style, its markup, all of its
+# script - with NO catalog and NO key in it: where the page has its rows, its sets and its key, the shell has what the phone
+# app hands it when it starts (window.__SHELL: the app's own key and its cards' names, set by the first script below from
+# window.parent.sscShell()). The phone app runs it in a frame and the website's own Review and Trend open there (page/app/app.js
+# rvOpen, page/graded.js grReviewOpen). Not password-protected: it holds nothing that is not in the public repository
+# already, and opened by itself it has no key and shows nothing. A failure here never stops the site's build.
+SHELL_BOOT = r"""(function () {
+  var sh = null;
+  try { if (window.parent !== window && typeof window.parent.sscShell === 'function') sh = window.parent.sscShell(); } catch (e) {}
+  var cards = (sh && sh.cards) || {}, data = [], id, c, m;
+  for (id in cards) {                          // a catalog row as the page expects it: id, name, set, number, release date, then blanks
+    c = cards[id] || []; m = /#(\S+)\s*$/.exec(String(c[0] || ''));
+    data.push([+id, String(c[0] || ''), String(c[1] || ''), m ? m[1] : '', String(c[10] || ''), null, null, null, null, null, null, null, null, null, '', '']);
+  }
+  window.__SHELL = {key: (sh && sh.key) || '', data: data, ok: !!sh};
+  if (!sh) document.addEventListener('DOMContentLoaded', function () {
+    var d = document.createElement('div'); d.className = 'ov open';
+    d.innerHTML = '<div class="modal"><h2>Slab Scanner</h2><p>This page is the Review and Trend pop-up of the Slab Scanner phone app. It opens from the app (a slab\u2019s Review or Trend button) once the app is unlocked; by itself it has no key and nothing to show.</p></div>';
+    document.body.appendChild(d);
+  });
+})();
+"""
+try:
+    shell = (page_outer.replace("<title>Pokemon Card Catalog</title>", '<title>Slab Scanner - Review and Trend</title>\n<meta name="robots" content="noindex">')
+             .replace("__BODY__<script>", "__BODY__<script>\n" + SHELL_BOOT + "</script>\n<script>"))
+    assert shell != page_outer and "sscShell" in shell
+    shell = (shell.replace("__STYLE__", page_part("style.css")).replace("__BODY__", page_part("body.html"))
+                  .replace("__SCRIPT__", page_script))
+    assert shell.count("'__HKEY__'") == 1 and shell.count("const DATA = __DATA__;") == 1
+    shell = (shell.replace("__UPDATED__", today)
+                  .replace("'__HKEY__'", "((window.__SHELL || {}).key || '')")
+                  .replace("__HKEY__", "")
+                  .replace("__LIVE_URL__", LIVE_URL)
+                  .replace("__GATE_EBAY__", json.dumps({"fee": FEE_PCT, "buyerTax": 0.065, "fixed": FEE_FIXED, "shipOut": SHIP_OUT,
+                                                         "tax": TAX, "margin": MARGIN}))
+                  .replace("__SHARD__", str(SHARD))
+                  .replace("__HDAYS__", "0")
+                  .replace("__NCARDS__", "0")
+                  .replace("__NSETS__", "0")
+                  .replace("__GATE__", gate_json)
+                  .replace("__SET_TOTALS__", "{}")
+                  .replace("__SETS__", "[]")
+                  .replace("__DATA__", "((window.__SHELL || {}).data || [])"))
+    assert not hist_key_hex or hist_key_hex not in shell, "the shell must not hold the page's key"
+    os.makedirs("public", exist_ok=True)
+    with open(os.path.join("public", "rv.html"), "w", encoding="utf-8") as f:
+        f.write(shell)
+    print(f"Wrote public/rv.html ({len(shell) / 1e6:.1f} MB): the page with no catalog and no key, for the phone app's Review and Trend")
+except Exception as e:
+    print(f"The phone app's Review / Trend page (public/rv.html) was not written: {e}")
 
 # The phone app, Slab Show Scanner (2026-11-09, Brett: "proceed to build app"): page/app/ goes to the site as it is, at
 # <site>/app/ (it holds no data and no key - it asks for the site password once and reads app/data.bin, which

@@ -85,7 +85,7 @@ const setClamp = (k, n) => { const L = SET_LIM[k], f = Math.pow(10, L[2]); retur
 const setTxt = k => { const v = +S.settings[k] || 0; return k === 'minSales' ? String(Math.round(v)) : k === 'minNet' ? '$' + Math.round(v) : (k === 'under' ? v.toFixed(1) : String(Math.round(v * 10) / 10)) + '%'; };
 const numSet = k => { const n = parseFloat(String(S.settings[k]).replace(/[$,\s]/g, '')); return isFinite(n) ? n : 0; };
 let TOAST_T = 0;
-function toast(msg) { const el = $('toast'); el.innerHTML = '<div class="toast">' + esc(msg) + '</div>'; clearTimeout(TOAST_T); TOAST_T = setTimeout(() => { el.innerHTML = ''; }, 3200); }
+function toast(msg) { const el = $('toast'); el.innerHTML = '<div class="toast">' + esc(msg) + '</div>'; clearTimeout(TOAST_T); TOAST_T = setTimeout(() => { el.innerHTML = ''; }, Math.min(9000, Math.max(3200, 55 * String(msg).length))); }   // (a long line stays long enough to read)
 
 /* ---------------- the sample show (invented prices; Brett: "lets keep the sample data so i have something to see") ---------------- */
 const SRC = [
@@ -446,6 +446,13 @@ async function alSend(msg) {
   const run = async () => { const r = await fetch('https://ntfy.sh/' + ch.topic, {method: 'POST', body: JSON.stringify({m: body, s: sig})}); if (!r.ok) throw new Error('HTTP ' + r.status); };
   const p = AL_CHAIN.then(run, run); AL_CHAIN = p.catch(() => {}); return p;
 }
+// why a message did not go (2026-12-19): no signal - or the message service answering, but refusing what a web page sends
+// (ntfy.sh takes no messages from other websites' pages since 2026-12-16; reading still works)
+async function sendWhy() {
+  if (navigator.onLine === false) return 'signal';
+  try { await fetch('https://ntfy.sh/v1/health', {mode: 'no-cors', cache: 'no-store'}); return 'refused'; } catch (e) { return 'signal'; }
+}
+const REFUSED = 'the message service is refusing what the app sends (it is not your signal), so nothing reaches the collector for now';
 // the basket's expected net, likely range and chance (graded_fc.js fcgMonteCarlo) at hold h
 function basket(rows, h, n = 2000) {
   const fc = D && D.fc; if (!fc) return null;
@@ -489,7 +496,7 @@ async function recordPurchases(name) {
     for (let k = 0; k < n; k++) await alSend(Object.assign({type: 'gplan', t: k ? nextT() : id, id, k, n, s: slabs.slice(k * PART, (k + 1) * PART)}, k ? {} : head));
     xs.forEach(x => { x.sl.rec = id; }); save();
     UI.recMsg = ['ok', 'Recorded “' + head.name + '”: ' + xs.length + ' slab' + (xs.length > 1 ? 's' : '') + ', ' + money(spent) + ', ' + (s.hold ? 'held ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') : 'no hold') + '. It shows on the website under History › Recorded Purchases in a minute or two.'];
-  } catch (e) { UI.recMsg = ['warn', 'Could not reach the collector (' + (e.message || e) + '). Nothing was recorded - try again when you have signal.']; }
+  } catch (e) { UI.recMsg = ['warn', await sendWhy() === 'refused' ? 'Nothing was recorded: ' + REFUSED + '.' : 'Could not reach the collector (' + (e.message || e) + '). Nothing was recorded - try again when you have signal.']; }
   UI.sending = false; render();
 }
 /* ---------------- THE READS OF THE SCANS (2026-11-14, Brett: "those readings should also be uploaded to reflect in the app
@@ -624,7 +631,7 @@ async function recordScans(name) {
     LS.set(SHOW_N, showNext());
     const known = slabs.filter(x => x[0] != null).length;
     UI.scanRecMsg = ['ok', 'Recorded “' + head.name + '”: ' + real.length + ' slab' + (real.length > 1 ? 's' : '') + (known < real.length ? ' (' + known + ' named so far - the rest are named on the website as their cert pages are read)' : '') + '. It shows on the website under History › Pre-Sales Spotcheck in a minute or two.'];
-  } catch (e) { UI.scanRecMsg = ['warn', 'Could not reach the collector (' + (e.message || e) + '). The set was not recorded - try again when you have signal.']; }
+  } catch (e) { UI.scanRecMsg = ['warn', await sendWhy() === 'refused' ? 'The set was not recorded: ' + REFUSED + '.' : 'Could not reach the collector (' + (e.message || e) + '). The set was not recorded - try again when you have signal.']; }
   UI.sending = false; render();
 }
 
@@ -678,7 +685,7 @@ async function sendMark(cid, v) {
   const c = D && D.cards[String(cid)]; if (!c || !KEY) return;
   S.marks[cid] = v; save(); render();
   try { await alSend({type: 'gmark', t: nextT(), c: cid, g: 'card', p: c[5] || '', v, reason: null, note: null}); toast('Sent to the website.'); }
-  catch (e) { toast('Not sent (no signal?) - kept on this phone.'); }
+  catch (e) { toast(await sendWhy() === 'refused' ? 'Kept on this phone, not sent: ' + REFUSED + '.' : 'Not sent (no signal) - kept on this phone.'); }
 }
 // scans.csv (Brett: "when I scan a barcode, the link will appear in the CSV file"): every real slab read is queued here
 // and sent as {type: 'scan', t, c: [[grader, cert], ...]}; the collector turns each into its PSA / CGC cert link and adds
@@ -785,7 +792,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g19';
+const APP_VERSION = 'g20';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2123,7 +2130,7 @@ function slabHtml(sl, x) {
   let idbox = '';
   if (!sl.demo && sl.look !== 'ok') {
     if (sl.look === 'queued' || sl.look === 'looking') idbox = '<div class="note">Looking this slab up with PSA…</div>';
-    else if (sl.look === 'check') idbox = '<div class="warnbox">' + (sl.how === 'spec' ? 'PSA’s spec fits ' + (sl.cands || []).length + ' catalog cards; this is the first.' : 'Best guess from PSA’s label (card number and name) - not a spec match.') + ' ' + (NATIVE ? 'Confirm it below, or find the right one.' : 'Open Review to confirm it or pick the right one.') + '</div>';
+    else if (sl.look === 'check') idbox = '<div class="warnbox">' + (sl.how === 'spec' ? 'PSA’s spec fits ' + (sl.cands || []).length + ' catalog cards; this is the first.' : 'Best guess from PSA’s label (card number and name) - not a spec match.') + ' Confirm it below, or find the right one.</div>';
     else idbox = '<div class="warnbox">' + esc(WHY[sl.lookWhy] || 'Not identified yet.') + '</div><button class="btn primary" data-a="search">Find the card</button>';
   }
   const status = [['asked', 'Asked'], ['declined', 'No deal'], ['agreed', 'Agreed'], ['bought', 'Bought']].map(q => '<button class="' + (sl.st === q[0] ? 's-' + q[0] : '') + '" data-a="st" data-v="' + q[0] + '">' + q[1] + '</button>').join('');
@@ -2141,7 +2148,7 @@ function slabHtml(sl, x) {
     '<div class="kv"><span class="k">PriceCharting (reference)</span><span class="v">' + money(x.pc) + '</span></div>' +
     '<div class="kv"><span class="k">Sold last month</span><span class="v">CL ' + (x.sold == null ? '-' : x.sold) + ' · PC ' + (x.soldPC == null ? '-' : x.soldPC) + '</span></div>' +
     (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder sales a year</span><span class="v">' + x.n12 + '</span></div>' : '') + '</div>' +
-    (NATIVE && !sl.demo && identified(sl) ? nativeReviewHtml(sl, x) : '') +   // (Review itself is at the top of the sheet now, beside Trend: rtBarHtml)
+    (!sl.demo && identified(sl) ? nativeReviewHtml(sl, x) : '') +   // (Review itself is at the top of the sheet, beside Trend: rtBarHtml)
     realCard(sl, x) + graderCard(sl) + pkCard(sl, x) + csCard(sl, x) + lineCard(sl, x) +
     '<button class="linkbtn" style="color:var(--rdt);align-self:flex-start" data-a="remove">Remove this slab from the table</button>';
 }
@@ -2176,27 +2183,100 @@ function nativeReviewHtml(sl, x) {
     '<button class="linkbtn" data-a="search">Wrong card? Find the right one</button></div>';
 }
 /* REVIEW AND TREND, FIRST THING ON A SLAB'S SHEET (2026-12-19, Brett: "in the phone app, and website, i want the review button and
-   trend button for each slab available for me to click and review"). Review: in the phone apps the website's own Review of the
-   card and grade (the app's sheet over the page); in a browser this app's own Review screen. Trend: the website's Trend of the
-   slab - Card Ladder's price and sales of the grade month by month, PriceCharting's beside them - in the same sheet (it goes in
-   as the grade + _trend, which both apps pass through as it is: the website's grReviewOpen), or a new tab in a browser. Both need
-   signal, and the website its password once. A slab whose card is not known yet has neither: the buttons are there, greyed. */
+   trend button for each slab available for me to click and review"; then, the same day: "I want the buttons, when I click them, to
+   reveal a pop-up that is the same as the website ... the same exact functionality as the website" - the sample show's slabs too).
+   Both open the WEBSITE'S OWN pop-up inside the app (rvOpen, below). A slab whose card is not known yet has neither: greyed. */
 function rtBarHtml(sl, x) {
-  if (sl.demo) return '<div class="rtbar"><button class="rvb" data-a="review">Review</button><button class="tbtn" data-a="sitetrend">Trend</button></div>';
+  if (sl.demo) return '<div class="rtbar"><button class="rvb" data-a="sitereview">Review</button><button class="tbtn" data-a="sitetrend">Trend</button></div>';
   if (!identified(sl)) return '<div class="rtbar"><button class="rvb" disabled>Review</button><button class="tbtn" disabled>Trend</button><span class="small muted">once this slab’s card is known</span></div>';
   const mark = S.marks[sl.cid] !== undefined ? S.marks[sl.cid] : (x.card || [])[9];
-  return '<div class="rtbar"><button class="rvb' + (mark === 1 ? ' same' : mark === 0 ? ' diff' : '') + '" data-a="' + (NATIVE ? 'sitereview' : 'review') + '">Review' + (sl.look === 'check' ? ' <span class="tag t-check">Check it</span>' : '') + '</button>' +
+  return '<div class="rtbar"><button class="rvb' + (mark === 1 ? ' same' : mark === 0 ? ' diff' : '') + '" data-a="sitereview">Review' + (sl.look === 'check' ? ' <span class="tag t-check">Check it</span>' : '') + '</button>' +
     '<button class="tbtn" data-a="sitetrend">Trend</button></div>';
-}
-// the website's Review or Trend of a card and grade: the phone apps' sheet, or a new tab
-function siteOpen(cid, gk, trend, name) {
-  if (cid == null || !gk || String(gk).indexOf('|') < 0) return toast('This slab’s card or grade is not known yet.');
-  const g = String(gk).split('|'), tail = trend ? '_trend' : '';
-  if (NATIVE) return nativePost({cmd: 'review', cid: String(cid), gk: gk + tail, name: (name || '') + (trend ? ' · Trend' : '')});
-  try { window.open(new URL('../#review/' + cid + '/' + g[0] + '/' + g[1] + tail, location.href).href, '_blank'); } catch (e) { toast('Could not open the website.'); }
 }
 const rtMini = (cid, gk, name) => '<span class="rtmini"><button class="rvb" data-a="siteopen" data-cid="' + esc(cid) + '" data-gk="' + esc(gk) + '" data-nm="' + esc(name) + '">Review</button>' +
   '<button class="tbtn" data-a="siteopen" data-t="1" data-cid="' + esc(cid) + '" data-gk="' + esc(gk) + '" data-nm="' + esc(name) + '">Trend</button></span>';
+// a sample slab's real card and grade (the sample show's cards are real cards with invented prices): by its number, name and set
+function demoTarget(sl) {
+  const c = POOL[sl.c]; if (!c || !IDX) return null;
+  const gk = c.grader.toLowerCase() + '|g' + (c.pristine ? '10pristine' : c.grade.replace('.', '_'));
+  const setw = norm(c.set).split(' ').filter(Boolean);       // the best of the guesses: a row of this grade, then the set's words, then the shorter set name (Base Set before Base Set 2)
+  const score = id => { const k = D.cards[String(id)] || [], hay = ' ' + norm(k[0] + ' ' + k[1]) + ' '; return (IDX.row.get(id + '|' + gk) ? 10 : 0) + setw.filter(w => hay.includes(' ' + w + ' ')).length - String(k[1] || '').length / 1000; };
+  const ids = guessCards({num: c.num, subject: c.name, brand: c.set}).map(id => [id, score(id)]).sort((a, b) => b[1] - a[1]);
+  if (!ids.length) return null;
+  const cid = ids[0][0];
+  let g = gk;                                              // the real card has no row of the sample's grade: the first grade it has
+  if (!IDX.row.get(cid + '|' + g)) { const alt = D.rows.find(r => r[0] === cid); if (alt && D.gk[alt[1]]) g = D.gk[alt[1]]; }
+  return {cid, gk: g, name: c.name + ' · ' + gkLabel(g)};
+}
+// which card and grade a slab's Review / Trend opens: its own grade's row (for a Trend, a half grade without one: the grade it is priced as)
+function slabTarget(sl, trend) {
+  if (!sl) return null;
+  if (sl.demo) return demoTarget(sl);
+  if (sl.cid == null) return null;
+  const x = calc(sl), gk = !trend || (x.gk && IDX && IDX.row.get(sl.cid + '|' + x.gk)) ? x.gk : x.down || x.gk;
+  return gk ? {cid: sl.cid, gk, name: x.name + ' · ' + gkLabel(gk)} : null;
+}
+
+/* ---------------- THE WEBSITE'S REVIEW AND TREND, AS POP-UPS INSIDE THE APP (g20, 2026-12-19) ----------------
+   Before: the phone apps opened the whole website in a sheet of their own (its password asked again, the site showing before any
+   pop-up - Brett: "it just took me right to the website") and a browser opened it in a new tab; a sample slab had neither.
+   Now: ../rv.html is the website's page built with no catalog and no key in it (build_catalog.py, "the shell"). It runs in a frame
+   over the app. As it starts it takes this app's key and its cards' names (window.sscShell), loads the website's graded data
+   (the phone version) and opens the website's own Review or Trend of the card and grade - the website's code, so the same
+   pop-up: its pictures, its four columns, its Trend button, its Same card / Not the same card answers, its links. The frame
+   says ready / opened / closed (window.sscRvMsg). It is kept for the next slab (the second one opens at once) and let go ten
+   minutes after the last. Back closes it. It needs signal; the app has to be unlocked (the key is the app's). */
+const RV = {box: null, frame: null, ready: false, open: false, want: null, cid: null, wait: null, drop: null, hist: false, seq: 0};
+window.sscShell = () => (KEY && D ? {key: KEY, cards: D.cards} : null);
+window.sscRvMsg = m => { setTimeout(() => rvMsg(String(m)), 0); };
+function rvBox() {
+  if (RV.box) return RV.box;
+  const d = document.createElement('div'); d.id = 'rvov';
+  d.innerHTML = '<div class="rvload" id="rvload"><div class="rvspin"></div><div id="rvnote" class="small"></div><button class="btn sm" data-a="rvclose">Close</button></div>';
+  document.body.appendChild(d); RV.box = d; return d;
+}
+const rvNote = t => { const n = $('rvnote'); if (n) n.textContent = t; };
+function rvLoad() {
+  const f = document.createElement('iframe'); f.title = 'Review and Trend';
+  f.src = new URL('../rv.html?b=' + encodeURIComponent((D && D.built) || ''), location.href).href;
+  rvBox().appendChild(f); RV.frame = f; RV.ready = false;
+}
+function rvDrop() { if (RV.open) return; if (RV.frame) RV.frame.remove(); RV.frame = null; RV.ready = false; RV.want = null; }
+function rvCall(key) {
+  try { RV.frame.contentWindow.grReviewOpen(key); }
+  catch (e) { rvNote('Could not open it (' + String(e && e.message || e).slice(0, 80) + '). Close and try again.'); }
+}
+function rvOpen(cid, gk, trend, name) {
+  if (cid == null || !gk || String(gk).indexOf('|') < 0) return toast('This slab’s card or grade is not known yet.');
+  if (!KEY || !D) return toast('Unlock the app first (Show tab): Review and Trend read the website’s data with your key.');
+  const g = String(gk).split('|'), key = cid + '|' + g[0] + '|' + g[1] + (trend ? '_trend' : ''), what = (trend ? 'the Trend' : 'the Review') + (name ? ' of ' + name : '');
+  rvBox().classList.add('on'); $('rvload').hidden = false; rvNote('Opening ' + what + '…');
+  RV.open = true; RV.cid = +cid; clearTimeout(RV.drop); clearTimeout(RV.wait);
+  const n = ++RV.seq;
+  RV.wait = setTimeout(() => { if (RV.open && RV.seq === n && !$('rvload').hidden) rvNote('Still opening ' + what + ' - it needs signal. Close and try again if it stays like this.'); }, 20000);
+  if (!RV.hist) { try { history.pushState({ssc: 'rv'}, ''); RV.hist = true; } catch (e) {} }   // Back closes the pop-up, not the app
+  if (RV.frame && RV.ready) return rvCall(key);
+  RV.want = key;
+  if (!RV.frame) rvLoad();
+}
+function rvHide(fromBack) {
+  if (!RV.open) return;
+  RV.open = false; RV.want = null; clearTimeout(RV.wait);
+  if (RV.box) RV.box.classList.remove('on');
+  try {                                                     // an answer given in the pop-up (Same card / Not the same card) colours this app's Review button too
+    if (RV.frame && RV.ready && RV.cid != null) { const v = RV.frame.contentWindow.grMatchV(RV.cid); if ((v === 1 || v === 0) && S.marks[RV.cid] !== v) { S.marks[RV.cid] = v; save(); } }
+  } catch (e) {}
+  try { if (RV.frame && RV.ready) RV.frame.contentWindow.grSheetClose(); } catch (e) {}
+  if (RV.hist) { RV.hist = false; if (!fromBack) { try { history.back(); } catch (e) {} } }
+  clearTimeout(RV.drop); RV.drop = setTimeout(rvDrop, 600000);
+  if (!UI.rec) render();
+}
+window.addEventListener('popstate', () => { if (RV.open) rvHide(true); });
+function rvMsg(m) {
+  if (m === 'ready') { RV.ready = true; if (RV.open && RV.want) { const k = RV.want; RV.want = null; rvCall(k); } }
+  else if (m === 'opened') { if (RV.open) { $('rvload').hidden = true; clearTimeout(RV.wait); } }
+  else if (m === 'closed') { if (RV.open && $('rvload').hidden) rvHide(false); }
+}
 function reviewHtml(sl, x) {
   const back = '<button class="back" data-a="view" data-v="slab">' + ICON.back + 'Slab</button>';
   if (sl.demo) {
@@ -2312,14 +2392,13 @@ async function act(a, ds, el) {
     case 'st': if (sl) { sl.st = sl.st === ds.v ? 'new' : ds.v; save(); } break;
     case 'remove': if (sl) { delete S.slabs[sl.id]; UI.sheet = null; save(); } break;
     case 'review': UI.view = 'review'; break;
-    case 'sitereview': if (sl && sl.cid != null) { const x = calc(sl); nativePost({cmd: 'review', cid: String(sl.cid), gk: x.gk || '', name: x.name + (x.gk ? ' · ' + gkLabel(x.gk) : '')}); } return;
-    case 'sitetrend': {                                    // the slab's Trend on the website (its own grade's row; a half grade without one: the grade it is priced as)
-      if (!sl) return;
-      if (sl.demo) return toast('A sample slab has no trend: its data is invented.');
-      const x = calc(sl), gk = x.gk && IDX && IDX.row.get(sl.cid + '|' + x.gk) ? x.gk : x.down || x.gk;
-      return siteOpen(sl.cid, gk, true, x.name + (gk ? ' · ' + gkLabel(gk) : ''));
+    case 'sitereview': case 'sitetrend': {                 // a slab's Review or Trend: the website's own pop-up, in the app (rvOpen)
+      const trend = a === 'sitetrend', T = slabTarget(sl, trend);
+      if (!T) return toast(sl && sl.demo ? (KEY && D ? 'This sample card is not in the graded data, so it has no Review or Trend.' : 'Unlock the app first (Show tab): Review and Trend read the website’s data with your key.') : 'This slab’s card or grade is not known yet.');
+      return rvOpen(T.cid, T.gk, trend, T.name);
     }
-    case 'siteopen': return siteOpen(ds.cid, ds.gk, ds.t === '1', ds.nm);   // a slab of How the model did: its Review or its Trend
+    case 'siteopen': return rvOpen(ds.cid, ds.gk, ds.t === '1', ds.nm);   // a slab of How the model did: its Review or its Trend
+    case 'rvclose': return rvHide(false);
     case 'search': UI.view = 'search'; UI.q = UI.q || (sl && sl.auth ? norm(sl.auth.subject + ' ' + sl.auth.num) : ''); UI.pickGk = sl ? sl.gk : null; break;
     case 'pickgk': UI.pickGk = ds.v; break;
     case 'pickcid': if (sl) { sl.cid = +ds.v; sl.gk = UI.pickGk || sl.gk; sl.look = sl.gk ? 'ok' : 'manual'; sl.how = 'manual'; sl.lookWhy = sl.gk ? null : 'nf'; sl.cands = null; UI.view = sl.gk ? 'slab' : 'search'; save(); if (!sl.gk) toast('Pick the grade too.'); } break;
@@ -2578,7 +2657,7 @@ async function sellerAsk(T, force) {
   SELLER_WAIT = {u, n, t0: Date.now(), until: Date.now() + 90000};
   render();
   try { await alSend({type: 'seller', t: nextT(), u, n, p: Math.round(dear), src: 'ph', force: force ? 1 : 0}); }
-  catch (e) { SELLER_WAIT = null; render(); return toast('Not sent (no signal?) - try again.'); }
+  catch (e) { SELLER_WAIT = null; render(); return toast(await sendWhy() === 'refused' ? 'Not sent: ' + REFUSED + '.' : 'Not sent (no signal) - try again.'); }
   const step = async () => {
     if (!SELLER_WAIT || SELLER_WAIT.n !== n) { render(); return; }
     if (Date.now() > SELLER_WAIT.until) { SELLER_WAIT = null; render(); return toast('No answer from the collector yet - it may be busy; try again in a minute.'); }
