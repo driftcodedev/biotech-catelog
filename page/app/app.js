@@ -867,7 +867,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g25';
+const APP_VERSION = 'g26';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -1873,17 +1873,30 @@ function renderTabs() {
     '<button class="' + on('plan') + '" data-a="tab" data-v="plan">' + ICON.buys + 'Buys' + (n ? '<span class="count">' + n + '</span>' : '') + '</button>' +
     '<button class="' + on('show') + '" data-a="tab" data-v="show">' + ICON.show + 'Show</button>';
 }
+// A SCREEN THAT CANNOT BE DRAWN SAYS SO (2026-12-19). A fault while a screen was put together used to leave the old screen
+// standing, with nothing to tell it by: the tab lit up, the screen under it stayed - "the buys screen is the same as the table
+// screen". Now each part is drawn on its own, and a part that fails shows a box with what went wrong (for a screenshot) and a
+// Reload button; the scans are kept on the phone either way.
+function drawErrHtml(e, what) {
+  const at = String((e && e.stack) || '').split('\n').slice(0, 3).map(l => l.trim().replace(/https?:\/\/[^\s)]*\//g, '')).join(' · ');
+  return '<div class="warnbox" id="draw-err"><b>' + esc(what) + ' could not be shown.</b> Your scans are safe on this phone. Tap Reload; if it comes back, send a screenshot of this box.' +
+    '<div class="small" style="margin-top:6px;word-break:break-word">' + esc(String((e && e.message) || e)) + ' · app ' + APP_VERSION + (at ? '<br>' + esc(at.slice(0, 400)) : '') + '</div>' +
+    '<button class="btn sm" style="margin-top:8px" data-a="appreload">Reload</button></div>';
+}
+function mainHtml() { return UI.tab === 'scan' ? scanHtml() : UI.tab === 'tables' ? (UI.openTable ? tableHtml() : tablesHtml()) : UI.tab === 'plan' ? planHtml() : showHtml(); }
 function render() {
-  renderTop(); renderTabs();
   const m = $('main');
-  m.innerHTML = UI.tab === 'scan' ? scanHtml() : UI.tab === 'tables' ? (UI.openTable ? tableHtml() : tablesHtml()) : UI.tab === 'plan' ? planHtml() : showHtml();
-  if (UI.tab === 'scan') {
+  let bad = null, ok = true;
+  try { renderTop(); renderTabs(); } catch (e) { bad = e; }
+  try { m.innerHTML = (bad ? '<div class="stack">' + drawErrHtml(bad, 'The top of the screen') + '</div>' : '') + mainHtml(); }
+  catch (e) { ok = false; m.innerHTML = '<div class="stack">' + drawErrHtml(e, 'This screen') + '</div>'; }
+  if (ok && UI.tab === 'scan') {
     const vf = $('vf'), el = VREAD.on && VREAD.el ? VREAD.el : VIDEO;
     if (vf && !vf.contains(el)) { vf.prepend(el); if (el === VIDEO && SCAN.stream) VIDEO.play().catch(() => {}); }
-    paintScan();
+    try { paintScan(); } catch (e) { toast('The scan screen could not be drawn in full: ' + String((e && e.message) || e)); }
   }
-  renderSheet();
-  renderOverlay();
+  try { renderSheet(); } catch (e) { UI.sheet = null; try { renderSheet(); } catch (x) {} toast('That slab could not be shown: ' + String((e && e.message) || e)); }
+  try { renderOverlay(); } catch (e) { toast('A pop-up could not be shown: ' + String((e && e.message) || e)); }
 }
 function scanHtml() {
   const nextN = S.tables.reduce((m, t) => Math.max(m, t.n), 0) + 1;
@@ -2514,7 +2527,7 @@ async function act(a, ds, el) {
     case 'syncweb': return syncFromWebsite();
     case 'newshowgo': {                                  // the erase after this show's waiting slabs, then a clean phone
       const t = nextT(), q = LS.get(SCANQ, []); q.push(['__clear__', t]); LS.set(SCANQ, q); LS.set('ssc-clear-asked', t);
-      const b = baseState(); b.settings = S.settings; b.marks = S.marks; S = b; save(); UI.modal = null; UI.recMsg = null; UI.scanRecMsg = null; UI.openTable = null;
+      const b = baseState(); b.settings = S.settings; b.marks = S.marks; S = b; save(); UI.modal = null; UI.recMsg = null; UI.scanRecMsg = null; UI.openTable = null; UI.sheet = null; UI.tcgForm = null; UI.tcgErr = ''; UI.addCert = '';
       scheduleScanSend(50); toast('New show started - scans.csv is being emptied.'); break;
     }
     case 'hold': s.hold = +ds.v; save(); planChanged('hold'); break;
@@ -2547,6 +2560,7 @@ async function act(a, ds, el) {
       slabsArr().forEach(x => { if (!x.demo && x.look === 'manual' && ['token', 'badtoken'].includes(x.lookWhy)) x.look = 'queued'; }); pumpLookups(); toast('PSA token saved on this phone.'); break; }
     case 'deltok': LS.del(PSA_TOKEN); toast('PSA token removed.'); break;
     case 'reload': if (KEY) { loadData(KEY); return; } break;
+    case 'appreload': clearTimeout(SAVE_T); LS.set(STATE_STORE, S); location.reload(); return;   // the box of a screen that could not be drawn
     case 'unlock': UI.unlock = true; DERR = ''; break;
     case 'skipunlock': UI.unlock = false; LS.set('ssc-seen', 1); break;
     case 'dounlock': {
@@ -2613,22 +2627,6 @@ document.addEventListener('focusin', e => {             // a typed box (% under,
   setTimeout(() => { try { el.select(); el.setSelectionRange(0, el.value.length); } catch (x) {} }, 30);
 });
 Object.defineProperty(window, 'SSC', {value: {get S() { return S; }, get D() { return D; }, calc, plan, certOf, addScan, numSet, detailOf, readImage, TEST, SCAN, VREAD, scanLink}});
-
-/* ---------------- start ---------------- */
-if (KEY) loadData(KEY); else { DSTATE = 'locked'; if (!LS.get('ssc-seen', 0)) UI.unlock = true; }
-render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-scheduleScanSend(4000);                      // cert links left over from last time
-setTimeout(() => tcgFlush(), 5000);          // TCGplayer store checks the collector has not had yet
-window.addEventListener('online', () => scheduleScanSend(1000));
-window.addEventListener('online', () => setTimeout(tcgFlush, 1500));
-// back from the background while recording: iOS ends the camera there, so it is opened again
-document.addEventListener('visibilitychange', async () => {
-  tev('app', document.hidden ? 'to the background' : 'back');
-  if (!document.hidden && (UI.rec || VREAD.on)) wakeOn();   // iOS lets the screen lock go while the app is in the background
-  if (document.hidden || !UI.rec || !SCAN.stream) return;
-  if (SCAN.stream.getVideoTracks().every(t => t.readyState === 'ended')) { try { await camStart(); } catch (e) { UI.camErr = 'The camera did not come back - stop and record again.'; paintScan(); } }
-});
 
 /* ---------------- HOW THE MODEL DID (2026-12-10, the website's graded Forecasting box of the same name; Brett: "even though I'm going
    to be getting the Pixel 11, I would nonetheless like to incorporate these changes into the iPhone app") ----------------
@@ -2946,3 +2944,26 @@ function realCard(sl, x) {
     '<div class="stack" style="gap:4px">' + items.map(c => '<button class="chkrow' + (chk[c[0]] ? ' on' : '') + '" data-a="chk" data-v="' + c[0] + '"><span class="chkbox">' + (chk[c[0]] ? '✓' : '') + '</span><span>' + esc(c[1]) + '</span></button>').join('') + '</div>' +
     '<div class="small muted"><b>Pay by credit card</b> where the vendor takes it: a slab that turns out fake can be disputed with your card; cash and Zelle give nothing back. Get a receipt with the vendor’s name and booth.</div></div>';
 }
+
+/* ---------------- start ----------------
+   THE LAST THING IN THIS FILE, ALWAYS (2026-12-19). Until then the start sat above the seller check, the TCGplayer store check,
+   How the model did and Real or fake - whose values (const / let) only exist once the file has run down to them. An app started
+   while a table held a vendor's eBay username, or a TCGplayer store that had been checked, drew the Tables list right here, the
+   list needed the seller's tag, and the start stopped half-way: for the rest of that visit no table could be opened and Buys
+   could not be drawn, until the app was closed and opened on a show with no such table. Brett: "I can't click on the table to
+   open it up and see the cards. Basically frozen like that until I close the app and then reopen it". Nothing may be declared
+   below this block. */
+if (KEY) loadData(KEY); else { DSTATE = 'locked'; if (!LS.get('ssc-seen', 0)) UI.unlock = true; }
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+scheduleScanSend(4000);                      // cert links left over from last time
+setTimeout(() => tcgFlush(), 5000);          // TCGplayer store checks the collector has not had yet
+window.addEventListener('online', () => scheduleScanSend(1000));
+window.addEventListener('online', () => setTimeout(tcgFlush, 1500));
+// back from the background while recording: iOS ends the camera there, so it is opened again
+document.addEventListener('visibilitychange', async () => {
+  tev('app', document.hidden ? 'to the background' : 'back');
+  if (!document.hidden && (UI.rec || VREAD.on)) wakeOn();   // iOS lets the screen lock go while the app is in the background
+  if (document.hidden || !UI.rec || !SCAN.stream) return;
+  if (SCAN.stream.getVideoTracks().every(t => t.readyState === 'ended')) { try { await camStart(); } catch (e) { UI.camErr = 'The camera did not come back - stop and record again.'; paintScan(); } }
+});
