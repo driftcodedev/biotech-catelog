@@ -5157,7 +5157,7 @@ and the site password once), and the old screen's two other jobs kept as small b
   (readsTick: scan.bin, then the channel). THE FLAW FOUND (reproduced: fraud/site/g85_repro.js hang): readsTick waited on
   scan.bin's request with NO TIME LIMIT while holding READS.busy; a request left pending for good (a phone back from sleep or
   on another network - WebKit and Android web views both do this at times) stopped every later look, the channel's too, until
-  the app was started again (a start asks afresh). Whether that is what he hit each time is NOT PROVEN - he was not asked
+  the app was started again (a start asks afresh). Whether that is what he hit was NOT PROVEN at the time, and it was not: see g86, the next entry. He was not asked
   which phone or what the screen showed; if it comes back, ask that first (the links list never changing? a blank or frozen
   screen? the table missing? iPhone app, Pixel app or home-screen app?). FIXED / CHANGED in page/app/app.js: fetchT (a
   fetch given up after 10 s, body included) for scan.bin; the channel's body read inside 12 s; readsTick asks THE CHANNEL
@@ -5175,6 +5175,34 @@ and the site password once), and the old screen's two other jobs kept as small b
   touched: nobody reported it there.
   Deployed 2026-12-19 09:23 UTC (d4ed7c4, blobs equal the tested; site build #308); live: app/app.js g25 with fetchT, the
   Refresh and the 5 s looks, sw.js ssc-v46. Not seen on a real phone yet.
+- **THE TABLE THAT WOULD NOT OPEN: THE APP'S START STOPPED HALF-WAY (2026-12-19, g86; phone app g26, sw.js ssc-v47).** g85 did
+  not fix what Brett meant. He sent two Pixel screenshots (the Tables list, "Table 1 · 24 slabs · 0 to buy"; in one the Buys
+  tab lit up over that same list): "I started a new show and then scanned ... After I scanned, if I go to tables or
+  alternatively buys, the buys screen is the same as the table screen. Moreover, I can't click on the table to open it up and
+  see the cards. Basically frozen like that until I close the app and then reopen it". THE CAUSE (reproduced step for step on
+  g25: fraud/site/g86_old.js): app.js's start - `loadData(KEY)` and the first `render()` - stood ABOVE the code added since
+  (How the model did, the eBay seller check, the TCGplayer store check, Real or fake), whose `const` / `let` values exist
+  only once the file has run down to them. An app STARTED while a table of the show held a vendor's eBay username (tablesHtml
+  -> sellerTag) or a TCGplayer store that had been checked (tcgOf) threw "Cannot access 'sellerTag' before initialization"
+  in that first render, and the rest of the file never ran. For the rest of that visit: the start screen blank, every table
+  unopenable (tableHtml -> sellerBox -> sellerOf), Buys undrawable once How the model did was open (hmdQ), the store checks
+  unsent (TCG_SENDING) - while scanning, the Tables list of tables without a username, Show and Start a new show all still
+  worked, which is why it looked like "after a scan". A restart only helped once no table held a username (his new show). So
+  it began with the seller check (a table with a username) and got likelier with g83 / g84 (a store checked; the Check opens
+  the phone's browser, and Android may restart the app's page behind it). render() was called from async code, so the fault
+  was silent: the tabs lit up and the old screen stayed. LESSON: I guessed at g85 without asking what the screen showed; the
+  screenshots settled it in minutes. FIXED in page/app/app.js: (1) the start is THE LAST BLOCK OF THE FILE ("Nothing may be
+  declared below this block" - new code goes above it; the test reads the file for that); (2) render() draws each part on
+  its own (top, screen, slab sheet, pop-up) and a screen that cannot be put together shows a box in its place - what went
+  wrong, the app's version, "Your scans are safe on this phone", a Reload button (action appreload: saves, then
+  location.reload()) - so a fault can never again leave a stale screen with nothing to tell it by (drawErrHtml, mainHtml);
+  (3) Start a new show also lets go of the old show's open slab, store form and typed cert. Tests: fraud/site/g86_t1.js
+  (the three starts - a username, a checked store, How the model did open -, his order new show -> scan 24 -> the table ->
+  Buys, a made-up fault showing the box while the other tabs work, Reload keeping the show, the file's last block),
+  g86_old.js (the old code doing exactly what his screenshots show). g85_t1's two timing checks were loosened (with
+  scan.bin left hanging on purpose a read can take ~15 s; they allowed 12 - they failed about 1 run in 6 on g25 too). NOT
+  CHECKED: the website's own pages for the same kind of ordering (its start is deferred where this was met before:
+  showTab). The phone needs the app opened twice to take g26.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
