@@ -5148,6 +5148,31 @@ and the site password once), and the old screen's two other jobs kept as small b
   Deployed 2026-12-19 08:40 UTC (481c897, blobs equal the tested; site build #307, 14 min); live, read-only: the website's
   "Open the store" for "game on circleville" is the very address tried by hand; app/app.js g24, sw.js ssc-v45. The tap itself
   has not been tried on a real phone (Safari, the home-screen app, the installed iPhone and Android apps): Brett's first is the test.
+- **A SCANNED TABLE'S CARDS WITHOUT RESTARTING THE APP (2026-12-19, g85; phone app g25, sw.js ssc-v46).** Brett: "Sometimes after
+  I scan a table, I have to, like, before opening the cards on the table, I have to close out of the app and then reopen it
+  to see it. Is there a way to fix this?" WHAT HAPPENS AFTER A SCAN (Look slabs up is off, the default): the slabs are listed
+  as cert links; they turn into cards only when the READS arrive - the links go to scans.csv, his reader opens the cert
+  pages, the collector matches each read and posts it on the scan topic (collector.log that night: links added 07:37:13,
+  the reads 07:39:12 to 07:42:17 in six lots; 08:33:04 -> 08:34:02 to 08:36:47) - and the phone looked for them every 15 s
+  (readsTick: scan.bin, then the channel). THE FLAW FOUND (reproduced: fraud/site/g85_repro.js hang): readsTick waited on
+  scan.bin's request with NO TIME LIMIT while holding READS.busy; a request left pending for good (a phone back from sleep or
+  on another network - WebKit and Android web views both do this at times) stopped every later look, the channel's too, until
+  the app was started again (a start asks afresh). Whether that is what he hit each time is NOT PROVEN - he was not asked
+  which phone or what the screen showed; if it comes back, ask that first (the links list never changing? a blank or frozen
+  screen? the table missing? iPhone app, Pixel app or home-screen app?). FIXED / CHANGED in page/app/app.js: fetchT (a
+  fetch given up after 10 s, body included) for scan.bin; the channel's body read inside 12 s; readsTick asks THE CHANNEL
+  FIRST (seconds) and then the file, lets a look that never came back give way after 45 s (READS.busy is a time now),
+  runs every 5 s while reads are on the way (readsDue: a link scanned in the last 20 minutes with no read yet), else every
+  15; a look AT ONCE when the app comes back to the front (visibilitychange, pageshow), when signal returns (online) and
+  1.2 s after Stop; finishTable applies the reads already on the phone before it draws (the same cert at an earlier show is
+  a card at once); the redraw waits while a box is being typed in or a pop-up is open (readsRedraw / READS.redraw, drawn on
+  focusout) - before, a read arriving took the keyboard away; the links card says "Waiting for their cert pages to be read
+  ... Each one turns into a card here by itself; no need to close the app" (or, when every link is read but not a card of
+  ours, that) and has a Refresh button (readsNow: a look now; says how many more were read, "nothing new yet", or that the
+  collector could not be reached). Test fraud/site/g85_t1.js (scan.bin never answering, the 5 s looks, typing, background
+  and back, Refresh with the door down and up, the same slabs at a new show, the 45 s, a read that is no card of ours).
+  The same waiting-on-scan.bin exists on the website's Pre-Sales Spotcheck (graded_fh.js scanFileLoad / scanPoll) - not
+  touched: nobody reported it there.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
