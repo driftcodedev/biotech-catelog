@@ -5265,6 +5265,8 @@ and the site password once), and the old screen's two other jobs kept as small b
   a made-up camera, locked), shot88.js (g88_tables.png, g88_find.png, g88_show.png); g85 - g87 and the g79 phone
   suites pass (their version checks loosened). NOT TRIED ON A PHONE: "or read a video instead" inside the Android
   app (its file picker has never been used there), and the look of the search with the Pixel's keyboard up.
+  Deployed 2026-12-19 11:58 UTC (b79bd16, blobs equal the tested); live 12:10 UTC: app/app.js g28 (5fa69db8...),
+  app.css 088aefd1..., sw.js ssc-v49.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
