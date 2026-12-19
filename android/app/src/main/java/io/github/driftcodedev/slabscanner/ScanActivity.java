@@ -69,7 +69,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * behaves as in the iPhone app: Record posts {cmd: "scanStart", title} and the camera screen below opens; every slab
  * number the app COUNTS goes back as sscNativeIn.read(text, kind), one it takes back as sscNativeIn.unread; the page
  * sends its list of the slabs read ({cmd: "feed"}) for the camera screen to show; Stop calls sscNativeIn.stop(), the
- * page ends its recording and posts {cmd: "scanStop"}. {cmd: "test"} opens the test recorder (TestActivity), {cmd: "tools"}
+ * page ends its recording and posts {cmd: "scanStop"}. a13: "Browse the app" on the camera screen makes it a small window
+ * with the page in front (setMini: sscNativeIn.mini(true/false) to the page; {cmd: "scanFull"}, {cmd: "miniHide"} from it).
+ * {cmd: "test"} opens the test recorder (TestActivity), {cmd: "tools"}
  * the app's first screen (a12: its update, the tests, the scanner's data), {cmd:
  * "review"} the website's own Review of a card in a second web view over the app.
  *
@@ -100,9 +102,12 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
     private WebView web, reviewWeb;
     private SurfaceView surface;
     private Overlay overlay;
-    private TextView title, clock, count, hint, status, reviewTitle;
-    private LinearLayout feedBox;
-    private Button stop;
+    private TextView title, clock, count, hint, status, reviewTitle, miniBadge;
+    private LinearLayout feedBox, topBar, bottomBar;
+    private Button stop, browse;
+    private boolean mini, miniOk;           // a13: the camera as a small window, the page in front (see setMini)
+    private int fullW, fullH;
+    private static final int MINI_W = 96, MINI_H = 128, MINI_EDGE = 2;
     private ToneGenerator tone;
     private ValueCallback<Uri[]> filePick;
     private View updateBar;
@@ -170,6 +175,8 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         pv = Cam.previewSize(this);
         int sw = getResources().getDisplayMetrics().widthPixels;
         int pw = sw, ph = sw * 4 / 3;
+        fullW = pw;
+        fullH = ph;
         surface = new SurfaceView(this);
         surface.getHolder().setFixedSize(pv.getWidth(), pv.getHeight());
         surface.getHolder().addCallback(this);
@@ -193,6 +200,7 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         count = text(34, Color.WHITE);
         count.setTypeface(Typeface.DEFAULT_BOLD);
         top.addView(count);
+        topBar = top;
         scan.addView(top, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
         hint = text(15, Color.rgb(20, 20, 20));
@@ -215,14 +223,39 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         feedBox.setOrientation(LinearLayout.VERTICAL);
         feedBox.setPadding(0, dp(4), 0, dp(8));
         bottom.addView(feedBox);
+        // a13: "Browse the app" beside the button that ends the recording (shown when the page can be browsed meanwhile)
+        LinearLayout btns = new LinearLayout(this);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+        browse = new Button(this);
+        browse.setText("Browse the app");
+        browse.setAllCaps(false);
+        browse.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        browse.setVisibility(View.GONE);
+        browse.setOnClickListener(v -> setMini(true, true));
+        btns.addView(browse, new LinearLayout.LayoutParams(0, dp(58), 1));
         stop = new Button(this);
         stop.setText("Stop");
         stop.setAllCaps(false);
         stop.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         stop.setOnClickListener(v -> askStop());
-        bottom.addView(stop, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)));
+        btns.addView(stop, new LinearLayout.LayoutParams(0, dp(58), 1));
+        bottom.addView(btns, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        bottomBar = bottom;
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
         scan.addView(bottom, bl);
+        // the small window's line: how many slabs so far
+        miniBadge = text(14, Color.WHITE);
+        miniBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        miniBadge.setGravity(Gravity.CENTER);
+        miniBadge.setBackgroundColor(Color.argb(170, 0, 0, 0));
+        miniBadge.setPadding(0, dp(3), 0, dp(3));
+        miniBadge.setText("0 read");
+        miniBadge.setVisibility(View.GONE);
+        scan.addView(miniBadge, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        scan.setSoundEffectsEnabled(false);
+        scan.setOnClickListener(v -> {
+            if (mini) setMini(false, true);          // a tap on the small window: the camera full again
+        });
         root.addView(scan, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // ---- the website's Review, over the app
@@ -403,8 +436,11 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
                     String cmd = o.optString("cmd");
                     if ("feed".equals(cmd)) mark("page-feed", "the page shows " + o.optInt("n") + " slabs" + (o.optString("dup").isEmpty() ? "" : " · " + o.optString("dup")));
                     else note("command", cmd + ("scanStart".equals(cmd) ? " \"" + o.optString("title") + "\"" : ""));
-                    if ("scanStart".equals(cmd)) openScanner(o.optString("title"));
+                    if ("scanStart".equals(cmd)) openScanner(o.optString("title"), o.optInt("mini") != 0);
                     else if ("scanStop".equals(cmd)) closeScanner("the page stopped it");
+                    else if ("scanFull".equals(cmd)) setMini(false, false);
+                    else if ("scanMini".equals(cmd)) setMini(true, false);
+                    else if ("miniHide".equals(cmd)) miniAway(o.optBoolean("on"));
                     else if ("feed".equals(cmd)) showFeed(o);
                     else if ("test".equals(cmd)) {
                         if (!scanning) startActivity(new Intent(ScanActivity.this, TestActivity.class));
@@ -491,9 +527,73 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         }
     }
 
-    private void openScanner(String t) {
+    /**
+     * a13 - BROWSING THE APP WHILE A TABLE IS RECORDED (2026-12-19, Brett: "I want the camera on and scanning barcodes ...
+     * navigate the app as I'm scanning ... when I'm ready, I can just go back and hit done recording"). "Browse the app"
+     * shrinks this camera screen to a small window at the bottom right, over the page: the camera and the reader go on as
+     * they were (the picture's surface keeps its size and is only shown smaller), the page comes to the front and is told
+     * (sscNativeIn.mini(true)) - it shows its own red strip with Camera and Done. A tap on the small window, the page's
+     * Camera ({cmd: "scanFull"}) or Back makes it full again. While a slab's sheet or a pop-up is open on the page
+     * ({cmd: "miniHide"}) the small window is moved off the screen, never hidden: hiding it would end the camera.
+     */
+    private void layoutMini(boolean on) {
+        mini = on;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) scan.getLayoutParams();
+        FrameLayout.LayoutParams sp = (FrameLayout.LayoutParams) surface.getLayoutParams();
+        FrameLayout.LayoutParams op = (FrameLayout.LayoutParams) overlay.getLayoutParams();
+        final int all = ViewGroup.LayoutParams.MATCH_PARENT;
+        if (on) {
+            lp.width = dp(MINI_W + 2 * MINI_EDGE);
+            lp.height = dp(MINI_H + 2 * MINI_EDGE);
+            lp.gravity = Gravity.BOTTOM | Gravity.END;
+            lp.rightMargin = dp(10);
+            lp.bottomMargin = dp(76);                   // above the page's row of tabs (64) and a little
+            sp.width = op.width = all;
+            sp.height = op.height = all;
+            scan.setPadding(dp(MINI_EDGE), dp(MINI_EDGE), dp(MINI_EDGE), dp(MINI_EDGE));
+            scan.setBackgroundColor(Color.rgb(61, 214, 140));
+        } else {
+            lp.width = all;
+            lp.height = all;
+            lp.gravity = Gravity.TOP | Gravity.START;
+            lp.rightMargin = 0;
+            lp.bottomMargin = 0;
+            sp.width = op.width = fullW;
+            sp.height = op.height = fullH;
+            scan.setPadding(0, 0, 0, 0);
+            scan.setBackgroundColor(Color.BLACK);
+        }
+        topBar.setVisibility(on ? View.GONE : View.VISIBLE);
+        bottomBar.setVisibility(on ? View.GONE : View.VISIBLE);
+        if (on) hint.setVisibility(View.GONE);
+        miniBadge.setVisibility(on ? View.VISIBLE : View.GONE);
+        scan.setTranslationX(0);
+        scan.setLayoutParams(lp);
+        surface.setLayoutParams(sp);
+        overlay.setLayoutParams(op);
+    }
+
+    private void setMini(boolean on, boolean tellPage) {
+        if (!scanning || mini == on || (on && !miniOk)) return;
+        layoutMini(on);
+        mark("mini", on ? "the camera is a small window: the page is in front" : "the camera is full again");
+        if (tellPage) js("window.sscNativeIn&&sscNativeIn.mini&&sscNativeIn.mini(" + (on ? "true" : "false") + ")");
+    }
+
+    /** the page has a sheet or a pop-up open: the small window out of its way (moved, not hidden - the camera goes on) */
+    private void miniAway(boolean away) {
+        if (!scanning || !mini) return;
+        scan.setTranslationX(away ? dp(4000) : 0);
+    }
+
+    private void openScanner(String t, boolean canMini) {
         if (scanning) return;
         scanning = true;
+        miniOk = canMini;
+        layoutMini(false);
+        browse.setVisibility(canMini ? View.VISIBLE : View.GONE);
+        stop.setText(canMini ? "Done" : "Stop");
+        miniBadge.setText("0 read");
         scanTitle = t == null ? "" : t;
         counter = new Counter();
         pictures = 0;
@@ -541,6 +641,7 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
         ui.removeCallbacks(tick);
         halt();
         scan.setVisibility(View.GONE);
+        layoutMini(false);                  // (the next recording begins full)
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // the recording's record, written off the screen's thread
         final ScanLog l = log;
@@ -557,6 +658,7 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
     private void showFeed(JSONObject o) {
         if (!scanning) return;
         count.setText(String.valueOf(o.optInt("n")));
+        miniBadge.setText(o.optInt("n") + " read");
         feedBox.removeAllViews();
         String dup = o.optString("dup");
         if (!dup.isEmpty()) {
@@ -848,7 +950,7 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
                         "thermal", thermal(), "batteryPercent", (int) bt[0], "batteryDegrees", bt[1]);
             }
             hint.setText(h);
-            hint.setVisibility(h.isEmpty() ? View.GONE : View.VISIBLE);
+            hint.setVisibility(mini || h.isEmpty() ? View.GONE : View.VISIBLE);
             status.setText(i == null ? "opening the camera…" : String.format(Locale.US, "%s  ISO %d  %d read in the last picture  %d pictures%s%s", want.shutterNs > 0 ? CamInfo.shutter(expNow > 0 ? expNow : want.shutterNs) : "measuring the light", isoNow, lastRight, pictures, grainNow >= 0 ? String.format(Locale.US, "  grain %.2f", grainNow) : "", ours != null && !ours.ready() ? "  (the reader is starting)" : ""));
             overlay.postInvalidate();
             ui.postDelayed(this, 400);
@@ -980,6 +1082,11 @@ public class ScanActivity extends Activity implements Cam.Sink, OurReader.Out, S
     public void onBackPressed() {
         if (review.getVisibility() == View.VISIBLE) {
             review.setVisibility(View.GONE);
+            return;
+        }
+        if (scanning && mini) {             // the page is in front: Back is the page's (its pop-up closes), else the camera comes back full
+            if (web.canGoBack()) web.goBack();
+            else setMini(false, true);
             return;
         }
         if (scanning) {

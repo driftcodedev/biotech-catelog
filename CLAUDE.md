@@ -5284,6 +5284,45 @@ and the site password once), and the old screen's two other jobs kept as small b
   nothing sent - and the sample show in a browser), shot89.js (g89_table.png, g89_modal.png). Deployed 2026-12-19
   16:39 UTC (e40e36c, blobs equal the tested); live 16:52 UTC: app/app.js g29 (53784e28...), sw.js ssc-v50
   (401c6dd0...). The site tab left open that morning (1400454114) was already gone from the Chrome group.
+- **BROWSING THE APP WHILE A TABLE IS RECORDED (2026-12-19, g90; phone app g30, sw.js ssc-v51; Android a13).** Brett:
+  "sometimes I'll be doing the recordings for a while, and I would still kind of like to have access to my other
+  buttons ... review Pokemon cards that have already been recorded as I'm doing the recording myself. So I want the
+  camera on and scanning barcodes ... navigate the app as I'm scanning ... when I'm ready, I can just go back and hit
+  done recording"; he was shown a clickable mock-up in the chat first ("I like it. Please proceed with build").
+  ON THE PIXEL ONLY (the iPhone app and a browser record as before: camera in front, tabs say "Stop recording
+  first"). THE APP (ScanActivity, a13): the camera screen's bottom row is "Browse the app" | "Done" (Done = the old
+  Stop; an older page gets "Stop" alone). Browse the app -> setMini(true): the whole camera layer (scan) becomes a
+  100 x 132 dp window with a green edge at the bottom right, 76 dp up (over the page's tabs), its top bar, hints and
+  bottom row gone, a line "N read" in it; THE CAMERA AND THE READER ARE NOT TOUCHED - the SurfaceView keeps its
+  fixed-size surface and is only laid out smaller (never set invisible: that would destroy the surface and stop the
+  camera, surfaceDestroyed -> halt). The page is told sscNativeIn.mini(true). A tap on the small window, the page's
+  {cmd: 'scanFull'} or Back (when the page has no pop-up to close: web.canGoBack) makes it full again
+  (sscNativeIn.mini(false)); {cmd: 'miniHide', on} moves the window off the screen (translationX) while the page has a
+  slab's sheet, a pop-up or the Review open. Leaving the app still ends the recording (onPause) - so does a tapped
+  cert / eBay link, which opens the phone's browser. THE PAGE (app.js): scanStart carries mini: 1 (the app shows
+  Browse only then); UI.recMini; sscNativeIn.mini(on) - the first time the table being recorded opens (UI.tab 'scan'
+  -> tables + openTable = recTable), later the page is where it was left (it stays put under the full camera).
+  paintRecBar(): the red strip #recbar under the top line (made and styled in JS, so an older index.html / app.css
+  shows it right): "Table N · m:ss · K slabs", Camera (action recfull), Done (recdone = stopRec); every .rec-live
+  element gets the same words each second (the strip and the line "Still recording · ..." on a slab's sheet, which
+  covers the strip). recDraw() replaces the paintScan() calls made when a slab is read / taken back / sent: on the
+  camera's own screen paintScan as before, else nativeFeed() (the app's list and count: cut out of paintScan, so the
+  camera screen and the small window's "N read" follow whatever the page shows), the strip, and liveDraw() - the page
+  drawn again 350 ms later, never under a finger that is down, a box being typed in, a sheet or a pop-up (then when
+  that is over), keeping the row at the top of the screen where it was (the first [data-id] element in view; link
+  rows carry data-id="lk-<slab>" for that). readsRedraw runs while browsing, so links turn into cards on the table
+  still being recorded. While it records: the tabs work; Tables shows "Table N is being recorded - New table is back
+  when you tap Done" in place of New table / read a video, and a Recording tag on that table's card and page (no
+  Remove table, no Scan more there; another table can still be removed); Start a new show, Load the sample show,
+  Test mode and App tools & updates say "Tap Done on Table N first" (recBusy). #mini-gap (150 px) ends the page so
+  the last rows scroll clear of the window. Done from the strip, from the camera screen or by leaving the app all
+  end in finishTable (the table opens, recMini off, the strip gone). Tests: fraud/site/g90_t1.js (25 checks, the
+  Android app stood in for: the strip, the live table, reads while the list / the search box / a sheet is up, the
+  scroll held, what waits for Done, Camera and back, Done three ways), shot90.js (g90_live / tables / sheet.png);
+  g79 - g89 phone suites pass. THE APP'S SIDE HAS NOT RUN ANYWHERE (check.sh type-checks it): the first try on his
+  Pixel is the test - if the small window is black, frozen or the camera stops when Browse is tapped, the SurfaceView
+  did not take the resize: ask for "Send the scanner's data" (the record has "mini" marks) and fall back to scaling
+  the layer (setScaleX / Y) or a TextureView.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
@@ -5858,6 +5897,9 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   APK downloaded and checked (the bar's and the first screen's new words in classes.dex, an adaptive-icon XML and the
   two layers among its resources, the old picture still there). He updates from build 18's first screen ("Build 19
   is ready" - Update); from build 19 on the scanner's own bar tells him.
+- a13 = BROWSE THE APP WHILE RECORDING (2026-12-19): the camera screen as a small window with the page in front -
+  layoutMini / setMini / miniAway in ScanActivity, described under "BROWSING THE APP WHILE A TABLE IS RECORDED" (g90)
+  in the phone app's notes above. Not run on a phone here.
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.
