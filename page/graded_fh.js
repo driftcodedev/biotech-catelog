@@ -602,6 +602,7 @@ async function scanFileLoad(force) {                      // scan.bin once a min
     for (const [k, x] of Object.entries(f.sync || {})) if (x && (!SCAN.sync[k] || x.t > SCAN.sync[k].t)) SCAN.sync[k] = x;
     const st = Math.max(f.spots_t || 0, (LIVE.data && LIVE.data.gspots && LIVE.data.gspots.t) || 0);
     (f.sellers || []).forEach(sellerWebPut);
+    (f.tcg || []).forEach(r => tcgWebPut(r));
     if (st !== SCAN.spotsT) { const sp = await scanLive('spots.bin', b + '_' + st); SCAN.spots = sp.recs || []; SCAN.spotsT = st; SCAN.rev++; }
   } catch (e) { /* not published yet, or offline: the next minute tries again */ }
 }
@@ -620,6 +621,7 @@ async function scanPoll() {                               // the channel: the re
       const m = JSON.parse(env.m);
       if (m.type === 'reads') (m.r || []).forEach(scanPut);
       else if (m.type === 'seller' && m.r) sellerWebPut(m.r);
+      else if (m.type === 'tcg' && m.r) tcgWebPut(m.r);
       else if (m.type === 'gset' && (m.src === 'ph' || m.src === 'web')) { if (!SCAN.sync[m.src] || m.t > SCAN.sync[m.src].t) SCAN.sync[m.src] = {t: m.t, v: m.v || {}}; }
       else if (m.type === 'gspot') {                      // a set's parts as they were sent; a phone set shows once all are in
         const id = +m.id, P = SCAN.phone.get(id) || {n: Math.max(1, +m.n || 1), parts: {}, rec: null};
@@ -1326,9 +1328,14 @@ function sellerWebPaint() {
   const W = SELW.wait, cur = SELW.show ? SELW.map.get(SELW.show) : null;
   btn.disabled = !!W; btn.textContent = W ? 'Checking…' : 'Check';
   res.innerHTML = W ? '<p class="dim">Asking eBay through your collector… usually 15–40 seconds.</p>' : cur ? sellerWebHtml(cur) : '';
-  const all = [...SELW.map.values()].sort((a, b) => (b.t || 0) - (a.t || 0));
-  list.innerHTML = all.length ? '<h4>Checked lately <span class="dim">(here and on the phone)</span></h4><div class="selw-rows">' + all.map(r => '<button type="button" class="selw-row" data-u="' + esc(String(r.u).toLowerCase()) + '"><b class="' + SELW_CLS[r.v] + '">' + esc(SELW_WORD[r.v] || r.v) + '</b> ' + esc((r.f || {}).name || r.u) +
-    '<span class="dim"> · ' + esc(new Date(r.t).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})) + ((r.f || {}).score != null ? ' · ' + Number(r.f.score).toLocaleString('en-US') + ' ratings' : '') + '</span></button>').join('') + '</div>' : '';
+  const day = t => esc(new Date(t).toLocaleDateString('en-US', {month: 'short', day: 'numeric'}));
+  const all = [...SELW.map.values()].map(r => [r.t || 0, '<button type="button" class="selw-row" data-u="' + esc(String(r.u).toLowerCase()) + '"><b class="' + SELW_CLS[r.v] + '">' + esc(SELW_WORD[r.v] || r.v) + '</b> ' + esc((r.f || {}).name || r.u) +
+    '<span class="dim"> · eBay · ' + day(r.t) + ((r.f || {}).score != null ? ' · ' + Number(r.f.score).toLocaleString('en-US') + ' ratings' : '') + '</span></button>'])
+    .concat([...TCGW.map.entries()].map(([k, r]) => { const v = tcgJudge(r).v; return [r.t || 0, '<button type="button" class="selw-row" data-tcg="' + esc(k) + '"><b class="' + SELW_CLS[v] + '">' + esc(SELW_WORD[v]) + '</b> ' + esc(r.s) +
+      '<span class="dim"> · TCGplayer · ' + day(r.t) + ' · ' + Number(r.sales || 0).toLocaleString('en-US') + (r.sp ? '+' : '') + ' sales</span></button>']; }))
+    .sort((a, b) => b[0] - a[0]);
+  list.innerHTML = all.length ? '<h4>Checked lately <span class="dim">(here and on the phone)</span></h4><div class="selw-rows">' + all.map(x => x[1]).join('') + '</div>' : '';
+  tcgWebPaint();
 }
 async function sellerWebAsk(force) {
   const u = String($('selw-u').value || '').trim().replace(/^@/, ''), p = Math.max(0, parseFloat($('selw-p').value) || 0);
@@ -1346,18 +1353,136 @@ async function sellerWebAsk(force) {
   };
   setTimeout(step, 2500);
 }
+/* ---- THE TCGPLAYER STORE CHECK (2026-12-19, Brett: "in some cases, vendors may be using TCG Player instead of eBay ... set up
+   something in the same exact way"; a clickable demo first, then "i like it! please integrate"). TCGplayer gives no way in (no
+   new API access; its terms say not to crawl, scrape or spider its sites), so nothing asks TCGplayer anything: you open the
+   store's page, type in the line under its name and tick its badges, and tcgJudge says Trusted / Be careful / Not trusted on
+   the spot. The check goes to the collector ({type: 'tcgseller'} -> scan.bin "tcg") so the phone lists it too, and the
+   phone's come here the same way. ---- */
+/* TCG CORE >>> (the same text in page/app/app.js and page/graded_fh.js: change both together - the test compares them) */
+const TCG_RULE = {pctOk: 99.5, pctRed: 98, salesOk: 1000, salesRed: 100, yrsOk: 3, yrsRed: 1};
+const tcgKey = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+function tcgName(raw) {                                    // the box holds the store's name, or its link
+  const v = String(raw || '').trim(), m = /^(?:https?:\/\/)?(?:www\.|shop\.)?tcgplayer\.com\/(?:sellers\/([A-Za-z0-9._~%\-]+)\/([A-Za-z0-9]{6,12})|sellerfeedback\/([A-Za-z0-9]{6,12}))/i.exec(v);
+  if (!m) return {s: v.replace(/\s+/g, ' ').slice(0, 80), u: ''};
+  if (!m[1]) return {s: 'store ' + m[3].toLowerCase(), u: 'https://shop.tcgplayer.com/sellerfeedback/' + m[3]};
+  let n = m[1]; try { n = decodeURIComponent(n); } catch (e) { /* as typed */ }
+  return {s: n.replace(/-/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80), u: 'https://www.tcgplayer.com/sellers/' + m[1] + '/' + m[2]};
+}
+const tcgLink = raw => { const n = tcgName(raw); return n.u || 'https://www.google.com/search?q=' + encodeURIComponent('tcgplayer.com sellers "' + n.s + '"'); };
+function tcgFacts(d) {                                     // what was typed -> the facts, or {err}
+  d = d || {};
+  const label = d.label === 'new' || d.label === 'stale' ? d.label : 'none';
+  const ps = String(d.pct == null ? '' : d.pct).replace(/[%\s]/g, '').replace(',', '.'), pct = ps === '' ? NaN : +ps;
+  const sm = /^(\d{1,9})(\+?)$/.exec(String(d.sales == null ? '' : d.sales).replace(/[,\s]|sales/gi, ''));
+  const ys = String(d.yrs == null ? '' : d.yrs).trim().toLowerCase(), ym = /(\d+(?:\.\d+)?)/.exec(ys);
+  const yrs = !ys ? null : /^<|under|less/.test(ys) ? 0 : !ym ? NaN : /month/.test(ys) ? +ym[1] / 12 : +ym[1];
+  if (label === 'none' && !(pct >= 0 && pct <= 100)) return {err: 'Type the positive rating: a number from 0 to 100.'};
+  if (!sm) return {err: 'Type the number of sales (for “50000+ sales” type 50000+).'};
+  if (yrs != null && !(yrs >= 0 && yrs <= 60)) return {err: 'Years on TCGplayer: type a number (0 if under a year), or leave it empty.'};
+  return {pct: label === 'none' ? Math.round(pct * 10) / 10 : null, sales: +sm[1], sp: sm[2] ? 1 : 0, yrs: yrs == null ? null : Math.round(yrs * 100) / 100, gold: d.gold ? 1 : 0, hobby: d.hobby ? 1 : 0, label};
+}
+function tcgJudge(f) {                                     // the facts -> {v: green | amber | red, why: [[level, text]]}
+  const R = TCG_RULE, why = [], n = x => Number(x).toLocaleString('en-US') + (f.sp ? '+' : '');
+  const pct = f.pct == null ? null : +f.pct, sales = +f.sales || 0, yrs = f.yrs == null ? null : +f.yrs, rated = f.label !== 'new' && f.label !== 'stale';
+  if (f.label === 'new') why.push(['red', 'Newly launched on TCGplayer: no ratings yet.']);
+  else if (f.label === 'stale') why.push(['red', 'No ratings in the last 12 months.']);
+  else if (pct == null) why.push(['amber', 'Positive rating not typed in.']);
+  else if (pct >= R.pctOk) why.push(['green', pct + '% positive rating.']);
+  else if (pct >= R.pctRed) why.push(['amber', pct + '% positive rating - lower than it looks: on TCGplayer an order nobody rates counts as 5 stars.']);
+  else why.push(['red', pct + '% positive rating - low for TCGplayer, where an order nobody rates counts as 5 stars.']);
+  if (sales >= R.salesOk) why.push(['green', n(sales) + ' sales.']);
+  else if (sales >= R.salesRed) why.push(['amber', 'Only ' + n(sales) + ' sales.']);
+  else why.push(['red', 'Only ' + n(sales) + ' sales - almost no track record.']);
+  if (yrs == null) why.push(['amber', 'Years on TCGplayer not typed in.']);
+  else if (yrs >= R.yrsOk) why.push(['green', Math.floor(yrs) + ' years on TCGplayer.']);
+  else if (yrs >= R.yrsRed) why.push(['amber', 'Only ' + (yrs < 2 ? '1 year' : '2 years') + ' on TCGplayer.']);
+  else why.push(['red', 'Under a year on TCGplayer.']);
+  if (f.gold) why.push(['green', 'Gold Star Seller: 99.5%+ positive and 100+ orders in the last 90 days.']);
+  if (f.hobby) why.push(['green', 'Certified Hobby Shop: TCGplayer verified a physical store.']);
+  if (!f.gold && !f.hobby) why.push(['amber', 'No Gold Star or Certified Hobby Shop badge.']);
+  if (f.gold && rated && pct != null && pct < R.pctOk) why.push(['amber', 'Gold Star needs 99.5%+ - check what you typed.']);
+  return {v: why.some(w => w[0] === 'red') ? 'red' : why.some(w => w[0] === 'amber') ? 'amber' : 'green', why};
+}
+/* <<< TCG CORE */
+const TCGW = {map: new Map(), show: null, note: ''};
+function tcgWebPut(r, mine) {
+  if (!r || !r.s) return;
+  const k = tcgKey(r.s), o = TCGW.map.get(k);
+  if (o && (o.t || 0) >= (r.t || 0) && !mine) return;
+  TCGW.map.set(k, r);
+  if (mine) TCGW.show = k;
+  if ($('bov').classList.contains('open') && $('selw-form')) sellerWebPaint();
+}
+function tcgWebHtml(r) {
+  const j = tcgJudge(r), open = r.u || tcgLink(r.s);
+  return '<div class="selw-res selw-' + j.v + '"><div class="selw-head"><b class="' + SELW_CLS[j.v] + '">' + esc(SELW_WORD[j.v]) + '</b> <span>' + esc(r.s) + '</span>' +
+    '<span class="dim"> · TCGplayer · checked ' + esc(new Date(r.t).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})) + (r.src === 'ph' ? ' on the phone' : '') + '</span></div>' +
+    '<ul class="selw-why">' + j.why.map(w => '<li class="selw-' + esc(w[0]) + '">' + esc(w[1]) + '</li>').join('') + '</ul>' +
+    '<p><b>Is it really their store?</b> Ask them to open TCGplayer’s Seller Portal, signed in, and show you this store - anyone can name a big store. <a href="' + esc(open) + '" target="_blank" rel="noopener">' + (r.u ? 'Open the store on TCGplayer' : 'Find the store (web search)') + '</a></p>' +
+    '<p class="dim">Judged from what was typed in - TCGplayer is not asked. This checks the seller, not the slab: compare each slab with the grader’s photo of its cert, check the label and the case, and pay by credit card where you can.</p></div>';
+}
+function tcgWebPaint() {
+  const out = $('selt-out'); if (!out) return;
+  const cur = TCGW.show ? TCGW.map.get(TCGW.show) : null;
+  out.innerHTML = (TCGW.note ? '<p class="warn">' + esc(TCGW.note) + '</p>' : '') + (cur ? tcgWebHtml(cur) : '');
+  const lab = $('selt-label').value, a = $('selt-open'), n = tcgName($('selt-s').value);
+  $('selt-pct').disabled = lab !== 'none';
+  a.href = tcgLink($('selt-s').value); a.textContent = n.u ? 'Open the store on TCGplayer' : 'Find the store (web search)'; a.hidden = !n.s;
+}
+async function tcgWebCheck() {
+  const n = tcgName($('selt-s').value), f = tcgFacts({pct: $('selt-pct').value, sales: $('selt-sales').value, yrs: $('selt-yrs').value, gold: $('selt-gold').checked, hobby: $('selt-hobby').checked, label: $('selt-label').value});
+  TCGW.note = !n.s ? 'Type the store’s name on TCGplayer (or paste the store’s link).' : f.err || '';
+  if (TCGW.note) { tcgWebPaint(); return; }
+  const r = Object.assign({s: n.s, t: Date.now(), src: 'web'}, f, n.u ? {u: n.u} : {});
+  tcgWebPut(r, true);
+  if (!HKEY) { TCGW.note = 'Shown here only: this page has no key for the collector, so the phone will not list it.'; sellerWebPaint(); return; }
+  try { await alSend({type: 'tcgseller', t: nextT(), s: r.s, at: r.t, pct: r.pct, sales: r.sales, sp: r.sp, yrs: r.yrs, gold: r.gold, hobby: r.hobby, label: r.label, u: r.u || '', src: 'web'}); }
+  catch (e) { TCGW.note = 'Shown here only: could not reach the collector (' + e.message + '), so the phone will not list it. Get verdict again to retry.'; sellerWebPaint(); }
+}
+function sellerWebKind(k) {
+  SELW.kind = k === 'tcg' ? 'tcg' : 'ebay';
+  try { localStorage.setItem('selw-kind', SELW.kind); } catch (e) { /* private window */ }
+  if (!$('selw-form')) return;
+  document.querySelectorAll('#selw-kind .fvchip').forEach(b => b.classList.toggle('on', b.dataset.k === SELW.kind));
+  $('selw-ebay').hidden = SELW.kind !== 'ebay'; $('selw-tcg').hidden = SELW.kind !== 'tcg';
+}
 function sellerWebOpen() {
-  $('btitle').textContent = 'Check an eBay seller';
-  $('bsub').innerHTML = 'For a vendor at a show. A dealer selling graded slabs for $1,000+ is almost always a big eBay seller too: type their eBay username and the collector asks eBay - ratings, % positive, years, recent seller feedback, live Pokemon listings - and says whether it looks like a real dealer.';
-  $('bbody').innerHTML = '<div class="selw" id="selw-form"><div class="selw-in"><input type="text" id="selw-u" placeholder="Their eBay username" autocomplete="off" spellcheck="false"><span class="dim">slab price $</span><input type="number" id="selw-p" min="0" step="50" placeholder="optional"><button type="button" class="actbtn" id="selw-go">Check</button><button type="button" class="linkbtn" id="selw-again" title="Ask eBay again even if it was checked in the last 6 hours">Check again now</button><button class="help" data-h="g_seller">?</button></div>' +
-    '<div id="selw-out"></div><div id="selw-list"></div></div>';
+  $('btitle').textContent = 'Check a seller';
+  $('bsub').innerHTML = 'For a vendor at a show. A dealer selling graded slabs for $1,000+ is almost always a big online seller too. <b>eBay:</b> type their username and the collector asks eBay - ratings, % positive, years, recent seller feedback, live Pokemon listings. <b>TCGplayer:</b> it cannot be asked by a program, so open their store, type in what its page shows, and this page judges it.';
+  $('bbody').innerHTML = '<div class="selw" id="selw-form"><div class="selw-kind" id="selw-kind"><button type="button" class="fvchip" data-k="ebay">eBay</button><button type="button" class="fvchip" data-k="tcg">TCGplayer</button><button class="help" data-h="g_seller">?</button></div>' +
+    '<div id="selw-ebay"><div class="selw-in"><input type="text" id="selw-u" placeholder="Their eBay username" autocomplete="off" spellcheck="false"><span class="dim">slab price $</span><input type="number" id="selw-p" min="0" step="50" placeholder="optional"><button type="button" class="actbtn" id="selw-go">Check</button><button type="button" class="linkbtn" id="selw-again" title="Ask eBay again even if it was checked in the last 6 hours">Check again now</button></div>' +
+    '<div id="selw-out"></div></div>' +
+    '<div id="selw-tcg" hidden><div class="selw-in"><input type="text" id="selt-s" placeholder="Their store name on TCGplayer, or the store’s link" autocomplete="off" spellcheck="false"><a id="selt-open" target="_blank" rel="noopener" hidden></a></div>' +
+    '<p class="dim selt-how">Open the store and type in the line under its name - it reads like “100% positive rating | 50000+ sales | 10 years on TCGplayer” - then tick the badges beside the name.</p>' +
+    '<div class="selw-in selt-f"><label>Positive % <input type="text" id="selt-pct" inputmode="decimal" placeholder="100" autocomplete="off"></label><label>Sales <input type="text" id="selt-sales" placeholder="50000+" autocomplete="off"></label><label>Years <input type="text" id="selt-yrs" inputmode="decimal" placeholder="10" autocomplete="off"></label>' +
+    '<label>Where the rating is <select id="selt-label"><option value="none">a rating</option><option value="new">Newly Launched</option><option value="stale">No recent ratings</option></select></label></div>' +
+    '<div class="selw-in selt-f"><label><input type="checkbox" id="selt-gold"> Gold Star Seller <span class="dim">(the orange star)</span></label><label><input type="checkbox" id="selt-hobby"> Certified Hobby Shop <span class="dim">(the storefront)</span></label><button type="button" class="actbtn" id="selt-go">Get verdict</button></div>' +
+    '<div id="selt-out"></div></div>' +
+    '<div id="selw-list"></div></div>';
   $('bov').classList.add('open');
+  TCGW.note = '';
+  let k = SELW.kind; if (!k) { try { k = localStorage.getItem('selw-kind'); } catch (e) { k = null; } }
+  sellerWebKind(k);
   sellerWebPaint();
+  $('selw-kind').addEventListener('click', e => { const b = e.target.closest('.fvchip'); if (b) { sellerWebKind(b.dataset.k); $(SELW.kind === 'tcg' ? 'selt-s' : 'selw-u').focus(); } });
   $('selw-go').addEventListener('click', () => sellerWebAsk(false));
   $('selw-again').addEventListener('click', () => sellerWebAsk(true));
   $('selw-u').addEventListener('keydown', e => { if (e.key === 'Enter') sellerWebAsk(false); });
-  $('selw-list').addEventListener('click', e => { const b = e.target.closest('.selw-row'); if (!b) return; SELW.show = b.dataset.u; const r = SELW.map.get(b.dataset.u); if (r) $('selw-u').value = (r.f || {}).name || r.u; sellerWebPaint(); });
-  $('selw-u').focus();
+  $('selt-go').addEventListener('click', tcgWebCheck);
+  $('selw-tcg').addEventListener('input', () => { TCGW.note = ''; tcgWebPaint(); });
+  $('selw-tcg').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type === 'text') tcgWebCheck(); });
+  $('selw-list').addEventListener('click', e => {
+    const b = e.target.closest('.selw-row'); if (!b) return;
+    if (b.dataset.tcg != null) {
+      const r = TCGW.map.get(b.dataset.tcg); if (!r) return;
+      TCGW.show = b.dataset.tcg; TCGW.note = ''; sellerWebKind('tcg');
+      $('selt-s').value = r.u || r.s; $('selt-pct').value = r.pct == null ? '' : r.pct; $('selt-sales').value = r.sales + (r.sp ? '+' : ''); $('selt-yrs').value = r.yrs == null ? '' : r.yrs;
+      $('selt-gold').checked = !!r.gold; $('selt-hobby').checked = !!r.hobby; $('selt-label').value = r.label || 'none';
+    } else { SELW.show = b.dataset.u; const r = SELW.map.get(b.dataset.u); if (r) $('selw-u').value = (r.f || {}).name || r.u; sellerWebKind('ebay'); }
+    sellerWebPaint();
+  });
+  $(SELW.kind === 'tcg' ? 'selt-s' : 'selw-u').focus();
   scanFileLoad(true).then(() => { if ($('selw-form')) sellerWebPaint(); }).catch(() => {});
 }
 $('fcg-seller').addEventListener('click', sellerWebOpen);
@@ -1382,5 +1507,20 @@ Object.assign(HELP, {
     '- **It checks an account, not a person.** Anyone can say a big seller’s name: ask them to open the eBay app, signed in, and show you the profile.',
     '- **It checks the seller, not the slab.** An honest dealer can have bought a fake. Compare the slab with the grader’s photo of its cert (PSA and CGC show one for newer certs), look at the label’s hologram and the case’s edges, and pay by credit card where you can.',
     '- The figures are judgement, not measured on fraud cases. eBay’s own bar for Top Rated is 100 sales a year and few defects.',
-    '- A name checked in the last 6 hours is answered from the record (Check again now asks eBay again); at most 30 checks an hour. The phone app has the same check on each table.'].join('\n')}
+    '- A name checked in the last 6 hours is answered from the record (Check again now asks eBay again); at most 30 checks an hour. The phone app has the same check on each table.',
+    '## A vendor on TCGplayer instead',
+    '> TCGplayer cannot be asked by a program: it grants no new API access, and its terms say not to crawl, scrape or spider its sites. So you look, and the page judges.',
+    '1. Open the store’s page (best: the vendor opens it on their own phone, signed in; or use the link beside the name box).',
+    '2. Type in the line under the store’s name - it reads like “100% positive rating | 50000+ sales | 10 years on TCGplayer”. If it says Newly Launched or No recent ratings where the rating would be, pick that.',
+    '3. Tick the Gold Star Seller badge (the orange star) and the Certified Hobby Shop badge (the storefront) if the store has them.',
+    '| Fact | Not trusted | Be careful | Fine |',
+    '|---|---|---|---|',
+    '| Positive rating | under 98%, Newly Launched, No recent ratings | 98 - 99.4% | 99.5%+ |',
+    '| Sales | under 100 | 100 - 999 | 1,000+ |',
+    '| Years on TCGplayer | under 1 | 1 - 2, or not typed in | 3+ |',
+    '| Badges | - | neither | Gold Star or Certified Hobby Shop |',
+    '- **Gold Star Seller** = at least 99.5% positive and 100 orders in the last 90 days (TCGplayer checks it daily). **Certified Hobby Shop** = TCGplayer verified a licensed seller with a physical store. TCGplayer Direct and WPN do not change the verdict.',
+    '- **The rating runs high:** it covers the last 12 months, and an order nobody rates counts as 5 stars after five days - 99% here is weaker than 99% on eBay.',
+    '- **It is as good as what was typed.** Nothing is read from TCGplayer; the check, with its facts, is kept on the collector so the phone and this page list the same stores.',
+    '- TCGplayer is mostly raw cards (graded ones go through its Listings with Photos): a strong store shows an established card business, and says less about slabs than eBay slab sales do.'].join('\n')}
 });

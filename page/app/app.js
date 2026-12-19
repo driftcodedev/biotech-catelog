@@ -210,6 +210,7 @@ async function loadData(keyHex) {
     slabsArr().forEach(sl => { if (!sl.demo && (sl.look === 'wait' || (sl.look === 'manual' && sl.lookWhy === 'lock'))) sl.look = 'queued'; });
     pumpLookups();
     scheduleScanSend(1500);                  // cert links read while locked go out now
+    setTimeout(tcgFlush, 2500);              // and TCGplayer store checks made while locked
     setTimeout(() => { readsApply(); readsTick(true); if (LS.get(GSET_DAY, '') !== todayStr()) gsetSoon(true); }, 800);   // the reads of the scans; the plan for the website's Sync
     return true;
   } catch (e) { DSTATE = 'err'; DERR = String(e.message || e); return false; } finally { render(); }
@@ -569,6 +570,7 @@ async function readsFile(force) {                        // scan.bin, once a min
     for (const [k, x] of Object.entries(f.sync || {})) if (x && (!READS.sync[k] || x.t > READS.sync[k].t)) READS.sync[k] = x;
     if (f.clear && f.clear.done > READS.clearDone) READS.clearDone = f.clear.done;
     (f.sellers || []).forEach(r => { if (sellerPut(r)) ch = true; });
+    (f.tcg || []).forEach(r => { if (tcgPut(r)) ch = true; });
     return ch;
   } catch (e) { return false; }
 }
@@ -587,6 +589,7 @@ async function readsPoll() {                              // the channel: new re
       const m = JSON.parse(env.m);
       if (m.type === 'reads') (m.r || []).forEach(r => { if (readPut(r)) got = true; });
       else if (m.type === 'seller' && m.r) { if (sellerPut(m.r)) got = true; }
+      else if (m.type === 'tcg' && m.r) { if (tcgPut(m.r)) got = true; }
       else if (m.type === 'gset' && m.src === 'web') { if (!READS.sync.web || m.t > READS.sync.web.t) READS.sync.web = {t: m.t, v: m.v || {}}; }
       else if (m.type === 'cleared') { if ((m.done || 0) > READS.clearDone) { READS.clearDone = m.done; if (LS.get('ssc-clear-asked', 0) && m.done >= LS.get('ssc-clear-asked', 0)) { LS.del('ssc-clear-asked'); toast('scans.csv emptied for the new show.'); } } }
     } catch (e) { continue; }
@@ -825,7 +828,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g22';
+const APP_VERSION = 'g23';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -1994,7 +1997,7 @@ function tablesHtml() {
   const cards = ts.map(t => {
     const os = P.all.filter(o => o.sl.t === t.id), best = os.reduce((m, o) => Math.max(m, o.x.chance || 0), 0);
     return '<button class="tcard" data-a="table" data-id="' + esc(t.id) + '"><div class="spread"><span class="h2">Table ' + t.n + '</span><span class="small muted">' + hhmm(t.at) + '</span></div>' +
-      '<span class="muted small">' + esc(t.vendor || 'No vendor name') + (t.ebay ? ' · eBay ' + esc(t.ebay) + ' ' + sellerTag(sellerOf(t.ebay)) : '') + '</span><div class="stats"><span class="stat"><b>' + os.length + '</b> slabs</span>' +
+      '<span class="muted small">' + esc(t.vendor || 'No vendor name') + (t.ebay ? ' · eBay ' + esc(t.ebay) + ' ' + sellerTag(sellerOf(t.ebay)) : '') + (t.tcg && tcgOf(t.tcg) ? ' · TCGplayer ' + esc(tcgName(t.tcg).s) + ' ' + tcgTag(tcgOf(t.tcg)) : '') + '</span><div class="stats"><span class="stat"><b>' + os.length + '</b> slabs</span>' +
       '<span class="stat"><b>' + os.filter(o => P.picks[o.sl.id]).length + '</b> to buy</span><span class="stat">best <b>' + (os.length && best ? pctS(best) : '-') + '</b></span>' +
       '<span class="stat"><b>' + os.filter(o => o.sl.st !== 'new').length + '</b> asked</span></div></button>';
   }).join('');
@@ -2011,7 +2014,7 @@ function tableHtml() {
   return '<div class="stack"><button class="back" data-a="back">' + ICON.back + 'Tables</button>' +
     '<div class="spread"><h1 class="h1">Table ' + T.n + '</h1><span class="muted small">' + hhmm(T.at) + '</span></div>' +
     '<label class="field"><span class="label">Vendor or booth</span><input class="input" type="text" placeholder="Optional" value="' + esc(T.vendor) + '" data-in="tableVendor"></label>' +
-    sellerBox(T) +
+    sellerBox(T) + tcgBox(T) +
     (lk.length ? '<div class="card stack" style="gap:0"><div class="spread"><span class="label">Cert links · scans.csv</span><span class="small muted">' + lk.length + ' slab' + (lk.length === 1 ? '' : 's') + ', as scanned</span></div>' + lk.map(linkRowHtml).join('') +
       '<p class="note" style="margin:8px 0 0">Not looked up (Show › Look slabs up is off). Each link goes to card-data’s scans.csv once.</p></div>' : '') +
     '<div class="stats"><span class="stat"><b>' + (os.length + lk.length) + '</b> slabs</span><span class="stat"><b>' + here.length + '</b> in your buys</span><span class="stat"><b>' + money(here.reduce((a, o) => a + o.x.pay, 0)) + '</b> to spend here</span></div>' +
@@ -2479,6 +2482,13 @@ async function act(a, ds, el) {
     case 'rng': s.rng = RNG_OPTS.includes(+ds.v) ? +ds.v : 90; save(); planChanged('rng'); break;
     case 'sellercheck': { const T = tableOf(UI.openTable); if (T) sellerAsk(T, !!ds.force); break; }
     case 'sellerslab': if (sl) { UI.sheet = null; UI.tab = 'tables'; UI.openTable = sl.t; } break;
+    case 'tcgopen': { const T = tableOf(UI.openTable); if (!T) break; if (!tcgName(T.tcg).s) { toast('Type the vendor’s TCGplayer store name first (or paste the store’s link).'); break; }
+      const r = tcgOf(T.tcg); if (ds.again && r) T.tcgf = {pct: r.pct == null ? '' : String(r.pct), sales: r.sales + (r.sp ? '+' : ''), yrs: r.yrs == null ? '' : String(r.yrs), gold: !!r.gold, hobby: !!r.hobby, label: r.label || 'none'};
+      UI.tcgForm = T.id; UI.tcgErr = ''; save(); break; }
+    case 'tcgtog': { const T = tableOf(UI.openTable); if (T && (ds.v === 'gold' || ds.v === 'hobby')) { T.tcgf = T.tcgf || {}; T.tcgf[ds.v] = !T.tcgf[ds.v]; save(); } break; }
+    case 'tcglabel': { const T = tableOf(UI.openTable); if (T) { T.tcgf = T.tcgf || {}; T.tcgf.label = ds.v === 'new' || ds.v === 'stale' ? ds.v : 'none'; UI.tcgErr = ''; save(); } break; }
+    case 'tcgcancel': UI.tcgForm = null; UI.tcgErr = ''; break;
+    case 'tcgcheck': { const T = tableOf(UI.openTable); if (T) tcgCheck(T); break; }
     case 'chk': if (sl) { sl.chk = sl.chk || {}; if (sl.chk[ds.v]) delete sl.chk[ds.v]; else sl.chk[ds.v] = 1; save(); } break;
     case 'hmd': HMD.on = !HMD.on; LS.set(HMD_OPEN, HMD.on); if (HMD.on && !HMD.doc) hmdLoad(); break;
     case 'hmdm': if (HMD.open.has(ds.v)) HMD.open.delete(ds.v); else HMD.open.add(ds.v); break;
@@ -2523,6 +2533,8 @@ document.addEventListener('input', e => {
   if (k === 'draftVendor') UI.draftVendor = v;
   else if (k === 'tableVendor') { const t = tableOf(UI.openTable); if (t) { t.vendor = v; save(); } }
   else if (k === 'tableEbay') { const t = tableOf(UI.openTable); if (t) { t.ebay = v.trim().replace(/^@/, ''); save(); } }
+  else if (k === 'tableTcg') { const t = tableOf(UI.openTable); if (t) { t.tcg = v.trim(); save(); } }
+  else if (k.startsWith('tcgf:')) { const t = tableOf(UI.openTable); if (t) { t.tcgf = t.tcgf || {}; t.tcgf[k.slice(5)] = v; save(); UI.tcgErr = ''; const er = $('tcg-err'); if (er) er.remove(); } }
   else if (k === 'addCert') UI.addCert = v;
   else if (k === 'tdist') UI.tdist = v;
   else if (k === 'tnote') UI.tnote = v;
@@ -2564,7 +2576,9 @@ if (KEY) loadData(KEY); else { DSTATE = 'locked'; if (!LS.get('ssc-seen', 0)) UI
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 scheduleScanSend(4000);                      // cert links left over from last time
+setTimeout(() => tcgFlush(), 5000);          // TCGplayer store checks the collector has not had yet
 window.addEventListener('online', () => scheduleScanSend(1000));
+window.addEventListener('online', () => setTimeout(tcgFlush, 1500));
 // back from the background while recording: iOS ends the camera there, so it is opened again
 document.addEventListener('visibilitychange', async () => {
   tev('app', document.hidden ? 'to the background' : 'back');
@@ -2742,6 +2756,128 @@ function sellerBox(T) {
     (r && !waiting ? sellerResultHtml(r, T.ebay) + '<button class="linkbtn" style="align-self:flex-start" data-a="sellercheck" data-force="1">Check again now</button>' : '') +
     (!r && !waiting ? '<p class="note" style="margin:0">A vendor selling $1,000+ slabs is almost always a big eBay seller. Ask for their username: the check reads eBay’s record (ratings, % positive, years, recent sales, live Pokemon listings) and says whether it looks like a real dealer.</p>' : '') + '</div>';
 }
+/* ---------------- THE TCGPLAYER STORE CHECK (2026-12-19, Brett: "in some cases, vendors may be using TCG Player instead of eBay ...
+   set up something in the same exact way as we did for eBay username"; he clicked through a demo first: "i like it! please
+   integrate") ----------------
+   TCGplayer gives no way in - it grants no new API access, and its terms say not to crawl, scrape or spider its sites - so
+   nothing asks TCGplayer anything: YOU open the store's page and type in the line under its name ("100% positive rating |
+   50000+ sales | 10 years on TCGplayer"), tick its Gold Star and Certified Hobby Shop badges, and the app judges it on the spot
+   (tcgJudge: Trusted / Be careful / Not trusted with a reason per fact; works without signal). The check is kept on this phone
+   by store name and sent to the collector ({type: 'tcgseller'} -> scan.bin "tcg"), so the website's Check a seller lists it
+   too; one that could not be sent waits for signal (ssc-tcg-unsent). */
+/* TCG CORE >>> (the same text in page/app/app.js and page/graded_fh.js: change both together - the test compares them) */
+const TCG_RULE = {pctOk: 99.5, pctRed: 98, salesOk: 1000, salesRed: 100, yrsOk: 3, yrsRed: 1};
+const tcgKey = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+function tcgName(raw) {                                    // the box holds the store's name, or its link
+  const v = String(raw || '').trim(), m = /^(?:https?:\/\/)?(?:www\.|shop\.)?tcgplayer\.com\/(?:sellers\/([A-Za-z0-9._~%\-]+)\/([A-Za-z0-9]{6,12})|sellerfeedback\/([A-Za-z0-9]{6,12}))/i.exec(v);
+  if (!m) return {s: v.replace(/\s+/g, ' ').slice(0, 80), u: ''};
+  if (!m[1]) return {s: 'store ' + m[3].toLowerCase(), u: 'https://shop.tcgplayer.com/sellerfeedback/' + m[3]};
+  let n = m[1]; try { n = decodeURIComponent(n); } catch (e) { /* as typed */ }
+  return {s: n.replace(/-/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80), u: 'https://www.tcgplayer.com/sellers/' + m[1] + '/' + m[2]};
+}
+const tcgLink = raw => { const n = tcgName(raw); return n.u || 'https://www.google.com/search?q=' + encodeURIComponent('tcgplayer.com sellers "' + n.s + '"'); };
+function tcgFacts(d) {                                     // what was typed -> the facts, or {err}
+  d = d || {};
+  const label = d.label === 'new' || d.label === 'stale' ? d.label : 'none';
+  const ps = String(d.pct == null ? '' : d.pct).replace(/[%\s]/g, '').replace(',', '.'), pct = ps === '' ? NaN : +ps;
+  const sm = /^(\d{1,9})(\+?)$/.exec(String(d.sales == null ? '' : d.sales).replace(/[,\s]|sales/gi, ''));
+  const ys = String(d.yrs == null ? '' : d.yrs).trim().toLowerCase(), ym = /(\d+(?:\.\d+)?)/.exec(ys);
+  const yrs = !ys ? null : /^<|under|less/.test(ys) ? 0 : !ym ? NaN : /month/.test(ys) ? +ym[1] / 12 : +ym[1];
+  if (label === 'none' && !(pct >= 0 && pct <= 100)) return {err: 'Type the positive rating: a number from 0 to 100.'};
+  if (!sm) return {err: 'Type the number of sales (for “50000+ sales” type 50000+).'};
+  if (yrs != null && !(yrs >= 0 && yrs <= 60)) return {err: 'Years on TCGplayer: type a number (0 if under a year), or leave it empty.'};
+  return {pct: label === 'none' ? Math.round(pct * 10) / 10 : null, sales: +sm[1], sp: sm[2] ? 1 : 0, yrs: yrs == null ? null : Math.round(yrs * 100) / 100, gold: d.gold ? 1 : 0, hobby: d.hobby ? 1 : 0, label};
+}
+function tcgJudge(f) {                                     // the facts -> {v: green | amber | red, why: [[level, text]]}
+  const R = TCG_RULE, why = [], n = x => Number(x).toLocaleString('en-US') + (f.sp ? '+' : '');
+  const pct = f.pct == null ? null : +f.pct, sales = +f.sales || 0, yrs = f.yrs == null ? null : +f.yrs, rated = f.label !== 'new' && f.label !== 'stale';
+  if (f.label === 'new') why.push(['red', 'Newly launched on TCGplayer: no ratings yet.']);
+  else if (f.label === 'stale') why.push(['red', 'No ratings in the last 12 months.']);
+  else if (pct == null) why.push(['amber', 'Positive rating not typed in.']);
+  else if (pct >= R.pctOk) why.push(['green', pct + '% positive rating.']);
+  else if (pct >= R.pctRed) why.push(['amber', pct + '% positive rating - lower than it looks: on TCGplayer an order nobody rates counts as 5 stars.']);
+  else why.push(['red', pct + '% positive rating - low for TCGplayer, where an order nobody rates counts as 5 stars.']);
+  if (sales >= R.salesOk) why.push(['green', n(sales) + ' sales.']);
+  else if (sales >= R.salesRed) why.push(['amber', 'Only ' + n(sales) + ' sales.']);
+  else why.push(['red', 'Only ' + n(sales) + ' sales - almost no track record.']);
+  if (yrs == null) why.push(['amber', 'Years on TCGplayer not typed in.']);
+  else if (yrs >= R.yrsOk) why.push(['green', Math.floor(yrs) + ' years on TCGplayer.']);
+  else if (yrs >= R.yrsRed) why.push(['amber', 'Only ' + (yrs < 2 ? '1 year' : '2 years') + ' on TCGplayer.']);
+  else why.push(['red', 'Under a year on TCGplayer.']);
+  if (f.gold) why.push(['green', 'Gold Star Seller: 99.5%+ positive and 100+ orders in the last 90 days.']);
+  if (f.hobby) why.push(['green', 'Certified Hobby Shop: TCGplayer verified a physical store.']);
+  if (!f.gold && !f.hobby) why.push(['amber', 'No Gold Star or Certified Hobby Shop badge.']);
+  if (f.gold && rated && pct != null && pct < R.pctOk) why.push(['amber', 'Gold Star needs 99.5%+ - check what you typed.']);
+  return {v: why.some(w => w[0] === 'red') ? 'red' : why.some(w => w[0] === 'amber') ? 'amber' : 'green', why};
+}
+/* <<< TCG CORE */
+const TCG_STORE = 'ssc-tcg', TCG_UNSENT = 'ssc-tcg-unsent';
+const TCGS = LS.get(TCG_STORE, {}) || {};
+let TCG_SENDING = false;
+const tcgOf = raw => { const k = tcgKey(tcgName(raw).s); return k ? TCGS[k] || null : null; };
+const tcgTag = r => !r ? '' : sellerTag({v: tcgJudge(r).v});
+function tcgPut(r) {
+  if (!r || !r.s) return false;
+  const k = tcgKey(r.s), o = TCGS[k];
+  if (o && (o.t || 0) >= (r.t || 0)) return false;
+  TCGS[k] = r; const ks = Object.keys(TCGS); if (ks.length > 80) ks.sort((a, b) => (TCGS[a].t || 0) - (TCGS[b].t || 0)).slice(0, ks.length - 80).forEach(x => delete TCGS[x]);
+  LS.set(TCG_STORE, TCGS);
+  return true;
+}
+function tcgCheck(T) {
+  const n = tcgName(T.tcg), f = tcgFacts(T.tcgf);
+  if (!n.s) { UI.tcgErr = 'Type the store’s name first.'; return; }
+  if (f.err) { UI.tcgErr = f.err; return; }
+  const r = Object.assign({s: n.s, t: Date.now(), src: 'ph'}, f, n.u ? {u: n.u} : {}), k = tcgKey(n.s);
+  delete TCGS[k]; tcgPut(r);
+  LS.set(TCG_UNSENT, LS.get(TCG_UNSENT, []).filter(x => x !== k).concat([k]));
+  UI.tcgForm = null; UI.tcgErr = '';
+  tcgFlush();
+}
+async function tcgFlush() {                               // the checks the collector has not had yet (for the website)
+  if (TCG_SENDING || !KEY || !LS.get(TCG_UNSENT, []).length) return;
+  TCG_SENDING = true;
+  try {
+    for (;;) {
+      const q = LS.get(TCG_UNSENT, []); if (!q.length) break;
+      const r = TCGS[q[0]];
+      if (r) await alSend({type: 'tcgseller', t: nextT(), s: r.s, at: r.t, pct: r.pct, sales: r.sales, sp: r.sp ? 1 : 0, yrs: r.yrs, gold: r.gold ? 1 : 0, hobby: r.hobby ? 1 : 0, label: r.label || 'none', u: r.u || '', src: 'ph'});
+      LS.set(TCG_UNSENT, LS.get(TCG_UNSENT, []).filter(x => x !== q[0]));
+    }
+  } catch (e) { setTimeout(tcgFlush, 30000); }            // no signal: again in half a minute (and when the phone is back online)
+  TCG_SENDING = false;
+  if (UI.tab === 'tables' && UI.openTable && !UI.sheet && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) render();
+}
+function tcgResultHtml(r, raw) {
+  const j = tcgJudge(r), age = r.t ? Math.round((Date.now() - r.t) / 60000) : null, wait = LS.get(TCG_UNSENT, []).includes(tcgKey(r.s));
+  const why = j.why.map(w => '<div class="small" style="display:flex;gap:6px;align-items:flex-start"><span style="color:' + (SELLER_COLOR[w[0]] || 'var(--mu)') + ';flex:none">●</span><span>' + esc(w[1]) + '</span></div>').join('');
+  return '<div class="stack" style="gap:6px;border-left:3px solid ' + SELLER_COLOR[j.v] + ';padding-left:10px">' +
+    '<div class="spread"><span style="font:700 17px \'Space Grotesk\',Inter,sans-serif;color:' + SELLER_COLOR[j.v] + '">' + esc(SELLER_WORD[j.v]) + '</span><span class="small muted">' + (age == null ? '' : age < 2 ? 'just now' : age < 120 ? age + ' min ago' : age < 2880 ? Math.round(age / 60) + ' h ago' : Math.round(age / 1440) + ' days ago') + (r.src === 'web' ? ' (on the website)' : '') + '</span></div>' +
+    why +
+    '<div class="small"><b>Is it really their store?</b> Ask them to open TCGplayer’s Seller Portal, signed in, and show you this store - anyone can name a big store. <a href="' + esc(r.u || tcgLink(raw || r.s)) + '" target="_blank" rel="noopener">' + (r.u ? 'Open the store on TCGplayer' : 'Find the store (web search)') + '</a></div>' +
+    '<div class="small muted">Judged from what was typed in - TCGplayer is not asked. This checks the seller, not the slab: still compare each slab with the grader’s photo (the slab’s sheet, Real or fake?).' + (wait ? ' Kept on this phone; it reaches the website when there is signal' + (KEY ? '' : ' and the app is unlocked') + '.' : '') + '</div></div>';
+}
+function tcgBox(T) {
+  const n = tcgName(T.tcg), r = tcgOf(T.tcg), open = UI.tcgForm === T.id, d = T.tcgf || {}, lab = d.label === 'new' || d.label === 'stale' ? d.label : 'none';
+  const inp = (k, ph, mode, aria) => '<input class="input" type="text" inputmode="' + mode + '" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="' + ph + '" value="' + esc(d[k] == null ? '' : d[k]) + '" data-in="tcgf:' + k + '" aria-label="' + aria + '"' + (k === 'pct' && lab !== 'none' ? ' disabled style="opacity:.45"' : '') + '>';
+  const tick = (k, t) => '<button class="chkrow' + (d[k] ? ' on' : '') + '" data-a="tcgtog" data-v="' + k + '"><span class="chkbox">' + (d[k] ? '✓' : '') + '</span><span>' + t + '</span></button>';
+  const form = !open ? '' : '<div class="stack" style="gap:8px">' +
+    '<div class="small"><b>1. Open their store.</b> Best: the vendor opens it on their own phone, signed in. Or look it up: <a href="' + esc(tcgLink(T.tcg)) + '" target="_blank" rel="noopener">' + (n.u ? 'open the store on TCGplayer' : 'find the store (web search)') + '</a>.</div>' +
+    '<div class="small"><b>2. Type in the line under the store’s name</b> - it reads like “100% positive rating | 50000+ sales | 10 years on TCGplayer”.</div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><label class="field"><span class="label">Positive %</span>' + inp('pct', '100', 'decimal', 'Positive rating percent') + '</label><label class="field"><span class="label">Sales</span>' + inp('sales', '50000+', 'text', 'Number of sales') + '</label><label class="field"><span class="label">Years</span>' + inp('yrs', '10', 'decimal', 'Years on TCGplayer') + '</label></div>' +
+    '<div class="seg" role="group" aria-label="What stands where the rating is">' + [['none', 'A rating'], ['new', 'Newly Launched'], ['stale', 'No recent ratings']].map(o => '<button class="' + (lab === o[0] ? 'on' : '') + '" data-a="tcglabel" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</div>' +
+    '<div class="small"><b>3. Tick the badges beside the name</b> (tap a badge on the page to see what it is).</div>' +
+    '<div class="stack" style="gap:4px">' + tick('gold', 'Gold Star Seller (the orange star)') + tick('hobby', 'Certified Hobby Shop (the storefront)') + '</div>' +
+    '<div class="note" style="margin:0">Other badges (TCGplayer Direct, WPN) do not change the verdict.</div>' +
+    (UI.tcgErr ? '<div class="small" id="tcg-err" style="color:var(--rdt)">' + esc(UI.tcgErr) + '</div>' : '') +
+    '<div style="display:flex;gap:8px;align-items:center"><button class="btn primary" style="flex:1" data-a="tcgcheck">Get verdict</button><button class="linkbtn" data-a="tcgcancel">Cancel</button></div></div>';
+  return '<div class="card stack" style="gap:8px"><span class="label">Vendor’s TCGplayer store</span>' +
+    '<div style="display:flex;gap:8px"><input class="input" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Their store name on TCGplayer" value="' + esc(T.tcg || '') + '" data-in="tableTcg" aria-label="Vendor’s TCGplayer store name">' +
+    (open ? '' : '<button class="btn primary" data-a="tcgopen"' + (r ? ' data-again="1"' : '') + '>' + (r ? 'Again' : 'Check') + '</button>') + '</div>' +
+    form +
+    (r && !open ? tcgResultHtml(r, T.tcg) : '') +
+    (!r && !open ? '<p class="note" style="margin:0">For a vendor who sells on TCGplayer instead of eBay. TCGplayer cannot be asked by an app, so you open their store, type in the three numbers under its name and tick its badges - the app says whether it looks like a real dealer.</p>' : '') + '</div>';
+}
 const REAL_CHECKS = [['holo', 'The hologram shifts color when you tilt it (PSA: on the label; CGC: the foil on the back)'], ['see', 'PSA: hold the label up to a light - you can read the print on its back side through it'],
   ['case', 'The case edges are clean: no cloudiness (frosting), cracks or glue, and the case doesn’t flex'], ['print', 'The label print is sharp, the fonts look right, and the label style fits the case'],
   ['photo', 'The card matches the grader’s photo: the same centering, corners and marks'], ['uv', 'Under a UV light the security marks glow (if you carry one)']];
@@ -2752,8 +2888,10 @@ function realCard(sl, x) {
   const rd = READS.map.get(sl.grader + ':' + sl.cert), pics = !!(rd && rd.im && rd.im.length);
   const under = x.hasVendor && x.std && x.d != null ? x.d : null, lvl = under == null ? null : under >= 0.35 ? 'red' : under >= 0.25 ? 'amber' : null;
   const firstBad = r && (r.why || []).find(w => w[0] === r.v);
+  const rt = tcgOf(T.tcg), jt = rt ? tcgJudge(rt) : null, tBad = jt && jt.why.find(w => w[0] === jt.v);
   return '<div class="card stack" style="gap:8px"><div class="spread"><span class="label">Real or fake?</span><span class="small muted">' + done + ' of ' + items.length + ' checked</span></div>' +
-    '<div class="small"><b>The seller:</b> ' + (r ? sellerTag(r) + (firstBad && r.v !== 'green' ? ' - ' + esc(firstBad[1]) : '') : 'not checked yet') + ' <button class="linkbtn" data-a="sellerslab">' + (r ? 'see why' : 'check the vendor’s eBay account') + '</button></div>' +
+    '<div class="small"><b>The seller:</b> ' + (r ? (rt ? 'eBay ' : '') + sellerTag(r) + (firstBad && r.v !== 'green' ? ' - ' + esc(firstBad[1]) : '') : '') + (r && rt ? ' · ' : '') + (rt ? 'TCGplayer ' + sellerTag({v: jt.v}) + (tBad && jt.v !== 'green' ? ' - ' + esc(tBad[1]) : '') : '') + (r || rt ? '' : 'not checked yet') +
+      ' <button class="linkbtn" data-a="sellerslab">' + (r || rt ? 'see why' : 'check the vendor’s eBay or TCGplayer account') + '</button></div>' +
     (lvl ? '<div class="small" style="color:' + SELLER_COLOR[lvl] + '"><b>The price:</b> the vendor’s price is ' + Math.round(under * 100) + '% under Card Ladder’s. Deals this deep are the most common sign of a fake label, a swapped card or another problem - check this slab twice.</div>' : '') +
     '<div class="small"><b>The grader’s photo:</b> ' + (pics ? g + '’s own picture of this cert is below - hold the slab beside it.' : '<a href="' + esc(scanLink(sl.grader, sl.cert)) + '" target="_blank" rel="noopener">Open ' + g + '’s page for cert ' + esc(sl.cert) + '</a> and compare its photo with the slab in your hand.') + ' A fake label carries a real cert number, so the number alone proves little; every card is one of a kind (centering, corners, marks), so the photo is the real test. Older certs have no photo: then compare the label with the record.</div>' +
     '<div class="stack" style="gap:4px">' + items.map(c => '<button class="chkrow' + (chk[c[0]] ? ' on' : '') + '" data-a="chk" data-v="' + c[0] + '"><span class="chkbox">' + (chk[c[0]] ? '✓' : '') + '</span><span>' + esc(c[1]) + '</span></button>').join('') + '</div>' +

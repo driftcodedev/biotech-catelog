@@ -960,3 +960,10 @@ html.shell, html.shell body { background:var(--bg); }
 .selw-rows { display:flex; flex-direction:column; gap:4px; max-height:260px; overflow:auto; }
 .selw-row { text-align:left; font:inherit; font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:none; color:inherit; cursor:pointer; }
 .selw-row:hover { background:color-mix(in srgb, var(--link) 6%, transparent); }
+/* its TCGplayer side (2026-12-19): the facts are typed in */
+.selw-kind { display:flex; gap:6px; align-items:center; margin:0 0 10px; }
+.selw-in #selt-s { flex:1 1 280px; min-width:200px; padding:7px 10px; font-size:15px; }
+.selt-how { margin:0 0 6px; }
+.selt-f label { display:inline-flex; align-items:center; gap:6px; font-size:13px; }
+.selt-f input[type="text"] { width:86px; padding:6px 8px; }
+.selt-f select { padding:5px 6px; font:inherit; font-size:13px; }
