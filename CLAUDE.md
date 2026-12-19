@@ -4815,6 +4815,12 @@ and the site password once), and the old screen's two other jobs kept as small b
   Tests ($S/g77: web1.js the three tables, the saved-layout move, a PC column ticked; web2.js History, the pop-up, Esc, How
   the model did, the _trend address at phone size; ph1.js the phone app). Two old checks now differ on purpose (t12.js: the
   bar after a refresh is 55; a month's slab list has the "Review · Trend" column).
+  DEPLOYED 2026-12-19 02:49 UTC as patch g77 (commit f580477; the eleven files' blobs equal the tested ones), site build #300
+  (success, 11 min), live 03:00 UTC. Looked at on the live site in a tab of mine (read-only, closed after): the bar box 55,
+  Trend beside Review on 21,121 rows, the 53 borrowed columns back (hidden until ticked), a Trend opened from a row and by
+  grReviewOpen(key + '_trend'), a month of How the model did with Review / Trend on 21 of its 23 slabs (the other two are
+  no rows of the graded view now: a dash). The phone app's file on the site says g19. Brett was told: the phone picks it
+  up at its next start (an Android web view keeps the last copy and fetches the new one behind it: a second start).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
