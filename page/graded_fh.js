@@ -1356,7 +1356,7 @@ async function sellerWebAsk(force) {
 /* ---- THE TCGPLAYER STORE CHECK (2026-12-19, Brett: "in some cases, vendors may be using TCG Player instead of eBay ... set up
    something in the same exact way"; a clickable demo first, then "i like it! please integrate"). TCGplayer gives no way in (no
    new API access; its terms say not to crawl, scrape or spider its sites), so nothing asks TCGplayer anything: you open the
-   store's page, type in the line under its name and tick its badges, and tcgJudge says Trusted / Be careful / Not trusted on
+   store's page (type the name, Enter: it opens - tcgLink), type in the line under its name and tick its badges, and tcgJudge says Trusted / Be careful / Not trusted on
    the spot. The check goes to the collector ({type: 'tcgseller'} -> scan.bin "tcg") so the phone lists it too, and the
    phone's come here the same way. ---- */
 /* TCG CORE >>> (the same text in page/app/app.js and page/graded_fh.js: change both together - the test compares them) */
@@ -1369,7 +1369,10 @@ function tcgName(raw) {                                    // the box holds the 
   let n = m[1]; try { n = decodeURIComponent(n); } catch (e) { /* as typed */ }
   return {s: n.replace(/-/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80), u: 'https://www.tcgplayer.com/sellers/' + m[1] + '/' + m[2]};
 }
-const tcgLink = raw => { const n = tcgName(raw); return n.u || 'https://www.google.com/search?q=' + encodeURIComponent('tcgplayer.com sellers "' + n.s + '"'); };
+// the store's page. TCGplayer has no address by name alone (the address ends in the store's 8-character key), so a name goes
+// through a web search that jumps straight to its first result (DuckDuckGo's leading backslash) among TCGplayer's store pages
+const tcgLink = raw => { const n = tcgName(raw); return n.u || 'https://duckduckgo.com/?q=' + encodeURIComponent('\\site:tcgplayer.com/sellers "' + n.s.replace(/"/g, '') + '"'); };
+const tcgSearch = raw => 'https://www.google.com/search?q=' + encodeURIComponent('tcgplayer.com sellers "' + tcgName(raw).s.replace(/"/g, '') + '"');
 function tcgFacts(d) {                                     // what was typed -> the facts, or {err}
   d = d || {};
   const label = d.label === 'new' || d.label === 'stale' ? d.label : 'none';
@@ -1419,7 +1422,7 @@ function tcgWebHtml(r) {
   return '<div class="selw-res selw-' + j.v + '"><div class="selw-head"><b class="' + SELW_CLS[j.v] + '">' + esc(SELW_WORD[j.v]) + '</b> <span>' + esc(r.s) + '</span>' +
     '<span class="dim"> · TCGplayer · checked ' + esc(new Date(r.t).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})) + (r.src === 'ph' ? ' on the phone' : '') + '</span></div>' +
     '<ul class="selw-why">' + j.why.map(w => '<li class="selw-' + esc(w[0]) + '">' + esc(w[1]) + '</li>').join('') + '</ul>' +
-    '<p><b>Is it really their store?</b> Ask them to open TCGplayer’s Seller Portal, signed in, and show you this store - anyone can name a big store. <a href="' + esc(open) + '" target="_blank" rel="noopener">' + (r.u ? 'Open the store on TCGplayer' : 'Find the store (web search)') + '</a></p>' +
+    '<p><b>Is it really their store?</b> Ask them to open TCGplayer’s Seller Portal, signed in, and show you this store - anyone can name a big store. <a href="' + esc(open) + '" target="_blank" rel="noopener">Open the store on TCGplayer</a></p>' +
     '<p class="dim">Judged from what was typed in - TCGplayer is not asked. This checks the seller, not the slab: compare each slab with the grader’s photo of its cert, check the label and the case, and pay by credit card where you can.</p></div>';
 }
 function tcgWebPaint() {
@@ -1428,7 +1431,8 @@ function tcgWebPaint() {
   out.innerHTML = (TCGW.note ? '<p class="warn">' + esc(TCGW.note) + '</p>' : '') + (cur ? tcgWebHtml(cur) : '');
   const lab = $('selt-label').value, a = $('selt-open'), n = tcgName($('selt-s').value);
   $('selt-pct').disabled = lab !== 'none';
-  a.href = tcgLink($('selt-s').value); a.textContent = n.u ? 'Open the store on TCGplayer' : 'Find the store (web search)'; a.hidden = !n.s;
+  a.href = tcgLink($('selt-s').value); a.hidden = !n.s;
+  const g = $('selt-search'); g.href = tcgSearch($('selt-s').value); g.hidden = !n.s || !!n.u;
 }
 async function tcgWebCheck() {
   const n = tcgName($('selt-s').value), f = tcgFacts({pct: $('selt-pct').value, sales: $('selt-sales').value, yrs: $('selt-yrs').value, gold: $('selt-gold').checked, hobby: $('selt-hobby').checked, label: $('selt-label').value});
@@ -1453,8 +1457,8 @@ function sellerWebOpen() {
   $('bbody').innerHTML = '<div class="selw" id="selw-form"><div class="selw-kind" id="selw-kind"><button type="button" class="fvchip" data-k="ebay">eBay</button><button type="button" class="fvchip" data-k="tcg">TCGplayer</button><button class="help" data-h="g_seller">?</button></div>' +
     '<div id="selw-ebay"><div class="selw-in"><input type="text" id="selw-u" placeholder="Their eBay username" autocomplete="off" spellcheck="false"><span class="dim">slab price $</span><input type="number" id="selw-p" min="0" step="50" placeholder="optional"><button type="button" class="actbtn" id="selw-go">Check</button><button type="button" class="linkbtn" id="selw-again" title="Ask eBay again even if it was checked in the last 6 hours">Check again now</button></div>' +
     '<div id="selw-out"></div></div>' +
-    '<div id="selw-tcg" hidden><div class="selw-in"><input type="text" id="selt-s" placeholder="Their store name on TCGplayer, or the store’s link" autocomplete="off" spellcheck="false"><a id="selt-open" target="_blank" rel="noopener" hidden></a></div>' +
-    '<p class="dim selt-how">Open the store and type in the line under its name - it reads like “100% positive rating | 50000+ sales | 10 years on TCGplayer” - then tick the badges beside the name.</p>' +
+    '<div id="selw-tcg" hidden><div class="selw-in"><input type="text" id="selt-s" placeholder="Their store name on TCGplayer, or the store’s link" autocomplete="off" spellcheck="false"><a id="selt-open" class="actbtn" target="_blank" rel="noopener" hidden>Open the store</a><a id="selt-search" class="dim" target="_blank" rel="noopener" hidden>or search the web</a></div>' +
+    '<p class="dim selt-how">Type the name and press Enter (or Open the store): the store’s TCGplayer page opens in a new tab - check that the name at the top is theirs. Then type in the line under its name - it reads like “100% positive rating | 50000+ sales | 10 years on TCGplayer” - and tick the badges beside the name.</p>' +
     '<div class="selw-in selt-f"><label>Positive % <input type="text" id="selt-pct" inputmode="decimal" placeholder="100" autocomplete="off"></label><label>Sales <input type="text" id="selt-sales" placeholder="50000+" autocomplete="off"></label><label>Years <input type="text" id="selt-yrs" inputmode="decimal" placeholder="10" autocomplete="off"></label>' +
     '<label>Where the rating is <select id="selt-label"><option value="none">a rating</option><option value="new">Newly Launched</option><option value="stale">No recent ratings</option></select></label></div>' +
     '<div class="selw-in selt-f"><label><input type="checkbox" id="selt-gold"> Gold Star Seller <span class="dim">(the orange star)</span></label><label><input type="checkbox" id="selt-hobby"> Certified Hobby Shop <span class="dim">(the storefront)</span></label><button type="button" class="actbtn" id="selt-go">Get verdict</button></div>' +
@@ -1471,7 +1475,11 @@ function sellerWebOpen() {
   $('selw-u').addEventListener('keydown', e => { if (e.key === 'Enter') sellerWebAsk(false); });
   $('selt-go').addEventListener('click', tcgWebCheck);
   $('selw-tcg').addEventListener('input', () => { TCGW.note = ''; tcgWebPaint(); });
-  $('selw-tcg').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type === 'text') tcgWebCheck(); });
+  $('selw-tcg').addEventListener('keydown', e => {          // Enter in the name box opens the store; in a figure's box it gets the verdict
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.target.type !== 'text') return;
+    if (e.target.id === 'selt-s') { e.preventDefault(); if (!$('selt-open').hidden) $('selt-open').click(); else { TCGW.note = 'Type the store’s name on TCGplayer (or paste the store’s link).'; tcgWebPaint(); } }
+    else tcgWebCheck();
+  });
   $('selw-list').addEventListener('click', e => {
     const b = e.target.closest('.selw-row'); if (!b) return;
     if (b.dataset.tcg != null) {
@@ -1510,7 +1518,7 @@ Object.assign(HELP, {
     '- A name checked in the last 6 hours is answered from the record (Check again now asks eBay again); at most 30 checks an hour. The phone app has the same check on each table.',
     '## A vendor on TCGplayer instead',
     '> TCGplayer cannot be asked by a program: it grants no new API access, and its terms say not to crawl, scrape or spider its sites. So you look, and the page judges.',
-    '1. Open the store’s page (best: the vendor opens it on their own phone, signed in; or use the link beside the name box).',
+    '1. Type the store’s name and press Enter (on the phone: tap Check). The store’s TCGplayer page opens - check that the name at the top is theirs. TCGplayer has no address by name alone, so this goes through a web search that jumps to its first result among TCGplayer’s store pages; if you land on a search page instead, the web does not know that name: try another spelling, use “search the web”, or paste the store’s link into the box. Best of all, the vendor shows the store on their own phone, signed in.',
     '2. Type in the line under the store’s name - it reads like “100% positive rating | 50000+ sales | 10 years on TCGplayer”. If it says Newly Launched or No recent ratings where the rating would be, pick that.',
     '3. Tick the Gold Star Seller badge (the orange star) and the Certified Hobby Shop badge (the storefront) if the store has them.',
     '| Fact | Not trusted | Be careful | Fine |',

@@ -964,6 +964,8 @@ html.shell, html.shell body { background:var(--bg); }
 .selw-kind { display:flex; gap:6px; align-items:center; margin:0 0 10px; }
 .selw-in #selt-s { flex:1 1 280px; min-width:200px; padding:7px 10px; font-size:15px; }
 .selt-how { margin:0 0 6px; }
+.selw-in #selt-open { text-decoration:none; }
+.selw-in #selt-search { font-size:13px; }
 .selt-f label { display:inline-flex; align-items:center; gap:6px; font-size:13px; }
 .selt-f input[type="text"] { width:86px; padding:6px 8px; }
 .selt-f select { padding:5px 6px; font:inherit; font-size:13px; }

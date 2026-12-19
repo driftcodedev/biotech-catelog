@@ -828,7 +828,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g23';
+const APP_VERSION = 'g24';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2533,7 +2533,7 @@ document.addEventListener('input', e => {
   if (k === 'draftVendor') UI.draftVendor = v;
   else if (k === 'tableVendor') { const t = tableOf(UI.openTable); if (t) { t.vendor = v; save(); } }
   else if (k === 'tableEbay') { const t = tableOf(UI.openTable); if (t) { t.ebay = v.trim().replace(/^@/, ''); save(); } }
-  else if (k === 'tableTcg') { const t = tableOf(UI.openTable); if (t) { t.tcg = v.trim(); save(); } }
+  else if (k === 'tableTcg') { const t = tableOf(UI.openTable); if (t) { t.tcg = v.trim(); save(); const a = $('tcg-go'); if (a) { if (tcgName(t.tcg).s) { a.href = tcgLink(t.tcg); a.target = '_blank'; a.rel = 'noopener'; } else a.removeAttribute('href'); } } }
   else if (k.startsWith('tcgf:')) { const t = tableOf(UI.openTable); if (t) { t.tcgf = t.tcgf || {}; t.tcgf[k.slice(5)] = v; save(); UI.tcgErr = ''; const er = $('tcg-err'); if (er) er.remove(); } }
   else if (k === 'addCert') UI.addCert = v;
   else if (k === 'tdist') UI.tdist = v;
@@ -2564,6 +2564,7 @@ document.addEventListener('keydown', e => {
   if (e.target.id === 'pw') act('dounlock', {});
   else if (e.target.id === 'recname' && UI.modal) { e.preventDefault(); act(UI.modal.kind === 'recpur' ? 'recpurgo' : 'recscansgo', {}); }   // Enter = Record
   else if (/^num:/.test((e.target.dataset && e.target.dataset.in) || '')) { e.preventDefault(); e.target.blur(); }                       // Enter = done typing
+  else if (e.target.dataset && e.target.dataset.in === 'tableTcg') { e.preventDefault(); e.target.blur(); const a = $('tcg-go'); if (a) a.click(); }      // Enter = Check: the store opens
 });
 document.addEventListener('focusin', e => {             // a typed box (% under, bar, share, min sales): its number selected, so typing replaces it
   const el = e.target; if (!el || !/^num:/.test((el.dataset && el.dataset.in) || '')) return;
@@ -2760,7 +2761,8 @@ function sellerBox(T) {
    set up something in the same exact way as we did for eBay username"; he clicked through a demo first: "i like it! please
    integrate") ----------------
    TCGplayer gives no way in - it grants no new API access, and its terms say not to crawl, scrape or spider its sites - so
-   nothing asks TCGplayer anything: YOU open the store's page and type in the line under its name ("100% positive rating |
+   nothing asks TCGplayer anything: you type the store's name and tap Check - the tap opens the store's page (Brett, the same day:
+   "I type it in, and then I hit like submit, and it opens up the link"; tcgLink) - and YOU type in the line under its name ("100% positive rating |
    50000+ sales | 10 years on TCGplayer"), tick its Gold Star and Certified Hobby Shop badges, and the app judges it on the spot
    (tcgJudge: Trusted / Be careful / Not trusted with a reason per fact; works without signal). The check is kept on this phone
    by store name and sent to the collector ({type: 'tcgseller'} -> scan.bin "tcg"), so the website's Check a seller lists it
@@ -2775,7 +2777,10 @@ function tcgName(raw) {                                    // the box holds the 
   let n = m[1]; try { n = decodeURIComponent(n); } catch (e) { /* as typed */ }
   return {s: n.replace(/-/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80), u: 'https://www.tcgplayer.com/sellers/' + m[1] + '/' + m[2]};
 }
-const tcgLink = raw => { const n = tcgName(raw); return n.u || 'https://www.google.com/search?q=' + encodeURIComponent('tcgplayer.com sellers "' + n.s + '"'); };
+// the store's page. TCGplayer has no address by name alone (the address ends in the store's 8-character key), so a name goes
+// through a web search that jumps straight to its first result (DuckDuckGo's leading backslash) among TCGplayer's store pages
+const tcgLink = raw => { const n = tcgName(raw); return n.u || 'https://duckduckgo.com/?q=' + encodeURIComponent('\\site:tcgplayer.com/sellers "' + n.s.replace(/"/g, '') + '"'); };
+const tcgSearch = raw => 'https://www.google.com/search?q=' + encodeURIComponent('tcgplayer.com sellers "' + tcgName(raw).s.replace(/"/g, '') + '"');
 function tcgFacts(d) {                                     // what was typed -> the facts, or {err}
   d = d || {};
   const label = d.label === 'new' || d.label === 'stale' ? d.label : 'none';
@@ -2854,15 +2859,16 @@ function tcgResultHtml(r, raw) {
   return '<div class="stack" style="gap:6px;border-left:3px solid ' + SELLER_COLOR[j.v] + ';padding-left:10px">' +
     '<div class="spread"><span style="font:700 17px \'Space Grotesk\',Inter,sans-serif;color:' + SELLER_COLOR[j.v] + '">' + esc(SELLER_WORD[j.v]) + '</span><span class="small muted">' + (age == null ? '' : age < 2 ? 'just now' : age < 120 ? age + ' min ago' : age < 2880 ? Math.round(age / 60) + ' h ago' : Math.round(age / 1440) + ' days ago') + (r.src === 'web' ? ' (on the website)' : '') + '</span></div>' +
     why +
-    '<div class="small"><b>Is it really their store?</b> Ask them to open TCGplayer’s Seller Portal, signed in, and show you this store - anyone can name a big store. <a href="' + esc(r.u || tcgLink(raw || r.s)) + '" target="_blank" rel="noopener">' + (r.u ? 'Open the store on TCGplayer' : 'Find the store (web search)') + '</a></div>' +
+    '<div class="small"><b>Is it really their store?</b> Ask them to open TCGplayer’s Seller Portal, signed in, and show you this store - anyone can name a big store. <a href="' + esc(r.u || tcgLink(raw || r.s)) + '" target="_blank" rel="noopener">Open the store on TCGplayer</a></div>' +
     '<div class="small muted">Judged from what was typed in - TCGplayer is not asked. This checks the seller, not the slab: still compare each slab with the grader’s photo (the slab’s sheet, Real or fake?).' + (wait ? ' Kept on this phone; it reaches the website when there is signal' + (KEY ? '' : ' and the app is unlocked') + '.' : '') + '</div></div>';
 }
 function tcgBox(T) {
   const n = tcgName(T.tcg), r = tcgOf(T.tcg), open = UI.tcgForm === T.id, d = T.tcgf || {}, lab = d.label === 'new' || d.label === 'stale' ? d.label : 'none';
+  const link = r && r.u && !n.u ? r.u : tcgLink(T.tcg);     // (a check made from the store's link remembers it)
   const inp = (k, ph, mode, aria) => '<input class="input" type="text" inputmode="' + mode + '" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="' + ph + '" value="' + esc(d[k] == null ? '' : d[k]) + '" data-in="tcgf:' + k + '" aria-label="' + aria + '"' + (k === 'pct' && lab !== 'none' ? ' disabled style="opacity:.45"' : '') + '>';
   const tick = (k, t) => '<button class="chkrow' + (d[k] ? ' on' : '') + '" data-a="tcgtog" data-v="' + k + '"><span class="chkbox">' + (d[k] ? '✓' : '') + '</span><span>' + t + '</span></button>';
   const form = !open ? '' : '<div class="stack" style="gap:8px">' +
-    '<div class="small"><b>1. Open their store.</b> Best: the vendor opens it on their own phone, signed in. Or look it up: <a href="' + esc(tcgLink(T.tcg)) + '" target="_blank" rel="noopener">' + (n.u ? 'open the store on TCGplayer' : 'find the store (web search)') + '</a>.</div>' +
+    '<div class="small"><b>1. Their store just opened</b> in your browser - check that the name at the top of that page is theirs, then come back here. Not opened, or the wrong store? <a href="' + esc(link) + '" target="_blank" rel="noopener">Open it again</a>' + (n.u ? '' : ' or <a href="' + esc(tcgSearch(T.tcg)) + '" target="_blank" rel="noopener">search the web for it</a>') + '. Best of all: the vendor shows it on their own phone, signed in.</div>' +
     '<div class="small"><b>2. Type in the line under the store’s name</b> - it reads like “100% positive rating | 50000+ sales | 10 years on TCGplayer”.</div>' +
     '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><label class="field"><span class="label">Positive %</span>' + inp('pct', '100', 'decimal', 'Positive rating percent') + '</label><label class="field"><span class="label">Sales</span>' + inp('sales', '50000+', 'text', 'Number of sales') + '</label><label class="field"><span class="label">Years</span>' + inp('yrs', '10', 'decimal', 'Years on TCGplayer') + '</label></div>' +
     '<div class="seg" role="group" aria-label="What stands where the rating is">' + [['none', 'A rating'], ['new', 'Newly Launched'], ['stale', 'No recent ratings']].map(o => '<button class="' + (lab === o[0] ? 'on' : '') + '" data-a="tcglabel" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</div>' +
@@ -2873,10 +2879,11 @@ function tcgBox(T) {
     '<div style="display:flex;gap:8px;align-items:center"><button class="btn primary" style="flex:1" data-a="tcgcheck">Get verdict</button><button class="linkbtn" data-a="tcgcancel">Cancel</button></div></div>';
   return '<div class="card stack" style="gap:8px"><span class="label">Vendor’s TCGplayer store</span>' +
     '<div style="display:flex;gap:8px"><input class="input" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Their store name on TCGplayer" value="' + esc(T.tcg || '') + '" data-in="tableTcg" aria-label="Vendor’s TCGplayer store name">' +
-    (open ? '' : '<button class="btn primary" data-a="tcgopen"' + (r ? ' data-again="1"' : '') + '>' + (r ? 'Again' : 'Check') + '</button>') + '</div>' +
+    // Check is a link: the tap opens the store's page (a new tab, or the phone's browser from the installed app) AND opens the boxes here
+    (open ? '' : '<a class="btn primary" id="tcg-go" role="button" style="text-decoration:none" data-a="tcgopen"' + (r ? ' data-again="1"' : '') + (n.s ? ' href="' + esc(link) + '" target="_blank" rel="noopener"' : '') + '>' + (r ? 'Again' : 'Check') + '</a>') + '</div>' +
     form +
     (r && !open ? tcgResultHtml(r, T.tcg) : '') +
-    (!r && !open ? '<p class="note" style="margin:0">For a vendor who sells on TCGplayer instead of eBay. TCGplayer cannot be asked by an app, so you open their store, type in the three numbers under its name and tick its badges - the app says whether it looks like a real dealer.</p>' : '') + '</div>';
+    (!r && !open ? '<p class="note" style="margin:0">For a vendor who sells on TCGplayer instead of eBay. Type their store name and tap Check: their store’s page opens. TCGplayer cannot be read by an app, so you type in the three numbers under the store’s name and tick its badges - the app says whether it looks like a real dealer.</p>' : '') + '</div>';
 }
 const REAL_CHECKS = [['holo', 'The hologram shifts color when you tilt it (PSA: on the label; CGC: the foil on the back)'], ['see', 'PSA: hold the label up to a light - you can read the print on its back side through it'],
   ['case', 'The case edges are clean: no cloudiness (frosting), cracks or glue, and the case doesn’t flex'], ['print', 'The label print is sharp, the fonts look right, and the label style fits the case'],
