@@ -5267,6 +5267,21 @@ and the site password once), and the old screen's two other jobs kept as small b
   app (its file picker has never been used there), and the look of the search with the Pixel's keyboard up.
   Deployed 2026-12-19 11:58 UTC (b79bd16, blobs equal the tested); live 12:10 UTC: app/app.js g28 (5fa69db8...),
   app.css 088aefd1..., sw.js ssc-v49.
+- **REMOVE TABLE (2026-12-19, g89; phone app g29, sw.js ssc-v50).** Brett: "In case I accidentally start a new table,
+  maybe I want to just redo it. Can you give me the option to remove the table if I want to from the mobile app?" A
+  table's page has a red "Remove table" link at the top right, beside the time (#rm-table, action rmtable - where the
+  table opens after Stop; nothing while a recording or a video read runs). It asks first in the app's own pop-up
+  (renderModal kind 'rmtable' {id}: "Remove Table N?", how many slabs, how many of them marked bought, Cancel / "Yes,
+  remove it"); rmtablego deletes the table's slabs from S.slabs and the table from S.tables, saves, goes back to
+  Tables and says "Table N removed with its M slabs." ON THIS PHONE ONLY, like "Remove this slab": nothing is sent,
+  the slabs' links stay in scans.csv (and in the waiting queue if not sent yet; the collector files a link once), a
+  purchase already recorded on the website stays recorded there. The redo: New table takes one past the highest
+  number left, so a removed last table's number is used again and a removed middle one leaves a gap; the same slabs
+  can be scanned again (addScan only refuses a cert that is still on a table) and are named at once when their reads
+  are already in (READS.map is not touched). An empty recording still adds no table at all (g88). Tests:
+  fraud/site/g89_t1.js (17 checks: the Android app at build 19 - the link, Cancel, a tap beside the pop-up, the
+  removal, the search, the redo, a bought slab, a middle table, saved over a restart, nothing during a recording,
+  nothing sent - and the sample show in a browser), shot89.js (g89_table.png, g89_modal.png).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
