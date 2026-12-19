@@ -5225,6 +5225,8 @@ and the site password once), and the old screen's two other jobs kept as small b
   PRICE (out of the buys: "two prices at once", "sales well under the price") and its line "fails a rule: extended;
   still falling". Whether the October sales were real demand or sales that propped the price is not known. Test:
   fraud/site/g87_t1.js.
+  Deployed 2026-12-19 11:18 UTC (585683b, blobs equal the tested); live 11:30 UTC: app/app.js g27 (8d17c31f...),
+  sw.js ssc-v48.
   HIS OTHER POINTS THAT DAY, ANSWERED, NOT BUILT (he asked for thoughts): (1) "does read a video perform just as well as
   tap to record?" - no: on the Pixel, Record is the phone's main camera at its full 50 megapixels with the shutter
   and reader the test rounds settled; Read a video is the page's reader on a compressed video of 8 megapixels or
@@ -5802,6 +5804,10 @@ emulator on this side): the first run on his Pixel is the test - read his first 
   (unused from Android 8 on). check.sh passes; NOTHING OF IT HAS RUN ON A PHONE - the first start of build 19 is
   the test (if the app shows a blank dark screen for two seconds and then the first screen, the scanner did not
   come up: ask for "Send the scanner's data").
+  BUILT AND PUBLISHED: build 19 (commit 863ad1e, 2026-12-19T11:18:01Z, 15,043,459 bytes, sha256 9d44dea9...33fe); the
+  APK downloaded and checked (the bar's and the first screen's new words in classes.dex, an adaptive-icon XML and the
+  two layers among its resources, the old picture still there). He updates from build 18's first screen ("Build 19
+  is ready" - Update); from build 19 on the scanner's own bar tells him.
 - OPEN QUESTIONS THE FIRST FILES ANSWER (the three points of "A PIXEL INSTEAD?"): is the 5x lens given at full size to
   an app; does a picture bound to it stay on it at 2 ft and how near does it focus (the sweep); can the shutter be
   forced fast, and what does it cost in this light; plus: does zoom 2x from the main lens carry real detail; W / Q / N.
