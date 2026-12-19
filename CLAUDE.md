@@ -5124,6 +5124,11 @@ and the site password once), and the old screen's two other jobs kept as small b
   unreachable, the eBay side as before, the help; phone: the box, the form, what is missing, the verdict with no signal, sent
   once when signal is back, the list tag, Real or fake?, Again, a website check arriving); the eBay suites as before (g79_t14,
   g72/ut/test_seller.py, g79/t_coll.py, sellt/t_watch.py) and the phone / website suites pass.
+  DEPLOYED 2026-12-19: the collector's part 03cf801 (restarted on it 08:07 UTC), page patch g83 (8718c4e, blobs equal the
+  tested; site build #306, 13m 25s). Live check 08:30 UTC, read-only (no check was sent to the real collector - never make a
+  real one as a test): Check a seller has the switch and the TCGplayer boxes, the page's tcgJudge gives green with five
+  reasons for the real page's line, app/app.js says g23 and sw.js ssc-v44. Nothing of it has been used on a real phone or
+  against a real vendor yet: the first check Brett makes is the test (collector.log then says "TCGplayer store check filed").
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
