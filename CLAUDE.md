@@ -5281,7 +5281,9 @@ and the site password once), and the old screen's two other jobs kept as small b
   are already in (READS.map is not touched). An empty recording still adds no table at all (g88). Tests:
   fraud/site/g89_t1.js (17 checks: the Android app at build 19 - the link, Cancel, a tap beside the pop-up, the
   removal, the search, the redo, a bought slab, a middle table, saved over a restart, nothing during a recording,
-  nothing sent - and the sample show in a browser), shot89.js (g89_table.png, g89_modal.png).
+  nothing sent - and the sample show in a browser), shot89.js (g89_table.png, g89_modal.png). Deployed 2026-12-19
+  16:39 UTC (e40e36c, blobs equal the tested); live 16:52 UTC: app/app.js g29 (53784e28...), sw.js ssc-v50
+  (401c6dd0...). The site tab left open that morning (1400454114) was already gone from the Chrome group.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
