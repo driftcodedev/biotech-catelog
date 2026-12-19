@@ -929,7 +929,7 @@ def alert_channel():
 
 
 WRONG_KEEP_D = 365               # "not the same card" answers on clean listings are kept this long
-HELP_KEY = re.compile(r"^(h:[A-Za-z0-9_]{1,40}|r:(pc|ec|er|al|rv|fcg))$")   # r:fcg: the graded Forecast README (2026-11-05)
+HELP_KEY = re.compile(r"^(h:[A-Za-z0-9_]{1,40}|r:(pc|ec|er|al|rv|fcg|fcgsell))$")   # r:fcg: the graded Forecast README (2026-11-05); r:fcgsell: its "Will it sell?" page (2026-12-19)
 
 
 def help_edit(v, msg, t):
@@ -1685,6 +1685,8 @@ def read_requests(state, cat=None, cards=None):
             scans.clear(v, msg, t)
         elif msg.get("type") == "gset":                              # Your Plan of the phone or the website, for the other's Sync button (2026-11-14)
             gset_record(v, msg, t)
+        elif msg.get("type") == "gwatch":                            # the month's graded Forecasting list, to follow ("Will it sell?", 2026-12-19)
+            gwatch_record(v, msg, t)
         elif msg.get("type") == "seller":                            # an eBay seller check (seller_check.py, 2026-12-10)
             seller_check.enqueue(v, msg)
         elif msg.get("type") == "read" and msg.get("i"):            # Review pressed on a listing with an incomplete eBay record
@@ -1835,7 +1837,7 @@ def fast_tick(state, cat, counters):
     if v.get("scan_cleared_t", 0) and v.get("scan_cleared_t") != v.get("scan_cleared_sent"):
         v["scan_cleared_sent"] = v["scan_cleared_t"]
         scan_post("cleared", asked=v.get("scan_clear_t", 0), done=v["scan_cleared_t"])
-    sig = (v.get("sr_rev", 0), v.get("gspot_t", 0), v.get("gset_t", 0), v.get("scan_clear_t", 0), v.get("scan_cleared_t", 0), v.get("seller_t", 0),
+    sig = (v.get("sr_rev", 0), v.get("gspot_t", 0), v.get("gset_t", 0), v.get("scan_clear_t", 0), v.get("scan_cleared_t", 0), v.get("seller_t", 0), v.get("gwatch_t", 0),
            bool(v.get("sr_ok")), v.get("sr_err", ""), v.get("sr_pub", ""))
     if sig == v.get("fast_sig") or DRY_RUN or push_running():
         return
@@ -1843,9 +1845,13 @@ def fast_tick(state, cat, counters):
         files = {"scan.bin": live_blob(scan_file(v))}
         if v.get("gspot_t", 0) != v.get("spots_pub_t", -1):
             files["spots.bin"] = live_blob({"t": v.get("gspot_t", 0), "recs": v.get("gspots") or []})
+        if v.get("gwatch_t", 0) != v.get("gwatch_pub_t", -1):      # the month's Forecasting list (2026-12-19)
+            files["gwatch.bin"] = live_blob({"v": 1, "t": v.get("gwatch_t", 0), "months": v.get("gwatch") or {},
+                                             "cols": ["going price", "chance x1000", "CL sales last month", "CL sales 12 months", "first on the list", "last on the list", "buyer in hold x1000", "place", "grade"]})
         publish(files)
         v["fast_sig"] = sig
         v["spots_pub_t"] = v.get("gspot_t", 0)
+        v["gwatch_pub_t"] = v.get("gwatch_t", 0)
     except Exception as e:
         log(f"Scans: scan.bin failed ({str(e)[:120]})")
 
@@ -2039,7 +2045,7 @@ def gplan_record(v, msg, t, kind="gplan"):
                 head.update({"src": str(msg.get("src") or "")[:4], "minp": round(float(msg.get("minp") or 0), 3), "gate": 1 if msg.get("gate") else 0})
                 if head["src"] == "ph":                      # the phone's Record scans: its name, the show's day and the phone's plan
                     head.update({"name": str(msg.get("name") or "")[:80], "day": str(msg.get("day") or "")[:10],
-                                 "minsales": max(0, int(msg.get("minsales") or 0)), "share": round(float(msg.get("share") or 0), 2),
+                                 "minsales": max(0, int(msg.get("minsales") or 0)), "minsales12": max(0, int(msg.get("minsales12") or 0)), "share": round(float(msg.get("share") or 0), 2),
                                  "nall": max(0, int(msg.get("nall") or 0))})
     except (TypeError, ValueError, KeyError, IndexError):
         return
@@ -2065,7 +2071,7 @@ def gplan_record(v, msg, t, kind="gplan"):
 # {capital, hold, under, ship, bar, share, gate, minSales, minRoi, minNet, rng, order}}); the newest of each side is kept here and published in
 # scan.bin (sync). The other side's Sync button reads the channel itself first (the message is there at once) and falls
 # back on this copy. Nothing is ever changed on either side until its own button is pressed.
-GSET_KEYS = ("capital", "hold", "under", "ship", "bar", "share", "gate", "minSales", "minRoi", "minNet", "rng", "order")   # rng: Range covers (%), order: Buy first ('money' | 'chance') - 2026-12-10
+GSET_KEYS = ("capital", "hold", "under", "ship", "bar", "share", "gate", "minSales", "minSales12", "minRoi", "minNet", "rng", "order")   # minSales12: Card Ladder sales in 12 months (2026-12-19)   # rng: Range covers (%), order: Buy first ('money' | 'chance') - 2026-12-10
 
 
 def gset_record(v, msg, t):
@@ -2083,6 +2089,74 @@ def gset_record(v, msg, t):
     if vals:
         v.setdefault("gsets", {})[src] = {"t": t, "v": vals}
         v["gset_t"] = t
+
+
+# ---------------- THE MONTH'S LIST, FOLLOWED (2026-12-19, "Will it sell?") ----------------
+# Brett: "one of the things that concerns me is buying $20,000 worth of cards, putting them on eBay, and then not getting any
+# sales on eBay ... Maybe we can have the collector prioritize all of the cards that are in the forecasting list for a given
+# month or for the current month. And therefore the collector's priorities will change every subsequent month ... see how many
+# of them sold at or above my selling price, as well as how many did not". The website's graded Forecasting sends its list
+# - the slabs that clear Your plan's bar and boxes, best to buy first - once a day while it is open ({type: 'gwatch', t, m:
+# 'YYYY-MM', h: the hold, id, k, n, s: [[card id, grade index, grade key, the going price, chance x 1000, Card Ladder sales
+# last month, in 12 months, "Buyer in hold" x 1000, place in the buy order], ...]}, in parts). Each month's list is the union
+# of what was sent in it: a line keeps the price, the chance and the figures of the FIRST day it was on the list, and the
+# last day it was. The eBay sweep follows the copies of the lines of the last three months (gasks.WATCH), the Data archive
+# puts their cards first in the nightly Card Ladder list (cardladder/watch.csv, kind "list"), and the site's build scores
+# them on History > Sell check (graded_site.py sell_check).
+GWATCH_KEEP_M = 24               # months of lists kept
+GWATCH_MAX = 600                 # lines a month at most (the page sends its first 400 in the buy order)
+GWATCH_FOLLOW_M = 3              # the eBay sweep follows the lines of this many months' lists
+GPLAN_FOLLOW_D = 180             # ... and the slabs recorded as bought in this many days
+
+
+def gwatch_record(v, msg, t):
+    m = str(msg.get("m") or "")
+    if not re.fullmatch(r"\d{4}-\d{2}", m):
+        return
+    W = v.setdefault("gwatch", {})
+    M = W.setdefault(m, {"t0": t, "t": t, "h": 3, "lines": {}})
+    try:
+        M["h"] = max(0, min(6, int(msg.get("h") or 0)))
+        added = 0
+        for x in (msg.get("s") or [])[:200]:
+            cid, gi = int(x[0]), int(x[1])
+            key = f"{cid}|{gi}"
+            e = M["lines"].get(key)
+            if e is None:
+                if len(M["lines"]) >= GWATCH_MAX:
+                    continue
+                M["lines"][key] = [round(float(x[3]), 2), int(x[4] or 0), int(x[5] or 0), int(x[6] or 0), t, t,
+                                   None if x[7] is None else int(x[7]), int(x[8] or 0), str(x[2] or "")[:24]]
+                added += 1
+            else:
+                e[5] = t
+    except (TypeError, ValueError, IndexError):
+        return
+    M["t"] = t
+    for k in sorted(W)[:-GWATCH_KEEP_M]:
+        del W[k]
+    v["gwatch_t"] = t
+    if added:
+        log(f"Forecasting list {m}: {added} line(s) added, {len(M['lines'])} on it")
+
+
+def gwatch_lines(v):
+    """{"card id|grade index"} the eBay sweep follows: the lines of the last GWATCH_FOLLOW_M months' lists and the slabs
+    recorded as bought (Purchases, the phone's Record purchases) in the last GPLAN_FOLLOW_D days."""
+    out = set()
+    W = v.get("gwatch") or {}
+    for m in sorted(W)[-GWATCH_FOLLOW_M:]:
+        out.update((W[m].get("lines") or {}).keys())
+    gk = ((gasks._plan.get("doc") or {}).get("gk")) or []
+    gi = {g: i for i, g in enumerate(gk)}
+    cut = (time.time() - GPLAN_FOLLOW_D * 86400) * 1000
+    for rec in v.get("gplans") or []:
+        if (rec.get("t") or 0) < cut:
+            continue
+        for sl in rec.get("slabs") or []:
+            if sl and sl[0] is not None and sl[1] in gi:
+                out.add(f"{int(sl[0])}|{gi[sl[1]]}")
+    return out
 
 
 def forecast_score(v, cat, cards=None):
@@ -4114,6 +4188,7 @@ def cycle(state, cat, sched, counters):
         v["lags"] = v.get("lags", [])[-500:]
     # 2b. the graded asks (gasks.py): eBay's open graded listings, walked by price band, for the site's price checks.
     #     Its calls are its own (refill's reserve), never the token bucket's; it never raises.
+    gasks.WATCH = gwatch_lines(v)                           # the lines the month's Forecasting list follows (2026-12-19)
     n_ga = gasks.tick(state, cat, remaining)
     if n_ga:
         counters["gasks"] += n_ga

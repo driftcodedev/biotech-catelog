@@ -1063,6 +1063,150 @@ def load_asks(key):
         return None
 
 
+GWATCH_URL = "https://raw.githubusercontent.com/" + os.environ.get("GITHUB_REPOSITORY", "driftcodedev/biotech-catelog") + "/live/gwatch.bin"
+
+
+def load_gwatch(key):
+    """The graded Forecasting's month lists as the collector keeps them (live/gwatch.bin, collector.py gwatch_record), or
+    None. GWATCH_FILE (a local path) stands in for the download in tests."""
+    try:
+        import forecast_math as fm
+        p = os.environ.get("GWATCH_FILE")
+        if p:
+            if not os.path.exists(p):
+                return None
+            blob = open(p, "rb").read()
+        else:
+            import requests
+            r = requests.get(GWATCH_URL, params={"t": int(time.time() // 600)}, timeout=60)
+            if r.status_code != 200:
+                return None
+            blob = r.content
+        doc = fm.decrypt_doc(blob, key)
+        return doc if isinstance(doc.get("months"), dict) else None
+    except Exception as e:
+        print(f"graded: the Forecasting lists could not be read ({type(e).__name__}: {str(e)[:120]})")
+        return None
+
+
+# ---------------- WILL IT SELL? THE SELL CHECK (2026-12-19) ----------------
+# Brett: "see how many of them sold at or above my selling price, as well as how many did not". For each month's graded
+# Forecasting list (the collector's gwatch.bin) and each line on it: (1) Card Ladder's sales after the day the line went on
+# the list - a buyer at the list's going price or more within 30 / 60 / 90 / 180 days (yes / no / not known yet: the page
+# has not been read that long after); (2) the copies of the line listed on eBay that the collector followed (gasks.py wt):
+# each looked up among Card Ladder's sales of the line by its eBay item number - sold (when, for how much, after how many
+# days listed), ended without a sale (gone, and the page read SELL_READ_AFTER_D days after without it), gone but not judged
+# yet, or still listed. History > Sell check shows it (graded_fh.js).
+SELL_WINDOWS = (30, 60, 90, 180)
+SELL_READ_AFTER_D = 3                                       # a gone copy is judged once the Card Ladder page is read this long after
+
+
+def sell_check(gw, wt, src, built):
+    """gw: gwatch.bin; wt: gasks' followed copies {"cid|gi": {item: [first seen, last seen, first total, last total, best
+    offer, listed day, gone]}}; src: {(cid, gi): (sale days, prices, {eBay item: (day, price)}, the page's read day)}. ->
+    {"v", "t", "wins", "months": [{"m", "h", "t0", "t", "lines": [{...}], "sum": {...}}]} newest month first."""
+    if not gw:
+        return None
+    out = []
+    for m, M in sorted((gw.get("months") or {}).items(), reverse=True):
+        lines, S_ = [], collections.Counter()
+        waits = []
+        for key, e in (M.get("lines") or {}).items():
+            try:
+                cid, gi = (int(q) for q in key.split("|"))
+                std, t0 = float(e[0]), int(e[4])
+            except (ValueError, TypeError, IndexError):
+                continue
+            d0 = int(t0 // 86400000) - 10957                     # days since 2000-01-01 (cl_sales.day_no)
+            got = src.get((cid, gi))
+            L = {"c": cid, "g": gi, "s": std, "p": e[1], "lm": e[2], "yr": e[3], "st": e[6] if len(e) > 6 else None, "r": e[7] if len(e) > 7 else None,
+                 "d0": cl_sales.day_str(d0), "t1": e[5]}
+            if got:
+                dd, pp, items, rd = got
+                L["rd"] = cl_sales.day_str(rd) if rd is not None else None
+                after = (dd > d0) & (dd <= (rd if rd is not None else d0))
+                L["n"] = int(after.sum())
+                hit = after & (pp >= std - 0.005)
+                L["b"] = []
+                for w in SELL_WINDOWS:
+                    yes = bool((hit & (dd <= d0 + w)).any())
+                    L["b"].append(1 if yes else 0 if rd is not None and rd - d0 >= w else None)
+                if hit.any():
+                    i = int(np.flatnonzero(hit)[0])
+                    L["fb"] = [cl_sales.day_str(int(dd[i])), round(float(pp[i]), 2)]
+            else:
+                items, rd = {}, None
+                L["b"] = [None] * len(SELL_WINDOWS)
+            cps = []
+            for iid, q in ((wt or {}).get(key) or {}).items():
+                if q[1] * 1000 < t0 - 86400 * 1000:                # gone from view before the line was on the list
+                    continue
+                gone = int(q[6] or 0)
+                sold = items.get(str(iid))
+                listed = str(q[5] or "")[:10]
+                ld = cl_sales.day_no(listed) if len(listed) == 10 else int(q[0] // 86400) - 10957
+                if sold:
+                    st_, extra = "s", [cl_sales.day_str(int(sold[0])), round(float(sold[1]), 2), max(0, int(sold[0]) - ld)]
+                elif gone:
+                    gd = int(gone // 86400) - 10957
+                    st_, extra = ("e" if rd is not None and rd >= gd + SELL_READ_AFTER_D else "w"), [cl_sales.day_str(gd)]
+                else:
+                    st_, extra = "u", [max(0, (int(q[1] // 86400) - 10957) - ld)]
+                cps.append([str(iid), q[2], q[3], q[4], listed or None, cl_sales.day_str(int(q[0] // 86400) - 10957), cl_sales.day_str(int(q[1] // 86400) - 10957), st_] + extra)
+                le = q[3] <= std + 0.005
+                S_["cp"] += 1
+                if le:
+                    S_["le"] += 1
+                    S_["le_" + st_] += 1
+                    if st_ == "s":
+                        waits.append(extra[2])
+            cps.sort(key=lambda x: x[2])
+            L["cp"] = cps
+            lines.append(L)
+            for i, b in enumerate(L["b"]):
+                if b is not None:
+                    S_[f"d{i}"] += 1
+                    S_[f"y{i}"] += b
+        lines.sort(key=lambda L: (L["r"] or 1e9, -L["s"]))
+        sm = {"lines": len(lines), "dec": [S_[f"d{i}"] for i in range(len(SELL_WINDOWS))], "yes": [S_[f"y{i}"] for i in range(len(SELL_WINDOWS))],
+              "st": round(sum(L["st"] for L in lines if L["st"] is not None) / max(1, sum(1 for L in lines if L["st"] is not None))) if any(L["st"] is not None for L in lines) else None,
+              "cp": S_["cp"], "le": S_["le"], "le_s": S_["le_s"], "le_e": S_["le_e"], "le_w": S_["le_w"], "le_u": S_["le_u"],
+              "wait": float(np.median(waits)) if waits else None, "nwait": len(waits)}
+        out.append({"m": m, "h": M.get("h"), "t0": M.get("t0"), "t": M.get("t"), "sum": sm, "lines": lines})
+    return {"v": 1, "t": built, "wins": list(SELL_WINDOWS), "read_after": SELL_READ_AFTER_D, "months": out}
+
+
+def ask_counts(rows, plan, asks_doc):
+    """x[28] for every row with a Card Ladder standard price (2026-12-19, "Will it sell?"): [copies listed on eBay at or
+    under the standard, copies counted up to 1.3x it, the cheapest total, the copies kept, the sweep's time, 1 when every
+    copy kept is at or under it (so there may be more: the sweep keeps the cheapest 8, 40 on a watched line)] - from the
+    collector's last sweep (gasks.py); [0, 0, None, 0, t, 0] for a line the sweep walked and found none of; None for a line
+    it does not walk (under $100, or its titles not told apart from another card's)."""
+    asks = (asks_doc or {}).get("asks") or {}
+    t1 = ((asks_doc or {}).get("last") or {}).get("t1") or (asks_doc or {}).get("t")
+    caps = {int((asks_doc or {}).get("keep") or 8), int((asks_doc or {}).get("keep_w") or 40)}
+    planned = {(int(c), int(gi)) for pl in (plan or {}).values() for c in pl.get("c") or [] for gi in (pl.get("g") or {})}
+    n = collections.Counter()
+    for x in rows:
+        if len(x) != 28 or not x[24] or x[24][0] is None:
+            continue
+        std, cid, gi = float(x[24][0]), int(x[0]), int(x[1])
+        al = (asks.get(str(cid)) or {}).get(str(gi))
+        if al and asks_doc:
+            L = al[1] or []
+            le = sum(1 for q in L if q[1] <= std + 0.005)
+            x.append([le, int(al[0]), L[0][1] if L else None, len(L), t1, 1 if L and len(L) in caps and L[-1][1] <= std + 0.005 else 0])
+            n["with copies"] += 1
+            n["at or under"] += le > 0
+        elif asks_doc and (cid, gi) in planned:
+            x.append([0, 0, None, 0, t1, 0])
+            n["none listed"] += 1
+        else:
+            x.append(None)
+            n["not walked"] += 1
+    return n
+
+
 def asks_plan(cd, pc_csv, snap_dir, pw, lines, out_dir, key, today):
     """asks_plan.bin for the collector's sweep (gasks.py): which card each watched Card Ladder page's own sale titles
     read as (graded_asks.build_plan - the SAME title reader and catalog the collector reads eBay's listings with), its
@@ -1097,9 +1241,12 @@ def asks_plan(cd, pc_csv, snap_dir, pw, lines, out_dir, key, today):
     top = max((v for p in plan.values() for v in p["g"].values()), default=0.0)
     doc = {"v": 1, "t": today.isoformat() + "T" + time.strftime("%H:%M:%SZ", time.gmtime()), "gk": GK, "min_std": graded_asks.ASK_MIN_STD,
            "low": graded_asks.ASK_LOW, "floor": round(graded_asks.ASK_LOW * graded_asks.ASK_MIN_STD, 2), "top": round(1.3 * top, 2), "plan": plan, "n": n}
+    if key is None:                                         # no password (a local test): the plan for the rows' counts, no file
+        return plan
     nb = write_enc(os.path.join(out_dir, "asks_plan.bin"), doc, key)
     print(f"graded: asks plan - {len(titles):,} pages with titles, {len(lines):,} pages with a priced line: " + ", ".join(f"{k} {v:,}" for k, v in sorted(n.items(), key=lambda q: -q[1]))
           + f"; sweep from ${doc['floor']:.0f} to ${doc['top']:,.0f} -> asks_plan.bin ({nb / 1e3:.0f} KB gzip)")
+    return plan
 
 
 def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.json.gz"):
@@ -1173,6 +1320,10 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     # eBay's OPEN graded listings, the asks (the collector's gasks.py -> live/gasks.bin): copies listed under a line's price
     asks_doc = load_asks(hist_key(pw)) if pw else None
     asks = (asks_doc or {}).get("asks") or {}
+    gw_doc = load_gwatch(hist_key(pw)) if pw else None          # the graded Forecasting's month lists (Sell check, 2026-12-19)
+    gw_keys = {tuple(int(q) for q in k.split("|")) for M in ((gw_doc or {}).get("months") or {}).values() for k in (M.get("lines") or {})}
+    gw_cids = {c for c, _ in gw_keys}
+    sc_src = {}
     ask_lines, ask_n = {}, collections.Counter()            # the lines for the collector's next plan (asks_plan.bin); the sign's counts
     today_no = cl_sales.day_no(today.isoformat())
     ghost_n = [0, 0]                                        # sales left out of a row's price; rows they were left out of
@@ -1201,6 +1352,11 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
                     cert_sales.setdefault(("c" if gk_.startswith("cgc") else "p") + ce_, []).append(
                         [cl_sales.day_str(m_ // 1440), c_ / 100.0, v_["it"].get((m_, c_), ""), int(cid), GI[gk_]])
         rday = cl_sales.day_no(Pg["read"]) if Pg and Pg.get("read") else None
+        if Pg and int(cid) in gw_cids:                       # a line of a month's Forecasting list: its sales and their eBay items, for the Sell check
+            for gk_, (dd_, pp_) in Pg["s"].items():
+                if gk_ in GI and (int(cid), GI[gk_]) in gw_keys:
+                    it_ = {str(item_): (m_ // 1440, c_ / 100.0) for (m_, c_), item_ in (((Ph or {}).get(gk_) or {}).get("it") or {}).items()}
+                    sc_src[(int(cid), GI[gk_])] = (dd_, pp_, it_, rday)
         slabs = dict((matches.get(str(cid)) or {}).get("slabs", {}))
         # A CERT GOES TO THE GRADE ITS GRADER SHOWS (2026-11-14, Brett agreed: "the grader's own word"): a PriceCharting
         # photo's cert sits under the grade of PriceCharting's sale, and PriceCharting files most CGC half grades under
@@ -1619,6 +1775,28 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     except Exception as e:                                   # noqa: BLE001
         doc["fc"] = {"err": f"{type(e).__name__}: {e}"}
         print("graded forecast failed:", doc["fc"]["err"])
+    ask_plan = None
+    try:                                                    # the collector's plan for its next sweep (never stops the build) - before
+        ask_plan = asks_plan(cd, pc_csv, snap_dir, pw, ask_lines, out_dir, key, today)   # graded.bin: the rows' eBay counts use it
+    except Exception as e:
+        print(f"graded: the asks plan was not written ({type(e).__name__}: {str(e)[:200]})")
+    try:                                                    # each row's copies listed on eBay at or under its price (x[28], 2026-12-19)
+        akn = ask_counts(rows, ask_plan, asks_doc)
+        print("graded: eBay copies by row - " + ", ".join(f"{k} {v:,}" for k, v in akn.most_common()))
+    except Exception as e:                                   # noqa: BLE001
+        print(f"graded: the eBay counts by row failed ({type(e).__name__}: {str(e)[:200]})")
+    try:                                                    # History > Sell check (2026-12-19)
+        doc["sell"] = sell_check(gw_doc, (asks_doc or {}).get("wt"), sc_src, doc.get("built"))
+        if doc["sell"]:
+            print(f"graded: Sell check - {len(doc['sell']['months'])} month list(s), " + "; ".join(
+                f"{M['m']}: {M['sum']['lines']} lines, buyer at the price in 30 days {M['sum']['yes'][0]} of {M['sum']['dec'][0]} known, "
+                f"{M['sum']['le']} eBay copies at or under it followed ({M['sum']['le_s']} sold, {M['sum']['le_e']} ended unsold, {M['sum']['le_u']} still up)"
+                for M in doc["sell"]["months"][:3]))
+        else:
+            print("graded: Sell check - no Forecasting list sent yet")
+    except Exception as e:                                   # noqa: BLE001
+        doc["sell"] = None
+        print(f"graded: the Sell check failed ({type(e).__name__}: {str(e)[:200]})")
     if key is None:
         print("graded: no SITE_PASSWORD - nothing written")
         return doc, trends
@@ -1636,10 +1814,6 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     print(f"graded: {ghost_n[0]:,} sales whose slab sold again were left out of the prices of {ghost_n[1]:,} rows")
     print(f"graded: eBay asks - " + (f"sweep {((asks_doc.get('last') or {}).get('n'))} on file ({len(asks):,} cards); {ask_n['lines with asks']:,} of our lines have copies listed within reach of their price; "
                                      f"sign ak (out) {ask_n['ak']:,}, aw (a note) {ask_n['aw']:,}" if asks_doc else "none on file yet (the collector's sweep, gasks.py)"))
-    try:                                                    # the collector's plan for its next sweep (never stops the build)
-        asks_plan(cd, pc_csv, snap_dir, pw, ask_lines, out_dir, key, today)
-    except Exception as e:
-        print(f"graded: the asks plan was not written ({type(e).__name__}: {str(e)[:200]})")
     try:
         ix = scan_index(doc, ix_certs, ix_rows, ix_known, pg_c)
         ni = write_enc(os.path.join(out_dir, "scanidx.bin"), ix, key)
@@ -1735,7 +1909,7 @@ def app_doc(doc, pc):
     PriceCharting's release date]} (answer: 1 Same card / 0 Not the same card / null; the release date, 2026-12-19: the
     app's Review and Trend pop-ups are the website's own, run on these cards - build_catalog.py's shell, rv.html), rows [[pc id, grade index, CL standard, its window days, its
     sales, CL sales in 12 months, CL value confidence, CL sales last month, PC price, PC sales last month, CL value,
-    the price check [tier, signs] or null]],
+    the price check [tier, signs] or null, the eBay copies [at or under the price, up to 1.3x, the cheapest] or null]],
     fc: the Forecast's odds tables ({"hold|level|cell": [mean, q, the range's low grid, its high grid, cases, months]}),
     lines, the market's level, month, model, the Chance's cap and each line's cell, flags and tie-breaker today (sig) -
     the same figures the website's Recording page uses (regime and an empty pct stay for an app still on the phone from
@@ -1760,7 +1934,8 @@ def app_doc(doc, pc):
         rows.append([cid, x[1], cs[0] if cs else None, cs[1] if cs else None, cs[2] if cs else None,
                      None if ns else at(25), None if ns else at(26), None if ns else at(8), pcp,
                      at(4) if at(4) is not None else at(21), None if ns else at(6),
-                     at(27)[:2] if (cs and at(27)) else None])   # 11: the price check [tier, signs] (cl_sales.py PRICE CHECKS)
+                     at(27)[:2] if (cs and at(27)) else None,    # 11: the price check [tier, signs] (cl_sales.py PRICE CHECKS)
+                     at(28)[:3] if (cs and at(28)) else None])   # 12: eBay copies [at or under the price, up to 1.3x, the cheapest] (2026-12-19)
         if str(cid) not in cards:
             nm, st, rel = names.get(cid, ("", "", ""))
             cl = c.get("cl") or [None] * 7
@@ -1770,7 +1945,7 @@ def app_doc(doc, pc):
     return {"v": 1, "built": doc.get("built"), "lastm": doc.get("lastm"), "gk": doc.get("gk"), "cards": cards, "rows": rows,
             "fc": {"model": fc.get("model"), "v": fc.get("v"), "month": fc.get("month"), "qs": fc.get("qs"), "lines": fc.get("lines"),
                    "regime": fc.get("regime"), "level": fc.get("level"), "cells": fc.get("cells"), "cap": fc.get("cap"),
-                   "tables": tabs, "sig": fc.get("sig") or {}, "pct": fc.get("pct") or {}} if tabs else None}
+                   "tables": tabs, "sig": fc.get("sig") or {}, "pct": fc.get("pct") or {}, "st": fc.get("st")} if tabs else None}
 
 
 def fc_meta(cd, cards, pc):

@@ -4978,6 +4978,83 @@ and the site password once), and the old screen's two other jobs kept as small b
   Chrome window with the run tabs (he signed in on 2026-12-19; the address .../droplets/605047934/terminal/ui/ then
   opens a root shell directly).
 
+- **WILL IT SELL? (2026-12-19, g80; the phone app g22).** Brett: "one of the things that concerns me is buying $20,000 worth
+  of cards, putting them on eBay, and then not getting any sales on eBay ... Maybe we can have the collector prioritize all
+  of the cards that are in the forecasting list for a given month ... see how many of them sold at or above my selling
+  price, as well as how many did not ... Some of the cards in the list have only like 5 sales in the past month. Now that may
+  just be because they're rare cards, or alternatively, maybe nobody wants them". The research first (card-data
+  data/graded/research notes/11_will_it_sell_2026-12-19.md, E153 / E154, results/T01, scripts/sell_through/st_buyers.py):
+  on 220,212 line-months 2022-2026 ($100-5,000), a buyer at the going price or more within 30 / 60 / 90 days: 1-2 sales in
+  the month 51 / 70 / 80%, 3-4 64 / 81 / 88%, 5-9 83 / 93 / 96%, 10-19 95 / 98 / 98%; with 5-9 in the month, by the
+  year's sales: under 24 66 / 82 / 87%, 24-47 80 / 92 / 96%, 48-95 90 / 97 / 98% (the same in 2022 alone); with 48+ a year,
+  last month's count hardly mattered (1-5 sales: 84-88% in 30 days). The eBay sweep of that day: 87% of 5-9-sales lines had
+  no copy listed at or under the going price. Brett's list that day (19 slabs, $19,966): all 5-9 sales last month, ten
+  exactly 5 - the odds favour thin older lines, so the list filled from the thinnest the filter allowed. Brett then asked
+  for items 1-3 ("have it accomdate the website and mobile app"), the default min sales a year 48 ("and for the min sales
+  for last month.... please choose whatever default you htink is best": 3 - the sales the standard price rests on; 5
+  before), and the answer as a README page ("dont put the readme notes on the mobile app").
+  WHAT WAS BUILT: (1) MIN CARD LADDER SALES IN THE LAST 12 MONTHS (Your plan #fcg-minsales12, FCG_IN minsales12 48, not
+  kept through a refresh like the other boxes; fcgSales12Ok on r[81] inside fcgRowMinOk; the replay checks each candidate's
+  12 months to its month, cands[11]; the phone: Show "Min sales a year (Card Ladder)", S.settings.minSales12 48, plan()
+  few12 dims the slab with the reason, hmdPlan the same; Sync both ways (FCG_SYNC_MAP / PLAN_KEYS minSales12, collector
+  GSET_KEYS); the phone's Record scans part 0 minsales12). Last month's default 3 everywhere; a phone still at 5 goes to 3
+  once (ssc-ms1219). (2) TWO COLUMNS after Sold on graded Forecasting / Recording / Purchases (inserted {v: 'sell'}: fcg
+  at 10, fcr / fcp at 12; fcgAddPcHeads now subtracts every pending `inserted` entry, not only Trend's): BUYER WITHIN HOLD
+  (r.fcST, %) = graded_forecast.sell_table -> doc.fc.st {lm [0,1,3,5,10,20], yr [0,12,24,48,96], min_n 200, cells
+  "level|i|k": [[cases, share x1000] for holds 1-6]}: every line-month 2022 on whose months after are complete on the page,
+  going price = Pn, $50+, a buyer = any month j+1..j+h whose dearest sale (new _prep matrix MX) reaches it, one line per
+  page and grade (uniq), by the market level as it read then ("all" = every month); the page takes the level's cell with
+  200+ cases else "all" (30+); No hold reads 1 month (fcgStCell / fcgSell / fcgStCellHtml; dimmer under 80%: .fcg-stlow).
+  EBAY COPIES AT OR UNDER (r.fcAK) = graded_site.ask_counts -> x[28] = [at or under the standard, counted up to 1.3x, the
+  cheapest, kept, sweep t1, 1 = every kept copy at or under (shown "N+")]; [0, 0, None, 0, t, 0] = walked, none; None = a
+  line the sweep does not walk (under $100, or not in the plan) -> "-". The asks plan is now built BEFORE graded.bin is
+  written (asks_plan returns the plan; with no key it writes nothing). graded.js r.ak = x[28]; graded_rec.js copies it.
+  The phone: data.bin row [12] = x[28][:3], fc.st; the slab sheet's Prices card: "Buyer within N mo" and "eBay copies at
+  or under" (sellKv / stOf). Help: fcg_minsales12, fcg_st, fcg_ak (and fcg_minsales's why-3). (3) THE MONTH'S LIST,
+  FOLLOWED: graded Forecasting sends its list once a day per hold (fcg-gwatch-day = day|hold): the rows of FCG.rows (buy
+  order) that clear the bar and fcgRowMinOk, grPass (Grading ticks, filter buttons), no suspect price, not beyond the
+  history, one per Card Ladder line (fcgLineKey), up to 400, in parts of 40 ({type: 'gwatch', t, m: local YYYY-MM, h, id,
+  k, n, s: [[card id, grade index, grade key, going price, chance x1000, CL sales last month, in 12 months, buyer within
+  hold x1000, Best to Buy place]]}; under 2.2 KB a message). Collector gwatch_record: v["gwatch"][month] = {t0, t, h, lines:
+  {"cid|gi": [price, chance, lm, yr, first t, last t, st, place, grade key]}} - a line keeps its FIRST day's figures, union
+  over the month, 600 a month, 24 months; published as live/gwatch.bin by fast_tick (gwatch_t / gwatch_pub_t).
+  gwatch_lines(v) = the lines of the last 3 months' lists + slabs recorded as bought in 180 days -> gasks.WATCH each cycle:
+  a watched line keeps KEEP_W 40 asks (not 8) and every copy within 0.4-1.3x is FOLLOWED in the gasks store's "wt"
+  {"cid|gi": {item: [first seen, last seen, first total, last total, best offer, listed day, gone]}} (seconds; WT_MAX 150
+  a line); at a sweep's end (_gone) a copy of a planned line not seen in that sweep is gone; seen again = up again; gone
+  copies kept WT_KEEP_D 150 days; live_doc publishes wt / watch / keep_w; the sweep's log line adds "the Forecasting list:
+  N lines watched, M copies followed, K found gone". No extra eBay calls. data_archive.watch adds the list's cards to
+  cardladder/watch.csv (kind "list", 3 months); card-data make_refresh.watched() -> {pc: kind}: recorded first, then
+  "forecast list", same rule (sold since or 7 days). THE SCORE: graded_site.sell_check(gwatch.bin, asks wt, the watched
+  lines' Card Ladder sales + their eBay items from the photo store) -> graded.bin doc.sell {v, t, wins [30,60,90,180],
+  read_after 3, months newest first [{m, h, t0, t, sum {lines, dec[], yes[], st, cp, le, le_s, le_e, le_w, le_u, wait,
+  nwait}, lines [{c, g, s, p, lm, yr, st, r, d0, t1, rd, n, b[] (1 / 0 / null), fb [day, price], cp [[item, first
+  total, last total, bo, listed, first seen, last seen, status s / e / w / u, ...]]}]}]}: a buyer = a Card Ladder sale at
+  the list price or more within the window after the line's first day (null while the page has not been read that long
+  after); a copy gone is "sold" when its eBay item number is among the line's Card Ladder sales, "ended" when the page was
+  read 3+ days after it went and it is not, "w" (to judge) otherwise. HISTORY › SELL CHECK (4th window, data-w "sl",
+  #fhg-sl, count #nfhl = the newest list's lines): four boxes and a table of months (Lines, Expected = the list's average
+  Buyer within hold, the four windows "x of y known", eBay copies at or under: followed / sold (middle days) / ended / still
+  up); a month opens to its lines (price and day, sales, chance, expected, the windows ✓ ✗ …, first buyer, sold / ended /
+  up, Review · Trend; a <details> lists each copy with its eBay link). Help fhl_sell. THE REPLAY: graded_hist.bin
+  candidates gained [11] the 12 months' sales and [12] the months after the buy month to the first Card Ladder sale at or
+  above the price bought at (1..6; else minus the months known - _first_buyer); fhgCell c.sold (fhSold), each month's
+  line "N of M found a buyer at or above their price within h mo", a fifth box over the months, each slab's line in the
+  opened month (fhSoldOne). On the local test data: 253 of 253 of the replay's 3-month picks found one - the deepest
+  candidates are busy lines. (4) THE README'S SECOND PAGE: #gdov has page buttons (#gdpages, GD_PAGES main r:fcg / sell
+  r:fcgsell, own draft keys, fcg-readme-page); "Will it sell?" = README_FCG_SELL (the answer of that day with its tables
+  and what was built); collector HELP_KEY allows r:fcgsell. Not on the phone app.
+  TESTED (scratchpad fraud/site; a SUB=5 build of the 2026-12-08 card-data copy with fixtures: sellt/gwatch_t.bin = two
+  month lists, 40 lines; sellt/gasks_t.bin = asks + followed copies, two of each line real Card Ladder sale items): g80_t1.js
+  (defaults, the columns on three pages, an old saved order keeps its swap and gets the new columns after Sold, the filter,
+  Buyer within hold = its cell, eBay copies cell, the list sent in parts under 4 KB and once a day, the replay's box and
+  lines, Sell check's months / lines / copies / boxes, README pages and drafts, the new ? popups, no page errors);
+  g80_ph.js (phone: 5 -> 3 once, the 48 box, the sheet's two lines, a slab under 48 a year out of the buys with the reason,
+  gset carries minSales12); sellt/t_watch.py (gwatch through the door, refusing a bad month, GSET_KEYS, gwatch_lines,
+  KEEP_W, following, gone at the sweep's end, a line out of the plan not marked gone, back again, live_doc, gwatch.bin
+  published once, HELP_KEY, the log names counts only); the earlier suites (g79 t11-t15, ph1/ph2/ph4, web2, t_coll.py)
+  pass but for web1's and t12's hard-coded column layouts and the known by-design t12 two.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get

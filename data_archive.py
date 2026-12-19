@@ -432,13 +432,17 @@ def read_live(live_dir, password):
 LIVE_RAW = "https://raw.githubusercontent.com/" + os.environ.get("GITHUB_REPOSITORY", "driftcodedev/biotech-catelog") + "/live/"
 
 
+WATCH_LIST_MONTHS = 3          # the Forecasting list's months watched (gwatch.bin: the collector keeps what the page sends)
+
+
 def watch(out, live_dir, password):
     """cardladder/watch.csv (2026-11-19, the nightly Card Ladder refresh - Brett: "collect data on the cards that are
     changing in price every night"): the card of every slab Brett recorded (Graded > Purchases, the phone's Record
     purchases; in the live file) or sent to Pre-Sales Spotcheck (Forecasting, Recording, the phone's Record scans;
     spots.bin on the live branch). card-data's tools/clingest/make_refresh.py reads their Card Ladder pages again first.
     One row per card and kind (the newest record's grade); a phone slab known only by its cert takes its card from the
-    cert's read (scan.bin), and waits until a read names it."""
+    cert's read (scan.bin), and waits until a read names it. Since 2026-12-19 also kind "list": the cards of the graded
+    Forecasting list of the last three months (gwatch.bin on the live branch - "Will it sell?"), read again first too."""
     import requests
     rows, named = {}, {}
 
@@ -474,6 +478,20 @@ def watch(out, live_dir, password):
         add(spots.get("recs"), "spotcheck")
     except Exception as e:                                             # noqa - the recorded plans still count
         log(f"watch: spots.bin not read ({str(e)[:120]}) - the Spotcheck sets are left out this time")
+    nlist = 0                                                          # the graded Forecasting list of the last three months (2026-12-19)
+    try:
+        gw = live_file("gwatch.bin")
+        months = sorted((gw.get("months") or {}).keys())[-WATCH_LIST_MONTHS:]
+        for m in months:
+            M = gw["months"][m]
+            for key, e in (M.get("lines") or {}).items():
+                cid = int(str(key).split("|")[0])
+                k, t = (cid, "list"), int(e[5] if len(e) > 5 and e[5] else M.get("t") or 0)
+                if k not in rows or t >= rows[k]["t"]:
+                    rows[k] = {"card_id": cid, "grade": (e[8] if len(e) > 8 else "") or "", "kind": "list", "t": t}
+                nlist += 1
+    except Exception as e:                                             # noqa - no list sent yet, or not readable this time
+        log(f"watch: gwatch.bin not read ({str(e)[:120]}) - the Forecasting list is left out this time")
     p = os.path.join(out, "cardladder", "watch.csv")
     os.makedirs(os.path.dirname(p), exist_ok=True)
     out_rows = sorted(rows.values(), key=lambda x: (x["card_id"], x["kind"]))
@@ -481,9 +499,9 @@ def watch(out, live_dir, password):
         w = csv.DictWriter(f, fieldnames=["card_id", "grade", "kind", "t"])
         w.writeheader()
         w.writerows(out_rows)
-    log(f"watch: {len({x['card_id'] for x in out_rows})} card(s) from {len((live.get('gplans') or {}).get('recs') or [])} recorded plan(s) "
-        f"and {nspot} Spotcheck set(s) -> cardladder/watch.csv")
-    return {"cards": len({x["card_id"] for x in out_rows}), "spot_sets": nspot}
+    log(f"watch: {len({x['card_id'] for x in out_rows})} card(s) from {len((live.get('gplans') or {}).get('recs') or [])} recorded plan(s)"
+        f", {nspot} Spotcheck set(s) and {nlist} line(s) of the Forecasting list -> cardladder/watch.csv")
+    return {"cards": len({x["card_id"] for x in out_rows}), "spot_sets": nspot, "list_lines": nlist}
 
 
 def names_by_id(snapshots, password):

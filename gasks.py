@@ -18,6 +18,16 @@ shrinks by that much; raw discovery is untouched). Between sweeps it takes none.
 WHERE IT GOES. data/gasks.json.gz on the machine (its own file: the state is big enough); live/gasks.bin for the site's
 build (graded_site.py: the sign "copies sit unsold under the price", the list in the Suspect prices pop-up); once a week
 a copy on the archive branch, so the sign can be tested against what the prices did afterwards. The log gets counts only.
+
+THE LIST'S LINES ARE FOLLOWED (2026-12-19, Brett: "Maybe we can have the collector prioritize all of the cards that are in
+the forecasting list for a given month ... see how many of them sold at or above my selling price, as well as how many did
+not"). WATCH (set by the collector from the month's list the website sends, gwatch) names the lines - "card id|grade
+index" - whose copies are FOLLOWED: every copy the sweep sees within reach of the line's price is kept with the time it was
+first and last seen, its first and last price, best offer, the day eBay says it was listed, and the time it was found gone
+(st["wt"]); at the end of each sweep a copy of a planned line that the sweep did not see again is marked gone. No extra
+calls: the sweep reads every listing anyway. A watched line also keeps its KEEP_W cheapest asks (not KEEP). The site's
+build looks each gone copy up among Card Ladder's sales by its eBay item number (History > Sell check: sold, at what price,
+after how many days - or ended without a sale).
 """
 import gzip
 import json
@@ -37,6 +47,9 @@ PER_MIN = 1.5                     # calls a minute while a sweep is under way (2
 BURST = 6                         # calls in one cycle, at most
 SWEEP_EVERY_H = 24                # a new sweep this long after the last one STARTED
 KEEP = 8                          # the cheapest asks kept per line
+KEEP_W = 40                       # ... per WATCHED line (the month's Forecasting list, 2026-12-19)
+WT_MAX = 150                      # copies followed per watched line, at most (the oldest gone ones leave first)
+WT_KEEP_D = 150                   # a gone copy is kept this many days (History's Sell check looks back 90 days and more)
 HIGH = 1.3                        # asks up to this multiple of a line's standard price are counted
 BAND_RATIO = 1.12                 # the first price bands: each this much wider than the last
 MAX_RESULTS = 10000               # eBay serves this many results of one query, no more
@@ -44,6 +57,7 @@ SAVE_EVERY_S, PUBLISH_EVERY_S, ARCHIVE_EVERY_D = 600, 1800, 7
 MIN_REMAINING = 300               # the day's calls left under which the sweep waits
 
 DATA = None                       # set by the collector
+WATCH = set()                     # "card id|grade index" of the lines the month's list follows (set by the collector)
 DRY_RUN = False
 log = print
 
@@ -59,7 +73,9 @@ def _path():
 def store():
     """{"asks": {card id: {grade index: [n, [[item, total, best offer 0/1, seller, feedback, percent, listed day, title]]]}},
     "acc": the same for the sweep under way, "sw": the sweep under way or None, "last": the last finished sweep's figures,
-    "bands": the bands it ended with (the next sweep starts from them), "n": sweeps finished, "arch": last archive day}"""
+    "bands": the bands it ended with (the next sweep starts from them), "n": sweeps finished, "arch": last archive day,
+    "wt": the watched lines' copies {line: {item: [first seen, last seen, first total, last total, best offer, listed day,
+    gone (0: still up)]}} - times in seconds}"""
     if _S["store"] is None:
         st = None
         try:
@@ -70,7 +86,7 @@ def store():
             log(f"Graded asks: the stored file could not be read ({str(e)[:100]}); starting empty")
         if not isinstance(st, dict):
             st = {}
-        for k, d in (("asks", {}), ("acc", {}), ("sw", None), ("last", None), ("bands", None), ("n", 0), ("arch", "")):
+        for k, d in (("asks", {}), ("acc", {}), ("sw", None), ("last", None), ("bands", None), ("n", 0), ("arch", ""), ("wt", {})):
             st.setdefault(k, d)
         _S["store"] = st
     return _S["store"]
@@ -182,8 +198,20 @@ def _take(P, cat, items, sw, acc):
             continue
         row = [iid, round(float(total), 2), 1 if rec.get("bo") else 0, str(rec.get("seller") or "")[:40],
                rec.get("fb") if isinstance(rec.get("fb"), int) else None, rec.get("pct"), str(rec.get("created") or "")[:10], title[:80]]
+        now = int(time.time())
         for c in pl.get("c") or []:
             k = f"{c}|{gi}"
+            watched = k in WATCH
+            if watched:                                      # followed: first and last seen, the price then and now, gone or not
+                W = _S["store"]["wt"].setdefault(k, {})
+                e = W.get(iid)
+                if e is None:
+                    W[iid] = [now, now, row[1], row[1], row[2], row[6], 0]
+                    if len(W) > WT_MAX:                      # the oldest gone copy leaves first, else the oldest seen
+                        old = min(W, key=lambda q: (W[q][6] == 0, W[q][6] or W[q][1]))
+                        del W[old]
+                else:
+                    e[1], e[3], e[6] = now, row[1], 0
             line = acc.setdefault(str(c), {}).setdefault(str(gi), [0, []])
             ids = seen.get(k)
             if ids is None:                                  # after a restart: the rows on file are known, nothing is kept twice
@@ -193,28 +221,53 @@ def _take(P, cat, items, sw, acc):
             ids.add(iid)
             line[0] += 1
             L = line[1]
-            if len(L) < KEEP or row[1] < L[-1][1]:
+            keep = KEEP_W if watched else KEEP
+            if len(L) < keep or row[1] < L[-1][1]:
                 L.append(row)
                 L.sort(key=lambda x: x[1])
-                del L[KEEP:]
+                del L[keep:]
             sw["kept"] += 1
 
 
+def _gone(st, sw):
+    """The end of a sweep: a followed copy of a line this sweep walked (the line in its plan) that it did not see again is
+    gone (sold, ended, or repriced out of reach - the build tells them apart with Card Ladder's sales); old gone copies and
+    lines no longer followed leave after WT_KEEP_D days. -> copies found gone."""
+    now, P, n = int(time.time()), _plan["doc"] or {}, 0
+    planned = {f"{c}|{gi}" for pl in (P.get("plan") or {}).values() for c in pl.get("c") or [] for gi in (pl.get("g") or {})}
+    wt = st.setdefault("wt", {})
+    for k in list(wt):
+        W = wt[k]
+        if k in planned:
+            for e in W.values():
+                if not e[6] and e[1] < sw["t0"]:
+                    e[6] = now
+                    n += 1
+        for iid in [q for q, e in W.items() if e[6] and now - e[6] > WT_KEEP_D * 86400]:
+            del W[iid]
+        if not W and k not in WATCH:
+            del wt[k]
+    return n
+
+
 def _finish(st, sw):
+    gone = _gone(st, sw)
     st["asks"], st["acc"] = st["acc"], {}
     st["bands"] = sorted(sw["done"], key=lambda b: b[0])
     st["n"] = int(st.get("n") or 0) + 1
     lines = sum(len(g) for g in st["asks"].values())
     st["last"] = {"n": st["n"], "t0": sw["t0"], "t1": int(time.time()), "calls": sw["calls"], "read": sw["read"], "match": sw["match"],
                   "nograde": sw["nograde"], "nocard": sw["nocard"], "planned": sw["planned"], "wording": sw["wording"], "kept": sw["kept"],
-                  "lines": lines, "cards": len(st["asks"]), "bands": len(st["bands"]), "floor": sw["floor"], "plan": sw.get("plan")}
+                  "lines": lines, "cards": len(st["asks"]), "bands": len(st["bands"]), "floor": sw["floor"], "plan": sw.get("plan"),
+                  "watched": len(WATCH), "followed": sum(len(W) for W in st["wt"].values()), "gone": gone}
     st["sw"] = None
     _S["seen"] = {}
     _S["dirty"] = _S["pub_dirty"] = True
     h = (st["last"]["t1"] - sw["t0"]) / 3600
     log(f"Graded asks: sweep {st['n']} finished in {h:.1f} h - {sw['calls']:,} calls, {sw['read']:,} listings read from ${sw['floor']:.0f}, "
         f"{sw['match']:,} read as a card and grade ({sw['nograde']:,} no plain PSA / CGC grade, {sw['nocard']:,} card not told), "
-        f"{sw['planned']:,} on a planned line, {sw['wording']:,} left out for their wording, {sw['kept']:,} asks kept on {lines:,} lines of {len(st['asks']):,} cards")
+        f"{sw['planned']:,} on a planned line, {sw['wording']:,} left out for their wording, {sw['kept']:,} asks kept on {lines:,} lines of {len(st['asks']):,} cards; "
+        f"the Forecasting list: {len(WATCH):,} lines watched, {st['last']['followed']:,} copies followed, {gone:,} found gone this sweep")
     save(force=True)
 
 
@@ -339,7 +392,9 @@ def live_doc():
             asks.setdefault(c, {}).update(g)
     P = _plan["doc"] or {}
     return {"v": 1, "t": int(time.time()), "gk": P.get("gk"), "keep": KEEP, "high": HIGH, "low": P.get("low"), "last": st.get("last"),
-            "prog": progress(), "cols": ["item", "total", "best offer", "seller", "feedback", "percent", "listed", "title"], "asks": asks}
+            "prog": progress(), "cols": ["item", "total", "best offer", "seller", "feedback", "percent", "listed", "title"], "asks": asks,
+            "keep_w": KEEP_W, "watch": sorted(WATCH), "wt": st.get("wt") or {},
+            "wt_cols": ["first seen", "last seen", "first total", "last total", "best offer", "listed", "gone"]}
 
 
 def publish_due():
