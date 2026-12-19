@@ -5145,6 +5145,9 @@ and the site password once), and the old screen's two other jobs kept as small b
   a button now) and "or search the web" (a#selt-search) beside the name box; Enter in the name box opens the store, Enter in a
   figure's box gets the verdict. It leans on DuckDuckGo keeping the backslash and knowing the store: when it does not, the
   tap lands on a search page, which is the old behaviour. Test fraud/site/g84_t1.js (g83's, with the pages a tap opens).
+  Deployed 2026-12-19 08:40 UTC (481c897, blobs equal the tested; site build #307, 14 min); live, read-only: the website's
+  "Open the store" for "game on circleville" is the very address tried by hand; app/app.js g24, sw.js ssc-v45. The tap itself
+  has not been tried on a real phone (Safari, the home-screen app, the installed iPhone and Android apps): Brett's first is the test.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
