@@ -5129,6 +5129,22 @@ and the site password once), and the old screen's two other jobs kept as small b
   real one as a test): Check a seller has the switch and the TCGplayer boxes, the page's tcgJudge gives green with five
   reasons for the real page's line, app/app.js says g23 and sw.js ssc-v44. Nothing of it has been used on a real phone or
   against a real vendor yet: the first check Brett makes is the test (collector.log then says "TCGplayer store check filed").
+  g84 (the same morning; phone app g24, ssc-v45), Brett: "When I type in the name, can't you just have it? So I ask for their
+  store name ... I type it in, and then I hit like submit, and it opens up the link. If yes, then please integrate." YES, THROUGH
+  A FIRST-RESULT SEARCH: TCGplayer has no address by name (www.tcgplayer.com/sellers/<Name> without the key is an empty
+  page) and nothing of ours may ask TCGplayer for the key, but DuckDuckGo's leading backslash jumps straight to the first
+  result - tcgLink(name) = https://duckduckgo.com/?q=\site:tcgplayer.com/sellers "<name>" (URL-encoded; a pasted store
+  link still opens directly). Tried by hand in Brett's Chrome: "Paradigm Games" and "game on circleville" (lower case) each
+  landed on the store's own page (the second reads "99.9% positive rating | 10000+ sales | 5 years on TCGplayer"); a made-up
+  name stays on DuckDuckGo's "No results found" page with its "retry without quotes" link. tcgSearch(name) = the plain
+  Google search, offered beside it. PHONE: Check (and Again) is now a LINK (a#tcg-go, target _blank - the route the eBay
+  profile links take, so the installed iPhone / Android shells hand it to the phone's browser) that also carries
+  data-a="tcgopen": one tap opens the store AND the boxes; its address follows the name as it is typed; Enter in the name box
+  taps it; with no name it has no address and only says to type one. The form's step 1 reads "Their store just opened ... check
+  that the name at the top is theirs" with "Open it again" / "search the web for it". WEBSITE: "Open the store" (a#selt-open,
+  a button now) and "or search the web" (a#selt-search) beside the name box; Enter in the name box opens the store, Enter in a
+  figure's box gets the verdict. It leans on DuckDuckGo keeping the backslash and knowing the store: when it does not, the
+  tap lands on a search page, which is the old behaviour. Test fraud/site/g84_t1.js (g83's, with the pages a tap opens).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
