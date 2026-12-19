@@ -4886,7 +4886,7 @@ and the site password once), and the old screen's two other jobs kept as small b
   Record purchases, Sync from phone / website (gset), stars, plans, flags, Review answers, help edits, alert settings,
   read / picture asks, archive / name changes. The collector's channel had no message for 12 hours and its log no "Seller
   check:" line. THE NIGHTLY RUN: the Card Ladder tab is unaffected for its batches (card-inbox over GitHub) but its
-  hand-off acks (-s1ack) are refused; the PriceCharting tab can deliver NOTHING - its batches (ntfy attachments; that tab
+  hand-off acks (-s1ack) are refused; the PriceCharting tab could deliver NOTHING (fixed the same night: the door) - its batches (ntfy attachments; that tab
   has no card-inbox key) and its hand-offs to the Card Ladder tab (-s1) are refused (Dec 19: 5 batches waiting with no
   route, handed_not_taken 80), so new cards get no cert lookups and the PriceCharting scans are lost unless the tab stays
   open until a route exists. page/app g20 at least says so: sendWhy() (after a failed send: is ntfy.sh reachable?) ->
@@ -4943,6 +4943,40 @@ and the site password once), and the old screen's two other jobs kept as small b
   the first name down, the door down), ph4.js (the three failure lines), and the g78 tests with their stubs moved to the
   door's names. LIVE from Brett's Chrome on the site's own address (04:48 UTC): both names - health 200, a POST 200 in
   46-69 ms, the poll, a 200 KB file up and back, a short topic 400.
+  THE NIGHTLY RUN TABS (card-data 89887f9, the same night): tools/clingest/browser/common.js - CLX.DOORS / CLX.df (the
+  door's two names in turn) and CLX.lines (reads a path from the door AND from ntfy.sh, each as far as it answers); what
+  a tab SENDS goes to the door (a batch without a card-inbox key as a file: via 'door', kept 48 h, so CLX.room and
+  ntfy's 20 MB / 3 hours are gone; the hand-offs on -s1 and their acks on -s1ack; pc_tab.js's S1.hand), what it READS
+  (-ack, -s1, -s1ack, the nightly list on -s2) it reads from both. cl_ingest.py reads the channel on ntfy and at the
+  door (since=all there) and acknowledges on both; make_refresh.py posts the PriceCharting list to both. The Card Ladder
+  tab's batches still go to card-inbox first (it has the key). Test: $S/g79/t_tabs.js (common.js in Chromium against a
+  real door.py, ntfy.sh refusing publishes as it does now, cl_ingest's own functions reading and acknowledging).
+  HOW THE NEW SCRIPTS GOT INTO THE TWO RUNNING TABS WITHOUT A RESTART OR THE KEY: (1) a file into a tab, byte for byte:
+  a temporary <input type=file id=__clrup> made in the page, the Chrome extension's file_upload on it (files under
+  /home/claude), the page reads the file, checks its git-blob sha against the committed blob (common eeb7753c, pc_tab
+  5a905d6c; cl_tab unchanged 672a15b8) and only then stores it as clr-src-common / clr-src-pc (the old kept as -prev:
+  1dba5371 / 3c0fc309), the input removed; (2) a HOT PATCH: (0, eval) of the new common.js and pc_tab.js in the running
+  tab - both files only (re)define functions on the existing RUNX / CLX / S1 objects (topic, key, queue place, lock,
+  pending batches all stay), and the running loop calls them by name, so it went on with the new transport at once.
+  (Not for a change to the loop's own body: that still needs the restart.) RESULT (04:51-04:56 UTC): the PriceCharting
+  tab's 7 waiting batches went to the door, its three unacknowledged hand-offs (80 cards) were posted again there,
+  ingest #229 (started by hand) took the batches off the door - 1,147 PriceCharting timing rows for the night in
+  card-data - and its acknowledgement at the door cleared them in the tab (pending 0). The Card Ladder tab was patched
+  while paused at its 900 pages; it takes the hand-offs when it runs again.
+  DEPLOYED 2026-12-19: the collector's side as a1d5e10 (pushed 04:39 UTC; the droplet pulled it at 04:42 and the
+  collector restarted 04:43 - its log: "Door: no answer" 04:43:49, "Door: answering again" 04:46:09 once the setup had
+  run, "Door: 0 messages ... this hour" 04:52); the pages as patch g79 (commit d530574, the six files' blobs equal the
+  tested ones), site build #302, live 05:02 UTC (app/app.js g21, sw.js ssc-v42, hit.html with the door's names).
+  LIVE, END TO END (05:03 UTC, the unlocked site in Brett's Chrome, nothing made up): opened on the graded Forecast the
+  page sent its once-a-day plan by itself (its last successful send, 'fcg-gset-day', had stood at 2026-12-11 - Chrome
+  was shut Dec 11-18); the message was at the door 4 s later and in the collector's scan.bin (sync.web) within 52 s. The
+  phone's plan on file there was 72 hours old - its last send before ntfy shut the way. NOT TRIED: the phone app g21 on
+  the Pixel (nothing here can; it picks the update up at its second start).
+  SEEN ON THE DROPLET, NOT TOUCHED (told Brett): Ubuntu says "System restart required" (running kernel 6.8.0-147, 155
+  installed) and 39 updates can be applied. The droplet costs $12.00 a month (2 GB; Brett had $6 in mind - it was
+  resized on 2026-10-23); the door adds nothing. DigitalOcean's web console needs Brett signed in to DigitalOcean in the
+  Chrome window with the run tabs (he signed in on 2026-12-19; the address .../droplets/605047934/terminal/ui/ then
+  opens a root shell directly).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
