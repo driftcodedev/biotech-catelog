@@ -4752,6 +4752,34 @@ and the site password once), and the old screen's two other jobs kept as small b
   default (FCG_IN_DEFAULT.minp 50, the phone's DEFAULTS.bar 50) should become 55 - NOT changed until he says. Test fraud/site
   t15.js.
 
+- **THE CHANCE BAR AGAIN: 55, FOR SHOWS (2026-12-19; research only, nothing on the site changed).** Brett, after asking what the
+  Chance and the "How the model did" box mean (answered with the site's model rerun on the day's card-data: a case = one slab
+  line in one decision month, bought the month after, sold the hold later; busy Vintage PSA, amber, 2 months: 4,561 cases, 73%):
+  whether to drop the bar and the "Chance the plan profits" box - at 0 his list had 4,178 slabs and +17% predicted, at 50 2,797
+  and +21.6%, "there's a lot more options, and it doesn't really impact the predicted net ROI much", and a show only has some
+  slabs - then: "please research and play around with, and tell me what is the best ... i will use it for every coming month,
+  when i go to card shows". DONE ON EVERY PAST CASE (not the replay's 16 candidates a kind): card-data data/graded/research
+  E152, notes/10_chance_bar_2026-12-19.md, scripts/chance_bar/ (capture_inputs.py saves what graded_site.build hands
+  graded_forecast._prep - the full build runs out of memory here at the forecast step, so the model is run alone on the saved
+  inputs; extract.py; lib.py = the page's chance on each month's known-then grid). RESULT: a cliff at 55. Slabs shown 50-55%
+  made a profit 40% of the time at 2 months (-1.9% mean; 3 months 31.5%, -6.0%): they are CGC lines and busy newer PSA lines
+  that fail a rule in the months their number drifted up (2025-10, 2026-03..07); slabs shown 55-60% 62% (+15.1%). In the 18
+  amber months the weak kinds never showed over 54.7% (2 months) / 52.7% (3), the next kind up (thin newer lines that fail a
+  rule) never under 55.0% / 57.1%. Amber months, 2 / 3-month hold, every qualifying slab: bar 0 +6.4% / +7.9% mean ROI, 50
+  +13.8% / +13.2%, 55 +14.5% / +17.7%, 60 +14.7% / +17.4%, 70 +15.7% / +15.9% (90 / 48-57 / 46 / 38-41 / 27-31% of slabs
+  qualify). A SHOW (40 slabs of our kind on the tables, 20 buys at most, best chance first, idle money earns nothing; amber
+  months): 55 +11.0% / +14.0% on all the money with 14.5% / 11.7% of shows losing; 50 +11.1% / +13.2% (14.2% / 14.5%); 60 +9.9%
+  / +12.8%; 70 +7.7% / +9.8%; 0 +10.0% / +13.1% (20.1% / 16.9%). With 120+ slabs on the tables every bar up to 65 buys the
+  same 20 (best first): the bar only matters when the good slabs run out. Red months with the gate off: at 55 nothing qualified
+  in 30 / 27 of 31. Green months: nearly every kind shows 59%+, the bar does nothing. One-month hold: nothing under ~70 worth
+  buying. So 55 again (the same number as on Dec 10, from a second method). His other ideas of that evening, answered and NOT
+  built: one constant instead of the box (fine - today only about ten different chances exist at a hold, so the bar is a
+  choice of kinds); "Chance the plan profits" off Forecasting (fine there, keep it where the basket is real: the phone's
+  buys, Recording, Purchases); Chance as a column (it is one already); and my suggestion - fix the chance and show a "pay up
+  to" price per slab (the % under each kind needs for the target: for 60% at 2 months, newer PSA that passes 7%, Vintage
+  10.5%, fails-busy and CGC 20%, a card under a year old 30%), to be mocked up on the design canvas first if he wants it.
+  STILL OPEN: whether the built-in default becomes 55 (website FCG_IN_DEFAULT.minp, phone DEFAULTS.bar; both 50).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
