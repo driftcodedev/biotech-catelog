@@ -5328,6 +5328,42 @@ and the site password once), and the old screen's two other jobs kept as small b
   checked - "Browse the app", miniHide, scanFull in classes.dex); the page live 17:46 UTC: app/app.js g30
   (8e3a6e08...), sw.js ssc-v51 (3f208816...). He needs both: the update bar in the scanner ("Build 20 of the app is
   ready") and the app opened twice for g30 (Show's last line: "This page is g30, the app build 20").
+- **GRADED FORECAST RESEARCH, ROUND 2: THE SLAB'S OWN HISTORY INSIDE THE KINDS (2026-12-20; research only, nothing on the
+  site changed).** Brett: "I'm slightly concerned about doing it on 11 kinds ... it's not like slab specific ... You would
+  think that the trend, whether it be the sales volume, the price per month, all in relation to the market of Pokemon,
+  would somehow provide predictive power ... is there anything that we failed to consider? ... which model would give
+  me the most amount of return across like 30 months ... I don't want to not use the 11 kinds." Where: card-data
+  data/graded/research notes/12_slab_level_round2_2026-12-20.md, E155-E165, F04, scripts/round2/ (they run the SITE's
+  graded_forecast.py on data/cardladder/lines with the build's own inputs - scripts/chance_bar/capture_inputs.py - so
+  kinds, levels, flags and the replay's odds are the site's; 92,910 trades at a 3-month hold, decided at the end of month
+  j, bought at month j+1's median, sold 3 months later). WHAT CAME OUT: (1) a slab's own measurements (48 tried: its
+  price move over 1-12 months, the same against the market, beta, sales trend, volatility, distance from highs and
+  lows, auctions against fixed price ...) say next to nothing once the kind and the month are known: fitted on the past
+  only, the best nudge sorts slabs a little inside a kind (+5 to +6 points, top against bottom fifth) but takes what the
+  site explains of a trade from 17.5% to 17.9%, leaves the Chance no truer (Brier 0.2066 -> 0.2065) and the plan no
+  richer (24.9% a slab -> 22.9-24.3%). Two thirds of a trade's result is inside its kind and month; under 1% of that is
+  measurable. (2) Fourteen other ways of cutting the kinds (young cards, PSA 10, hard-to-gem, Modern / Contemporary ...)
+  did not replay better than the eleven. (3) ONE THING DID, AND IT IS NOT BUILT: "fails a rule" is two populations. A
+  newer-era slab whose SEGMENT ran 20%+ in 3 months won 41% in amber months (+5% ROI, 3 months); one that fails only its
+  OWN rule (extended / still falling) in a segment that has not run won 60-76% (2.5 points of ROI under "passes" in the
+  same month). The site shows both about 48% (busy) / 62% (thin). TWELVE KINDS (the new one: newer era, PSA, 12+ months,
+  fails only its own rule; nf_b / nf_t keep the slabs whose segment ran) read truer on the replay at 1, 2 and 3 months
+  (Brier 0.2048 against 0.2075 at 3; own-rule slabs shown 67%, won 67%, where the site showed 53%; segment-ran busy
+  shown 38%, won 30%, site 48%) and buy more slabs that paid (+3% to +9% profit at a 55% bar, t 0.6-1.4; +9% at 50%,
+  t 2.6). AS OF 2026-11 (amber) all 2,151 newer-era "fails" lines fail only their own rule (no newer segment has run):
+  the site shows the busy ones 43% and -3.6% middle ROI at 3 months, the twelve 67% and +9.9%. The same pooling in CGC
+  (E165): older-era CGC slabs won 65% in amber, newer-era 35%, both shown 42% - a thirteenth kind. Found on this
+  history (about 25 schemes tried; 12-14 amber months, one rising market): Brett decides. If yes: CELLS gets the new
+  kind(s) in graded_forecast.py (cell 2 / 3 and the segment's move under SEG_RUN -> the new one), the page and the
+  phone app name the kinds by CELLS' order, then note 08's checks again; forward test results/F04_forward_test_2026-11.csv
+  (score from March 2027). (4) The gem rate of PSA 10s (share of 10s among the card's PSA slabs) is the one slab-level
+  trait that separated the slabs the plan bought: hard-to-gem third +11 points over 3 months against the easy third, 25
+  of 26 months, next to population, price, age and the tie-breaker - but nothing in the falling market once the gem
+  rate is taken as it stood then (data/graded/psa_pop; today's figure had some hindsight in it), and leaving the easy
+  ones out does not raise the plan's return: an order, not a filter (E161; backlog B28). (5) The last 30 decision
+  months (2024-02 .. 2026-07, 3 months, Brett's plan): today's model +24.9% a slab (78% won, worst month -6.5%), every
+  slab every month +15.5% (65%), the model before 2026-11-23 on honest prices +14.0% (62%) - no better than buying
+  everything. The room left is the month (inside amber one kind's share that won ran from 13% to 92%), not the slab.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
