@@ -5421,7 +5421,16 @@ and the site password once), and the old screen's two other jobs kept as small b
   'price' (dimmed on its table, planLine says which); a sample slab has no kind - by hand only its price counts; hmdPlan
   follows. SYNC: gset carries kmode and kinds (collector.py GSET_KEYS; kinds an int bitmask), bar and minRoi as before.
   Tests (the session's harness): g91_t1.js (website, 39 checks), g91_t2.js (phone, 30 checks), the older suites against a
-  build of main before the change (out_base) and after.
+  build of main before the change (out_base) and after: the same results but for the wording and boxes this change
+  moved (stub.js stubs the collector's door for every test: node -r ./stub.js).
+  DEPLOYED 2026-12-20: pushed 21:06 UTC (cdaec55: the patch, graded_forecast.py 033cda3d, collector.py fcd0e4d5), applied
+  by the Apply patch workflow in 15 s (e75cee8), site build #316 (22 minutes), live 21:28 UTC - app.js a1bc0bf1, sw.js
+  f7170dda, app.css aa8b2bfd checked against the tested blobs in a Chrome tab; the collector restarted on the new code at
+  21:10 UTC. On the live site (Brett's browser: $20,000, a 2-month hold): model v3.1, lines by kind nfo 7,827, cgc
+  5,039, cgc_o 4,508, nf_b / nf_t 0; pool 75,177 slabs sold last month of 173,457; at 55% / 15% ONE kind is on
+  (Classic / Mid Era thin, 81% / +21.7%: 875 slabs, 1% of the pool; 160 rows listed, 26 bought); 55 / 10 would leave 5
+  kinds and 20% of the pool, 55 / 5 nine kinds and 82% - told to Brett. The phone must be opened twice for g31.
+  card-data research: notes/12 ("Built on 2026-12-20"), FINDINGS and backlog B27 say it is built (f1a6691).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
