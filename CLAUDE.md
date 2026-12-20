@@ -5364,6 +5364,64 @@ and the site password once), and the old screen's two other jobs kept as small b
   months (2024-02 .. 2026-07, 3 months, Brett's plan): today's model +24.9% a slab (78% won, worst month -6.5%), every
   slab every month +15.5% (65%), the model before 2026-11-23 on honest prices +14.0% (62%) - no better than buying
   everything. The room left is the month (inside amber one kind's share that won ran from 13% to 92%), not the slab.
+- **THE THIRTEEN KINDS AND THE KINDS POP-UP (2026-12-20, g91; phone app g31, sw.js ssc-v52; no Android rebuild).** Brett,
+  after research round 2: "Sure" to the new kinds, and: "it would make more sense to have the chance and ROI specific to
+  the kind ... we could remove the ROI variable and the chance input variable. And then we can have a button called kind.
+  And then it will show a pop-up with all 12 kinds. Next to each kind, it will show the chance for that kind as well as the
+  ROI for that kind And the number of cards. At the very top ... the ROI variable and the min chance variable. By default,
+  we will have the one at 55 and the other at 15% ... it will just automatically toggle the sum of the 12 kinds that meet
+  those variables. If I don't want to use those variables ... select or deselect which of the 12 kinds I want to include
+  in the model ... At the top, I would like to see how many cards I could potentially buy. Out of the total ... add up all
+  of the sales for that lineage that occurred last month ... dependent on some of the other variables" (price range, the
+  two sales minimums). A clickable phone mock-up came first (in chat); on it: "make sure that it's typable ... click on the
+  box and then type in my number", "I didn't know that the 72% was chance, and ... the plus 12% was ROI ... make that a
+  little bit more apparent", "you don't have to draft up a mock for me for the web ... Please proceed."
+  THE MODEL (graded_forecast.py, VERSION "graded v3.1 (market level, thirteen kinds of line) 2026-12-20" - "v3" stays in
+  the name, History tells a v3 record by /\bv3\b/; /\bv3\.1\b/ = thirteen kinds): CELLS gains "nfo" (11, C_OWN) and
+  "cgc_o" (12, C_CGO); the first eleven keep their indexes. nf_b / nf_t (2, 3) now hold only the newer-era PSA lines whose
+  segment ran 22%+ in 3 months (seg_run); a line that does not pass and whose segment did NOT run (extended, still
+  falling, or no reading) is nfo - one kind, busy and thin together. CGC of Vintage / Classic / Mid Era is cgc_o; "cgc" (9)
+  is the newer eras' (and CGC of no known era). Neither new kind is in a level's pooled table ("h|level|all" excludes
+  C_NEW, C_CGC, C_CGO; _tables3 and build_hist). _model's cell matrix, _today's codes, month_codes and the replay follow;
+  the sig code still has room (cell < 16). On the site's inputs of 2026-12-20 (amber, 3 months, 14.1% under; chance /
+  middle ROI): passes busy 73% / +12.3, thin 74% / +12.8; fails only its own rule 68% / +10.1 (6,834 cases, 12 amber
+  months); its part of the market ran busy 32% / -7.9, thin 57% / +5.0; Vintage 80 / +11.1 and 77 / +14.1; Classic / Mid
+  Era 79 / +24.3 and 85 / +35.3; new 24 / -18.5; CGC newer 36 / -8.1; CGC older 66 / +7.4; no era 70 / +18.2 - the
+  research's figures (E158 / E159 / E165) to a point. In a green or red month nf_b / nf_t have no table of their own (the
+  segment ran in 2 green months only, where such lines won 81-84%) and read the level's pooled one, as any thin cell.
+  Today's lines by kind: nfo 7,835, nf_b / nf_t 0 (no newer segment has run), cgc 5,044, cgc_o 4,508.
+  THE POP-UP, both sides: a kind's Chance and ROI are its odds table at the plan's hold and the market's level for a slab
+  bought at the plan's % under - what every slab of the kind shows; its slabs = Card Ladder's sales LAST MONTH of its
+  lines (once per Card Ladder line; r[37] on the site, row [7] on the phone) among the pool: a standard price inside the
+  price range (the phone has no such box: $50-$5,000, KBAND), the site's Grading ticks, both sales minimums, no suspect
+  price; lines beyond the history are not counted. The top: "Slabs you could buy: X of pool (Y%)" and four bars (all
+  sold last month -> in the price range -> with the sales minimums -> in the kinds that are on). BY MINIMUMS (the start:
+  chance 55%, ROI 15%; typed boxes with - / +, chance in 5s, ROI in 1s): a kind is on when it clears both; each slab is
+  still judged at its own price (Recording, the phone), exactly as the bar and the minimum ROI did - so by minimums
+  nothing in the money changed but the defaults. BY HAND: the ticked kinds; a slab qualifies when its kind is ticked AND
+  its price is at the plan's % under or better (0.05 of a point of slack; Recording: its own % under box) - no minimum
+  chance or ROI. Going from By minimums to By hand (the switch, or a tick) starts from the kinds the minimums picked.
+  A slab with no Chance is never bought. On 2026-12-20's full data 55 / 15 leaves 3 kinds and ~4% of the pool, 55 / 10
+  37%, 55 / 9 81% (told to Brett before he chose 15).
+  WEBSITE (page/graded_fc.js): FCG_KIND / FCG_KIND_11 (a build from before: "fails a rule", "CGC") / FCG_KIND_ORDER /
+  fcgKindDef / fcgCellWord / fcgCellLong / fcgBusy / fcgKindList (the page names a kind by doc.fc.cells' KEY, not its
+  index); FCG_IN gains kmode ('min' | 'hand') and kt (a bit per kind), both kept through a refresh (FCG_KEEP) - the two
+  minimums (FCG_IN.minp 55, minroi 15) start again on a refresh, as the bar did; the pane's two boxes (fcg-minp,
+  fcg-minroi) are gone, in their place the Kinds button (#fcg-kinds-btn "5 of 13 on") and a line (#fcg-kinds-note).
+  fcgInputs(): minp / minroi are 0 by hand, kminp / kminroi the stored ones, kd the pane's % under (Recording's rdisc
+  there); fcgKindOk(g, d, I) sits inside fcgRowMinOk, so Forecasting's list, the plan, Recording, the month's list to the
+  collector follow; fcgBarOk / fcgListOk: FORECASTING NOW LISTS ONLY THE SLABS OF THE KINDS THAT ARE ON (the bar used to
+  leave the rows listed without money). fcgKindCount (cached) / fcgKindStats / fcgKindsPaint / fcgKindsOpen / fcgKindsDraw
+  (the two typed boxes are never redrawn while typed in) / fcgKindsSet; the pop-up lives in #bov (.fcgk). History's replay
+  (graded_fh.js fhgPlan) buys only the ticked kinds by hand, as each line read that month; a record made before v3.1 whose
+  "fails a rule" slab had no segment flag is read as nfo. Help: fcg_kinds (was fcg_conf), fcg_min is the net only.
+  PHONE (page/app/app.js g31): KIND / KIND_11 / kindList / cellWord / cellNote; settings kmode, kinds; minRoi 15 put in
+  once (flag ssc-kinds1); Show's Kinds row (kindsRowHtml) replaces the bar and minimum ROI steppers; the pop-up is #modal
+  kind 'kinds' (kindsShell once, kindsFill every render; miniBox = the typed stepper); plan(): by hand offk[id] = 'kind' |
+  'price' (dimmed on its table, planLine says which); a sample slab has no kind - by hand only its price counts; hmdPlan
+  follows. SYNC: gset carries kmode and kinds (collector.py GSET_KEYS; kinds an int bitmask), bar and minRoi as before.
+  Tests (the session's harness): g91_t1.js (website, 39 checks), g91_t2.js (phone, 30 checks), the older suites against a
+  build of main before the change (out_base) and after.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect

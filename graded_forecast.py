@@ -74,7 +74,7 @@ import pandas as pd
 
 import cl_sales
 
-VERSION = "graded v3 (market level and line rules) 2026-11-23"
+VERSION = "graded v3.1 (market level, thirteen kinds of line) 2026-12-20"   # "v3" stays in the name: History tells a v3 record by it; v3.1 = the thirteen kinds
 LINES = (["psa|g10", "psa|g9", "psa|g8_5", "psa|g8", "psa|g7", "psa|g6", "psa|g5", "psa|g4", "psa|g3", "psa|g2",
           "psa|g1_5", "psa|g1"] +
          ["cgc|g10perfect", "cgc|g10pristine", "cgc|g10", "cgc|g9_5", "cgc|g9", "cgc|g8_5", "cgc|g8", "cgc|g7_5",
@@ -97,12 +97,20 @@ PRICE_MIN_N = 3                                       # sales behind a price (cl
 MODEL_START = "2021-01"                               # the index is chained from here (the research's first month)
 LEVELS = ("green", "amber", "red")
 ERA_NEW, ERA_OLD = ("Modern", "Contemporary"), ("Vintage", "Classic", "Mid Era")
-CELLS = ("np_b", "np_t", "nf_b", "nf_t", "vin_b", "vin_t", "cm_b", "cm_t", "new", "cgc", "unk")   # (the page and the phone app
-C_NEW, C_CGC, C_UNK = 8, 9, 10                                                                  # name them by this order)
+CELLS = ("np_b", "np_t", "nf_b", "nf_t", "vin_b", "vin_t", "cm_b", "cm_t", "new", "cgc", "unk", "nfo", "cgc_o")   # (the page and the
+C_NEW, C_CGC, C_UNK, C_OWN, C_CGO = 8, 9, 10, 11, 12                                           # phone app name them by this order)
+# THIRTEEN KINDS (2026-12-20; card-data research round 2, E158 / E159 / E165 - Brett: "Sure"). "Fails a rule" pooled two
+# populations: a newer-era PSA line whose PART OF THE MARKET had run 22%+ in 3 months (in an amber month, 3 months on:
+# 41% ended above the break-even) and a line that only broke one of its OWN rules, extended or still falling (60-76%,
+# close to the lines that pass). So nf_b / nf_t (2, 3) now hold only the lines whose segment ran, and the rest of the
+# failing lines are one kind of their own, "nfo" (11: busy and thin together - apart they read the same). And CGC of
+# the older eras ("cgc_o", 12) did far better than CGC of the newer ones (65% against 35% in amber months, both shown
+# 42%), so "cgc" (9) is the newer eras' (and CGC of no known era). Neither new kind is in a level's pooled table.
 CELL_NAMES = ["Modern / Contemporary PSA, passes the rules, busy line", "Modern / Contemporary PSA, passes the rules, thin line",
-              "Modern / Contemporary PSA, fails a rule, busy line", "Modern / Contemporary PSA, fails a rule, thin line",
+              "Modern / Contemporary PSA, its part of the market ran, busy line", "Modern / Contemporary PSA, its part of the market ran, thin line",
               "Vintage PSA, busy line", "Vintage PSA, thin line", "Classic / Mid Era PSA, busy line", "Classic / Mid Era PSA, thin line",
-              "card under 12 months since its release", "CGC", "PSA, era not known"]
+              "card under 12 months since its release", "CGC, Modern / Contemporary", "PSA, era not known",
+              "Modern / Contemporary PSA, fails only its own rule", "CGC, Vintage / Classic / Mid Era"]
 F_EXT, F_FALL, F_SEG, F_NEW, F_THIN, F_NOPRICE, F_PROXY, F_PREV, F_BEYOND = 1, 2, 4, 8, 16, 32, 64, 128, 256   # doc.fc.sig's flags
 SEASONED = 12                                         # months since release
 BUSY_N = 10                                           # sales in the decision month: a busy line
@@ -469,12 +477,14 @@ def _model(P):
     ps = seas & psa[:, None]
     x = ps & new_era[:, None]
     cell[x & passes & busy] = 0; cell[x & passes & ~busy] = 1; cell[x & ~passes & busy] = 2; cell[x & ~passes & ~busy] = 3
+    cell[x & ~passes & ~seg_run] = C_OWN                     # fails, but its segment did not run: only its own rule (2026-12-20)
     x = ps & (era == "Vintage")[:, None]
     cell[x & busy] = 4; cell[x & ~busy] = 5
     x = ps & old_era[:, None] & (era != "Vintage")[:, None]
     cell[x & busy] = 6; cell[x & ~busy] = 7
     cell[ps & ~new_era[:, None] & ~old_era[:, None]] = C_UNK
     cell[seas & ~psa[:, None]] = C_CGC
+    cell[seas & ~psa[:, None] & old_era[:, None]] = C_CGO    # CGC of the older eras: a kind of its own (2026-12-20)
     cell[~seas] = C_NEW
     j_last = T - 2                                           # the last complete calendar month
     while j_last > a and not np.isfinite(vs12[j_last]):
@@ -582,7 +592,7 @@ def _tables3(P, M):
                 s = at & (C == c)                                          # (CGC's red months are all from the last year of the fall)
                 if s.sum() >= MIN_CELL and len(np.unique(J[s])) >= need:
                     tables[f"{h}|{name}|{c}"] = _cell3(Y[s], J[s], rng)
-            s = at & (C != C_NEW) & (C != C_CGC)
+            s = at & (C != C_NEW) & (C != C_CGC) & (C != C_CGO)
             if s.sum() >= MIN_CELL:
                 tables[f"{h}|{name}|all"] = _cell3(Y[s], J[s], rng)
         tables[f"{h}|all|all"] = _cell3(Y, J, rng)
@@ -631,7 +641,9 @@ def _today(P, M):
     seas = M["seas"][:, T - 1]
     psa, ne, oe, vin = M["psa"], M["new_era"], M["old_era"], P["era"] == "Vintage"
     ok = has & ~e & ~f & seg_ok                              # a line with no reading is not counted as passing
-    cell = np.where(~seas, C_NEW, np.where(~psa, C_CGC, np.where(ne, np.where(ok, 0, 2) + np.where(busy, 0, 1), np.where(oe, np.where(vin, 4, 6) + np.where(busy, 0, 1), C_UNK))))
+    # a newer-era PSA line that does not pass: its segment ran -> 2 / 3, else it fails only its own rule (or has no reading) -> C_OWN
+    newer = np.where(ok, np.where(busy, 0, 1), np.where(sr, np.where(busy, 2, 3), C_OWN))
+    cell = np.where(~seas, C_NEW, np.where(~psa, np.where(oe, C_CGO, C_CGC), np.where(ne, newer, np.where(oe, np.where(vin, 4, 6) + np.where(busy, 0, 1), C_UNK))))
     run_max, run_now = beyond(M)
     ex = M["era_ix"]
     bey = seas & (ex >= 0) & np.array([_is_beyond(run_now[k], run_max[k]) if k >= 0 else False for k in ex])
@@ -838,7 +850,7 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None):
                 s_ = at & (C == c)
                 if enough(J[s_], need):
                     whole[(h, name, c)] = grid(Y[s_])
-            s_ = at & (C != C_NEW) & (C != C_CGC)
+            s_ = at & (C != C_NEW) & (C != C_CGC) & (C != C_CGO)
             if enough(J[s_]):
                 whole[(h, name, "all")] = grid(Y[s_])
     months, lvs, ups, vs, firsts, tabs, cands = [], [], [], [], [], [], []
@@ -851,7 +863,7 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None):
             if got is not None:
                 J, C, Y = got
                 then = (level[J] == name) & (J + 1 + h <= j)        # decided, bought and sold by the end of month j
-                sp = then & (C != C_NEW) & (C != C_CGC)
+                sp = then & (C != C_NEW) & (C != C_CGC) & (C != C_CGO)
                 pooled = grid(Y[sp]) if enough(J[sp]) else None
                 if pooled is None and h == 3:
                     first = 1
