@@ -5432,6 +5432,22 @@ and the site password once), and the old screen's two other jobs kept as small b
   kinds and 20% of the pool, 55 / 5 nine kinds and 82% - told to Brett. The phone must be opened twice for g31.
   card-data research: notes/12 ("Built on 2026-12-20"), FINDINGS and backlog B27 say it is built (f1a6691).
 
+- **A TEST LIST OF 250 REAL CERTS NOT READ BEFORE (2026-12-20).** Brett: "may you provide a 25 page list with each page
+  containing real cert barcodes for cgc that i can scan and 5 real cert barcodes for psa that i can, specifically barcodes
+  that i have not read yet. I plan on running some tests" (read as 5 CGC + 5 PSA a page; he was told so). Sent as two PDFs
+  of the same 25 pages - real-certs-not-read-yet-true-size.pdf (PSA 17.5 x 3.2 mm, CGC 18.4 x 2.0 mm, to print at 100%) and
+  real-certs-not-read-yet-large.pdf (three times that, for a screen) - and real-certs-not-read-yet-key.csv. The numbers are
+  certs read off the photos of Card Ladder's SALES (card-data pic_certs/salecerts_*.csv): real slabs that are never put on
+  card_ladder_cert.csv, so his reader does not open their pages until he scans them. Left out: everything on his cert
+  list or pc_certs.csv, with a page on file, named in PSA's "Sales of Similar Items", read off PriceCharting's photos,
+  ever in scans.csv, on the printed sheets or on November's two real-cert sheets. Each page: 5 CGC (Code 128; ten of the
+  125 are 13-digit 1401... numbers), 3 PSA of 9 digits (Code 128), 2 PSA of 8 digits (ITF, taken only when two sale photos
+  gave the same number - ITF has no check digit); one cert a card; the card, grade, the slab's own sale and the line's
+  sales are in the key. Both PDFs were read back page by page with zxing (250 of 250, right kind, right place). WHEN
+  THESE CERTS SHOW UP in scans.csv, a Spotcheck set or the cert pages, they are from this test, not from a show: the
+  keys of every such list (also November's two) are in card-data data/testlists/, its README says how the list was made,
+  and tools/testlists/ (pool.py, select.py, make.py, verify.py) makes another one that repeats none of them.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
