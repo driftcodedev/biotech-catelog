@@ -124,9 +124,9 @@ function fcrSummary(A) {
   const recs = FCR.recs || [], nsmp = recs.filter(x => x.smp).length, I = A.I, D = fcgDoc(), cost = A.green.reduce((s, r) => s + r.fcB, 0);
   let s = '';
   if (!recs.length) s = '<p><b>No slabs recorded yet.</b> At a show, the slabs you scan come here (the scanning comes next); the star on Forecasting marks the cards you are after.</p>';
-  else if (A.gated) s = '<p><b>Nothing to buy: the graded market is red</b> (below its 12-month average) and “Buy only when the market is green or amber” is on (the plan pane). ' + A.elig + ' open slab' + (A.elig === 1 ? '' : 's') + ' would clear your bar anyway.</p>';
+  else if (A.gated) s = '<p><b>Nothing to buy: the graded market is red</b> (below its 12-month average) and “Buy only when the market is green or amber” is on (the plan pane). ' + A.elig + ' open slab' + (A.elig === 1 ? '' : 's') + ' would qualify anyway.</p>';
   else s = '<p>' + (A.bought.length ? 'Bought <b>' + A.bought.length + ' slab' + (A.bought.length > 1 ? 's' : '') + '</b> for <b>' + fmtMoneyPlain(A.spent) + '</b> (Yes); ' : '') + '<b>' + fmtMoneyPlain(Math.max(0, I.cap - A.spent)) + '</b> of ' + fmtMoneyPlain(I.cap) + ' left. ' +
-    (A.green.length ? 'Buy next: the <b>' + A.green.length + ' green slab' + (A.green.length > 1 ? 's' : '') + '</b> for ' + fmtMoneyPlain(cost) + ' - best to buy first among the open rows on view, each at its own price. ' : A.elig ? 'No open slab fits the money left. ' : 'No open slab clears your bar (' + Math.round(I.minp * 100) + '% chance' + (fcgMinOn(I) ? ', ' + fcgMinWord(I) : '') + ', ' + I.h + '-month hold). ') +
+    (A.green.length ? 'Buy next: the <b>' + A.green.length + ' green slab' + (A.green.length > 1 ? 's' : '') + '</b> for ' + fmtMoneyPlain(cost) + ' - best to buy first among the open rows on view, each at its own price. ' : A.elig ? 'No open slab fits the money left. ' : 'No open slab qualifies (' + fcgKindsWord(I) + (I.kmode === 'hand' ? ', at ' + fcgDiscWord(I.kd) + ' under or better' : '') + (fcgMinOn(I) ? ', ' + fcgMinWord(I) : '') + ', ' + (I.h ? I.h + '-month hold' : 'no hold') + ' - <button type="button" class="linkbtn fcg-kinds-open">Kinds…</button>). ') +
     'Type the vendor’s price (or their % under) in a row and its chance and place follow. A No (the vendor wants more) sends the row to the bottom and frees its money for the next.' +
     (A.boughtV.length < A.bought.length ? ' <span class="dim">The figures below count the ' + A.boughtV.length + ' bought slab' + (A.boughtV.length === 1 ? '' : 's') + ' the filters leave on view, and the green ones.</span>' : '') + '</p>';
   s += fcrStats(A.mc, A.spentV + cost, I, 'the bought and the green slabs on view', [I.cap - A.spent, fmtMoneyPlain(A.spent) + ' spent on the slabs marked Yes' + (A.green.length ? '; the green ones take ' + fmtMoneyPlain(cost) + ' of it' : '')], fcrOut(A.boughtV.concat(A.green)));
@@ -350,9 +350,10 @@ Object.assign(HELP, {
     '| It says | The line is |',
     '|---|---|',
     '| new card | a card under 12 months since its release (any grader) |',
-    '| CGC | a CGC line |',
+    '| CGC, newer eras / CGC, older eras | a CGC line of a Modern / Contemporary card, or of a Vintage / Classic / Mid Era one (measured apart since 2026-12-20) |',
     '| passes the rules | Modern / Contemporary PSA: not extended, not still falling, its segment not up 22%+ in 3 months |',
-    '| fails a rule | Modern / Contemporary PSA with one of those three - or too few sales to read them |',
+    '| fails only its own rule | Modern / Contemporary PSA that is extended or still falling (or has too few sales to read them), its segment not up 22%+ |',
+    '| its part of the market ran | Modern / Contemporary PSA whose segment is up 22%+ in 3 months (until 2026-12-20 one kind with the row above: “fails a rule”) |',
     '| Vintage | Vintage PSA: in the older eras the three rules did not matter, the market’s level does |',
     '| Classic / Mid Era | Classic or Mid Era PSA: as Vintage, measured apart (they moved about twice as far in the rise) |',
     '| era not known | PSA, no era on file: the level’s pooled history |',

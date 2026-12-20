@@ -92,6 +92,7 @@ function fhgPlan(mi, h, S) {
     if (c.length > 11 && !fcgSales12Ok(c[11], S)) continue;           // ... or in the 12 months to it (2026-12-19; a replay file from before has no count)
     const sg = fcgSigOf(c[3]); if (sg.f & FCG_F.beyond) continue;      // beyond the history as it read that month: no Chance, no money
     const g = sg.g, grid = tabs[g]; if (!grid) continue;
+    if (!fcgKindOk(g, null, S)) continue;                             // the Kinds pop-up, by hand (2026-12-20): only the ticked kinds, as the line read that month (the replay buys at the plan's % under)
     const t = ts[g] || (ts[g] = {mean: grid[0], q: grid.slice(1)});
     const en = fcgNet(std, fcgMid(QD, t), S.disc, S.fee);   // the middle outcome (2026-12-09; it was the average)
     if (!fcgMinOk(en, en / (buy + S.ship), S)) continue;            // the ROI on the price plus the shipping (2026-12-08)                          // under your minimum ROI / net per slab that month
@@ -531,7 +532,10 @@ function fhrDetail(r) {
   const mi = doc && rec.month ? doc.months.indexOf(rec.month) : -1, v3 = /\bv3\b/.test(rec.model || ''), clb = fhrBasis(rec) === 'cl', rc = fhRngC();
   const rows = rec.slabs.map(s => {
     const [cid, gk, dk, s3, s4, paid, , net, rk] = s, d = dk / 1000, stdc = clb ? s3 : s4;   // stdc: Card Ladder's standard price that day
-    const sg = v3 && rk != null ? fcgSigOf(rk) : null, grid = sg && !(sg.f & FCG_F.beyond) && mi >= 0 ? ((doc.tab[mi] || [])[h - 1] || [])[sg.g] : null;
+    const sg = v3 && rk != null ? fcgSigOf(rk) : null;
+    // a record from before the thirteen kinds (2026-12-20; its model says v3, not v3.1): a "fails a rule" slab whose segment had not run is "fails only its own rule" in the replay file
+    if (sg && !/\bv3\.1\b/.test(rec.model || '') && (sg.g === 2 || sg.g === 3) && !(sg.f & FCG_F.seg) && doc && doc.cells && doc.cells.indexOf('nfo') >= 0) sg.g = doc.cells.indexOf('nfo');
+    const grid = sg && !(sg.f & FCG_F.beyond) && mi >= 0 ? ((doc.tab[mi] || [])[h - 1] || [])[sg.g] : null;
     const pn = h === rec.h && net != null ? net : grid && stdc != null ? fcgNet(stdc, fhgQ({q: grid.slice(1)}, 0.5), d, rec.fee) : null;   // the middle (2026-12-09)
     const gq = grid ? {q: grid.slice(1)} : null;
     const P = pn == null ? null : {net: pn, roi: paid ? pn / (paid + (rec.ship || 0)) : null, lo: gq && stdc != null ? fcgNet(stdc, fhgQ(gq, 1 - rc), d, rec.fee) : null, hi: gq && stdc != null ? fcgNet(stdc, fhgQ(gq, rc), d, rec.fee) : null, base: paid ? paid + (rec.ship || 0) : null};
@@ -851,7 +855,7 @@ $('rows-fhr').addEventListener('click', e => {
 function fhgNote() {
   const el = $('fhg-note'); if (!el) return;
   const I = fcgInputs(), grades = [...GF.fc.gsel].filter(gk => FCG_LINE(gk)).map(grLabel);
-  el.innerHTML = 'Your plan: <b>' + fmtMoneyPlain(I.cap) + '</b>, <b>' + fcgDiscWord(I.disc) + ' under</b>, ' + fmtMoneyPlain(I.ship) + ' shipping, $' + I.pmin.toLocaleString('en-US') + '–$' + I.pmax.toLocaleString('en-US') + ', ' + Math.round(I.share * 100) + '% per card, chance of profit of at least ' + Math.round(I.minp * 100) + '%' +
+  el.innerHTML = 'Your plan: <b>' + fmtMoneyPlain(I.cap) + '</b>, <b>' + fcgDiscWord(I.disc) + ' under</b>, ' + fmtMoneyPlain(I.ship) + ' shipping, $' + I.pmin.toLocaleString('en-US') + '–$' + I.pmax.toLocaleString('en-US') + ', ' + Math.round(I.share * 100) + '% per card, ' + fcgKindsWord(I) + ' (<button type="button" class="linkbtn fcg-kinds-open">Kinds…</button>)' +
     (fcgMinOn(I) ? ', ' + esc(fcgMinWord(I)) : '') + ', ' + I.copies + ' cop' + (I.copies === 1 ? 'y' : 'ies') + ' per card, gate ' + (I.gate ? 'on' : 'off') + ', ' + fcgOrderWord(I) + ', range covers ' + Math.round(I.rng * 100) + '% · ' + (grades.length ? esc(grades.length > 8 ? grades.length + ' grades ticked' : grades.join(', ')) : 'no PSA or CGC grade ticked') + ' - the plan pane on the left and Graded Forecasting’s Grading button.';
 }
 function fhgPaint() {                                     // the cards and the replay table, once its cells are in
@@ -1082,7 +1086,7 @@ GD.page = GD_PAGES[grLS('fcg-readme-page', 'main')] ? grLS('fcg-readme-page', 'm
 const gdP = () => GD_PAGES[GD.page] || GD_PAGES.main;
 const gdOrig = () => GD.page === 'sell' ? README_FCG_SELL : README_FCG;
 const README_FCG = '<h3>Graded Forecast · how the four pages fit together</h3>' +
-  '<p>Every page here works on PSA and CGC slabs with the same plan pane on the left (capital, hold, % under, shipping, the price band, the per-card share, the chance-of-profit bar, the minimums, the copies, the gate, <b>Buy first</b> - most money or best chance of profit - and <b>Range covers</b>, how wide the range under each Net and ROI is) and the same filter buttons.</p>' +
+  '<p>Every page here works on PSA and CGC slabs with the same plan pane on the left (capital, hold, % under, shipping, the price band, the per-card share, <b>Kinds</b> - which kinds of line the plan buys, picked by a minimum chance of profit and a minimum ROI or by hand, with each kind’s chance, ROI and slabs sold last month -, the minimum net and sales, the copies, the gate, <b>Buy first</b> - most money or best chance of profit - and <b>Range covers</b>, how wide the range under each Net and ROI is) and the same filter buttons.</p>' +
   '<h4>Forecasting</h4><p>Every slab Card Ladder prices (each card at each PSA and CGC grade), assumed for sale, best to buy first. The green rows are what your capital buys. Prices, chances and the money are Card Ladder’s; PriceCharting’s price and sales are shown under them for reference. Use it before a show to see what is worth looking for. <b>How the model did</b>, above the list, runs your plan as it is set on the last months of history and says how often it did at least its predicted low end.</p>' +
   '<h4>Recording</h4><p>The slabs you record at a show, one row each. Type the vendor’s price (or their % under Card Ladder’s price) into the row: its chance and its place follow, and the green rows re-plan. Mark <b>Yes</b> when you buy (the money comes off the capital), <b>No</b> when the vendor wants more (the row drops to the bottom).</p>' +
   '<h4>Purchases</h4><p>The slabs you marked Yes, at what you paid. <b>Record Purchases</b> keeps them on History.</p>' +

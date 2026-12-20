@@ -59,7 +59,7 @@ const capOf = fc => (fc && fc.cap) || FC_P_CAP;
 const KEY_STORE = 'ssc-key', STATE_STORE = 'ssc-state-1', PSA_TOKEN = 'ssc-psa-token', PSA_DAY = 'ssc-psa-day', PSA_MAX = 100;
 const SCANQ = 'ssc-scan-q', SCANN = 'ssc-scan-n';   // cert links waiting for the collector / sent so far (scans.csv)
 const READS_STORE = 'ssc-reads', SHOW_N = 'ssc-show-n', SYNC_STORE = 'ssc-sync', GSET_DAY = 'ssc-gset-day';   // the reads of the scans; shows recorded; Sync from website; the plan sent today (2026-11-14)
-const DEFAULTS = {show: 'Saturday Card Show', capital: 10000, hold: 3, under: 14.1, ship: 5.2, bar: 55, share: 20, minSales: 3, minSales12: 48, minRoi: 0, minNet: 0, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10)
+const DEFAULTS = {show: 'Saturday Card Show', capital: 10000, hold: 3, under: 14.1, ship: 5.2, bar: 55, share: 20, minSales: 3, minSales12: 48, minRoi: 15, minNet: 0, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false, kmode: 'min', kinds: 0};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10)
 // How the model did (the Buys tab's card, 2026-12-10; its code is at the end of the file): open or not, the months, the replay
 const HMD_OPEN = 'ssc-hmd-open', HMD_N = 'ssc-hmd-n';
 const HMD = {on: !!LS.get(HMD_OPEN, false), n: Math.min(60, Math.max(3, +LS.get(HMD_N, 30) || 30)), doc: null, st: 'idle', err: '', key: '', res: null, open: new Set()};
@@ -157,6 +157,13 @@ if (!LS.get('ssc-bar55', 0)) {
   S.settings.bar = 55;
   const sy = LS.get(SYNC_STORE, null); if (sy && sy.prev && 'bar' in sy.prev) { sy.prev.bar = 55; LS.set(SYNC_STORE, sy); }   // (a Sync from website in force today goes back to 55 at midnight, not to the old 50)
   LS.set('ssc-bar55', 1); LS.set(STATE_STORE, S);
+}
+// THE KINDS START BY MINIMUMS, 55% AND 15% (2026-12-20, Brett: "By default, we will have the one at 55 and the other at 15%"): a
+// phone keeps its settings, so the new minimum ROI is put in once; yours to change after (Show > Kinds).
+if (!LS.get('ssc-kinds1', 0)) {
+  S.settings.minRoi = 15; S.settings.kmode = 'min';
+  const sy = LS.get(SYNC_STORE, null); if (sy && sy.prev && 'minRoi' in sy.prev) { sy.prev.minRoi = 15; LS.set(SYNC_STORE, sy); }
+  LS.set('ssc-kinds1', 1); LS.set(STATE_STORE, S);
 }
 // WILL IT SELL? (2026-12-19, Brett: "for the mobile app and website, lets set the default min sales per year to 48 ..... and for the
 // min sales for last month.... please choose whatever default you htink is best"): Min sales a year (Card Ladder) is new at 48; Min
@@ -294,16 +301,85 @@ const hold0 = fc => { const n = fc && fc.qs ? fc.qs.length : 99; if (!T0.has(n))
 const holdWord = h => h ? h + ' mo' : 'no hold';
 const tabFor = (fc, h, g) => h === 0 ? hold0(fc) : g == null ? null : fc.tables[h + '|' + regOf(fc) + '|' + g] || fc.tables[h + '|' + regOf(fc) + '|all'] || fc.tables[h + '|all|all'] || null;
 // (by graded_forecast.CELLS' order: 0-3 Modern / Contemporary PSA, 4-5 Vintage PSA, 6-7 Classic / Mid Era PSA, 8 new card, 9 CGC, 10 era not known)
-const CELL_WORD = ['Passes the rules', 'Passes the rules', 'Fails a rule', 'Fails a rule', 'Vintage', 'Vintage', 'Classic / Mid Era', 'Classic / Mid Era', 'New card', 'CGC', 'Era not known'];
-const CELL_NOTE = ['A Modern / Contemporary PSA line: not extended, not still falling, its segment has not run. A busy line (10+ sales last month).',
-  'A Modern / Contemporary PSA line: not extended, not still falling, its segment has not run. A thin line (under 10 sales last month).',
-  'A Modern / Contemporary PSA line that fails one of the three rules. A busy line (10+ sales last month).',
-  'A Modern / Contemporary PSA line that fails one of the three rules, or has too few sales to read them. A thin line (under 10 sales last month).',
-  'A Vintage PSA line, busy (10+ sales last month): in the older eras the three rules did not matter, the market’s level does.',
-  'A Vintage PSA line, thin (under 10 sales last month): in the older eras the three rules did not matter, the market’s level does.',
-  'A Classic / Mid Era PSA line, busy (10+ sales last month): in the older eras the three rules did not matter, the market’s level does.',
-  'A Classic / Mid Era PSA line, thin (under 10 sales last month): in the older eras the three rules did not matter, the market’s level does.',
-  'A card under 12 months since its release: these lost money in amber and red months.', 'A CGC line: measured apart from PSA.', 'A PSA line with no era on file: the market level’s pooled history.'];
+/* THE THIRTEEN KINDS OF LINE (2026-12-20, the website's graded_fc.js FCG_KIND; by graded_forecast.CELLS' key): [the word on a
+   slab's sheet, its name in the Kinds list, the note]. "Fails a rule" became two kinds - a line whose part of the market ran
+   22%+ in 3 months (nf_b / nf_t: the weak one) and a line that fails only its own rule (nfo: close to the lines that pass) -
+   and CGC is split into the newer and the older eras. A card data file from before reads as it did (KIND_11). */
+const KIND = {
+  np_b: ['Passes the rules', 'Passes, busy', 'A Modern / Contemporary PSA line: not extended, not still falling, its segment has not run. A busy line (10+ sales last month).'],
+  np_t: ['Passes the rules', 'Passes, thin', 'A Modern / Contemporary PSA line: not extended, not still falling, its segment has not run. A thin line (under 10 sales last month).'],
+  nfo: ['Fails only its own rule', 'Fails only its own rule', 'A Modern / Contemporary PSA line that is extended or still falling (or has too few sales to read its rules), while its part of the market has not run. Close to the lines that pass.'],
+  nf_b: ['Its part of the market ran', 'Its part of the market ran, busy', 'A Modern / Contemporary PSA line whose part of the market (its era × PSA 10 / below 10) is up 22%+ in 3 months: the weak kind. A busy line (10+ sales last month).'],
+  nf_t: ['Its part of the market ran', 'Its part of the market ran, thin', 'A Modern / Contemporary PSA line whose part of the market (its era × PSA 10 / below 10) is up 22%+ in 3 months: the weak kind. A thin line (under 10 sales last month).'],
+  vin_b: ['Vintage', 'Vintage, busy', 'A Vintage PSA line, busy (10+ sales last month): in the older eras the three rules did not matter, the market’s level does.'],
+  vin_t: ['Vintage', 'Vintage, thin', 'A Vintage PSA line, thin (under 10 sales last month): in the older eras the three rules did not matter, the market’s level does.'],
+  cm_b: ['Classic / Mid Era', 'Classic / Mid Era, busy', 'A Classic / Mid Era PSA line, busy (10+ sales last month): in the older eras the three rules did not matter, the market’s level does.'],
+  cm_t: ['Classic / Mid Era', 'Classic / Mid Era, thin', 'A Classic / Mid Era PSA line, thin (under 10 sales last month): in the older eras the three rules did not matter, the market’s level does.'],
+  new: ['New card', 'New (under 12 months)', 'A card under 12 months since its release: these lost money in amber and red months.'],
+  cgc: ['CGC, newer eras', 'CGC, newer eras', 'A CGC line of a Modern / Contemporary card: measured apart from PSA, and from CGC of the older eras.'],
+  cgc_o: ['CGC, older eras', 'CGC, older eras', 'A CGC line of a Vintage, Classic or Mid Era card: measured apart from the newer eras’ CGC, which did much worse.'],
+  unk: ['Era not known', 'No era', 'A PSA line with no era on file: the market level’s pooled history.']};
+const KIND_11 = {nf_b: ['Fails a rule', 'Fails a rule, busy', 'A Modern / Contemporary PSA line that fails one of the three rules. A busy line (10+ sales last month).'],
+  nf_t: ['Fails a rule', 'Fails a rule, thin', 'A Modern / Contemporary PSA line that fails one of the three rules, or has too few sales to read them. A thin line (under 10 sales last month).'],
+  cgc: ['CGC', 'CGC', 'A CGC line: measured apart from PSA.']};
+const KIND_ORDER = ['np_b', 'np_t', 'nfo', 'nf_b', 'nf_t', 'vin_b', 'vin_t', 'cm_b', 'cm_t', 'new', 'cgc', 'cgc_o', 'unk'];   // the Kinds list's order
+const CELLS13 = ['np_b', 'np_t', 'nf_b', 'nf_t', 'vin_b', 'vin_t', 'cm_b', 'cm_t', 'new', 'cgc', 'unk', 'nfo', 'cgc_o'];   // graded_forecast.CELLS
+const cellKeys = () => (D && D.fc && D.fc.cells) || CELLS13;
+const kindDef = g => { if (g == null) return null; const keys = cellKeys(), k = keys[g]; return (!keys.includes('nfo') && KIND_11[k]) || KIND[k] || null; };
+const cellWord = g => (kindDef(g) || [])[0] || '';
+const cellNote = g => (kindDef(g) || [])[2] || '';
+const kindList = () => { const keys = cellKeys(); return KIND_ORDER.map(k => ({g: keys.indexOf(k), k})).filter(x => x.g >= 0).map(x => Object.assign(x, {name: kindDef(x.g)[1]})); };
+/* THE KINDS POP-UP (2026-12-20, Show > Kinds; the website's graded_fc.js THE KINDS POP-UP has the whole story). Brett: "remove the
+   ROI variable and the chance input variable. And then we can have a button called kind ... all 12 kinds. Next to each kind, it
+   will show the chance for that kind as well as the ROI for that kind And the number of cards. At the very top ... the ROI
+   variable and the min chance variable ... automatically toggle ... the kinds that meet those variables. If I don't want to
+   use those variables ... select or deselect which of the 12 kinds I want ... At the top, I would like to see how many cards I
+   could potentially buy"; "make sure that it's typable"; "label those" (Chance, ROI).
+   BY MINIMUMS (s.kmode 'min', the start: s.bar 55, s.minRoi 15): a kind is on when its Chance and ROI at your ask clear both;
+   each slab is still judged at its own price, as the bar and the minimum ROI always did. BY HAND (s.kmode 'hand', s.kinds a
+   bit per kind): a slab qualifies when its kind is ticked and its price is at your ask (% under) or better; no minimum chance
+   or ROI. A sample slab has no kind: by hand only its price counts. The counts: Card Ladder's sales last month of each kind's
+   lines priced $50 to $5,000 (the model's range, the website's Card price between) that meet your two sales minimums. */
+const KBAND = [50, 5000];
+const KST = {key: '', cnt: null, note: ''};
+const kHand = () => S.settings.kmode === 'hand';
+const kMask = () => (+S.settings.kinds || 0) & 8191;
+function kindCount() {                                    // the pool and each kind's slabs sold last month (kept until the minimums or the data change)
+  const s = S.settings, fc = D.fc, minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0), key = [minS, minS12, D.built, fc.month, D.rows.length].join('|');
+  if (KST.key === key && KST.cnt) return KST.cnt;
+  const seen = new Set(), by = {};
+  let all = 0, band = 0, pool = 0;
+  for (const r of D.rows) {
+    const c = D.cards[String(r[0])]; if (!c || c[8] !== 'read') continue;
+    const lk = (c[5] ? String(c[5]).replace(/^(matched|psa)-/, 'psa-') : 'pc-' + r[0]) + '|' + r[1]; if (seen.has(lk)) continue; seen.add(lk);   // one Card Ladder line once (the website's fcgLineKey)
+    const n = +r[7] || 0; all += n;
+    const std = r[2]; if (std == null || std < KBAND[0] || std > KBAND[1]) continue;
+    band += n;
+    if (n < minS || (minS12 > 0 && (r[5] || 0) < minS12) || (r[11] && r[11][0] >= 2)) continue;   // your sales minimums; no suspect price
+    pool += n;
+    const li = IDX.lines.indexOf(D.gk[r[1]]), sv = li >= 0 ? (fc.sig[String(r[0])] || {})[li] : null; if (sv == null) continue;
+    const g = (sv >> 10) & 15, b = by[g] || (by[g] = {n: 0, s: 0, sb: 0});
+    b.n++; b.s += n; if ((sv >> 14) & 256) b.sb += n;      // beyond the history: no chance, not counted
+  }
+  KST.key = key; KST.cnt = {all, band, pool, by};
+  return KST.cnt;
+}
+function kindStats() {                                    // every kind's chance, ROI, slabs and whether it is on - or null without the odds
+  const fc = D && D.fc; if (!fc || !fc.sig || !fc.tables) return null;
+  const s = S.settings, h = s.hold, d = (+s.under || 0) / 100, be = (1 - d) / (1 - FEE) - 1, cap = capOf(fc), cnt = kindCount(), lv = regOf(fc), hand = kHand(), mask = kMask();
+  const minC = Math.min(cap, (+s.bar || 0) / 100), minR = Math.max(0, +s.minRoi || 0) / 100;
+  const kinds = kindList().map(k => {
+    const t = tabFor(fc, h, k.g), c = cnt.by[k.g] || {n: 0, s: 0, sb: 0};
+    const chance = !t ? null : t[6] ? (be < -1e-9 ? 1 : 0) : Math.round(Math.min(cap, Math.max(0, 1 - cdf(fc, [0, t[1]], be))) * 1000) / 1000;   // as calc()
+    const roi = !t || d >= 1 ? null : netOf(1, midOf(fc, t), d) / (1 - d);
+    const meets = chance != null && chance >= minC - 1e-9 && roi != null && roi >= minR - 1e-9;
+    return Object.assign({}, k, {t, chance, roi, lines: c.n, sold: c.s - c.sb, beyond: c.sb, meets, on: hand ? !!((mask >> k.g) & 1) : meets, own: !!(t && !t[6] && fc.tables[h + '|' + lv + '|' + k.g] === t)});
+  });
+  return {kinds, all: cnt.all, band: cnt.band, pool: cnt.pool, picked: kinds.reduce((a, k) => a + (k.on ? k.sold : 0), 0), nOn: kinds.filter(k => k.on).length, n: kinds.length, beyond: kinds.reduce((a, k) => a + k.beyond, 0)};
+}
+const kindMask = (st, f) => st ? st.kinds.reduce((m, k) => m | (f(k) ? 1 << k.g : 0), 0) : 0;
+const shareS = (a, b) => !(b > 0) ? '-' : a > 0 && a / b < 0.01 ? (a / b * 100).toFixed(1) + '%' : Math.round(a / b * 100) + '%';
+const kModeWord = () => kHand() ? 'picked by hand' : 'by minimums ' + setTxt('bar') + ' / ' + setTxt('minRoi');
 function flagWords(f) {                      // a line's flags in words (graded_forecast.F_*)
   const o = [];
   if (f & 1) o.push('extended (up 16%+ last month, or 28%+ above its 6-month average)');
@@ -421,7 +497,7 @@ function pkWords(x) {                        // each sign in a sentence (the web
 // best chance (to the whole percent), the tie-breaker, dearer slab; at most the
 // per-slab share each, up to the capital; the chance bar, the min sales last month, and the market gate as the website's
 function plan() {
-  const s = S.settings, cap = numSet('capital'), per = cap * (s.share / 100), bar = Math.min(capOf(D && D.fc), s.bar / 100), minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0);   // a bar above the cap (set before 2026-11-23) counts as the cap
+  const s = S.settings, hand = kHand(), mask = kMask(), ask = (+s.under || 0) / 100, cap = numSet('capital'), per = cap * (s.share / 100), bar = hand ? 0 : Math.min(capOf(D && D.fc), s.bar / 100), minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0);   // a bar above the cap (set before 2026-11-23) counts as the cap
   const gated = !!(s.gate && marketDown());
   const all = slabsArr().map(sl => ({sl, x: calc(sl)}));
   let spent = 0; all.forEach(o => { if (o.sl.st === 'bought' && o.x.pay > 0) spent += o.x.pay; });
@@ -429,7 +505,11 @@ function plan() {
   // THE MINIMUM ROI AND NET PER SLAB (2026-11-23, Brett: "it would be card specific. So if I say 10% that I would only want to see cards,
   // that would give me 10% ROI"): a slab's expected ROI and net over your hold, at its price, against Show's two boxes (0 = none);
   // under either it stays on its table, dimmed, and out of your buys - as the website's Recording does
-  const minR = Math.max(0, +s.minRoi || 0) / 100, minN = Math.max(0, +s.minNet || 0);
+  const minR = hand ? 0 : Math.max(0, +s.minRoi || 0) / 100, minN = Math.max(0, +s.minNet || 0);
+  // THE KINDS, BY HAND (2026-12-20): no minimum chance or ROI - a slab qualifies when its kind is ticked (Show > Kinds) and its
+  // price is at your ask or better (0.05 of a point of slack); offk[id] = why not ('kind' | 'price'). A sample has no kind.
+  const offOf = o => !hand ? '' : !o.sl.demo && !(o.x.cell != null && (mask >> o.x.cell) & 1) ? 'kind' : o.x.d != null && o.x.d < ask - 5e-4 ? 'price' : '';
+  const offk = {};
   const lowOf = x => (minR > 0 && !(x.roi != null && x.roi >= minR - 1e-9)) || (minN > 0 && !(x.net != null && x.net >= minN - 1e-9));
   const picks = {}, chosen = [], missed = [], few = {}, few12 = {}, low = {}, blocked = [], sus = {};
   const ret = x => x.net != null && x.std > 0 && x.d < 1 ? Math.round(x.net / (x.std * (1 - x.d)) * 1000) : -1e9;   // std x (1 - % under) = the price plus the shipping
@@ -441,12 +521,13 @@ function plan() {
       if (susOf(o.sl, o.x)) return;                         // a suspect price: on its table, never in your buys
       if ((o.x.sold || 0) < minS) { few[o.sl.id] = 1; return; }
       if (!o.sl.demo && minS12 > 0 && (o.x.n12 || 0) < minS12) { few12[o.sl.id] = 1; return; }   // under your min sales a year (2026-12-19; a sample has no year)
+      if (offOf(o)) return;                                 // by hand: its kind is not ticked, or its price is over your ask
       if (lowOf(o.x)) { low[o.sl.id] = 1; return; }
       if (gated && !o.sl.demo) { blocked.push(o); return; }
       if (o.x.pay <= per && o.x.pay <= left) { picks[o.sl.id] = 1; left -= o.x.pay; chosen.push(o); } else missed.push(o);
     });
-  all.forEach(o => { if ((o.x.sold || 0) < minS && o.x.std != null) few[o.sl.id] = 1; if (!o.sl.demo && minS12 > 0 && (o.x.n12 || 0) < minS12 && o.x.std != null && !few[o.sl.id]) few12[o.sl.id] = 1; if (o.x.chance != null && lowOf(o.x)) low[o.sl.id] = 1; if (o.sl.st !== 'bought' && susOf(o.sl, o.x)) sus[o.sl.id] = 1; });
-  return {all, picks, chosen, missed, few, few12, low, sus, blocked, gated, spent, left, cap, per, minS, minS12, minR, minN};
+  all.forEach(o => { if ((o.x.sold || 0) < minS && o.x.std != null) few[o.sl.id] = 1; if (!o.sl.demo && minS12 > 0 && (o.x.n12 || 0) < minS12 && o.x.std != null && !few[o.sl.id]) few12[o.sl.id] = 1; if (o.x.chance != null && lowOf(o.x)) low[o.sl.id] = 1; if (o.sl.st !== 'bought' && susOf(o.sl, o.x)) sus[o.sl.id] = 1; if (hand && o.x.chance != null && o.sl.st !== 'bought' && offOf(o)) offk[o.sl.id] = offOf(o); });
+  return {all, picks, chosen, missed, few, few12, low, sus, offk, hand, blocked, gated, spent, left, cap, per, minS, minS12, minR, minN};
 }
 
 /* ---------------- the collector's channel (app.js alChannel / alSend: the collector's door, HMAC-signed with the key) ---------------- */
@@ -723,10 +804,10 @@ async function recordScans(name) {
    Every change to Your Plan here goes to the collector ({type: 'gset', src: 'ph'}) for the website's Sync from phone; Sync
    from website copies the website's capital, hold, % under, shipping, bar, share and gate here. Those boxes keep the
    website's values until midnight, then go back to what they were; one you change by hand is yours again at once. */
-const PLAN_KEYS = ['capital', 'hold', 'under', 'ship', 'bar', 'share', 'gate', 'minRoi', 'minNet', 'minSales', 'minSales12', 'order', 'rng'];   // minSales: the website has the box too since 2026-11-23; order / rng: Buy first and Range covers (2026-12-10)
+const PLAN_KEYS = ['capital', 'hold', 'under', 'ship', 'bar', 'share', 'gate', 'minRoi', 'minNet', 'minSales', 'minSales12', 'order', 'rng', 'kmode', 'kinds'];   // kmode / kinds: the Kinds pop-up's By minimums or By hand, and the ticked kinds (2026-12-20);   // minSales: the website has the box too since 2026-11-23; order / rng: Buy first and Range covers (2026-12-10)
 const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 let GSET_T = 0;
-function planOut() { const s = S.settings; return {capital: numSet('capital'), hold: s.hold, under: s.under, ship: numSet('ship'), bar: s.bar, share: s.share, gate: !!s.gate, minSales: +s.minSales || 0, minSales12: +s.minSales12 || 0, minRoi: +s.minRoi || 0, minNet: +s.minNet || 0, order: s.order === 'chance' ? 'chance' : 'money', rng: Math.round(rngC() * 100)}; }
+function planOut() { const s = S.settings; return {capital: numSet('capital'), hold: s.hold, under: s.under, ship: numSet('ship'), bar: s.bar, share: s.share, gate: !!s.gate, minSales: +s.minSales || 0, minSales12: +s.minSales12 || 0, minRoi: +s.minRoi || 0, minNet: +s.minNet || 0, order: s.order === 'chance' ? 'chance' : 'money', rng: Math.round(rngC() * 100), kmode: kHand() ? 'hand' : 'min', kinds: kMask()}; }
 function gsetSoon(now) {
   clearTimeout(GSET_T);
   GSET_T = setTimeout(() => { if (!KEY) return; alSend({type: 'gset', t: nextT(), src: 'ph', v: planOut()}).then(() => LS.set(GSET_DAY, todayStr())).catch(() => {}); }, now ? 50 : 2000);
@@ -746,7 +827,7 @@ async function syncFromWebsite() {
   for (const k of PLAN_KEYS) {
     if (w.v[k] === undefined || w.v[k] === null) continue;
     if (!(k in prev)) prev[k] = s[k];
-    const v = k === 'gate' ? !!w.v[k] : k === 'order' ? (w.v[k] === 'chance' ? 'chance' : 'money') : k === 'rng' ? (RNG_OPTS.includes(+w.v[k]) ? +w.v[k] : 90) : k === 'hold' ? Math.min(6, Math.max(0, Math.round(+w.v[k]))) : k === 'capital' || k === 'ship' ? String(+w.v[k]) : +w.v[k];
+    const v = k === 'gate' ? !!w.v[k] : k === 'order' ? (w.v[k] === 'chance' ? 'chance' : 'money') : k === 'rng' ? (RNG_OPTS.includes(+w.v[k]) ? +w.v[k] : 90) : k === 'kmode' ? (w.v[k] === 'hand' ? 'hand' : 'min') : k === 'kinds' ? (Math.round(+w.v[k]) || 0) & 8191 : k === 'hold' ? Math.min(6, Math.max(0, Math.round(+w.v[k]))) : k === 'capital' || k === 'ship' ? String(+w.v[k]) : +w.v[k];
     s[k] = v; vals[k] = v;
   }
   LS.set(SYNC_STORE, {day: todayStr(), vals, prev, t: w.t}); save();
@@ -875,7 +956,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g30';
+const APP_VERSION = 'g31';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -1870,7 +1951,7 @@ const ICON = {
 const pillCls = x => x.chance == null ? 'pill lo' : x.chance >= 0.6 ? 'pill hi' : x.chance >= S.settings.bar / 100 ? 'pill mid' : 'pill lo';
 const badge = x => '<span class="badge ' + (x.grader === 'PSA' ? 'psa' : x.grader === 'CGC' ? 'cgc' : 'unk') + '"><small>' + esc(x.grader || '?') + '</small>' + esc(x.gk ? gkShort(x.gk) : '?') + '</span>';
 function rowHtml(o, P, withTable) {
-  const sl = o.sl, x = o.x, inPlan = !!P.picks[sl.id], isSus = !!(P.sus && P.sus[sl.id]), few = !!P.few[sl.id] || !!(P.few12 && P.few12[sl.id]) || !!(P.low && P.low[sl.id]) || isSus;
+  const sl = o.sl, x = o.x, inPlan = !!P.picks[sl.id], isSus = !!(P.sus && P.sus[sl.id]), few = !!P.few[sl.id] || !!(P.few12 && P.few12[sl.id]) || !!(P.low && P.low[sl.id]) || !!(P.offk && P.offk[sl.id]) || isSus;
   const tagMap = {new: 'Not asked', asked: 'Asked', declined: 'No deal', agreed: 'Agreed', bought: 'Bought'};
   let tag = tagMap[sl.st], tc = 't-' + sl.st;
   if (sl.st === 'new' && inPlan) { tag = 'Buy'; tc = 't-buy'; }
@@ -2212,16 +2293,16 @@ function planHtml() {
   }).join('');
   const bought = P.all.filter(o => o.sl.st === 'bought'), avg = P.chosen.length ? P.chosen.reduce((a, o) => a + o.x.chance, 0) / P.chosen.length : 0;
   const net = P.chosen.reduce((a, o) => a + (o.x.net || 0), 0), toRec = bought.filter(o => !o.sl.demo && !o.sl.rec && identified(o.sl)).length;
-  const nfew = Object.keys(P.few).length, nfew12 = Object.keys(P.few12 || {}).length, nlow = Object.keys(P.low || {}).filter(id => !P.few[id] && !(P.few12 || {})[id]).length, nreal = slabsArr().filter(sl => !sl.demo && sl.cert).length, nsus = Object.keys(P.sus || {}).length;
+  const nfew = Object.keys(P.few).length, nfew12 = Object.keys(P.few12 || {}).length, nlow = Object.keys(P.low || {}).filter(id => !P.few[id] && !(P.few12 || {})[id]).length, noffk = Object.keys(P.offk || {}).filter(id => !P.few[id] && !(P.few12 || {})[id]).length, nreal = slabsArr().filter(sl => !sl.demo && sl.cert).length, nsus = Object.keys(P.sus || {}).length;
   return '<div class="stack" style="gap:14px"><h1 class="h1">Your buys</h1>' +
     '<div class="card stack" style="gap:10px"><div class="spread"><span class="label">Spend</span><span class="small muted">of ' + money(P.cap) + (P.spent ? ' · ' + money(P.spent) + ' already bought' : '') + '</span></div>' +
     '<div style="font:700 30px \'Space Grotesk\',Inter,sans-serif;font-variant-numeric:tabular-nums">' + money(total) + '</div>' +
     '<div class="progress"><span style="width:' + (P.cap > 0 ? Math.min(100, Math.round((total + P.spent) / P.cap * 100)) : 0) + '%"></span></div>' +
     '<div class="stats"><span class="stat"><b>' + P.chosen.length + '</b> slabs</span><span class="stat"><b>' + new Set(P.chosen.map(o => o.sl.t)).size + '</b> tables</span><span class="stat">predicted <b>' + signed(net) + '</b></span><span class="stat">avg chance of profit <b>' + (P.chosen.length ? pctS(avg) : '-') + '</b></span></div>' +
-    '<p class="note" style="margin:0">' + (s.order === 'chance' ? 'Best chance of profit first' : 'Most money first (the best predicted return on the money)') + ', each slab at the vendor’s price or at your ' + s.under.toFixed(1) + '% ask if not asked yet; at most ' + money(P.per) + ' a slab; chance of profit at least ' + s.bar + '%, ' + s.minSales + '+ Card Ladder sales last month' + (P.minR > 0 ? ', expected ROI at least ' + (Math.round(P.minR * 1000) / 10) + '%' : '') + (P.minN > 0 ? ', expected net at least ' + money(P.minN) : '') + ', ' + (s.hold ? s.hold + '-month hold' : 'no hold (sold the day you buy)') + '.</p></div>' +
+    '<p class="note" style="margin:0">' + (s.order === 'chance' ? 'Best chance of profit first' : 'Most money first (the best predicted return on the money)') + ', each slab at the vendor’s price or at your ' + s.under.toFixed(1) + '% ask if not asked yet; at most ' + money(P.per) + ' a slab; ' + (P.hand ? 'kinds picked by hand (' + kindList().filter(k => (kMask() >> k.g) & 1).length + ' ticked), at your ask or better' : 'chance of profit at least ' + s.bar + '%' + (P.minR > 0 ? ', expected ROI at least ' + (Math.round(P.minR * 1000) / 10) + '%' : '') + ' (Kinds, by minimums)') + ', ' + s.minSales + '+ Card Ladder sales last month' + (P.minN > 0 ? ', expected net at least ' + money(P.minN) : '') + ', ' + (s.hold ? s.hold + '-month hold' : 'no hold (sold the day you buy)') + '.</p></div>' +
     hmdHtml() +
-    (P.gated && P.blocked.length ? '<div class="warnbox"><b>The graded market is red</b> (below its 12-month average) and “Buy only when the market is green or amber” is on (Show tab), so ' + P.blocked.length + ' real slab' + (P.blocked.length > 1 ? 's that clear' : ' that clears') + ' your bar ' + (P.blocked.length > 1 ? 'are' : 'is') + ' left out - as on the website.</div>' : '') +
-    (groups || '<div class="empty">Nothing clears your bar yet. Scan a table, or lower the chance bar, the min sales or your minimum ROI / net on Show (a longer hold lets more through).</div>') +
+    (P.gated && P.blocked.length ? '<div class="warnbox"><b>The graded market is red</b> (below its 12-month average) and “Buy only when the market is green or amber” is on (Show tab), so ' + P.blocked.length + ' real slab' + (P.blocked.length > 1 ? 's that qualify' : ' that qualifies') + ' ' + (P.blocked.length > 1 ? 'are' : 'is') + ' left out - as on the website.</div>' : '') +
+    (groups || '<div class="empty">' + (P.hand ? 'Nothing qualifies yet. Scan a table, or tick more kinds in Show > Kinds (a slab also has to be at your ask or better).' : 'Nothing clears your minimums yet. Scan a table, or lower the minimums in Show > Kinds, the min sales or your minimum net on Show (a longer hold lets more through).') + '</div>') +
     '<div class="card stack" style="gap:10px"><span class="label">Record purchases</span><p class="note" style="margin:0">Sends the slabs you marked Bought to the website, History › Recorded Purchases - with what you paid, your settings and the odds of the day.</p>' +
     '<button class="btn green" data-a="record"' + (UI.sending ? ' disabled' : '') + '>Record purchases' + (toRec ? ' (' + toRec + ')' : '') + '</button>' +
     (UI.recMsg ? '<div class="' + (UI.recMsg[0] === 'ok' ? 'okbox' : UI.recMsg[0] === 'warn' ? 'warnbox' : 'note') + '">' + esc(UI.recMsg[1]) + '</div>' : '') + '</div>' +
@@ -2233,20 +2314,65 @@ function planHtml() {
     (nsus ? '<div class="warnbox"><b>' + nsus + ' slab' + (nsus > 1 ? 's have' : ' has') + ' a suspect price</b> and stay' + (nsus > 1 ? '' : 's') + ' out of your buys (dimmed on their table): the sales behind the Card Ladder price show a warning sign. Open the slab to see why, or to count it anyway.</div>' : '') +
     (nfew ? '<p class="note">' + nfew + ' slab' + (nfew > 1 ? 's have' : ' has') + ' fewer than ' + s.minSales + ' Card Ladder sales last month and stay' + (nfew > 1 ? '' : 's') + ' out of your buys (dimmed on their table).</p>' : '') +
     (nfew12 ? '<p class="note">' + nfew12 + ' slab' + (nfew12 > 1 ? 's have' : ' has') + ' fewer than ' + s.minSales12 + ' Card Ladder sales in the last 12 months and stay' + (nfew12 > 1 ? '' : 's') + ' out of your buys (dimmed on their table).</p>' : '') +
-    (nlow ? '<p class="note">' + nlow + ' slab' + (nlow > 1 ? 's are' : ' is') + ' expected to make less than your minimum (' + [P.minR > 0 ? (Math.round(P.minR * 1000) / 10) + '% ROI' : '', P.minN > 0 ? money(P.minN) + ' net' : ''].filter(Boolean).join(', ') + ') ' + (s.hold ? 'over ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') : 'with no hold') + ' and stay' + (nlow > 1 ? '' : 's') + ' out of your buys (dimmed on their table). A longer hold lets more through.</p>' : '') + '</div>';
+    (nlow ? '<p class="note">' + nlow + ' slab' + (nlow > 1 ? 's are' : ' is') + ' expected to make less than your minimum (' + [P.minR > 0 ? (Math.round(P.minR * 1000) / 10) + '% ROI' : '', P.minN > 0 ? money(P.minN) + ' net' : ''].filter(Boolean).join(', ') + ') ' + (s.hold ? 'over ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') : 'with no hold') + ' and stay' + (nlow > 1 ? '' : 's') + ' out of your buys (dimmed on their table). A longer hold lets more through.</p>' : '') +
+    (noffk ? '<p class="note">' + noffk + ' slab' + (noffk > 1 ? 's are' : ' is') + ' left out by your kinds (picked by hand in Show > Kinds): ' + (noffk > 1 ? 'their kind is not ticked, or their price is over your ask' : 'its kind is not ticked, or its price is over your ask') + ' (dimmed on their table).</p>' : '') + '</div>';
 }
 function syncNote() {
   const sy = LS.get(SYNC_STORE, null);
   return sy && sy.day === todayStr() && Object.keys(sy.vals || {}).length ? '<p class="note" style="margin:0">' + Object.keys(sy.vals).length + ' box' + (Object.keys(sy.vals).length > 1 ? 'es have' : ' has') + ' the website’s values until midnight.</p>'
-    : '<p class="note" style="margin:0">Copies the website’s Your Plan here (capital, hold, % under, shipping, bar, minimum ROI and net, min sales, share, gate, Buy first, Range covers) until midnight. Your own changes go to the website’s Sync from phone.</p>';
+    : '<p class="note" style="margin:0">Copies the website’s Your Plan here (capital, hold, % under, shipping, the kinds and their two minimums, minimum net, min sales, share, gate, Buy first, Range covers) until midnight. Your own changes go to the website’s Sync from phone.</p>';
+}
+// a box you can type in between its − and + (Show's steppers; the Kinds pop-up's two minimums)
+function miniBox(k, lab) {
+  return '<div class="frow"><span>' + lab + '</span><span class="minis"><button class="minibtn" data-a="bump" data-k="' + k + '" data-d="-1" aria-label="Less">−</button>' +
+    '<input class="input minin" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="' + esc(setTxt(k)) + '" data-in="num:' + k + '" aria-label="' + esc(lab) + '">' +
+    '<button class="minibtn" data-a="bump" data-k="' + k + '" data-d="1" aria-label="More">+</button></span></div>';
+}
+// THE KINDS POP-UP: its frame is drawn once (the two typed boxes are never redrawn under the finger), its figures every time
+function kindsShell() {
+  return '<div class="sheetwrap modalwrap" data-a="modalbg"><div class="sheet modal kmodal" role="dialog" aria-modal="true" aria-label="Kinds">' +
+    '<div class="khead"><h2 class="h2">Kinds</h2><button class="btn sm" data-a="modalno">Done</button></div>' +
+    '<div class="small muted" id="k-sub"></div>' +
+    '<div class="card kcard" id="k-top"></div>' +
+    '<div class="seg" role="group" aria-label="How the kinds are picked" id="k-mode"><button data-a="kmode" data-v="min">By minimums</button><button data-a="kmode" data-v="hand">By hand</button></div>' +
+    '<div id="k-min">' + miniBox('bar', 'Min chance of profit') + miniBox('minRoi', 'Min predicted ROI') + '<p class="note" style="margin:8px 0 0">Tap a box and type a number, or use − / +. A kind is on when it clears both.</p></div>' +
+    '<div id="k-hand" class="frow"><span>Tick the kinds you want</span><span class="minis"><button class="btn sm" data-a="kall">All</button><button class="btn sm" data-a="knone">None</button></span></div>' +
+    '<div class="note" id="k-note" aria-live="polite"></div>' +
+    '<div class="khdr"><span>Kind · slabs sold last month</span><span>Chance · ROI</span></div>' +
+    '<div id="k-rows"></div><p class="note" id="k-foot" style="margin:0"></p></div></div>';
+}
+function kindsFill() {
+  const q = id => document.getElementById(id); if (!q('k-top')) return;
+  const st = kindStats(), s = S.settings, fc = D && D.fc, hand = kHand(), lv = fc ? levelOf(fc) : null, nf = v => Number(v || 0).toLocaleString('en-US');
+  q('k-sub').textContent = fc ? 'Market ' + (lv || '-') + ' · ' + (s.hold ? s.hold + '-month hold' : 'no hold') + ' · bought ' + (+s.under || 0).toFixed(1) + '% under' : '';
+  document.querySelectorAll('#k-mode button').forEach(b => b.classList.toggle('on', b.dataset.v === (hand ? 'hand' : 'min')));
+  q('k-min').hidden = hand; q('k-hand').hidden = !hand;
+  for (const k of ['bar', 'minRoi']) { const el = document.querySelector('#k-min [data-in="num:' + k + '"]'); if (el && document.activeElement !== el) el.value = setTxt(k); }
+  q('k-note').textContent = KST.note || '';
+  if (!st) {
+    q('k-top').innerHTML = '<span class="small muted">' + (DSTATE === 'ok' ? 'This card data has no odds yet: the kinds fill in with the next build.' : 'Unlock the card data (Show) to see each kind’s chance, ROI and slabs.') + '</span>';
+    q('k-rows').innerHTML = ''; q('k-foot').textContent = hand ? 'By hand: a slab qualifies when its kind is ticked and its price is at your ask or better.' : 'By minimums: a slab qualifies when its chance and ROI at its price clear both.'; return;
+  }
+  const fun = [['All PSA and CGC slabs sold last month', st.all], ['Priced $' + KBAND[0] + ' to $' + KBAND[1].toLocaleString('en-US'), st.band], ['With your sales minimums', st.pool], ['In the kinds that are on', st.picked]];
+  q('k-top').innerHTML = '<span class="label">Slabs you could buy</span><div class="kbig"><b>' + nf(st.picked) + '</b> of ' + nf(st.pool) + '</div><span class="small muted">' + shareS(st.picked, st.pool) + ' of your pool · ' + st.nOn + ' of ' + st.n + ' kinds on</span>' +
+    '<div class="kfun">' + fun.map((x, i) => '<div class="kfr"><span>' + x[0] + '</span><span>' + nf(x[1]) + ' · ' + shareS(x[1], st.all) + '</span></div><div class="kbar' + (i === 3 ? ' pick' : '') + '"><i style="width:' + (st.all > 0 ? Math.max(0.5, x[1] / st.all * 100).toFixed(1) : 0) + '%"></i></div>').join('') + '</div>';
+  q('k-rows').innerHTML = st.kinds.map(k => '<button class="krow' + (k.on ? ' on' : '') + '" data-a="ktick" data-v="' + k.g + '" role="checkbox" aria-checked="' + (k.on ? 'true' : 'false') + '">' +
+    '<span class="chkbox">' + (k.on ? '✓' : '') + '</span><span class="kname"><span>' + esc(k.name) + '</span><span class="small muted">' + nf(k.sold) + ' sold · ' + shareS(k.sold, st.pool) + ' of your pool</span></span>' +
+    '<span class="knum"><span><span class="klab">Chance</span><b>' + (k.chance == null ? '-' : pctS(k.chance)) + '</b></span><span><span class="klab">ROI</span><b class="' + (k.roi > 0 ? 'kup' : k.roi < 0 ? 'kdn' : '') + '">' + (k.roi == null ? '-' : (k.roi > 0 ? '+' : k.roi < 0 ? '−' : '') + Math.abs(k.roi * 100).toFixed(1) + '%') + '</b></span></span></button>').join('');
+  q('k-foot').innerHTML = 'Chance and ROI are for one slab of the kind bought at your ask and held for your hold (the middle outcome). Slabs sold last month: Card Ladder’s sales of the kind’s lines priced $' + KBAND[0] + ' to $' + KBAND[1].toLocaleString('en-US') + ' that meet your two sales minimums - how often such a slab changes hands. ' +
+    (hand ? 'By hand: a slab qualifies when its kind is ticked and its price is at your ask or better.' : 'By minimums: each slab is still judged at the price you type, so a better price can lift it over your minimums.') +
+    (st.beyond ? ' ' + nf(st.beyond) + ' slabs are of lines beyond the history (no chance) and are not counted.' : '');
+}
+function kindsRowHtml() {                                // Show's Kinds row: what is on, and how many slabs that is (it opens the pop-up)
+  const st = kindStats();
+  return '<button class="kbtn" data-a="kinds"><span class="kb1"><b>Kinds</b><span class="small muted">' + (st ? st.nOn + ' of ' + st.n + ' on · ' : '') + esc(kModeWord()) + '</span></span>' +
+    '<span class="kb2">' + (st ? '<b>' + st.picked.toLocaleString('en-US') + ' slabs</b><span class="small muted">' + shareS(st.picked, st.pool) + ' of your pool</span>' : '<span class="small muted">' + (DSTATE === 'ok' ? 'no odds in this card data' : 'unlock the card data') + '</span>') + '</span><span class="kb3" aria-hidden="true">›</span></button>';
 }
 function showHtml() {
   // TYPED OR STEPPED (2026-11-18, Brett: "I want to be able to press it into the box and then like type the number ... You can
   // leave the pluses and minus signs ... kind of like how I did with capital"): each of these four is a box you can type in,
   // between its − and +; a typed number is kept within the box's limits (SET_LIM) as you type, and shown tidied when you leave it
-  const s = S.settings, mini = (k, lab) => '<div class="frow"><span>' + lab + '</span><span class="minis"><button class="minibtn" data-a="bump" data-k="' + k + '" data-d="-1" aria-label="Less">−</button>' +
-    '<input class="input minin" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="' + esc(setTxt(k)) + '" data-in="num:' + k + '" aria-label="' + esc(lab) + '">' +
-    '<button class="minibtn" data-a="bump" data-k="' + k + '" data-d="1" aria-label="More">+</button></span></div>';
+  const s = S.settings, mini = miniBox;
   const dataLine = DSTATE === 'ok' ? 'Card data from ' + esc(D.built) + ': ' + Object.keys(D.cards).length.toLocaleString() + ' cards' + (D.fc ? ', odds of ' + esc(D.fc.month) + ', market ' + (levelOf(D.fc) || (D.fc.regime && D.fc.regime.up ? 'rising' : 'falling')) : ', no odds in this build') + '.'
     : DSTATE === 'loading' ? 'Loading the card data…' : DSTATE === 'err' ? 'Could not load the card data: ' + esc(DERR) : 'Locked: sample show only.';
   return '<div class="stack" style="gap:6px"><h1 class="h1" style="margin-bottom:8px">Show</h1>' +
@@ -2254,7 +2380,7 @@ function showHtml() {
     '<div class="frow" style="margin-top:8px"><span>Capital</span><input class="input" style="width:140px;text-align:right" type="text" inputmode="decimal" value="' + esc(s.capital) + '" data-in="set:capital" aria-label="Capital"></div>' +
     '<div class="field" style="padding:12px 0;border-bottom:1px solid #222A35"><span>Hold before selling</span><div class="seg" role="group" aria-label="Hold in months">' +
     [0, 1, 2, 3, 4, 5, 6].map(h => '<button class="' + (s.hold === h ? 'on' : '') + '" data-a="hold" data-v="' + h + '"' + (h ? '' : ' title="No hold: sold the day you buy it - a check of the % under, not a forecast"') + '>' + (h ? h + ' mo' : 'None') + '</button>').join('') + '</div></div>' +
-    mini('under', 'Your ask (% under)') + mini('bar', 'Buy only at a chance of profit of at least') + mini('minRoi', 'Min expected ROI per slab') + mini('minNet', 'Min expected net per slab') + mini('share', 'At most per slab') +
+    mini('under', 'Your ask (% under)') + kindsRowHtml() + mini('minNet', 'Min expected net per slab') + mini('share', 'At most per slab') +
     mini('minSales', 'Min sales last mo (Card Ladder)') + mini('minSales12', 'Min sales a year (Card Ladder)') +
     '<div class="frow"><span>eBay shipping</span><input class="input" style="width:110px;text-align:right" type="text" inputmode="decimal" value="' + esc(s.ship) + '" data-in="set:ship" aria-label="eBay shipping"></div>' +
     '<div class="frow"><span>Buy only when the market is green or amber</span><button class="btn" style="min-width:76px" data-a="gate">' + (s.gate ? 'On' : 'Off') + '</button></div>' +
@@ -2267,7 +2393,7 @@ function showHtml() {
     '<div class="frow"><span>Beep for each new slab read</span><button class="btn" style="min-width:76px" data-a="beep">' + (s.beep ? 'On' : 'Off') + '</button></div>' +
     '<div class="frow"><span>Look slabs up (PSA, card, prices)</span><button class="btn" style="min-width:76px" data-a="lookup">' + (s.lookup ? 'On' : 'Off') + '</button></div>' +
     (s.lookup ? '' : '<p class="note" style="margin:0">Off: a slab read is only listed as its cert link and sent to scans.csv.</p>') +
-    '<p class="note">Chance of profit = how often slabs like it made money (broke even or better) over your hold, bought at that % under, after eBay’s fee (14.11%) and shipping - the website’s Recording math. The plan spends on the slabs that clear your chance bar, in Buy first’s order (Most money: the best predicted return first; Best chance of profit: the surest first), up to your capital. Predicted net and ROI are the middle outcome of slabs like it (half did better, half worse), with the slab’s own range under it: at Range covers 90%, 1 in 10 such slabs landed under the low end and 1 in 10 above the top (a win) - every slab of one kind shows the same %. Min sales last mo keeps slabs that sold fewer times on Card Ladder last month out of your buys. Min expected ROI / net per slab keep out the slabs expected to make less over your hold (0 = no minimum; a longer hold lets more through) - the website’s two boxes of the same name.</p>' +
+    '<p class="note">Chance of profit = how often slabs like it made money (broke even or better) over your hold, bought at that % under, after eBay’s fee (14.11%) and shipping - the website’s Recording math. Kinds picks which kinds of line the plan buys - by two minimums (chance of profit and ROI) or by hand - and shows how many slabs of each sold last month. The plan spends on the slabs that qualify, in Buy first’s order (Most money: the best predicted return first; Best chance of profit: the surest first), up to your capital. Predicted net and ROI are the middle outcome of slabs like it (half did better, half worse), with the slab’s own range under it: at Range covers 90%, 1 in 10 such slabs landed under the low end and 1 in 10 above the top (a win) - every slab of one kind shows the same %. Min sales last mo keeps slabs that sold fewer times on Card Ladder last month out of your buys. Min expected net per slab keeps out the slabs expected to net less over your hold (0 = no minimum; a longer hold lets more through) - the website’s box of the same name.</p>' +
     '<h2 class="h2" style="margin-top:14px">Card data</h2>' +
     '<div class="' + (DSTATE === 'ok' ? 'okbox' : DSTATE === 'err' ? 'warnbox' : 'note') + '">' + dataLine + '</div>' +
     (DSTATE === 'ok' ? '<button class="btn" data-a="reload">Refresh the card data</button>' : '<button class="btn primary" data-a="unlock">Unlock with your site password</button>') +
@@ -2289,6 +2415,7 @@ function renderModal() {                                  // Record scans' name 
   const box = $('modal'); if (!box) return;
   const m = UI.modal;
   if (!m) { box.innerHTML = ''; box.dataset.kind = ''; return; }
+  if (m.kind === 'kinds') { if (box.dataset.kind !== 'kinds' || !box.firstChild) { box.dataset.kind = 'kinds'; box.innerHTML = kindsShell(); } kindsFill(); return; }
   if (box.dataset.kind === m.kind && box.firstChild) return;   // open already: never redrawn under the typing
   const nameBox = '<label class="field"><span class="label">Show name</span><input class="input" type="text" id="recname" maxlength="80" enterkeyhint="send" value="' + esc(m.name) + '" data-in="recname"></label>';
   const body = m.kind === 'recscans'
@@ -2346,8 +2473,10 @@ function planLine(sl, x) {
   if (P.few12 && P.few12[sl.id]) return 'Only ' + (x.n12 || 0) + ' Card Ladder sale' + (x.n12 === 1 ? '' : 's') + ' in the last 12 months (your min is ' + s.minSales12 + ' a year)';
   if (!sl.demo && (x.flags || 0) & 256) return 'No chance given: its era has run beyond anything in the history';
   if (!sl.demo && x.chance == null) return 'No chance for this slab - not in your buys';
-  if (x.chance != null && x.chance < s.bar / 100) return 'Below your ' + s.bar + '% bar';
-  if (P.low && P.low[sl.id]) return 'Predicted ' + (x.roi == null ? 'ROI -' : pctS(x.roi, 1) + ' ROI') + ', ' + signed(x.net) + ' net ' + (s.hold ? 'over ' + s.hold + ' mo' : 'with no hold') + ' - under your minimum (' + [P.minR > 0 ? (Math.round(P.minR * 1000) / 10) + '%' : '', P.minN > 0 ? money(P.minN) : ''].filter(Boolean).join(', ') + ')';
+  if (P.offk && P.offk[sl.id] === 'kind') return 'Its kind (' + (cellWord(x.cell) || 'not read') + ') is not ticked in Kinds (Show)';
+  if (P.offk && P.offk[sl.id] === 'price') return 'Price is ' + (x.d * 100).toFixed(1) + '% under; your plan says ' + (+s.under).toFixed(1) + '% (kinds picked by hand)';
+  if (!P.hand && x.chance != null && x.chance < Math.min(capOf(D && D.fc), s.bar / 100)) return 'Chance ' + pctS(x.chance) + ' is under your ' + s.bar + '% minimum (Show > Kinds)';
+  if (P.low && P.low[sl.id]) return 'Predicted ' + (x.roi == null ? 'ROI -' : pctS(x.roi, 1) + ' ROI') + ', ' + signed(x.net) + ' net ' + (s.hold ? 'over ' + s.hold + ' mo' : 'with no hold') + ' - under your minimum (' + [P.minR > 0 ? (Math.round(P.minR * 1000) / 10) + '% ROI, Show > Kinds' : '', P.minN > 0 ? money(P.minN) : ''].filter(Boolean).join(', ') + ')';
   if (P.gated && !sl.demo) return 'Left out: the market is red and the gate is on';
   return 'Not in your buys (budget or per-slab cap)';
 }
@@ -2418,11 +2547,11 @@ function lineCard(sl, x) {
   const fc = D && D.fc, lv = levelOf(fc);
   if (x.cell == null) return '<div class="card stack" style="gap:6px"><span class="label">Line</span><span style="font-weight:600">Not read</span><span class="small muted">' + (fc && !fc.sig ? 'The card data on this phone is from before the new model: it updates the next time the app is online.' : 'Card Ladder has too few sales of this grade to price it, so the model has nothing to read.') + '</span></div>';
   if ((x.flags || 0) & 256) { const b = (fc.level && fc.level.beyond) || [], pc0 = v => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
-    return '<div class="card stack" style="gap:6px"><span class="label">Line</span><span style="font-weight:600">' + esc(CELL_WORD[x.cell] || '-') + ' <span class="flag">beyond history</span></span><span class="small muted">No chance is given: this slab’s era has risen more in 3 months than any era did in the months the odds were measured on' +
+    return '<div class="card stack" style="gap:6px"><span class="label">Line</span><span style="font-weight:600">' + esc(cellWord(x.cell) || '-') + ' <span class="flag">beyond history</span></span><span class="small muted">No chance is given: this slab’s era has risen more in 3 months than any era did in the months the odds were measured on' +
       (b.length ? ' (' + esc(b.map(y => y[0] + ' ' + pc0(y[1])).join(', ')) + ', against ' + pc0(Math.max(...b.map(y => y[2]))) + ' for the largest past run)' : '') + '. The past has no case like it. It comes back by itself once the run cools.</span></div>'; }
   const fw = flagWords(x.flags || 0), ext = (x.flags || 0) & 1;
-  return '<div class="card stack" style="gap:6px"><span class="label">Line</span><span style="font-weight:600">' + esc(CELL_WORD[x.cell] || '-') + (ext ? ' <span class="flag">extended</span>' : '') + '</span>' +
-    '<span class="small muted">' + esc(CELL_NOTE[x.cell] || '') + (fw.length ? ' Now: ' + esc(fw.join('; ')) + '.' : '') + '</span>' +
+  return '<div class="card stack" style="gap:6px"><span class="label">Line</span><span style="font-weight:600">' + esc(cellWord(x.cell) || '-') + (ext ? ' <span class="flag">extended</span>' : '') + '</span>' +
+    '<span class="small muted">' + esc(cellNote(x.cell) || '') + (fw.length ? ' Now: ' + esc(fw.join('; ')) + '.' : '') + '</span>' +
     (x.chance != null ? '<span class="small muted">Chance of profit ' + pctS(x.chance) + (lv ? ': how often such lines made money after ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month, 2022 on' : '') + '. No chance is shown above ' + Math.round(capOf(fc) * 100) + '%.</span>' : '') + '</div>';
 }
 // inside the iPhone app: the website's own Review button (its look, its same / not-the-same colours), and beside it the two
@@ -2697,8 +2826,22 @@ async function act(a, ds, el) {
     case 'hmd': HMD.on = !HMD.on; LS.set(HMD_OPEN, HMD.on); if (HMD.on && !HMD.doc) hmdLoad(); break;
     case 'hmdm': if (HMD.open.has(ds.v)) HMD.open.delete(ds.v); else HMD.open.add(ds.v); break;
     case 'lookup': s.lookup = !s.lookup; save(); if (s.lookup) pumpLookups(); break;
+    case 'kinds': UI.modal = {kind: 'kinds'}; KST.note = ''; break;
+    case 'kmode': {                                       // By minimums <-> By hand: by hand starts from the kinds the minimums picked
+      const st = kindStats();
+      if (ds.v === 'hand' && !kHand()) { s.kinds = kindMask(st, k => k.meets); s.kmode = 'hand'; KST.note = st ? 'By hand, starting from the kinds your minimums picked.' : ''; save(); planChanged('kinds'); planChanged('kmode'); }
+      else if (ds.v === 'min' && kHand()) { s.kmode = 'min'; KST.note = ''; save(); planChanged('kmode'); }
+      break;
+    }
+    case 'kall': case 'knone': if (!kHand()) break; s.kinds = a === 'kall' ? kindMask(kindStats(), () => true) || 8191 : 0; KST.note = ''; save(); planChanged('kinds'); break;
+    case 'ktick': {                                       // a tick: by minimums it switches to by hand first, from the kinds the minimums picked
+      const g = +ds.v; if (!(g >= 0 && g < 13)) break;
+      if (!kHand()) { s.kinds = kindMask(kindStats(), k => k.meets); s.kmode = 'hand'; KST.note = 'Switched to By hand, starting from the kinds your minimums picked.'; planChanged('kmode'); } else KST.note = '';
+      s.kinds = (kMask() ^ (1 << g)) & 8191; save(); planChanged('kinds'); break;
+    }
     case 'bump': {
-      const k = ds.k, d = +ds.d, step = {under: 0.5, bar: 5, share: 5, minSales: 1, minSales12: 6, minRoi: 5, minNet: 5}[k];
+      const k = ds.k, d = +ds.d, step = {under: 0.5, bar: 5, share: 5, minSales: 1, minSales12: 6, minRoi: 1, minNet: 5}[k];   // minRoi: steps of 1 (the Kinds pop-up, 2026-12-20; it was 5)
+      KST.note = '';
       if (!step) break;
       const cur = +s[k] || 0;
       let nv = cur + d * step;
@@ -2758,7 +2901,7 @@ document.addEventListener('input', e => {
   else if (k === 'psaTok') { /* read on Save */ }
   else if (k === 'q') { UI.q = v; const r = $('results'); if (r) r.innerHTML = resultsHtml(v, UI.pickGk || (sl && sl.gk)); }
   else if (k.startsWith('set:')) { const f = k.slice(4); S.settings[f] = f === 'show' ? v : v; save(); renderTop(); renderTabs(); if (f !== 'show') planChanged(f); }
-  else if (k.startsWith('num:')) { const f = k.slice(4), n = parseFloat(String(v).replace(/[%$\s]/g, '').replace(',', '.')); if (SET_LIM[f] && isFinite(n)) { S.settings[f] = setClamp(f, n); save(); renderTop(); renderTabs(); planChanged(f); } }
+  else if (k.startsWith('num:')) { const f = k.slice(4), n = parseFloat(String(v).replace(/[%$\s]/g, '').replace(',', '.')); if (SET_LIM[f] && isFinite(n)) { S.settings[f] = setClamp(f, n); save(); renderTop(); renderTabs(); planChanged(f); if (UI.modal && UI.modal.kind === 'kinds') { KST.note = ''; kindsFill(); } } }
   else if (k === 'recname') { if (UI.modal) UI.modal.name = v; }
   else if (k === 'hmdN') { /* kept on leaving the box */ }
   else if (k === 'pct' && sl) { const n = parseFloat(v.replace(',', '.')); if (isFinite(n)) { sl.vd = Math.max(0, Math.min(60, n)); sl.vp = null; sl.vpTxt = null; if (sl.st === 'new') sl.st = 'asked'; save(); paintSheetNumbers(); } }
@@ -2819,6 +2962,7 @@ function hmdPlan(doc, mi, h, P) {                        // graded_fh.js fhgPlan
     if (P.minS12 > 0 && c.length > 11 && !(c[11] >= P.minS12)) continue;   // the 12 months to that month (2026-12-19; an older replay file has no count)
     const v = c[3], fl = v >> 14; if (fl & 256) continue;   // beyond the history as it read that month
     const g = (v >> 10) & 15, grid = tabs[g]; if (!grid) continue;
+    if (P.hand && !((P.kinds >> g) & 1)) continue;        // Kinds, by hand: only the ticked kinds, as the line read that month
     const t = [grid[0], grid.slice(1)], en = netOf(std, draw(qd, t, 0.5), P.disc);
     if ((P.minR > 0 && !(en / (buy + P.ship) >= P.minR - 1e-9)) || (P.minN > 0 && !(en >= P.minN - 1e-9))) continue;
     const y = c[4 + h - 1];
@@ -2843,8 +2987,8 @@ function hmdBasket(doc, picks, P, n = 1000) {            // graded_fc.js fcgMont
 }
 function hmdRun() {                                      // the last N months at Show's plan; kept until the plan or N changes
   const doc = HMD.doc, s = S.settings, h = Math.max(1, +s.hold || 0);
-  const P = {cap: numSet('capital'), disc: (+s.under || 0) / 100, ship: numSet('ship'), share: (+s.share || 20) / 100, bar: Math.min(capOf(D && D.fc), (+s.bar || 0) / 100),
-             minR: Math.max(0, +s.minRoi || 0) / 100, minN: Math.max(0, +s.minNet || 0), minS: Math.max(0, +s.minSales || 0), minS12: Math.max(0, +s.minSales12 || 0), gate: !!s.gate, order: s.order === 'chance' ? 'chance' : 'money', c: rngC()};
+  const P = {cap: numSet('capital'), disc: (+s.under || 0) / 100, ship: numSet('ship'), share: (+s.share || 20) / 100, bar: kHand() ? 0 : Math.min(capOf(D && D.fc), (+s.bar || 0) / 100), hand: kHand(), kinds: kHand() ? kMask() : 0,
+             minR: kHand() ? 0 : Math.max(0, +s.minRoi || 0) / 100, minN: Math.max(0, +s.minNet || 0), minS: Math.max(0, +s.minSales || 0), minS12: Math.max(0, +s.minSales12 || 0), gate: !!s.gate, order: s.order === 'chance' ? 'chance' : 'money', c: rngC()};
   const key = JSON.stringify(P) + '|' + h + '|' + HMD.n + '|' + doc.t;
   if (HMD.key === key && HMD.res) return HMD.res;
   const M = doc.months.length, N = Math.min(HMD.n, M), o = {N, h, P, rows: [], red: 0, none: 0, pend: 0, k: 0, at: 0, above: 0, slabs: 0, sAt: 0, prof: 0, pSum: 0, pr: 0, ar: 0, first: 0};

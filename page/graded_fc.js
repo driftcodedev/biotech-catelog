@@ -45,12 +45,12 @@ const FCG_SEL_DEFAULT = ['psa|g10', 'psa|g9', 'psa|g8_5', 'psa|g8', 'psa|g7', 'p
   'cgc|g4_5', 'cgc|g4', 'cgc|g3_5', 'cgc|g3', 'cgc|g2_5', 'cgc|g2', 'cgc|g1_5', 'cgc|g1'];
 { const old = ['psa|g10', 'psa|g9', 'psa|g8', 'psa|g7', 'cgc|g9_5', 'cgc|g9', 'cgc|g8', 'cgc|g7'], sv = grLS('fcg-pcg-grades', null);
   if (Array.isArray(sv) && sv.length === old.length && old.every(k => sv.includes(k))) { try { localStorage.removeItem('fcg-pcg-grades'); } catch (e) {} } }
-const FCG_IN_DEFAULT = {cap: 1000, h: 3, disc: 14.1, rdisc: 14.1, ship: 5.2, pmin: 50, pmax: 5000, share: 20, minp: 55, minroi: 0, minnet: 0, minsales: 3, minsales12: 48, copies: 1, gate: true, order: 'money', rng: 90, fold: false};   // order: Buy first (money | chance); rng: Range covers, %; rdisc: Recording's % under for new rows; minroi (%) / minnet ($): the minimum per slab, 0 = none; minsales: Card Ladder sales last month (the phone's default, 5)
+const FCG_IN_DEFAULT = {cap: 1000, h: 3, disc: 14.1, rdisc: 14.1, ship: 5.2, pmin: 50, pmax: 5000, share: 20, minp: 55, minroi: 15, minnet: 0, minsales: 3, minsales12: 48, copies: 1, gate: true, order: 'money', rng: 90, fold: false, kmode: 'min', kt: 0};   // order: Buy first (money | chance); rng: Range covers, %; rdisc: Recording's % under for new rows; minroi (%) / minnet ($): the minimum per slab, 0 = none; minsales: Card Ladder sales last month (the phone's default, 5)
 // what a refresh keeps (2026-11-04, Brett: "Capital to spend" and "Hold" "should hold the modification ... even at the expense
 // of a page refresh"; every other box of the pane returns to its default on a refresh). Within a visit every box stays
 // shared by Forecasting, Recording, Planning and History. The fold (Hide) is not a box: it is kept too, and so are the two
 // choices of 2026-12-10, Buy first and Range covers (a way of reading the page, not a number of the plan).
-const FCG_KEEP = ['cap', 'h', 'fold', 'order', 'rng'];
+const FCG_KEEP = ['cap', 'h', 'fold', 'order', 'rng', 'kmode', 'kt'];   // kmode / kt: By minimums or By hand, and the kinds ticked by hand (the Kinds pop-up, 2026-12-20) - the two minimums start again at 55% / 15%
 const fcgKept = () => { const sv = grLS('fcg-in', {}) || {}, o = {}; FCG_KEEP.forEach(k => { if (sv[k] !== undefined) o[k] = sv[k]; }); return o; };
 const FCG_IN = Object.assign({}, FCG_IN_DEFAULT, fcgKept());
 // SYNC FROM PHONE (2026-11-14, Brett: "would it be possible to change the website to have a sync from phone button and then to
@@ -59,13 +59,13 @@ const FCG_IN = Object.assign({}, FCG_IN_DEFAULT, fcgKept());
 // the bar, the gate); those boxes keep the phone's values through a refresh until midnight, then go back to what they
 // were. A synced box you change by hand is yours again at once. The phone's plan comes off the channel (scanPoll, at once)
 // or the collector's copy (scan.bin); every change here goes the other way ({type: 'gset', src: 'web'}).
-const FCG_SYNC_MAP = {capital: 'cap', hold: 'h', under: 'disc', ship: 'ship', bar: 'minp', share: 'share', gate: 'gate', minRoi: 'minroi', minNet: 'minnet', minSales: 'minsales', minSales12: 'minsales12', order: 'order', rng: 'rng'};
+const FCG_SYNC_MAP = {capital: 'cap', hold: 'h', under: 'disc', ship: 'ship', bar: 'minp', share: 'share', gate: 'gate', minRoi: 'minroi', minNet: 'minnet', minSales: 'minsales', minSales12: 'minsales12', order: 'order', rng: 'rng', kmode: 'kmode', kinds: 'kt'};
 const fcgToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 let FCG_SYNC = (() => { const x = grLS('fcg-sync', null); return x && x.day === fcgToday() && x.vals ? x : null; })();
 if (FCG_SYNC) Object.assign(FCG_IN, FCG_SYNC.vals); else { try { localStorage.removeItem('fcg-sync'); } catch (e) {} }
 const fcgInSave = () => { const o = {}; FCG_KEEP.forEach(k => { o[k] = FCG_SYNC && k in FCG_SYNC.vals ? (FCG_SYNC.prev || {})[k] : FCG_IN[k]; if (o[k] === undefined) delete o[k]; }); grSave('fcg-in', o); };
 GF.fc = grFilters('fcg-', {host: 'fcg-gmode', terms: 'fcg-gm-terms', grades: 'fcg-gm-grades', gn: 'fcg-gm-gn', title: 'Graded forecast'},
-  () => { if (tables.fcg) tables.fcg.apply(); if (typeof fcrApplyAll === 'function') fcrApplyAll(); }, FCG_SEL_DEFAULT);
+  () => { if (tables.fcg) tables.fcg.apply(); if (typeof fcrApplyAll === 'function') fcrApplyAll(); fcgKindsPaint(); }, FCG_SEL_DEFAULT);   // (the Kinds line counts the ticked grades)
 grDragInit(GF.fc);
 $('fcg-gm-terms').addEventListener('click', grTermsClick(GF.fc));
 $('fcg-gm-grades').addEventListener('click', () => grOpenGrades(GF.fc));
@@ -90,14 +90,41 @@ const fcgTab = (D, h, g) => h === 0 ? fcgHold0(D) : g == null ? null : D.tables[
 const FCG_F = {ext: 1, fall: 2, seg: 4, young: 8, thin: 16, noprice: 32, proxy: 64, prev: 128, beyond: 256};   // doc.fc.sig's flags
 // beyond the history: the line's era has risen more in 3 months than any era of its side did in the months behind the odds - no Chance is given
 const fcgBeyondWord = D => { const b = (D && D.level && D.level.beyond) || []; return b.length ? b.map(x => x[0] + ' ' + fcgPct(x[1], 0)).join(', ') + ' in 3 months, against ' + fcgPct(Math.max(...b.map(x => x[2])), 0) + ' for the largest run in the months behind the odds' : ''; };
-// the cells, by graded_forecast.CELLS' order: 0-3 Modern / Contemporary PSA (passes busy / thin, fails busy / thin), 4-5 Vintage PSA, 6-7 Classic / Mid Era PSA, 8 new card, 9 CGC, 10 era not known
-const FCG_CELL_WORD = ['passes the rules', 'passes the rules', 'fails a rule', 'fails a rule', 'Vintage', 'Vintage', 'Classic / Mid Era', 'Classic / Mid Era', 'new card', 'CGC', 'era not known'];
-const fcgBusy = g => g != null && g <= 7 ? (g % 2 ? 'thin' : 'busy') : '';   // the PSA cells come in pairs: busy (10+ sales in the month), thin
-const FCG_CELL_LONG = ['a Modern / Contemporary PSA line that passes the three rules, busy (10+ sales in the month)', 'a Modern / Contemporary PSA line that passes the three rules, thin (under 10 sales in the month)',
-  'a Modern / Contemporary PSA line that fails a rule, busy (10+ sales in the month)', 'a Modern / Contemporary PSA line that fails a rule (or has too few sales to read them), thin (under 10 sales in the month)',
-  'a Vintage PSA line, busy (10+ sales in the month)', 'a Vintage PSA line, thin (under 10 sales in the month)',
-  'a Classic / Mid Era PSA line, busy (10+ sales in the month)', 'a Classic / Mid Era PSA line, thin (under 10 sales in the month)',
-  'a card under 12 months since its release', 'a CGC line', 'a PSA line of a card whose era is not known (the level’s pooled history)'];
+/* THE THIRTEEN KINDS OF LINE (2026-12-20; card-data research round 2 - Brett: "Sure"). By graded_forecast.CELLS' key, each
+   [the short word (the Line column), its name in the Kinds list, the long name (tooltips), busy / thin]. Until that day there
+   were eleven: "fails a rule" (nf_b / nf_t) held both the lines whose part of the market had run 22%+ in 3 months (41% made
+   money after an amber month) and the lines that only broke one of their OWN rules, extended or still falling (60-76%) - now
+   nf_b / nf_t are the first and "nfo" the second; and CGC of the older eras ("cgc_o": 65%) is apart from CGC of the newer
+   ones ("cgc": 35%). The page names a line by the key its build of the graded data gives (doc.fc.cells), so a build from
+   before reads as it did (FCG_KIND_11). */
+const FCG_KIND = {
+  np_b: ['passes the rules', 'Passes, busy', 'a Modern / Contemporary PSA line that passes the three rules, busy (10+ sales in the month)', 'busy'],
+  np_t: ['passes the rules', 'Passes, thin', 'a Modern / Contemporary PSA line that passes the three rules, thin (under 10 sales in the month)', 'thin'],
+  nfo: ['fails only its own rule', 'Fails only its own rule', 'a Modern / Contemporary PSA line that is extended or still falling (or has too few sales to read its rules), while its part of the market has not run', ''],
+  nf_b: ['its part of the market ran', 'Its part of the market ran, busy', 'a Modern / Contemporary PSA line whose part of the market (its era × PSA 10 / below 10) is up 22%+ in 3 months, busy (10+ sales in the month)', 'busy'],
+  nf_t: ['its part of the market ran', 'Its part of the market ran, thin', 'a Modern / Contemporary PSA line whose part of the market (its era × PSA 10 / below 10) is up 22%+ in 3 months, thin (under 10 sales in the month)', 'thin'],
+  vin_b: ['Vintage', 'Vintage, busy', 'a Vintage PSA line, busy (10+ sales in the month)', 'busy'],
+  vin_t: ['Vintage', 'Vintage, thin', 'a Vintage PSA line, thin (under 10 sales in the month)', 'thin'],
+  cm_b: ['Classic / Mid Era', 'Classic / Mid Era, busy', 'a Classic / Mid Era PSA line, busy (10+ sales in the month)', 'busy'],
+  cm_t: ['Classic / Mid Era', 'Classic / Mid Era, thin', 'a Classic / Mid Era PSA line, thin (under 10 sales in the month)', 'thin'],
+  new: ['new card', 'New (under 12 months)', 'a card under 12 months since its release', ''],
+  cgc: ['CGC, newer eras', 'CGC, newer eras', 'a CGC line of a Modern / Contemporary card (or of a card whose era is not known)', ''],
+  cgc_o: ['CGC, older eras', 'CGC, older eras', 'a CGC line of a Vintage, Classic or Mid Era card', ''],
+  unk: ['era not known', 'No era', 'a PSA line of a card whose era is not known (the level’s pooled history)', '']};
+const FCG_KIND_11 = {nf_b: ['fails a rule', 'Fails a rule, busy', 'a Modern / Contemporary PSA line that fails a rule, busy (10+ sales in the month)', 'busy'],
+  nf_t: ['fails a rule', 'Fails a rule, thin', 'a Modern / Contemporary PSA line that fails a rule (or has too few sales to read them), thin (under 10 sales in the month)', 'thin'],
+  cgc: ['CGC', 'CGC', 'a CGC line', '']};
+const FCG_KIND_ORDER = ['np_b', 'np_t', 'nfo', 'nf_b', 'nf_t', 'vin_b', 'vin_t', 'cm_b', 'cm_t', 'new', 'cgc', 'cgc_o', 'unk'];   // the Kinds list's order
+const FCG_CELLS13 = ['np_b', 'np_t', 'nf_b', 'nf_t', 'vin_b', 'vin_t', 'cm_b', 'cm_t', 'new', 'cgc', 'unk', 'nfo', 'cgc_o'];   // graded_forecast.CELLS
+const fcgCellKeys = () => (typeof GR !== 'undefined' && GR.doc && GR.doc.fc && GR.doc.fc.cells) || FCG_CELLS13;
+const fcgKindDef = g => { if (g == null) return null; const keys = fcgCellKeys(), k = keys[g]; return (!keys.includes('nfo') && FCG_KIND_11[k]) || FCG_KIND[k] || null; };
+const fcgCellWord = g => (fcgKindDef(g) || [])[0] || '';
+const fcgCellLong = g => (fcgKindDef(g) || [])[2] || '';
+const fcgBusy = g => (fcgKindDef(g) || [])[3] || '';           // the PSA kinds that come in pairs: busy (10+ sales in the month), thin
+const fcgKindList = () => { const keys = fcgCellKeys(); return FCG_KIND_ORDER.map(k => ({g: keys.indexOf(k), k})).filter(x => x.g >= 0).map(x => Object.assign(x, {name: fcgKindDef(x.g)[1]})); };
+const fcgKindNewer = g => ['np_b', 'np_t', 'nf_b', 'nf_t', 'nfo'].includes(fcgCellKeys()[g]);   // a Modern / Contemporary PSA kind: the three rules are in its Chance
+const fcgKindOlder = g => ['vin_b', 'vin_t', 'cm_b', 'cm_t'].includes(fcgCellKeys()[g]);
+const FCGK = {ckey: '', cnt: null, note: ''};   // the Kinds pop-up's state (its code is further down, with the pane's)
 function fcgSig(D, r) {                                     // a row's cell, tie-breaker and flags today (doc.fc.sig), or null
   const line = FCG_LINE(r[50]), li = D && D.sig && line ? D.lines.indexOf(line) : -1, v = li >= 0 ? ((D.sig[String(r[0])] || {})[li]) : null;
   return v == null ? null : fcgSigOf(v);
@@ -154,9 +181,12 @@ const fcgBuy = (std, d, ship) => std == null ? null : std * (1 - d) - ship;
 // disc out that way and the page showed "NaN% under" until g63)
 function fcgInputs() {
   const n = (id, dflt) => { const v = parseFloat($(id).value); return isNaN(v) ? dflt : v; };
+  // THE KINDS (2026-12-20): the minimum chance and ROI live in the Kinds pop-up now (FCG_IN.minp / minroi, in %); By hand
+  // (kmode 'hand') has neither - the ticked kinds decide (kt, a bit per kind), at the pane's % under or better (kd)
+  const hand = FCG_IN.kmode === 'hand', kminp = Math.min(0.85, Math.max(0, (+FCG_IN.minp || 0) / 100)), kminroi = Math.max(0, +FCG_IN.minroi || 0) / 100;
   return {cap: Math.max(0, n('fcg-cap', 1000)), h: (v => isNaN(v) ? 3 : Math.min(6, Math.max(0, v)))(parseInt($('fcg-h').value, 10)), disc: Math.min(0.6, Math.max(0, (+FCG_IN.disc || 0) / 100)),
           ship: Math.max(0, n('fcg-ship', 5.2)), pmin: Math.max(0, n('fcg-pmin', 50)), pmax: Math.max(0, n('fcg-pmax', 5000)), share: Math.min(1, Math.max(0.001, n('fcg-share', 20) / 100)),
-          minp: Math.min(0.85, Math.max(0, n('fcg-minp', 55) / 100)), minroi: Math.max(0, n('fcg-minroi', 0)) / 100, minnet: Math.max(0, n('fcg-minnet', 0)), minsales: Math.max(0, Math.round(n('fcg-minsales', 3))), minsales12: Math.max(0, Math.round(n('fcg-minsales12', 48))),
+          minp: hand ? 0 : kminp, minroi: hand ? 0 : kminroi, kminp, kminroi, kmode: hand ? 'hand' : 'min', kt: (+FCG_IN.kt || 0) & 8191, kd: Math.min(0.6, Math.max(0, (+(typeof NAV !== 'undefined' && NAV.gm === 'rc' ? FCG_IN.rdisc : FCG_IN.disc) || 0) / 100)), minnet: Math.max(0, n('fcg-minnet', 0)), minsales: Math.max(0, Math.round(n('fcg-minsales', 3))), minsales12: Math.max(0, Math.round(n('fcg-minsales12', 48))),
           copies: Math.min(5, Math.max(1, Math.round(n('fcg-copies', 1)))), gate: $('fcg-gate').checked,
           order: $('fcg-order').value === 'chance' ? 'chance' : 'money',
           rng: (v => FCG_RNG_OPTS.includes(v) ? v / 100 : 0.9)(parseInt($('fcg-rng').value, 10))};
@@ -181,7 +211,14 @@ const fcgMinOn = I => I.minroi > 0 || I.minnet > 0 || I.minsales > 0 || I.minsal
 const fcgMinOk = (net, roi, I) => (!(I.minroi > 0) || (roi != null && roi >= I.minroi - 1e-9)) && (!(I.minnet > 0) || (net != null && net >= I.minnet - 1e-9));
 const fcgSalesOk = (n, I) => !(I.minsales > 0) || (n != null && n >= I.minsales);
 const fcgSales12Ok = (n, I) => !(I.minsales12 > 0) || (n != null && n >= I.minsales12);
-const fcgRowMinOk = (r, I) => fcgMinOk(r.fcN, r.fcR == null ? null : r.fcR / 100, I) && fcgSalesOk(r[37], I) && fcgSales12Ok(r[81], I);
+// THE KINDS, BY HAND (2026-12-20): a slab qualifies when its kind is ticked and its price is at the plan's % under or better
+// (a ticked kind's Chance and ROI in the pop-up are for a slab bought at that % under; 0.05 of a point of slack)
+const fcgKindOk = (g, d, I) => I.kmode !== 'hand' || (g != null && !!((I.kt >> g) & 1) && (d == null || d >= I.kd - 5e-4));
+const fcgRowMinOk = (r, I) => fcgMinOk(r.fcN, r.fcR == null ? null : r.fcR / 100, I) && fcgSalesOk(r[37], I) && fcgSales12Ok(r[81], I) && fcgKindOk(r.fcG, r.fcD, I);
+// ... and the minimum chance (By minimums) - Forecasting lists only the slabs of the kinds that are on, so this goes with the list too
+const fcgBarOk = (r, I) => I.kmode === 'hand' ? r.fcP != null : !(I.minp > 0) || (r.fcP != null && r.fcP / 100 >= I.minp - 1e-9);
+const fcgListOk = (r, I) => fcgRowMinOk(r, I) && fcgBarOk(r, I);
+const fcgKindsWord = I => I.kmode === 'hand' ? 'the kinds you ticked (' + fcgKindList().filter(k => (I.kt >> k.g) & 1).length + ' of ' + fcgKindList().length + ', by hand)' : 'a chance of profit of at least ' + Math.round(I.minp * 100) + '%';
 const fcgMinWord = I => [I.minroi > 0 ? 'a predicted ROI of at least ' + (Math.round(I.minroi * 1000) / 10) + '%' : '', I.minnet > 0 ? 'a predicted net of at least ' + fmtMoneyPlain(I.minnet) : '',
   I.minsales > 0 ? I.minsales + '+ Card Ladder sale' + (I.minsales === 1 ? '' : 's') + ' last month' : '',
   I.minsales12 > 0 ? I.minsales12 + '+ Card Ladder sales in the last 12 months' : ''].filter(Boolean).join(' and ');
@@ -459,31 +496,35 @@ function fcgSummary() {
   if (FCG_SUS.on) { box.innerHTML = '<p><b>' + (FCG.nsus || 0).toLocaleString('en-US') + ' slab' + (FCG.nsus === 1 ? ' is' : 's are') + ' kept out of the recommendations for a suspect price</b> (within your price range). Each shows why under its standard price - click the red tag for the sales behind it, and “Looks fine - put it back” there returns a slab. No money is planned on this list; click <b>Suspect prices</b> again to go back to the recommendations.<button class="help" data-h="fcg_sus">?</button></p>'; return; }
   const n = FCG.picks.length, copies = FCG.picks.reduce((s, r) => s + r.fcQ, 0);
   let s = '';
-  if (FCG.gated) s = '<p><b>Nothing to buy: the graded market is red</b> (its index is ' + fcgPct(D.level.vs12) + ' against the average of its 12 months before) and “Buy only when the market is green or amber” is on. ' + (FCG.elig ? FCG.elig + ' slab' + (FCG.elig > 1 ? 's' : '') + ' would clear your bar anyway - the list is in buy order; switch it off to see the plan.' : '') + '</p>';
-  else if (!n && FCG.dear) s = '<p><b>Nothing to buy: every slab that clears your bar costs more than ' + fcgSharePct(I.share) + ' of the capital (' + fmtMoneyPlain(I.cap * I.share) + ')</b> - “At most per card”. Raise it, or the capital.</p>';
-  else if (!n) s = '<p><b>No slab clears your bar</b> (' + Math.round(I.minp * 100) + '% chance of profit' + (fcgMinOn(I) ? ', ' + fcgMinWord(I) : '') + ', ' + fcgDiscWord(I.disc) + ' under, ' + (I.h ? 'a ' + I.h + '-month hold' : 'no hold') + ') among the rows on view. Lower the bar' + (fcgMinOn(I) ? ' or your minimum' : '') + ', buy deeper under, or hold longer.</p>';
+  if (FCG.gated) s = '<p><b>Nothing to buy: the graded market is red</b> (its index is ' + fcgPct(D.level.vs12) + ' against the average of its 12 months before) and “Buy only when the market is green or amber” is on. ' + (FCG.elig ? FCG.elig + ' slab' + (FCG.elig > 1 ? 's' : '') + ' would qualify anyway - the list is in buy order; switch it off to see the plan.' : '') + '</p>';
+  else if (!n && FCG.dear) s = '<p><b>Nothing to buy: every slab that qualifies costs more than ' + fcgSharePct(I.share) + ' of the capital (' + fmtMoneyPlain(I.cap * I.share) + ')</b> - “At most per card”. Raise it, or the capital.</p>';
+  else if (!n) s = '<p><b>' + (I.kmode === 'hand' ? 'No slab of the kinds you ticked is on view' : 'No slab clears your minimums') + '</b> (' + fcgKindsWord(I) + (fcgMinOn(I) ? ', ' + fcgMinWord(I) : '') + ', ' + fcgDiscWord(I.disc) + ' under, ' + (I.h ? 'a ' + I.h + '-month hold' : 'no hold') + ') among the rows on view. ' + (I.kmode === 'hand' ? 'Tick more kinds' : 'Lower the minimums') + ' in <button type="button" class="linkbtn fcg-kinds-open">Kinds…</button>, buy deeper under, or hold longer.</p>';
   else s = '<p>Spend <b>' + fmtMoneyPlain(FCG.spent) + '</b> of ' + fmtMoneyPlain(I.cap) + ' on <b>' + n + ' slab' + (n > 1 ? 's' : '') + '</b> (' + copies + (copies === 1 ? ' copy' : ' copies') + ', ' + fcgOrderWord(I) + '), each bought ' + fcgDiscWord(I.disc) + ' under its standard price (Card Ladder’s) less the shipping, ' + (I.h ? 'hold ' + unit + ', sell on eBay at Card Ladder’s price then' : 'sold on eBay the same day at Card Ladder’s price (no hold: no price move)') + '. Every listed slab is assumed for sale; the green rows are the buys.</p>';
-  if (!FCG.gated && FCG.dear && n) s += '<p class="dim">' + FCG.dear.toLocaleString('en-US') + ' slab' + (FCG.dear === 1 ? '' : 's') + ' that clear' + (FCG.dear === 1 ? 's' : '') + ' your bar cost' + (FCG.dear === 1 ? 's' : '') + ' more than ' + fcgSharePct(I.share) + ' of the capital (' + fmtMoneyPlain(I.cap * I.share) + ') and get' + (FCG.dear === 1 ? 's' : '') + ' no money - “At most per card” keeps ' + (FCG.dear === 1 ? 'it' : 'them') + ' out.' + (FCG.spent < I.cap * 0.9 ? ' That is why ' + fmtMoneyPlain(I.cap - FCG.spent) + ' is left unspent; a larger share lets them in.' : '') + '</p>';
+  if (!FCG.gated && FCG.dear && n) s += '<p class="dim">' + FCG.dear.toLocaleString('en-US') + ' slab' + (FCG.dear === 1 ? '' : 's') + ' that qualif' + (FCG.dear === 1 ? 'ies' : 'y') + ' cost' + (FCG.dear === 1 ? 's' : '') + ' more than ' + fcgSharePct(I.share) + ' of the capital (' + fmtMoneyPlain(I.cap * I.share) + ') and get' + (FCG.dear === 1 ? 's' : '') + ' no money - “At most per card” keeps ' + (FCG.dear === 1 ? 'it' : 'them') + ' out.' + (FCG.spent < I.cap * 0.9 ? ' That is why ' + fmtMoneyPlain(I.cap - FCG.spent) + ' is left unspent; a larger share lets them in.' : '') + '</p>';
   if (!FCG.gated && n && FCG.dup) s += '<p class="dim">' + FCG.dup + (FCG.dup === 1 ? ' listed row is' : ' listed rows are') + ' a second PriceCharting name for a Card Ladder line already in the plan (= under QTY): the line is one slab and is bought once.</p>';
   s += '<div class="stats fc-stats">' +
     '<div class="stat"><div class="k">Predicted net profit<button class="help" data-h="fcg_net">?</button></div><div class="v">' + (mc ? fcMoney(mc.mean) + (FCG.spent > 0 ? ' <span class="fc-roi ' + (mc.mean < 0 ? 'down' : 'up') + '" title="the predicted net on all the money: the buy prices plus the shipping">' + fcgPct(mc.mean / (FCG.spent + copies * I.ship)) + '</span>' : '') : '-') + '</div><div class="d">the green slabs’ average outcomes added up, after fees and shipping (each row shows its middle outcome)</div></div>' +
     '<div class="stat"><div class="k">Likely range<button class="help" data-h="fcg_rng">?</button></div><div class="v">' + (mc ? fcMoney(mc.lo) + ' to ' + fcMoney(mc.hi) : '-') + '</div><div class="d">covers ' + Math.round((I.rng || 0.9) * 100) + '%: the plan did at least ' + (mc ? fcMoney(mc.lo) : 'the low end') + ' in ' + Math.round((I.rng || 0.9) * 100) + '% of the draws' + (mc ? '; median ' + fcMoney(mc.med) : '') + '</div></div>' +
     '<div class="stat"><div class="k">Chance the plan profits<button class="help" data-h="fcg_mc">?</button></div><div class="v">' + (mc ? (mc.p * 100).toFixed(0) + '%' : '-') + '</div><div class="d">the green slabs together, bought ' + fcgDiscWord(I.disc) + ' under</div></div>' +
     '<div class="stat"><div class="k">Fees assumed</div><div class="v">' + (FCG.fee * 100).toFixed(1) + '% + ' + fmtMoneyPlain(I.ship) + '</div><div class="d">eBay’s fee and your eBay Shipping Fee (in the buy price)</div></div></div>';
-  if (fcgMinOn(I)) s += '<p class="dim fcg-minnote">Listed: only the slabs with ' + esc(fcgMinWord(I)) + (I.minroi > 0 || I.minnet > 0 ? ' (ROI and net ' + (I.h ? 'over ' + unit : 'with no hold') + ')' : '') + ' - the minimums in Your plan; 0 = none.' + (I.minroi > 0 || I.minnet > 0 ? ' A longer hold or buying deeper under lets more through.' : '') + '</p>';
+  { // what is listed (2026-12-20): the slabs of the kinds that are on, that clear the other minimums
+    const st = fcgKindStats(I), rest = fcgMinWord(Object.assign({}, I, {minroi: 0}));
+    s += '<p class="dim fcg-minnote">Listed: only the slabs of the kinds that are on' + (st ? ' - ' + st.nOn + ' of ' + st.n + ', ' + (I.kmode === 'hand' ? 'ticked by hand' : 'by your minimums (chance of profit ' + Math.round(I.kminp * 100) + '%+, predicted ROI ' + (Math.round(I.kminroi * 1000) / 10) + '%+ ' + (I.h ? 'over ' + unit : 'with no hold') + ')') : '') +
+      ' <button type="button" class="linkbtn fcg-kinds-open">Kinds…</button>' + (rest ? ' - with ' + esc(rest) + ' (the minimums in Your plan; 0 = none)' : '') + '.' + (I.kmode !== 'hand' && (I.kminroi > 0 || I.kminp > 0) ? ' A longer hold or buying deeper under turns more kinds on.' : '') + '</p>';
+  }
   box.innerHTML = s;
 }
 const fcgLevelWhy = L => L.now === 'red' ? 'the graded index is at or below the average of its 12 months before' : L.now === 'green' ? 'above its 12-month average, not overheated, enough clean lines'
   : 'above its 12-month average, but ' + (L.hot && L.few ? 'overheated and few clean lines' : L.hot ? 'overheated' : 'few clean lines');
-const FCG_KINDS = [[0, 'Newer, passes · 10+'], [1, 'Newer, passes · 3–9'], [2, 'Newer, fails · 10+'], [3, 'Newer, fails · 3–9'], [4, 'Vintage · 10+'], [5, 'Vintage · 3–9'], [6, 'Classic / Mid · 10+'], [7, 'Classic / Mid · 3–9'], [8, 'New card'], [9, 'CGC']];
 function fcgRegime() {
+  fcgKindsPaint();                                         // the pane's Kinds line follows the same boxes and the data
   const box = $('fcg-regime'); if (!box) return;
   const D = fcgDoc(), I = fcgInputs(), fee = fcgFee();
   if (!D) { box.textContent = GR.doc ? 'The graded model is not in this build yet.' : 'Waiting for the graded data…'; return; }
   const L = D.level, lv = L.now, th = L.th || {}, mo = L.months || {}, num = v => Number(v || 0).toLocaleString('en-US');
   const dsc = NAV.gm === 'rc' ? (+FCG_IN.rdisc || 0) / 100 : I.disc;   // the % under the pane shows: Recording's own there
   const be = fcgBreak(dsc, fee), dw = fcgDiscWord(dsc), unit = fcgUnit(I.h), mid = D.qs.indexOf(0.5), roi0 = (1 - fee) / (1 - dsc) - 1;
-  const line = ([g, name]) => { const t = D.tables[I.h + '|' + lv + '|' + g];
+  const line = ({g, name}) => { const t = D.tables[I.h + '|' + lv + '|' + g];
     if (!t) return '<tr><td>' + name + '</td><td class="num" colspan="2"><span class="dim">too few cases</span></td></tr>';
     const c = fcgChance3(D, t, be);
     return '<tr title="' + esc(num(t.n) + ' cases in ' + t.nm + ' ' + lv + ' months') + '"><td>' + name + '</td><td class="num">' + fcgPct(t.q[mid], 0) + '</td><td class="num">' + (c[0] * 100).toFixed(0) + '%</td></tr>'; };
@@ -493,12 +534,12 @@ function fcgRegime() {
     'Heat score <b>' + (L.heat == null ? '-' : L.heat.toFixed(2)) + '</b> (' + (th.heat || 0.7).toFixed(2) + ' or more is hot). <b>' + num(L.n_pass) + ' of ' + num(L.n_gated) + '</b> busy seasoned PSA lines pass the line rules (' + (L.share == null ? '-' : Math.round(L.share * 100) + '%') + '; under ' + Math.round((th.share || 0.4) * 100) + '% is few). ' +
     'Since 2022: green in ' + (mo.green || 0) + ' months, amber in ' + (mo.amber || 0) + ', red in ' + (mo.red || 0) + ' — so ' + (lv !== 'red' ? 'the plan may buy, with ' + lv + ' months’ odds' : 'the plan buys nothing while “Buy only when the market is green or amber” is on') + '.</p>' +
     ((L.beyond || []).length ? '<p><b>No Chance for ' + esc(L.beyond.map(x => x[0]).join(' and ')) + ' lines:</b> ' + esc(fcgBeyondWord(D)) + '. The past has no case like that, so those slabs show “beyond history” and get no money.</p>' : '') +
-    (segs ? '<p class="dim">The newer segments over 3 months (a line fails while its segment is up ' + Math.round((th.seg || 0.221) * 100) + '%+): ' + segs + '.</p>' : '') +
+    (segs ? '<p class="dim">The newer segments over 3 months (a line is “its part of the market ran” while its segment is up ' + Math.round((th.seg || 0.221) * 100) + '%+): ' + segs + '.</p>' : '') +
     (I.h === 0 ? '<p class="dim"><b>No hold:</b> sold on eBay at Card Ladder’s price the day it is bought, so the price does not move and there is nothing to look back on. Bought ' + dw + ' under (the shipping in the buy price), every slab returns <b>' + fcgPct(roi0) + '</b> on the money it takes, after eBay’s fee and the shipping' + (roi0 > 1e-9 ? '' : ' - no profit') + '. Pick a hold to see the market’s odds.</p>' :
     '<p class="dim">What each kind of line did after ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month, 2022 on, bought the month after and held ' + unit + ': the middle move, and how often one bought ' + dw + ' under (the shipping in the buy price) netted a profit.</p>' +
     '<div class="pctbox fc-box"><table><thead><tr><th>Line</th><th class="num">Move</th><th class="num" title="a slab bought ' + dw + ' under its standard price, less the shipping: how often it netted a profit">' + dw + ' under</th></tr></thead><tbody>' +
-    FCG_KINDS.map(line).join('') + '</tbody></table></div>') +
-    '<p class="dim">Newer = Modern / Contemporary PSA; Vintage and Classic / Mid = those eras’ PSA lines; 10+ and 3–9 = sales in the month. One fall (2022-23) and one rise (2024-26) are behind every figure: read them as upper bounds.</p>' +
+    fcgKindList().filter(k => k.k !== 'unk').map(line).join('') + '</tbody></table></div>') +
+    '<p class="dim">Passes / fails only its own rule / its part of the market ran = Modern / Contemporary PSA lines; Vintage and Classic / Mid Era = those eras’ PSA lines; busy = 10+ sales in the month, thin = 3–9. <button type="button" class="linkbtn fcg-kinds-open">Kinds…</button> has each kind’s chance, ROI and how many slabs sold. One fall (2022-23) and one rise (2024-26) are behind every figure: read them as upper bounds.</p>' +
     '<p class="dim">Model ' + esc(D.model || '') + ', data month ' + esc(D.month || '') + ', built ' + esc((D.t || '').replace('T', ' ').replace('Z', ' UTC')) + ', ' + num(D.n_ranked) + ' Card Ladder lines (card × grade) with a standard price read' + (D.n_beyond ? ' (' + num(D.n_beyond) + ' of them beyond history: no Chance)' : '') + ', from the ' + num(D.n_cards) + ' cards Card Ladder has read. Every PSA and CGC grade is its own line.</p>';
 }
 function fcgMeta() {
@@ -573,7 +614,7 @@ function fcgFlagWords(f) {                                 // a row's flags in w
   return o;
 }
 const fcgExtTip = g => 'Extended: its price is up 16%+ on last month, or 28%+ above its own 6-month average. ' +
-  (g != null && g <= 3 ? 'In Modern and Contemporary such lines made clearly less over the next 3 months; it is one of the three rules, so it is already in the Chance.' : g >= 4 && g <= 7 ? 'In the older eras this has not separated good buys from bad, so it does not change the Chance; shown as a warning.' : 'Shown as a warning; it does not change this line’s Chance.') +
+  (fcgKindNewer(g) ? 'In Modern and Contemporary such lines made clearly less over the next 3 months; it is one of the three rules, so it is already in the Chance.' : fcgKindOlder(g) ? 'In the older eras this has not separated good buys from bad, so it does not change the Chance; shown as a warning.' : 'Shown as a warning; it does not change this line’s Chance.') +
   ' “Extended” means not now, not never: the effect was gone three months after the flag.';
 function fcgChanceCell(r, I) {
   const D = fcgDoc(), d = r.fcD != null ? r.fcD : I.disc;
@@ -581,7 +622,7 @@ function fcgChanceCell(r, I) {
   if (r.fcP == null || !D) return '<td class="num"><span class="dim" title="' + esc(r.fcS == null ? 'No Card Ladder standard price for this grade: fewer than 3 sales in the 90 days to the card’s read' : 'No score for this line in this build of the graded data') + '">no score</span></td>';
   if (r.fcT && r.fcT.h0) return '<td class="num fcg-ch" title="' + esc('No hold: sold on eBay at Card Ladder’s price the day it is bought, so no price move. Bought ' + fcgDiscWord(d) + ' under, it nets ' + fcMoney2(r.fcN) + ' after eBay’s fee and the shipping (' + fcgPct(r.fcR / 100) + ' on the money it takes): ' + (r.fcP >= 100 ? 'a profit for certain, so 100%.' : 'no profit, so 0%.') + ' The 85% cap is for forecasts.') + '">' + r.fcP.toFixed(0) + '%<span class="fcg-rng">no hold</span></td>';
   const lv = fcgLevel(D), t = r.fcT, own = D.tables[I.h + '|' + lv + '|' + r.fcG] === t, fw = fcgFlagWords(r.fcF || 0), cap = Math.round(fcgCap(D) * 100);
-  const tip = 'Chance of profit. This line: ' + (FCG_CELL_LONG[r.fcG] || 'not placed') + (fw.length ? ' - ' + fw.join('; ') : '') + '. How often such lines made money (broke even or better) over ' + I.h + ' month' + (I.h > 1 ? 's' : '') + ' after ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month, 2022 on (' +
+  const tip = 'Chance of profit. This line: ' + (fcgCellLong(r.fcG) || 'not placed') + (fw.length ? ' - ' + fw.join('; ') : '') + '. How often such lines made money (broke even or better) over ' + I.h + ' month' + (I.h > 1 ? 's' : '') + ' after ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month, 2022 on (' +
     Number(t.n).toLocaleString('en-US') + ' cases in ' + t.nm + ' months' + (own ? '' : ': too few of its own kind, so this level’s seasoned PSA lines together') + '), bought the month after ' + fcgDiscWord(d) + ' under: ' + r.fcP.toFixed(0) + '%' + (Math.round(r.fcP) >= cap ? ' (the most shown)' : '') + '.';   // the chance's own range (the months drawn again) went 2026-12-11: How the model did is the check on the chances
   return '<td class="num fcg-ch" title="' + esc(tip) + '">' + r.fcP.toFixed(0) + '%' + ((r.fcF || 0) & FCG_F.ext ? '<span class="fcg-warn" title="' + esc(fcgExtTip(r.fcG)) + '">extended</span>' : '') + '</td>';
 }
@@ -624,8 +665,8 @@ async function fcgWatchSend(tag, I) {
 function fcgLineCell(g, f, tb) {
   if (g == null) return '<td class="num"><span class="dim" title="No reading for this line in this build of the graded data">-</span></td>';
   const fw = fcgFlagWords(f || 0), F = FCG_F;
-  const tip = 'This line is ' + (FCG_CELL_LONG[g] || 'not placed') + (fw.length ? ' - ' + fw.join('; ') : '') + '.' + (tb != null ? ' Tie-breaker ' + Math.round(tb * 100) + ' of 100 inside its month and segment (the card’s other grades rose more than this one, a clean month of sales): the order among slabs with the same Chance.' : ' No tie-breaker: no price last month.');
-  return '<td class="num fcg-ln" title="' + esc(tip) + '">' + esc(FCG_CELL_WORD[g] || '-') + ((f || 0) & F.beyond ? '<span class="fcg-warn">beyond history</span>' : '') + '<span class="fcg-rng">' + fcgBusy(g) + (tb != null ? (fcgBusy(g) ? ' · ' : '') + 'tie ' + Math.round(tb * 100) : '') + '</span>' + ((f || 0) & F.ext ? '<span class="fcg-warn" title="' + esc(fcgExtTip(g)) + '">extended</span>' : '') + '</td>';
+  const tip = 'This line is ' + (fcgCellLong(g) || 'not placed') + (fw.length ? ' - ' + fw.join('; ') : '') + '.' + (tb != null ? ' Tie-breaker ' + Math.round(tb * 100) + ' of 100 inside its month and segment (the card’s other grades rose more than this one, a clean month of sales): the order among slabs with the same Chance.' : ' No tie-breaker: no price last month.');
+  return '<td class="num fcg-ln" title="' + esc(tip) + '">' + esc(fcgCellWord(g) || '-') + ((f || 0) & F.beyond ? '<span class="fcg-warn">beyond history</span>' : '') + '<span class="fcg-rng">' + fcgBusy(g) + (tb != null ? (fcgBusy(g) ? ' · ' : '') + 'tie ' + Math.round(tb * 100) : '') + '</span>' + ((f || 0) & F.ext ? '<span class="fcg-warn" title="' + esc(fcgExtTip(g)) + '">extended</span>' : '') + '</td>';
 }
 const fcgMoneyS = v => '<span class="' + (v < 0 ? 'down' : v > 0 ? 'up' : '') + '">' + (v < 0 ? '−' : v > 0 ? '+' : '') + fmtMoneyPlain(Math.abs(v)) + '</span>';
 // Only Hits (2026-11-04, Brett: "under forcasting graded and record graded maybe have a "Only Hits" button to only show
@@ -740,7 +781,7 @@ const FCG_INS = [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 10, n: 2}, {v: 'tr
 fcgAddPcHeads('#fcg-main', 'fcg', FCG_INS);
 tables.fcg = makeTable('fcg', {rows: () => fcgRows(), noun: 'graded rows', ranges: FCG_RANGES, labels: FCG_LABELS, defaults: {}, root: '#fcg-main', name: 'Forecast · graded', onCols: h => fcgColsTake('fcg', h), inserted: FCG_INS,   // saved order / widths / highlights move with the columns added (FCG_INS)
   fav: {s: 'pc', k: r => r[0], c: r => r[0]}, key: r => r[0] + '|' + r[50],
-  extra: r => grPass(r, GF.fc) && (FCG_SUS.on || !FCG.I || fcgRowMinOk(r, FCG.I)),   // the minimum ROI / net per slab: Forecasting lists only the slabs that clear it (the Suspect prices list shows every one)
+  extra: r => grPass(r, GF.fc) && (FCG_SUS.on || !FCG.I || fcgListOk(r, FCG.I)),   // Forecasting lists only the slabs of the kinds that are on, that clear the other minimums (the Suspect prices list shows every one)
   rowClass: r => r.fcQ ? 'fcg-buy' : FCG_SUS.on ? 'fcg-susrow' : grWrong(r) ? 'grwrong' : grUnsure(r) ? 'grunsure' : '',
   hay: r => [r[1], r[2], r[3], r[25], r[29], r[30], r[53], r[54]].filter(Boolean).join(' '),
   row: fcgRow,
@@ -767,15 +808,16 @@ function fcgDiscPaint() {                                  // the % under box: F
 function fcgInputsPaint() {
   const I = FCG_IN;
   $('fcg-cap').value = I.cap; $('fcg-h').value = String(I.h); fcgDiscPaint(); $('fcg-ship').value = I.ship;
-  $('fcg-pmin').value = I.pmin; $('fcg-pmax').value = I.pmax; $('fcg-share').value = I.share; $('fcg-minp').value = I.minp;
-  $('fcg-minroi').value = I.minroi; $('fcg-minnet').value = I.minnet; $('fcg-minsales').value = I.minsales; $('fcg-minsales12').value = I.minsales12;
+  $('fcg-pmin').value = I.pmin; $('fcg-pmax').value = I.pmax; $('fcg-share').value = I.share;
+  $('fcg-minnet').value = I.minnet; $('fcg-minsales').value = I.minsales; $('fcg-minsales12').value = I.minsales12;
   $('fcg-copies').value = I.copies; $('fcg-gate').checked = !!I.gate;
   $('fcg-order').value = I.order === 'chance' ? 'chance' : 'money'; $('fcg-rng').value = String(FCG_RNG_OPTS.includes(+I.rng) ? +I.rng : 90);
   $('fcg').classList.toggle('folded', !!I.fold); document.querySelectorAll('#fcg .fcg-unfold').forEach(b => { b.hidden = !I.fold; });
+  if (typeof fcgKindsPaint === 'function') fcgKindsPaint();
 }
 function fcgChanged() {
   const I = fcgInputs(), dv = parseFloat($('fcg-disc').value), m = fcgMode();
-  Object.assign(FCG_IN, {cap: I.cap, h: I.h, ship: I.ship, pmin: I.pmin, pmax: I.pmax, share: Math.round(I.share * 1000) / 10, minp: Math.round(I.minp * 100), minroi: Math.round(I.minroi * 1000) / 10, minnet: I.minnet, minsales: I.minsales, minsales12: I.minsales12, copies: I.copies, gate: I.gate, order: I.order, rng: Math.round(I.rng * 100)});
+  Object.assign(FCG_IN, {cap: I.cap, h: I.h, ship: I.ship, pmin: I.pmin, pmax: I.pmax, share: Math.round(I.share * 1000) / 10, minnet: I.minnet, minsales: I.minsales, minsales12: I.minsales12, copies: I.copies, gate: I.gate, order: I.order, rng: Math.round(I.rng * 100)});
   if (!isNaN(dv) && m !== 'pl') FCG_IN[m === 'rc' ? 'rdisc' : 'disc'] = Math.round(Math.min(60, Math.max(0, dv)) * 10) / 10;
   if (FCG_SYNC) {                                          // a synced box changed by hand is yours again
     for (const k of Object.keys(FCG_SYNC.vals)) if (FCG_IN[k] !== FCG_SYNC.vals[k]) delete FCG_SYNC.vals[k];
@@ -790,7 +832,7 @@ function fcgChanged() {
 $('fcg-side').addEventListener('change', e => { if (e.target.closest('input, select')) fcgChanged(); });
 $('fcg-side').addEventListener('input', e => { if (e.target.type === 'number') { clearTimeout(FCG.tm); FCG.tm = setTimeout(fcgChanged, 400); } });
 function fcgPlanOut() {                                  // this pane's plan as the phone's Sync from website takes it
-  return {capital: FCG_IN.cap, hold: FCG_IN.h, under: FCG_IN.disc, ship: FCG_IN.ship, bar: FCG_IN.minp, share: FCG_IN.share, gate: !!FCG_IN.gate, minRoi: FCG_IN.minroi, minNet: FCG_IN.minnet, minSales: FCG_IN.minsales, minSales12: FCG_IN.minsales12, order: FCG_IN.order === 'chance' ? 'chance' : 'money', rng: FCG_IN.rng};
+  return {capital: FCG_IN.cap, hold: FCG_IN.h, under: FCG_IN.disc, ship: FCG_IN.ship, bar: FCG_IN.minp, share: FCG_IN.share, gate: !!FCG_IN.gate, minRoi: FCG_IN.minroi, minNet: FCG_IN.minnet, minSales: FCG_IN.minsales, minSales12: FCG_IN.minsales12, order: FCG_IN.order === 'chance' ? 'chance' : 'money', rng: FCG_IN.rng, kmode: FCG_IN.kmode === 'hand' ? 'hand' : 'min', kinds: (+FCG_IN.kt || 0) & 8191};
 }
 function fcgGsetSoon(now) {                               // the website's plan to the collector, a moment after the last change
   clearTimeout(FCG.gsT);
@@ -809,7 +851,7 @@ async function fcgSyncFromPhone() {
   const ph = SCAN.sync.ph;
   if (!ph || !ph.v) { note.textContent = 'No plan from the phone yet: open the app, unlocked, and it sends its Your Plan (or change any box there).'; return; }
   const vals = {};
-  for (const [a, b] of Object.entries(FCG_SYNC_MAP)) if (ph.v[a] !== undefined && ph.v[a] !== null) vals[b] = b === 'gate' ? !!ph.v[a] : b === 'order' ? (ph.v[a] === 'chance' ? 'chance' : 'money') : b === 'rng' ? (FCG_RNG_OPTS.includes(+ph.v[a]) ? +ph.v[a] : 90) : (b === 'h' ? Math.min(6, Math.max(0, Math.round(+ph.v[a]))) : +ph.v[a]);
+  for (const [a, b] of Object.entries(FCG_SYNC_MAP)) if (ph.v[a] !== undefined && ph.v[a] !== null) vals[b] = b === 'gate' ? !!ph.v[a] : b === 'order' ? (ph.v[a] === 'chance' ? 'chance' : 'money') : b === 'rng' ? (FCG_RNG_OPTS.includes(+ph.v[a]) ? +ph.v[a] : 90) : b === 'kmode' ? (ph.v[a] === 'hand' ? 'hand' : 'min') : b === 'kt' ? (Math.round(+ph.v[a]) || 0) & 8191 : (b === 'h' ? Math.min(6, Math.max(0, Math.round(+ph.v[a]))) : +ph.v[a]);
   if (vals.disc !== undefined) vals.rdisc = vals.disc;
   const prev = FCG_SYNC ? FCG_SYNC.prev : fcgKept();
   FCG_SYNC = {day: fcgToday(), vals, prev, t: ph.t}; grSave('fcg-sync', FCG_SYNC);
@@ -827,6 +869,142 @@ setInterval(fcgSyncExpire, 60000);
 $('fcg-sync').addEventListener('click', fcgSyncFromPhone);
 fcgSyncNote();
 if (grLS('fcg-gset-day', '') !== fcgToday()) setTimeout(() => fcgGsetSoon(true), 8000);   // once a day, so the phone always finds the website's plan
+/* ---------------- THE KINDS POP-UP (2026-12-20) ----------------
+   Brett: "it would make more sense to have the chance and ROI specific to the kind ... we could remove the ROI variable and the
+   chance input variable. And then we can have a button called kind. And then it will show a pop-up with all 12 kinds. Next to
+   each kind, it will show the chance for that kind as well as the ROI for that kind And the number of cards. At the very top
+   of all of the kinds, we can have the ROI variable and the min chance variable. By default, we will have the one at 55 and
+   the other at 15% ... it will just automatically toggle the sum of the 12 kinds that meet those variables. If I don't want to
+   use those variables, then maybe I could just have the option to click, like select or deselect which of the 12 kinds I
+   want to include in the model. And lastly, At the top, I would like to see how many cards I could potentially buy. Out of the
+   total number of cards ... it can also show a percent ... add up all of the sales for that lineage that occurred last month
+   ... these numbers should also be dependent on some of the other variables" (the price range, the two sales minimums). On
+   the mock-up: "make sure that it's typable ... click on the box and then type in my number" and "I didn't know that the 72%
+   was chance, and ... the plus 12% was ROI ... make that a little bit more apparent".
+   - A kind's Chance and ROI: its odds table at the pane's hold and the market's level, for a slab bought at the pane's
+     % under (Recording: its own) - what every slab of the kind shows on Forecasting.
+   - Its slabs: Card Ladder's sales last month (r[37]) of its lines, counted once per Card Ladder line, among the lines in
+     your pool - a standard price inside Card price between, a grade ticked in Grading, your two sales minimums, no suspect
+     price. Lines beyond the history have no Chance and are not counted.
+   - BY MINIMUMS (the start: 55% and 15%): a kind is on when its Chance and its ROI clear both; each slab is still judged at
+     its own price (Recording, the phone), as the bar and the minimum ROI always did.
+   - BY HAND: the ticked kinds are on; a slab qualifies when its kind is ticked and its price is at the plan's % under or
+     better. Going from By minimums to By hand starts from the kinds the minimums picked.
+   Forecasting lists only the slabs of the kinds that are on; Recording gives money only to them; History's replay buys only
+   them (By minimums: with the odds as known each month; By hand: the ticked kinds, as each line read that month). The phone
+   app has the same pop-up (Show tab); Sync from phone / website carry the mode, the ticks and the two minimums. */
+function fcgKindCount(I, D) {                               // the pool and each kind's slabs sold last month (kept until a box, the ticks or the data change)
+  const key = [I.pmin, I.pmax, I.minsales, I.minsales12, [...GF.fc.gsel].sort().join(','), D.t, FCG_SUS.v, GR.rows.length].join('|');
+  if (FCGK.ckey === key && FCGK.cnt) return FCGK.cnt;
+  const seen = new Set(), by = {};
+  let all = 0, band = 0, pool = 0;
+  for (const r of GR.rows) {
+    if (r[48] || r[75] !== 'read') continue;
+    const lk = fcgLineKey(r); if (seen.has(lk)) continue; seen.add(lk);
+    const n = +r[37] || 0; all += n;
+    const std = r[79]; if (std == null || std < I.pmin || std > I.pmax || !GF.fc.gsel.has(r[50])) continue;
+    band += n;
+    if (!fcgSalesOk(r[37], I) || !fcgSales12Ok(r[81], I) || fcgSus(r)) continue;
+    pool += n;
+    const sg = fcgSig(D, r); if (!sg) continue;
+    const b = by[sg.g] || (by[sg.g] = {n: 0, s: 0, sb: 0});
+    b.n++; b.s += n; if (sg.f & FCG_F.beyond) b.sb += n;
+  }
+  FCGK.ckey = key; FCGK.cnt = {all, band, pool, by};
+  return FCGK.cnt;
+}
+function fcgKindStats(I) {                                  // every kind's chance, ROI, slabs and whether it is on - or null without the model
+  const D = fcgDoc(); if (!D || !GR.rows) return null;
+  const fee = fcgFee(), be = fcgBreak(I.kd, fee), cnt = fcgKindCount(I, D), lv = fcgReg(D);
+  const kinds = fcgKindList().map(k => {
+    const t = fcgTab(D, I.h, k.g), ch = t ? fcgChance3(D, t, be)[0] : null, mid = t ? fcgMid(D, t) : null, c = cnt.by[k.g] || {n: 0, s: 0, sb: 0};
+    const chance = ch == null ? null : Math.round(ch * 1000) / 10, roi = mid == null || I.kd >= 1 ? null : Math.round(fcgNet(1, mid, I.kd, fee) / (1 - I.kd) * 1000) / 10;   // as a row's fcP and fcR
+    const meets = chance != null && chance / 100 >= I.kminp - 1e-9 && roi != null && roi / 100 >= I.kminroi - 1e-9;
+    return Object.assign({}, k, {t, chance, roi, lines: c.n, sold: c.s - c.sb, beyond: c.sb, meets, on: I.kmode === 'hand' ? !!((I.kt >> k.g) & 1) : meets, own: !!(t && !t.h0 && D.tables[I.h + '|' + lv + '|' + k.g] === t)});
+  });
+  return {kinds, all: cnt.all, band: cnt.band, pool: cnt.pool, picked: kinds.reduce((a, k) => a + (k.on ? k.sold : 0), 0), nOn: kinds.filter(k => k.on).length, n: kinds.length, beyond: kinds.reduce((a, k) => a + k.beyond, 0)};
+}
+function fcgKindMask(st, f) { return st ? st.kinds.reduce((m, k) => m | (f(k) ? 1 << k.g : 0), 0) : 0; }
+function fcgShare(a, b) { return !(b > 0) ? '-' : a > 0 && a / b < 0.01 ? (a / b * 100).toFixed(1) + '%' : Math.round(a / b * 100) + '%'; }
+function fcgN(v) { return Number(v || 0).toLocaleString('en-US'); }
+function fcgKindsPaint() {                                  // the pane's Kinds button and line; the pop-up when it is open
+  const b = $('fcg-kinds-btn'), n = $('fcg-kinds-note'); if (!b) return;
+  const I = fcgInputs(), st = GR.doc ? fcgKindStats(I) : null;
+  b.innerHTML = (st ? '<b>' + st.nOn + ' of ' + st.n + '</b> on' : 'Kinds') + ' &#9662;';
+  if (n) n.textContent = (I.kmode === 'hand' ? 'Picked by hand' : 'By minimums: chance of profit ' + Math.round(I.kminp * 100) + '%, predicted ROI ' + (Math.round(I.kminroi * 1000) / 10) + '%') +
+    (st ? ' · ' + fcgN(st.picked) + ' slab' + (st.picked === 1 ? '' : 's') + ' sold last month, ' + fcgShare(st.picked, st.pool) + ' of your pool' : '');
+  if (fcgKindsShown()) fcgKindsDraw();
+}
+function fcgKindsShown() { return $('bov').classList.contains('open') && !!$('bbody').querySelector('.fcgk'); }
+function fcgKindsOpen() {
+  $('btitle').textContent = 'Kinds of line';
+  $('bbody').innerHTML = '<div class="fcgk">' +
+    '<div class="fcgk-top" id="fcgk-top"></div>' +
+    '<div class="fcgk-mode" role="group" aria-label="How the kinds are picked"><button type="button" class="zb" data-km="min">By minimums</button><button type="button" class="zb" data-km="hand">By hand</button><button class="help" data-h="fcg_kinds">?</button></div>' +
+    '<div class="fcgk-min" id="fcgk-min">' +
+      '<label class="fcgk-box"><span>Min chance of profit</span><span class="fcgk-stp"><button type="button" data-kb="minp" data-d="-5" aria-label="Lower the minimum chance">−</button><input type="number" id="fcgk-minp" min="0" max="85" step="1" inputmode="decimal"><span class="unit">%</span><button type="button" data-kb="minp" data-d="5" aria-label="Raise the minimum chance">+</button></span></label>' +
+      '<label class="fcgk-box"><span>Min predicted ROI</span><span class="fcgk-stp"><button type="button" data-kb="minroi" data-d="-1" aria-label="Lower the minimum ROI">−</button><input type="number" id="fcgk-minroi" min="0" max="500" step="1" inputmode="decimal"><span class="unit">%</span><button type="button" data-kb="minroi" data-d="1" aria-label="Raise the minimum ROI">+</button></span></label>' +
+      '<span class="dim">Type a number or use − / +. A kind is on when it clears both.</span></div>' +
+    '<div class="fcgk-hand" id="fcgk-hand"><span>Tick the kinds you want.</span><button type="button" class="zb" data-ka="all">All</button><button type="button" class="zb" data-ka="none">None</button></div>' +
+    '<div class="fcgk-note dim" id="fcgk-note" aria-live="polite"></div>' +
+    '<div class="pctbox fcgk-list"><table><thead><tr><th></th><th>Kind of line</th><th class="num">Slabs sold last month</th><th class="num">Share of your pool</th><th class="num">Chance of profit</th><th class="num">Predicted ROI</th></tr></thead><tbody id="fcgk-rows"></tbody></table></div>' +
+    '<p class="dim" id="fcgk-foot"></p></div>';
+  FCGK.note = '';
+  fcgKindsDraw(true);
+  $('bov').classList.add('open');
+}
+function fcgKindsDraw(boxes) {                              // the pop-up's figures; the two typed boxes only when asked or not being typed in
+  const I = fcgInputs(), D = fcgDoc(), st = fcgKindStats(I), lv = D ? fcgLevel(D) : '';
+  $('bsub').innerHTML = D ? 'Market <b>' + esc(lv) + '</b> · ' + (I.h ? I.h + '-month hold' : 'no hold') + ' · bought <b>' + fcgDiscWord(I.kd) + '</b> under' + (NAV.gm === 'rc' ? ' (Recording’s % under)' : '') + ' · the figures follow Hold and % under in Your plan'
+    : 'The graded model is not in this build of the graded data yet.';
+  document.querySelectorAll('.fcgk-mode [data-km]').forEach(b => b.classList.toggle('on', b.dataset.km === I.kmode));
+  $('fcgk-min').hidden = I.kmode === 'hand'; $('fcgk-hand').hidden = I.kmode !== 'hand';
+  for (const [id, v] of [['fcgk-minp', Math.round(I.kminp * 1000) / 10], ['fcgk-minroi', Math.round(I.kminroi * 1000) / 10]]) { const el = $(id); if (boxes || document.activeElement !== el) el.value = v; }
+  $('fcgk-note').textContent = FCGK.note || '';
+  if (!st) { $('fcgk-top').innerHTML = ''; $('fcgk-rows').innerHTML = ''; $('fcgk-foot').textContent = ''; return; }
+  const fun = [['All PSA and CGC slabs sold last month', st.all], ['In your price range' + (GF.fc.gsel.size < grGK().length ? ' and the grades ticked' : ''), st.band], ['With your sales minimums', st.pool], ['In the kinds that are on', st.picked]];
+  $('fcgk-top').innerHTML = '<div class="fcgk-big"><span class="dim">Slabs you could buy</span><div><b>' + fcgN(st.picked) + '</b> of ' + fcgN(st.pool) + '<span class="dim">' + fcgShare(st.picked, st.pool) + ' of your pool · ' + st.nOn + ' of ' + st.n + ' kinds on</span></div></div>' +
+    '<div class="fcgk-fun">' + fun.map((x, i) => '<div class="fcgk-fr"><span>' + x[0] + '</span><span>' + fcgN(x[1]) + ' · ' + fcgShare(x[1], st.all) + '</span></div><div class="fcgk-bar' + (i === 3 ? ' pick' : '') + '"><i style="width:' + (st.all > 0 ? Math.max(0.5, x[1] / st.all * 100).toFixed(1) : 0) + '%"></i></div>').join('') + '</div>';
+  $('fcgk-rows').innerHTML = st.kinds.map(k => {
+    const tip = fcgCellLong(k.g).replace(/^an? /, '') + '.' + (k.t && !k.t.h0 ? ' ' + fcgN(k.t.n) + ' past cases in ' + k.t.nm + ' ' + lv + ' months' + (k.own ? '' : ' - too few of its own kind at this level, so the level’s seasoned PSA lines together') + '.' : '') + ' ' + fcgN(k.lines) + ' line' + (k.lines === 1 ? '' : 's') + ' in your pool.' + (k.beyond ? ' ' + fcgN(k.beyond) + ' more slabs are of lines beyond the history (no Chance): not counted.' : '');
+    return '<tr class="' + (k.on ? 'on' : 'off') + '" data-kg="' + k.g + '" title="' + esc(tip.charAt(0).toUpperCase() + tip.slice(1)) + '"><td><input type="checkbox" data-kg="' + k.g + '"' + (k.on ? ' checked' : '') + ' aria-label="' + esc(k.name) + '"></td><td>' + esc(k.name) + '</td>' +
+      '<td class="num">' + fcgN(k.sold) + '</td><td class="num">' + fcgShare(k.sold, st.pool) + '</td>' +
+      '<td class="num"><span class="fcgk-l">Chance</span> ' + (k.chance == null ? '-' : k.chance.toFixed(0) + '%') + '</td><td class="num"><span class="fcgk-l">ROI</span> ' + (k.roi == null ? '-' : '<span class="' + (k.roi > 0 ? 'up' : k.roi < 0 ? 'down' : '') + '">' + (k.roi > 0 ? '+' : k.roi < 0 ? '−' : '') + Math.abs(k.roi).toFixed(1) + '%</span>') + '</td></tr>';
+  }).join('');
+  $('fcgk-foot').innerHTML = 'Chance and ROI are for one slab of the kind bought at your % under and held for your Hold (the middle outcome; the same figures as the Chance and ROI columns). Slabs sold last month = Card Ladder’s sales of the kind’s lines that meet Card price between, the Grading ticks and your two sales minimums - how often such a slab changes hands, so how likely you are to meet one at a show. ' +
+    (I.kmode === 'hand' ? 'By hand: a slab qualifies when its kind is ticked and its price is at your % under or better.' : 'By minimums: on Recording and the phone each slab is still judged at the price you type, so a better price can lift a slab over your minimums.') +
+    (st.beyond ? ' ' + fcgN(st.beyond) + ' slabs are of lines beyond the history (no Chance) and are not counted.' : '');
+}
+function fcgKindsSet(o, note) { Object.assign(FCG_IN, o); FCGK.note = note || ''; fcgChanged(); }
+$('bbody').addEventListener('click', e => {
+  if (!e.target.closest('.fcgk')) return;
+  const hb = e.target.closest('button.help'); if (hb) { e.stopPropagation(); openHelp(hb.dataset.h); return; }
+  const I = fcgInputs(), st = fcgKindStats(I), km = e.target.closest('[data-km]'), kb = e.target.closest('[data-kb]'), ka = e.target.closest('[data-ka]'), row = e.target.closest('tr[data-kg]');
+  if (km) {                                                 // By minimums <-> By hand: by hand starts from the kinds the minimums picked
+    if (km.dataset.km === I.kmode) return;
+    if (km.dataset.km === 'hand') fcgKindsSet({kmode: 'hand', kt: fcgKindMask(st, k => k.meets)}, st ? 'By hand, starting from the kinds your minimums picked.' : '');
+    else fcgKindsSet({kmode: 'min'});
+  } else if (kb) {
+    const k = kb.dataset.kb, lim = k === 'minp' ? [0, 85] : [0, 500], v = Math.min(lim[1], Math.max(lim[0], Math.round(((+FCG_IN[k] || 0) + +kb.dataset.d) * 10) / 10));
+    fcgKindsSet({[k]: v}); fcgKindsDraw(true);
+  } else if (ka) fcgKindsSet({kt: ka.dataset.ka === 'all' ? fcgKindMask(st, () => true) : 0});
+  else if (row && st) {                                     // a tick (the row or its box)
+    const g = +row.dataset.kg, hand = I.kmode === 'hand', base = hand ? I.kt : fcgKindMask(st, k => k.meets);
+    if (e.target.tagName === 'INPUT') e.preventDefault();   // the redraw sets the box
+    setTimeout(() => fcgKindsSet({kmode: 'hand', kt: base ^ (1 << g)}, hand ? '' : 'Switched to By hand, starting from the kinds your minimums picked.'), 0);
+  }
+});
+function fcgKindsTyped(el, done) {                          // a minimum typed: kept at once (the box is left as typed until you leave it)
+  const k = el.id === 'fcgk-minp' ? 'minp' : el.id === 'fcgk-minroi' ? 'minroi' : null; if (!k) return;
+  const lim = k === 'minp' ? [0, 85] : [0, 500], x = parseFloat(el.value), v = isNaN(x) ? (done ? FCG_IN_DEFAULT[k] : null) : Math.min(lim[1], Math.max(lim[0], Math.round(x * 10) / 10));
+  if (v == null) return;
+  if (v !== FCG_IN[k]) { clearTimeout(FCGK.tm); if (done) fcgKindsSet({[k]: v}); else { FCG_IN[k] = v; FCGK.note = ''; fcgKindsDraw(); FCGK.tm = setTimeout(fcgChanged, 500); } }
+  if (done) el.value = v;
+}
+$('bbody').addEventListener('input', e => { if (e.target.closest('.fcgk-stp')) fcgKindsTyped(e.target, false); });
+$('bbody').addEventListener('change', e => { if (e.target.closest('.fcgk-stp')) fcgKindsTyped(e.target, true); });
+$('bbody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.fcgk-stp')) { e.preventDefault(); e.target.blur(); } });
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#fcg-kinds-btn, .fcg-kinds-open')) { e.preventDefault(); fcgKindsOpen(); } });
 const fcgFold = on => { FCG_IN.fold = !!on; fcgInSave(); $('fcg').classList.toggle('folded', !!on); document.querySelectorAll('#fcg .fcg-unfold').forEach(b => { b.hidden = !on; }); };
 $('fcg-fold').addEventListener('click', () => fcgFold(true));
 document.querySelectorAll('#fcg .fcg-unfold').forEach(b => b.addEventListener('click', () => fcgFold(false)));
@@ -906,7 +1084,7 @@ Object.assign(HELP, {
     '| Amber | 17 | +5.5%; lines that pass the rules +12% | 51%; lines that pass 71% |',
     '| Red | 30 | −4% | 35% (a profit in 8 of 30 months) |',
     '## The table',
-    'What each kind of line did at your Hold after a month at today’s level: the middle move, and how often one bought at your % under made a profit. Newer = Modern / Contemporary PSA; Vintage and Classic / Mid = those eras’ PSA lines; 10+ and 3–9 are the line’s sales in the month.',
+    'What each kind of line did at your Hold after a month at today’s level: the middle move, and how often one bought at your % under made a profit. Passes / fails only its own rule / its part of the market ran = Modern / Contemporary PSA; Vintage and Classic / Mid Era = those eras’ PSA lines; busy = 10+ sales in the month, thin = 3–9. The Kinds button in Your plan shows each kind’s chance, ROI and how many slabs sold, and picks which kinds the plan buys.',
     '## Keep in mind',
     '- All of it comes from one fall (2022-23) and one rise (2024-26), and the levels and rules were chosen on that same history: read the past results as upper bounds.',
     '- Amber does not mean stay out. Green months came as short windows - one to three months, about eight months apart.',
@@ -927,9 +1105,11 @@ Object.assign(HELP, {
     '| Kind | What it is |',
     '|---|---|',
     '| new card | a card under 12 months since its release, any grader |',
-    '| CGC | a CGC line |',
+    '| CGC, newer eras | a CGC line of a Modern or Contemporary card |',
+    '| CGC, older eras | a CGC line of a Vintage, Classic or Mid Era card: measured apart since 2026-12-20 - after an amber month they made money 65% of the time, the newer eras’ CGC 35% |',
     '| passes the rules | Modern / Contemporary PSA: not extended (up 16%+ on last month, or 28%+ above its own 6-month average), not still falling (down 7%+ on last month, or the second half of the month 7% under the first), its segment (era × PSA 10 / below 10) not up 22%+ in 3 months |',
-    '| fails a rule | Modern / Contemporary PSA with one of those three |',
+    '| fails only its own rule | Modern / Contemporary PSA that is extended or still falling while its segment has not run: close to the lines that pass (60-76% after an amber month), one kind for busy and thin lines |',
+    '| its part of the market ran | Modern / Contemporary PSA whose segment is up 22%+ in 3 months: the weak one (41% after an amber month). Until 2026-12-20 these two were one kind, “fails a rule” |',
     '| Vintage | Vintage PSA: in the older eras the three rules did not separate good buys from bad; the market’s level does |',
     '| Classic / Mid Era | Classic or Mid Era PSA: as Vintage, but measured apart - these two eras moved about twice as far as Vintage in the rise |',
     'The PSA kinds are measured apart for busy and thin lines: a rule read off a thin month’s price says less.',
@@ -952,7 +1132,7 @@ Object.assign(HELP, {
     now: () => { const D = fcgDoc(), I = fcgInputs(), fee = fcgFee(); if (!D) return '';
       const be = fcgBreak(I.disc, fee), lv = fcgLevel(D), out = [];
       if (I.h === 0) return 'no hold: ' + fcgDiscWord(I.disc) + ' under returns ' + fcgPct((1 - fee) / (1 - I.disc) - 1) + ' on the money, for certain - every slab ' + (be < -1e-9 ? '100%' : '0%');
-      for (const [g, name] of FCG_KINDS) { const t = D.tables[I.h + '|' + lv + '|' + g]; if (t) { const c = fcgChance3(D, t, be); out.push(name.toLowerCase() + ' <b>' + Math.round(c[0] * 100) + '%</b>'); } }
+      for (const {g, name} of fcgKindList()) { const t = D.tables[I.h + '|' + lv + '|' + g]; if (t) { const c = fcgChance3(D, t, be); out.push(name.toLowerCase() + ' <b>' + Math.round(c[0] * 100) + '%</b>'); } }
       return 'at a ' + fcgHoldWord(I.h) + ', ' + fcgDiscWord(I.disc) + ' under, ' + lv + ' market: ' + out.join(' · '); }},
   fcg_mc: {t: 'Chance the plan profits', md: 1, m: [
     '> The chance that the slabs together - the green rows (on Recording and Purchases, the bought ones too) - end your Hold with more money than they cost, after eBay’s fee and the shipping.',
@@ -977,22 +1157,21 @@ Object.assign(HELP, {
     now: () => { const m = fcgMode(), A = m === 'rc' ? FCR.res.rc : m === 'pl' ? FCR.res.pl : null, mc = A ? A.mc : FCG.mc, n = m === 'fc' ? (FCG.picks || []).length : A ? (m === 'rc' ? A.boughtV.length + A.green.length : A.view.length) : 0;
       if (!mc) return 'no slabs to count on this page at these settings';
       return n + ' slab' + (n === 1 ? '' : 's') + ': chance <b>' + Math.round(mc.p * 100) + '%</b> · expected ' + fcMoney(mc.mean) + ' · likely ' + fcMoney(mc.lo) + ' to ' + fcMoney(mc.hi); }},
-  fcg_min: {t: 'Min predicted ROI and net per slab', md: 1, m: [
-    '> Per slab, not for the plan: only slabs predicted to make at least this ROI, and at least this net, over your hold. 0 = no minimum (the default).',
-    '## What each box looks at',
-    '- **ROI:** the slab’s predicted Net ÷ (its buy price + the shipping) - the ROI % column: the return on all the money it takes.',
-    '- **Net:** the slab’s predicted Net for one copy, after eBay’s fee and the shipping - the Net column.',
-    '- Both are for the hold in Hold for and the % under you buy at, so a longer hold or a deeper discount lets more slabs through. Set one, or both (then a slab has to clear both).',
+  fcg_min: {t: 'Min predicted net per slab', md: 1, m: [
+    '> Per slab, not for the plan: only slabs predicted to net at least this many dollars over your hold. 0 = no minimum (the default). The minimum ROI is in the Kinds pop-up since 2026-12-20 (it is the same for every slab of a kind).',
+    '## What the box looks at',
+    '- **Net:** the slab’s predicted Net for one copy, after eBay’s fee and the shipping - the Net column. A dearer slab of the same kind nets more dollars, so this one stays a box of its own.',
+    '- It is for the hold in Hold for and the % under you buy at, so a longer hold or a deeper discount lets more slabs through.',
     '## Where it acts',
     '- **Forecasting:** lists only the slabs that clear it; the plan buys among them.',
     '- **Recording:** keeps every row you scanned, but gives money only to the ones that clear it, like the chance bar.',
     '- **History › Forecasting Replay:** each past month’s plan buys only the slabs that cleared it that month.',
-    '- **The phone app** has the same two boxes (Show tab); Sync from phone / Sync from website copy them.',
+    '- **The phone app** has the same box (Show tab); Sync from phone / Sync from website copy it.',
     '## Keep in mind',
     '- The predicted Net is the middle of past cases like the slab (since 2026-12-09; it was the average, which a few big jumps pulled up): half of such slabs did worse. The range under it shows how wide that was.',
     '- A slab with no chance (beyond history, no Card Ladder price) has no prediction and clears no minimum.'].join('\n'),
-    e: 'Hold 1 month, minimum ROI 10%: maybe nothing is listed. Hold 3 months: the slabs predicted to make 10% or more over 3 months appear.',
-    now: () => { const I = fcgInputs(); return fcgMinOn(I) ? 'now: ' + esc(fcgMinWord(I)) + (I.h ? ' over ' + fcgUnit(I.h) : ' with no hold') : 'now: no minimum'; }},
+    e: 'Minimum net $25: a $100 slab predicted to net $12 is left out, a $400 slab of the same kind predicted to net $48 stays.',
+    now: () => { const I = fcgInputs(); return I.minnet > 0 ? 'now: a predicted net of at least ' + fmtMoneyPlain(I.minnet) + (I.h ? ' over ' + fcgUnit(I.h) : ' with no hold') : 'now: no minimum'; }},
   fcg_sus: {t: 'Suspect prices', md: 1, m: [
     '> Slabs whose Card Ladder price shows a tested warning sign are kept out of the recommendations and listed here instead, each with its reasons. A sign is a suspicion, not proof.',
     '## Why',
@@ -1080,24 +1259,30 @@ Object.assign(HELP, {
     '- **0** with steady sales (Buyer within hold 90%+): buyers come and nobody is cheaper - the best case.',
     '- **Many** copies at or under the price against few sales a month: a queue. At 5 sales a month and 10 copies under you, the queue alone is two months.'].join('\n'),
     now: () => 'the sweep of ' + (((FCG.rows || []).find(r => r.fcAKt) || {}).fcAKt ? new Date(FCG.rows.find(r => r.fcAKt).fcAKt * 1000).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : 'none yet')},
-  fcg_conf: {t: 'Buy only slabs with a chance of profit of at least …', md: 1, m: [
-    '> The bar: a slab gets money only when its Chance of profit (this slab) is at least this. Slabs under it stay listed, in order, but aren’t green. It is the chance of breaking even or better - not of any target ROI, and not connected to Range covers.',
+  fcg_kinds: {t: 'Kinds', md: 1, m: [
+    '> Which kinds of line the plan buys. The model gives one Chance and one ROI to each kind of line (13 kinds × the market’s level × your hold), so the old chance bar and minimum ROI really picked kinds - now you see them, with how many slabs of each sold last month, and pick them by two minimums or by hand.',
+    '## The pop-up',
+    '- **Slabs you could buy:** Card Ladder’s sales last month of the kinds that are on, out of your pool - the slabs that meet Card price between, the Grading ticks and your two sales minimums. The bars above show how each of those cuts the market down. It is a count of slabs changing hands, so a guide to how often you will meet one at a show.',
+    '- **Each kind’s row:** its slabs sold last month and their share of your pool; its **Chance of profit** and its **Predicted ROI** for one slab bought at your % under and held for your Hold - the figures the Chance and ROI columns show for every slab of that kind. They move with Hold and % under.',
+    '- **By minimums** (the start: chance 55%, ROI 15%): type a number in either box, or use − / +. A kind is on when it clears both. On Recording and the phone each slab is still judged at the price you type, so a better price lifts its chance and ROI. **Min chance** is the old chance bar: the chance of breaking even or better, not of any target ROI.',
+    '- **By hand:** tick the kinds you want (All / None). A slab then qualifies when its kind is ticked and its price is at your % under or better - the figures you picked the kind on are for that price. Ticking a box while By minimums is on switches to By hand, starting from the kinds the minimums picked.',
+    '## Where it acts',
+    '- **Forecasting** lists only the slabs of the kinds that are on; the plan buys among them, in Buy first’s order.',
+    '- **Recording** keeps every row you scanned, but gives money only to the slabs that qualify.',
+    '- **History › Forecasting Replay** and **How the model did** buy only them in each past month - By minimums with the odds as they were known that month, By hand the ticked kinds as each line read that month.',
+    '- **The phone app** has the same pop-up (Show tab); Sync from phone / Sync from website carry the mode, the ticks and the two minimums.',
     '## How the plan spends',
-    '1. **Order the slabs on view** best to buy first, as Buy first in Your plan says: **Most money** - the predicted return on the money each takes (Net ÷ price plus shipping), then the Chance of profit (to the whole percent), then the tie-breaker, then the higher price; or **Best chance of profit** - the Chance of profit first, then the tie-breaker, then the higher price. That order is the Best to Buy column.',
-    '2. **Skip what doesn’t qualify:** a Chance under the bar, a predicted ROI or net under your minimum, fewer Card Ladder sales last month than your minimum, or no buy price.',
-    '3. **Decide the copies** of each one that does: the smallest of',
-    '   `(capital × per-card share) ÷ buy price`',
-    '   `copies per card`',
-    '   `money left ÷ buy price`',
-    '   … and go on down the list until the money runs out.',
-    '4. **The gate comes first:** in a red market with “Buy only when the market is green or amber” on, nothing is bought, whatever the bar.',
-    '## What it means in practice',
-    'Every slab of the same kind of line shares one chance at a given hold and % under, so the bar really decides which kinds qualify. Example in an amber month, bar 55%: a Vintage line at 80% and a newer line that passes the rules at 68% get money; a busy newer line that fails a rule at 43% and a new card at 23% don’t. Buying deeper under raises every chance.',
+    '1. **Order the slabs that qualify** best to buy first, as Buy first in Your plan says: **Most money** - the predicted return on the money each takes, then the Chance of profit, the tie-breaker, the higher price; or **Best chance of profit**.',
+    '2. **Skip** a predicted net under your minimum, fewer Card Ladder sales than your minimums, a suspect price, a line beyond the history.',
+    '3. **Decide the copies** of each: the smallest of `(capital × per-card share) ÷ buy price`, `copies per card`, `money left ÷ buy price` - and on down the list until the money runs out.',
+    '4. **The gate comes first:** in a red market with “Buy only when the market is green or amber” on, nothing is bought.',
     '## Keep in mind',
-    '- A higher bar buys fewer, surer slabs; a lower one spreads the money wider. No Chance is shown above 85%, so the bar stops there.',
-    '- **It starts at 55%** (since 2026-12-19). Looked back on every past month with the chance the page would have shown then: slabs shown 50-55% made a profit about 4 times in 10 and lost about 2% on average; from 55% up, about 6 in 10 and about +15%. Under 55 adds weak slabs; much above 65 leaves few to choose from at a show.',
-    '- On Recording each row has its own % under, so a vendor’s price can lift a slab over the bar.'].join('\n'),
-    now: () => { const I = fcgInputs(); return 'bar <b>' + Math.round(I.minp * 100) + '%</b> · on Forecasting ' + Number(FCG.elig || 0).toLocaleString('en-US') + ' slab' + (FCG.elig === 1 ? '' : 's') + ' on view clear it' + (FCG.gated ? ', but the gate is red: nothing is bought' : '; the plan buys ' + (FCG.picks || []).length); }},
+    '- The best kinds are a small part of what is sold: on 2026-12-20 (amber, 3 months, 14.1% under) minimums of 55% and 15% left 3 kinds and about 4% of the pool; 55% and 10% left 37%; 55% and 9%, 81%. A higher minimum buys surer slabs but you will meet fewer of them.',
+    '- **Min chance starts at 55%**: looked back on every past month, slabs shown 50-55% made a profit about 4 times in 10; from 55% up, about 6 in 10. No Chance is shown above 85%, so the box stops there.',
+    '- The kinds since 2026-12-20: “fails a rule” became two - a line whose part of the market ran 22%+ in 3 months (the weak one) and a line that fails only its own rule (close to the lines that pass) - and CGC is split into the newer and the older eras.',
+    '- A slab with no Chance (beyond history, no Card Ladder price) is never bought, whatever is ticked.',
+    '- One fall (2022-23) and one rise (2024-26) are behind every figure: read them as upper bounds.'].join('\n'),
+    now: () => { const I = fcgInputs(), st = fcgKindStats(I); return (I.kmode === 'hand' ? 'picked by hand' : 'by minimums: chance <b>' + Math.round(I.kminp * 100) + '%</b>, ROI <b>' + (Math.round(I.kminroi * 1000) / 10) + '%</b>') + (st ? ' · <b>' + st.nOn + ' of ' + st.n + '</b> kinds on · ' + fcgN(st.picked) + ' of ' + fcgN(st.pool) + ' slabs sold last month (' + fcgShare(st.picked, st.pool) + ' of your pool)' : '') + ' · on Forecasting ' + Number(FCG.elig || 0).toLocaleString('en-US') + ' slab' + (FCG.elig === 1 ? '' : 's') + ' on view qualify' + (FCG.gated ? ', but the gate is red: nothing is bought' : '; the plan buys ' + (FCG.picks || []).length); }},
   fcg_bb: {t: 'Best to Buy', md: 1, m: [
     '> The slab’s place in the buy order: 1 is the slab the plan would spend on first. Buy first in Your plan chooses the order: Most money (below) or Best chance of profit (the Chance of profit to the whole percent first, then the tie-breaker, then the higher price - Best Chance’s order with its ties broken).',
     '## How it’s worked out (Most money, the default)',
