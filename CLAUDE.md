@@ -5581,6 +5581,50 @@ and the site password once), and the old screen's two other jobs kept as small b
   did. NOT done on purpose: a rule fitted to those five turn months (backlog B33: a forward test only). To rerun:
   card-data data/graded/research/scripts/correction/ (tabs.py rebuilds the odds "known then" under any rule from the
   model's raw outcomes and equals the replay file's tables).
+- **THE SCANS' FAST PATH: FROM ~100 s TO ABOUT 25-30 s BETWEEN A SCAN AND ITS RESULT (2026-12-21; collector 699ae303, page
+  g94 = phone app g34 / ssc-v55).** Brett, after his first card show with the scanner (2026-12-20): "everything worked
+  perfectly. Unfortunately ... the mobile app could not populate the phone with the card results as fast as I'd like ... I
+  had to wait around 90 seconds"; he split it in three - getting the scan (into scans.csv), reading it (his OTHER chat's
+  reader, with the graders' APIs), putting the read on the app - "Steps 1 and 3 ... is your job. Step 2 ... the other
+  chats job", and restated the scans path's permissions: I write card-data data/scans/scans.csv; I read scan-results
+  scans/; NOT card-inbox scans/; NOT driftcodedev/scrap (no files, logs or reports) except the start signal already sent
+  to its 15.yml - "Keep sending it and change nothing else there". MEASURED on that show (collector.log beside the reads'
+  own save times, the 13-digit numbers in scan-results/scans' file names; 16:23-17:08 UTC, ten batches): the READER is
+  quick - its first read is saved 13-17 s after my start signal, then one about every 3 s (14 slabs done at +60 s); twice
+  that evening the first read took 64 and 85 s (a slow start on their side). THIS MACHINE was the wait: the phone's
+  messages and scan-results were only looked at on collector.py's fast tick, and FAST_S = 15 never meant every 15 s - the
+  tick runs only between cycles, a cycle takes about 45 of its 60 s (the first one after a restart: seven minutes), so it
+  came through once or twice a MINUTE. A scan sat in the door up to 46 s before it was seen (several messages were often
+  queued at once); a saved read waited 25-69 s to be fetched (a fetch started at one tick was only settled at the next)
+  and passed on; then the phone's own look every 5 s. Of ~100 s about 70-80 were this machine waiting to look, 15-25 the
+  reader, 8 the phone's send delay. WHAT CHANGED: (1) scans.py THE FAST PATH - fast_start() runs a thread of the scans'
+  own: every FAST_STEP_S = 0.5 s the phone's scan / scan_clear messages straight from the door (its own place in it,
+  scan_door, and its own newest-message guard, scan_msg_t), scans.csv, the start signal, the reads and their way to the
+  phone (scan_post). It works on ITS OWN copy of the scans' state (the SCAN_KEYS; never the collector's state, which the
+  main loop walks and dumps); fast_sync() copies it back at each fast tick and inside save_state (for the state file and
+  scan.bin); read_requests leaves the two message types to it (one that came by ntfy is handed over: fast_take); without
+  the thread (a dry run) the old way runs. scan-results is fetched every SR_HOT_S = 2 s while reads are EXPECTED (hot():
+  slabs written to scans.csv in the last HOT_S = 300 s with no read yet), else every 15 s as before; a fetch whose commit
+  is the one read last asks for no listing (one connection, not four); the write to card-data goes first on top of the
+  main the checkout last saw (no fetch: a connection less; card-data refuses it when someone else pushed, then the usual
+  fetch-and-write-again; "nothing to add" is only ever said after a fetch); a failed write or look is tried again after
+  15 / 10 s three times before the long wait (a hiccup at a show cost ten minutes before). (2) The phone (g34): a slab
+  read while the camera is on goes out 3 s after the last one (8 s before; Stop sends at once, as always), and the app
+  looks at the door every 2 s while a slab scanned in the last four minutes waits for its read (readsHot / readsEvery;
+  older ones every 5 s, else 15). THE LOG NOW TIMES EVERY STEP - read the next show off collector.log: "N slab link(s)
+  added to card-data ... (X s after they reached this machine)", "asked scrap to open ...", "N new read(s) from
+  scan-results - saved A to B s ago". First start on the droplet 04:03:04 UTC ("Scans: the fast path is on"). WHAT IS LEFT
+  IS MOSTLY THE READER'S (for the other chat, through Brett): its 13-17 s start per batch; one slab after another at ~3 s
+  each; and it reads the same certs again and again (most of that show's certs were saved 3-6 times, a whole pass about
+  every half hour that evening). NOT DONE, on purpose: sending slabs WHILE the camera is still on in rolling batches (the
+  reader could then work during the scanning and most results would be there at Stop) - every batch is a start signal,
+  and I may not look at how scrap takes several starts a minute, so that waits for a yes from the other chat; one shared
+  SSH connection for the git calls (could not be tried against GitHub from here); a waiting (long-poll) read on the
+  door. The eBay seller check and the other messages still wait for the fast tick. Tests (scratch, session only):
+  fast/t_fast.py + t_fast2.py (stand-in door, two local bare repositories, a reader started by the signal: 23 + 3 checks
+  - under 1 s to scans.csv, each read passed on ~1 s after its save, the erase, a restart, a main loop that dumps its
+  state all the time), fast/t_coll.py (the real door.py and the collector's own read_requests / fast_tick / save_state:
+  15 checks, and 6 for the old way), fraud/site/g94_t1.js (the phone's paces, 11 checks).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
