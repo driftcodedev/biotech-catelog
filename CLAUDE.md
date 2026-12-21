@@ -5965,6 +5965,52 @@ and the site password once), and the old screen's two other jobs kept as small b
   trimmed to {"links": [the population-report links]} since 21:55 UTC. It was told the door's ration is a BURST of
   240 posts (600 requests) per address refilled at 2 (10) a second - not a ceiling of 2 a second - so it may drop its
   0.55 s spacing between posts.
+- THE GRADERS' OWN CARD NUMBERS CHECK EVERY MATCH (2026-12-21 night; biotech-catelog c5894a3d + patch g98, phone app g38
+  / ssc-v59). Brett, after an explanation with the Jirachi ex #155 he had scanned (cert 179660423 = that one slab; spec
+  17428715 = every PSA slab of that card, and Card Ladder's page is psa-17428715): "Build it."
+  THE DATA: PSA's spec is rd["spec"] (the reader's "spec"); CGC's number is rd["pid"] = the populationID of the cert
+  page's population-report link, which the reader attaches as "data": {"links": [...]} (trimmed to those links since
+  21:55 UTC; the first, 4,900-character form is read too). graded_site.number_maps(cd) puts "spec" {PSA spec: card} and
+  "pop" {CGC number: card} into scanidx.bin (v 3) from card_ids.csv psa_spec / cgc_id - ONLY for a paired card whose
+  page check verdict is own / given the page / mixed AND whose slabs of that grader on the page say "own" or are
+  unread; a number that listings on one page share -> the list (confirmed pairing first, then the lower id). 15,324
+  PSA specs and 5,719 CGC numbers, 75 shared.
+  THE RULE (scans.match; the name still comes first): the number agrees with the name's card or a listing on its page
+  -> m["nu"] 1, a second proof; the number names one of the listings a name fits, or is all there is for a wording
+  never seen -> that card, how 'spec', nu 2 (it beats a remembered tap and the cert's filing); the number names ANOTHER
+  card than the name -> nothing is guessed: why 'several', alt = both, nu 3, and neither the cert's filing nor PSA's
+  similar sales decide; a tap then settles it for the name (how 'pick', nu stays 3). compact() sends nu; a read parsed
+  before gets its pid on the next restart (same "at", pid differs -> replaced); a new index re-matches and logs "N
+  read(s) on file carry the grader's own card number - a agree, b found, c name another card, d not in the index";
+  new reads log "the grader's own card number on N of these M read(s) ...".
+  WHAT IT DOES NOT DO - AND WHAT BRETT WAS TOLD WRONGLY FIRST: he was told the number would settle 137 of the 306
+  names that fit several listings (names where at least one listing has a number on file). It settles almost none:
+  where a name's listing has a page, that page's slabs carry the very name, so the page check left it open ("between")
+  and it is not in the maps. Letting such a page's number choose its paired listing was tried on the 141,298 slabs
+  pictured on our cards' pages that have a read cert page ($S/num sim.py, sim2.py): it settled 701 slabs - "MEWTWO ...
+  THE FIRST MOVIE" rightly onto Mewtwo #3 (not the Inverted Stamp Error), but "HO-OH ... NINTENDO POWER NOVEMBER" onto
+  Ho-oh [Pokemon Center NY] and "BULBASAUR ... BEST BUY EXCLUSIVE" onto the plain Bulbasaur #1. The number says which
+  PAGE a slab is, never which of two listings a page belongs to - that pairing is the open question there, so those
+  names stay with the tap (Brett: "I don't want to guess match"). What would settle them is the name table knowing
+  that BEST BUY EXCLUSIVE = [Stamped], PIN COLLECTION = [Cosmos Holo] and the like (card_words / cardmatch), or
+  Brett's taps fed back into the pairing - neither built. The same trial with the shipped rule: 139,794 slabs agree,
+  51 differ (mostly sale pictures that show another card), 28 "found" (all pictures of another item) - on real scans
+  the number is the slab's own, so both should be rarer.
+  THE PHONE (g38): readsApply keeps sl.nu; a card's sheet says "✓ The name and PSA's own card number both point to
+  this card." (nu 1) or "✓ Matched by PSA's own card number for this card." (nu 2) - #sh-nu, only for a card the read
+  set; a link row with nu 3 says "the name on the slab and the grader's own card number point to different cards -
+  choose the one in your hand" with Choose the card (N); the pop-up says nothing is assumed; after the tap the sheet
+  keeps "You chose this listing. The slab's name and the grader's own card number point to different listings."
+  Tests: $S/fast t_num 33 (new), t_match2 19, t_fast 32, t_coll 15, t_mux 11, t_lane 32, t_clc 9, t_words (the index
+  is v 3 now), t_sidx; fraud/site g98_t1 36; tonight's three real reads agree (nu 1) on the locally built index.
+  LATER, NOT BUILT: cert_pages does not keep "spec" / the CGC number of the cardladder list's reads yet (the files in
+  scan-results/cardladder hold them from the list's next run): with them every PICTURED slab's own number is known,
+  which would test the page check directly; a slab whose number is unknown but whose name's card has ANOTHER number
+  is not flagged (PSA has two specs for some cards).
+  LIVE 2026-12-21 22:32-22:43 UTC: the collector restarted at 22:32:08 (its log now says "the direct lane is on"); site
+  build #327 -> scanidx.bin of 22:39:52Z, v 3, 15,324 spec + 5,719 pop numbers; app files g38 / ssc-v59; scan.bin of
+  22:42:41: the three reads on file that carry a number (Jirachi ex 179660423, Professor Elm's Lecture 172984922,
+  Gardevoir EX 6148294013) all read nu 1. The reader dropped its spacing at 22:08 UTC (up to 8 posts at once).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
