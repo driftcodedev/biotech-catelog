@@ -320,6 +320,7 @@ def load_state():
 
 
 def save_state(state):
+    scans.fast_sync(state.setdefault("vps", {}))             # the scans' thread keeps its own copy: ours is brought up to date first
     raw = es.json_gz(state)                                  # piecewise: no 85 MB JSON string (the 2026-10-21 memory diet)
     if DRY_RUN:
         return raw
@@ -1679,6 +1680,9 @@ def read_requests(state, cat=None, cards=None):
             gplan_record(v, msg, t)
         elif msg.get("type") in ("gspot", "gspot_del", "gspot_arch", "gspot_name"):   # Graded > Forecasting / Recording: Add to Pre-Sales Spotcheck (2026-11-05)
             gplan_record(v, msg, t, "gspot")
+        elif msg.get("type") in ("scan", "scan_clear") and scans.fast_alive():
+            if since_key != "door_since":                            # the scans' own thread reads the door itself, within a second (scans.py, the fast
+                scans.fast_take(msg, t)                              # path, 2026-12-21); one that came by ntfy is handed to it
         elif msg.get("type") == "scan":                              # Slab Show Scanner's reads -> card-data scans.csv (scans.py)
             scans.record(v, msg, t)
         elif msg.get("type") == "scan_clear":                        # Start a new show on the phone: scans.csv emptied (scans.py, 2026-11-14)
@@ -1817,15 +1821,21 @@ def fast_tick(state, cat, counters):
             scan_post("seller", r=r)
     except Exception as e:
         log(f"Seller check: {str(e)[:200]}")
-    try:
-        scans.flush(v)                                       # the phone app's slabs on to card-data's scans.csv (scans.py)
-    except Exception as e:
-        log(f"Scans: {str(e)[:200]}")
-    try:
-        changed, full = scans.reads_tick(v, scan_idx())
-    except Exception as e:
-        changed, full = [], False
-        log(f"Scans: the reads failed ({str(e)[:200]})")
+    # THE FAST PATH (2026-12-21, scans.py): the scans have a thread of their own - the phone's scan messages, scans.csv,
+    # the start signal, the reads and their way to the phone, every half second. A cycle lets this tick through only
+    # once or twice a minute, which was most of the 90 s Brett waited for his results at a show. Here its state is
+    # copied into ours (for the state file and scan.bin); the old way below only runs when the thread does not (a dry run).
+    fast, changed, full = scans.fast_sync(v), [], False
+    if not fast:
+        try:
+            scans.flush(v)                                   # the phone app's slabs on to card-data's scans.csv (scans.py)
+        except Exception as e:
+            log(f"Scans: {str(e)[:200]}")
+        try:
+            changed, full = scans.reads_tick(v, scan_idx())
+        except Exception as e:
+            changed, full = [], False
+            log(f"Scans: the reads failed ({str(e)[:200]})")
     try:
         clcerts.tick(v)                                      # the CL Cert columns' lookups, once a day (clcerts.py)
     except Exception as e:
@@ -1839,7 +1849,7 @@ def fast_tick(state, cat, counters):
         v["sr_rev"] = v.get("sr_rev", 0) + 1
         if not full or len(changed) <= 100:                  # a whole re-match after a new index goes by file only
             scan_post("reads", [scans.compact(reads[k]) for k in changed if k in reads])
-    if v.get("scan_cleared_t", 0) and v.get("scan_cleared_t") != v.get("scan_cleared_sent"):
+    if not fast and v.get("scan_cleared_t", 0) and v.get("scan_cleared_t") != v.get("scan_cleared_sent"):
         v["scan_cleared_sent"] = v["scan_cleared_t"]
         scan_post("cleared", asked=v.get("scan_clear_t", 0), done=v["scan_cleared_t"])
     sig = (v.get("sr_rev", 0), v.get("gspot_t", 0), v.get("gset_t", 0), v.get("scan_clear_t", 0), v.get("scan_cleared_t", 0), v.get("seller_t", 0), v.get("gwatch_t", 0), v.get("tcg_t", 0),
@@ -4713,6 +4723,10 @@ def main():
     except Exception as e:
         log(f"PriceCharting history: store failed to open ({e})")
     pc_worker(state)                                         # PriceCharting pictures for the Review button, in the background
+    try:                                                     # the scans' own thread (scans.py, the fast path, 2026-12-21)
+        scans.fast_start(state["vps"], door_lines, alert_channel, scan_idx, scan_post)
+    except Exception as e:
+        log(f"Scans: the fast path could not be started ({str(e)[:200]}); the scans go by the fast tick as before")
     log(f"PriceCharting pictures: {len(state['vps'].get('pc_img', {}))} on file; the background reader takes one page every "
         f"{PC_PREFETCH_GAP_S:g} s until every card has one")
     if NTFY_TOPIC:

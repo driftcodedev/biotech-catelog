@@ -46,9 +46,24 @@ changed reads at once on the channel's scan topic (<channel>-scr) and keeps them
 Nothing else in scan-results is read here, and nothing is ever written there. Since 2026-11-17 the fetch takes scans/
 alone, by id (ONE FOLDER AT A TIME, below): scan-results also holds cardladder/ (clcerts.py reads that, once a day).
 
-collector.py uses record(), clear(), flush() and reads_tick(); it sets log (its own, into collector.log) and DRY_RUN.
-Nothing here runs on its own.
+THE FAST PATH (2026-12-21, after Brett's first card show with the scanner: "after having scanned, the mobile app could
+not populate the phone with the card results as fast as I'd like ... I had to wait around 90 seconds"). Measured on that
+show (collector.log beside the reads' own times, the numbers in their file names): the reader saved its first read
+13-17 s after the start signal and then one about every 3 s - but this machine looked at the phone's messages and at
+scan-results only on collector.py's fast tick, and a busy cycle lets that through once or twice a MINUTE, not every
+15 s: a scan waited up to 46 s to be seen, a read 25-69 s to be noticed and passed on. Of about 100 s, some 70 were
+this machine waiting to look. So the scans have a thread of their own now (fast_start): every FAST_STEP_S it takes the
+phone's scan messages from the door, writes scans.csv, sends the start signal, and - every SR_HOT_S while reads are
+expected, else every SR_EVERY_S - looks at scan-results and passes each new read on to the phone at once. It works on
+its OWN copy of the scans' state (never the collector's, which the main loop walks and saves); the main loop copies it
+back at each fast tick and before each save (fast_sync) - for the state file and scan.bin. The log lines say how long
+each step took, so the next show can be read off collector.log.
+
+collector.py uses fast_start(), fast_alive(), fast_sync() and fast_take() - and record(), clear(), flush(), reads_tick() itself only
+when the thread could not be started (a dry run); it sets log (its own, into collector.log) and DRY_RUN.
 """
+import copy
+import hmac
 import os
 import re
 import shutil
@@ -73,13 +88,18 @@ FILE = "data/scans/scans.csv"
 HEADER = "Cert ID"
 MAX_WAITING = 20000              # links held while card-data can't be reached
 RETRY_S = 600                    # after a failed try (card-data unreachable, a key problem)
+RETRY_SOON_S = 15                # ... the first three failures in a row: a hiccup at a show must not cost ten minutes (2026-12-21)
 # the reads of the scans: the private repo driftcodedev/scan-results, folder scans/ only, read with this machine's own key
 SR_REMOTE = os.environ.get("SCAN_RESULTS_REMOTE", "git@github.com:driftcodedev/scan-results.git")
 SR_KEY = os.path.join(BASE, ".ssh", "scan_results_ed25519")            # made here on the first run; its .pub goes to the repo's deploy keys
 SR_CHECKOUT = os.path.join(DATA, "scan-results")                       # a bare, tree-less clone: scans/ is all it ever fetches
 SR_DIR = "scans"
 SR_EVERY_S = 15                  # how often the folder is fetched (Brett: "the faster the better")
+SR_HOT_S = 2                     # ... while reads are expected: slabs just written to scans.csv with no read yet (2026-12-21)
+HOT_S = 300                      # how long after a write its reads are waited for at that pace
 SR_RETRY_S = 120                 # after a failed fetch (the key not let in yet, GitHub unreachable)
+SR_RETRY_HOT_S = 10              # ... while reads are expected (the first three failures in a row)
+FAST_STEP_S = 0.5                # the scans' own thread: one look at the door, scans.csv and the reads this often
 DRY_RUN = "--dry-run" in sys.argv   # collector.py sets this too; a dry run never touches git
 
 
@@ -89,9 +109,13 @@ def log(*a):                     # collector.py replaces this with its own log (
 
 # the background push's progress, read by flush() on the main loop
 _run = {"thread": None, "done": None, "added": 0, "err": None, "logged": 0.0, "err_logged": 0.0, "next": 0.0, "checked": False,
-        "gen": 0, "cleared": None}
+        "gen": 0, "cleared": None, "errs": 0, "fresh": False}
 # the reads' background fetch: its result, read by reads_tick() on the main loop
-_sr = {"thread": None, "out": None, "err": None, "next": 0.0, "err_logged": 0.0, "seen": {}, "first": True}
+_sr = {"thread": None, "out": None, "err": None, "next": 0.0, "err_logged": 0.0, "seen": {}, "first": True, "head": None, "ft": None,
+       "errs": 0}
+# reads expected: the slabs written to scans.csv that have no read yet ("g:c" -> when written), and until when they are waited for
+_hot = {"wait": {}, "until": 0.0, "since": None}
+LOCK = threading.RLock()         # the scans' state (the fast thread's copy) against fast_sync()
 _CERT = re.compile(r"(psacard\.com/cert|cgccards\.com/certlookup)/(\d{7,13})")
 
 
@@ -112,9 +136,10 @@ def slabs_in(text):
 
 
 # ---------------- 1. a message from the phone (called by collector.py's read_requests) ----------------
-def record(v, msg, t):
+def record(v, msg, t, at=None):
     """Slab Show Scanner's reads: queue each slab's link for scans.csv (new ones only; the file itself is checked again
-    when it is written). v: the collector's state["vps"]."""
+    when it is written). v: the scans' state (the fast thread's copy; the collector's state["vps"] without it). at: when
+    the message reached this machine (the door's stamp), for the log's timing."""
     q = v.setdefault("scan_q", [])
     have, n = set(q), 0
     for x in (msg.get("c") or [])[:200]:
@@ -131,6 +156,8 @@ def record(v, msg, t):
     del q[:-MAX_WAITING]
     v["scan_t"] = t
     if n:
+        if _hot["since"] is None:
+            _hot["since"] = at or time.time()                # the oldest slab now waiting to be written
         log(f"Scans: {n} slab link(s) from the phone app queued for card-data scans.csv ({len(q)} waiting)")
 
 
@@ -158,6 +185,15 @@ def flush(v):
             done = set(_run["done"])
             v["scan_q"] = [x for x in v.get("scan_q", []) if x not in done]
         v["scan_n"] = v.get("scan_n", 0) + _run["added"]
+        _run["errs"] = 0
+        if _run["added"]:                                    # their reads are on the way: look for them at the hot pace
+            now, have = time.time(), v.get("scan_reads") or {}
+            for lk in _run["done"]:
+                for g, c in slabs_in(lk):
+                    if g + ":" + c not in have:
+                        _hot["wait"][g + ":" + c] = now
+            _hot["until"] = now + HOT_S
+            _sr["next"] = min(_sr["next"], now + SR_HOT_S)
         _run["done"], _run["added"] = None, 0
     if _run["cleared"] is not None:
         if v.get("scan_clear") == _run["cleared"]:
@@ -165,7 +201,8 @@ def flush(v):
         v["scan_cleared_t"] = max(v.get("scan_cleared_t", 0), _run["cleared"])
         _run["cleared"] = None
     if _run["err"]:
-        _run["next"] = time.time() + RETRY_S
+        _run["errs"] += 1
+        _run["next"] = time.time() + (RETRY_SOON_S if _run["errs"] <= 3 else RETRY_S)
         if time.time() - _run["err_logged"] > 3600:
             _run["err_logged"] = time.time()
             log(f"Scans: card-data could not be written ({_run['err']}); {len(v.get('scan_q', []))} link(s) wait for the next try")
@@ -183,8 +220,17 @@ def flush(v):
         return
     _run["checked"] = True
     _run["gen"] = v.get("scan_gen", 0)
-    _run["thread"] = threading.Thread(target=push, args=(list(q), check, clr), daemon=True)
+    since, _hot["since"] = _hot["since"], None
+    _run["thread"] = threading.Thread(target=push, args=(list(q), check, clr, since), daemon=True)
     _run["thread"].start()
+
+
+def hot():
+    """Reads are expected: a slab written to scans.csv in the last HOT_S has no read yet."""
+    now = time.time()
+    for k in [k for k, t in _hot["wait"].items() if now - t > HOT_S]:
+        del _hot["wait"][k]
+    return bool(_hot["wait"]) and now < _hot["until"]
 
 
 # ---------------- 4. the reads of the scans (scan-results/scans; called by collector.py's fast tick) ----------------
@@ -492,12 +538,20 @@ def _sr_fetch():
     try:
         _sr["n"] = _sr.get("n", 0) + 1
         rev = sr_repo(SR_CHECKOUT, fresh=_sr["n"] % 2000 == 0)
+        head = sr_run(["rev-parse", rev], SR_CHECKOUT).decode().strip()
+        if head and head == _sr["head"]:                     # the commit read last (every save replaces it): nothing new,
+            _sr["out"] = {}                                  # and no listing is asked for - one connection, not four
+            return
         files = {n: b for n, b in sr_folder(SR_CHECKOUT, rev, SR_DIR).items() if n.endswith(".json") and n not in _sr["seen"]}
-        got, out = sr_blobs(SR_CHECKOUT, files.values()), {}
+        got, out, stamps = sr_blobs(SR_CHECKOUT, files.values()), {}, []
         for name in sorted(files):
             if files[name] not in got:
+                head = None                                  # a file that did not come: this commit is looked at again
                 continue
             _sr["seen"][name] = 1
+            m = re.search(r"_(\d{12,14})\.json$", name)      # when the reader saved it (for the log's timing)
+            if m:
+                stamps.append(int(m.group(1)) / 1000)
             try:
                 rd = parse_read(json.loads(got[files[name]].decode("utf-8")), name)
             except (UnicodeDecodeError, ValueError):
@@ -506,6 +560,8 @@ def _sr_fetch():
                 k = rd["g"] + ":" + rd["c"]
                 if k not in out or rd["at"] >= out[k]["at"]:
                     out[k] = rd
+        _sr["ft"] = (min(stamps), max(stamps)) if stamps else None
+        _sr["head"] = head
         _sr["out"] = out
     except Exception as e:
         _sr["err"] = str(e)[:300]
@@ -513,8 +569,8 @@ def _sr_fetch():
 
 def reads_tick(v, idx=None):
     """Settle the last fetch of scan-results (new reads into v["scan_reads"], matched with the site's index idx), match
-    every read again when the index changed, then start the next fetch once SR_EVERY_S has passed. Returns
-    (the keys whose read changed, True when every read was matched again)."""
+    every read again when the index changed, then start the next fetch once SR_EVERY_S has passed - SR_HOT_S while reads
+    are expected (hot). Returns (the keys whose read changed, True when every read was matched again)."""
     changed, full = [], False
     th = _sr["thread"]
     if th is not None and th.is_alive():
@@ -522,21 +578,30 @@ def reads_tick(v, idx=None):
     reads = v.setdefault("scan_reads", {})
     if _sr["out"] is not None:
         out, _sr["out"] = _sr["out"], None
+        ft, _sr["ft"] = _sr["ft"], None
         for k, rd in out.items():
             old = reads.get(k)
             if old is None or rd["at"] > old.get("at", ""):
                 reads[k] = rd
                 changed.append(k)
+            _hot["wait"].pop(k, None)                        # (a read that came, new or not: no longer waited for)
         if not v.get("sr_ok"):
             log(f"Scans: scan-results is read ({len(reads)} slab read(s) on file)")
         v["sr_ok"], v["sr_err"] = True, ""
+        _sr["errs"] = 0
         if changed:
-            log(f"Scans: {len(changed)} new read(s) from scan-results")
+            now = time.time()
+            ago = "" if not ft or now - ft[0] > 3600 or ft[1] - now > 60 else \
+                f" - saved {max(0, now - ft[1]):.0f} s ago" if ft[1] - ft[0] < 1.5 else f" - saved {max(0, now - ft[1]):.0f} to {max(0, now - ft[0]):.0f} s ago"
+            log(f"Scans: {len(changed)} new read(s) from scan-results{ago}")
+            if _hot["wait"]:                                 # reads are coming in: the rest are waited for a little longer
+                _hot["until"] = max(_hot["until"], now + 60)
     if _sr["err"]:
         err, _sr["err"] = _sr["err"], None
         v["sr_ok"] = False
         v["sr_err"] = "the key is not let in yet" if re.search(r"Permission denied|not found|Could not read from remote", err, re.I) else err[:200]
-        _sr["next"] = time.time() + SR_RETRY_S
+        _sr["errs"] += 1                                     # (while reads are expected a failed look is tried again soon - three times)
+        _sr["next"] = time.time() + (SR_RETRY_HOT_S if hot() and _sr["errs"] <= 3 else SR_RETRY_S)
         if time.time() - _sr["err_logged"] > 3600:
             _sr["err_logged"] = time.time()
             log(f"Scans: scan-results could not be read ({err[:200]}) - "
@@ -551,7 +616,7 @@ def reads_tick(v, idx=None):
         return changed, full
     if not sr_pub(v):
         return changed, full
-    _sr["next"] = time.time() + SR_EVERY_S
+    _sr["next"] = time.time() + (SR_HOT_S if hot() else SR_EVERY_S)
     _sr["thread"] = threading.Thread(target=_sr_fetch, daemon=True)
     _sr["thread"].start()
     return changed, full
@@ -586,11 +651,14 @@ def start_scan_run(n):
     except Exception as e:
         log(f"Scans: couldn't start scrap's run ({str(e)[:200]}); scrap's own check will pick the scans up")
 
-def push(snap, check=False, clr=0):
+def push(snap, check=False, clr=0, since=None):
     """Add the slabs not yet in scans.csv (the Cert ID header first if the file has none), commit, push to card-data's
     main - from the top again when someone else pushed in between (the other card-data writers pull --rebase too). check
     (once a start): with nothing to add, a dry-run push proves the key may write. clr (the time of a Start a new show):
-    the file is emptied first - the header, then only snap."""
+    the file is emptied first - the header, then only snap. since: when the oldest of these slabs reached this machine
+    (the log says how long the write took). The first try goes on top of the main this checkout last saw, with no fetch
+    (2026-12-21: one connection less, about a second); card-data refuses it when someone else pushed since, and the
+    usual fetch-and-write-again follows."""
     try:
         if not os.path.isdir(os.path.join(CHECKOUT, ".git")):
             shutil.rmtree(CHECKOUT, ignore_errors=True)
@@ -601,9 +669,12 @@ def push(snap, check=False, clr=0):
         if git("config", "--get", "remote.origin.url", check=False).stdout.strip() != REMOTE:   # a clone made before the account was
             git("remote", "set-url", "origin", REMOTE)       # renamed BrettS600 -> driftcodedev (2026-11-23)
         path = os.path.join(CHECKOUT, FILE)
-        for _ in range(3):
-            git("fetch", "-q", "--depth", "1", "origin", "main", timeout=300)
-            git("reset", "-q", "--hard", "FETCH_HEAD")
+        for attempt in range(4):
+            fetched = bool(attempt) or not _run.get("fresh")  # (fresh: this checkout is the main it last fetched or pushed)
+            if fetched:
+                git("fetch", "-q", "--depth", "1", "origin", "main", timeout=300)
+                git("reset", "-q", "--hard", "FETCH_HEAD")
+                _run["fresh"] = True
             old = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
             gone = len(slabs_in(old)) if clr else 0
             if clr:
@@ -618,6 +689,9 @@ def push(snap, check=False, clr=0):
             lines = old.splitlines()
             head = not lines or lines[0].strip().lstrip(chr(0xFEFF)) != HEADER
             if not new and not head and not clr:
+                if not fetched:                              # "nothing to add" is only said of the file as it is on card-data now
+                    _run["fresh"] = False
+                    continue
                 if check:
                     git("push", "--dry-run", "-q", "origin", "HEAD:main", timeout=300)
                     log(f"Scans: card-data's key works (read and write); {FILE} is ready ({len(have)} slab(s) in it)")
@@ -641,12 +715,136 @@ def push(snap, check=False, clr=0):
                 _run["added"], _run["done"] = len(new), list(snap)
                 if clr:
                     _run["cleared"] = clr
+                took = f", {time.time() - since:.0f} s after they reached this machine" if since and new and time.time() - since < 3600 else ""
                 log((f"Scans: Start a new show - {FILE} emptied ({gone} link(s) of the last show erased)" + (f", {len(new)} new slab link(s) written" if new else "")) if clr else
-                    f"Scans: {len(new)} slab link(s) added to card-data {FILE} ({len(have)} in the file)" if new else
+                    f"Scans: {len(new)} slab link(s) added to card-data {FILE} ({len(have)} in the file{took})" if new else
                     f"Scans: card-data's key works (read and write); the Cert ID header is in {FILE}")
                 if new:
                     start_scan_run(len(new))
                 return
+            _run["fresh"] = False                            # someone else pushed in between: fetch, write again
         raise RuntimeError("card-data refused the push three times")
     except Exception as e:
+        _run["fresh"] = False
         _run["err"] = str(e)[:300]
+
+
+# ---------------- 5. THE FAST PATH: the scans' own thread (2026-12-21; the docstring has the why and the numbers) ----------------
+# What the thread owns of the scans' state; fast_sync() copies exactly these into the collector's state.
+SCAN_KEYS = ("scan_q", "scan_gen", "scan_clear", "scan_clear_t", "scan_cleared_t", "scan_cleared_sent", "scan_n", "scan_t",
+             "scan_reads", "sr_ok", "sr_err", "sr_pub", "sr_idx_t", "sr_rev", "scan_msg_t", "scan_door")
+_fast = {"thread": None, "sv": None, "beat": 0.0, "err_logged": 0.0, "steps": 0, "inbox": []}
+
+
+def fast_start(v, door, channel, idx, post):
+    """Start the scans' thread (once; never in a dry run). v: the collector's state["vps"] - the thread starts from a
+    copy of its scans keys and never touches v again. door(topic, since) -> the door's new lines for a topic (None when
+    it does not answer); channel() -> (topic, key) of the signed channel; idx() -> the site's scan-match index (or None);
+    post(kind, items=None, **extra): one message for the phone and the website on the scan topic."""
+    if DRY_RUN or _fast["thread"] is not None:
+        return False
+    sv = {k: copy.deepcopy(v[k]) for k in SCAN_KEYS if k in v}
+    # only messages newer than the newest scan / erase already acted on are taken (the phone's own clock, as before) ...
+    sv.setdefault("scan_msg_t", max(v.get("scan_t", 0) or 0, v.get("scan_clear_t", 0) or 0))
+    # ... starting in the door where the main loop last read (the first start), then at its own place
+    sv.setdefault("scan_door", v.get("door_since") or "12h")
+    _fast.update(sv=sv, door=door, channel=channel, idx=idx, post=post, beat=time.time())
+    _fast["thread"] = threading.Thread(target=_fast_loop, daemon=True, name="scans-fast")
+    _fast["thread"].start()
+    log(f"Scans: the fast path is on - the phone's scans, scans.csv and the reads are looked at every {FAST_STEP_S:g} s "
+        f"(scan-results every {SR_HOT_S} s while reads are expected, else every {SR_EVERY_S} s)")
+    return True
+
+
+def fast_alive():
+    th = _fast["thread"]
+    return th is not None and th.is_alive()
+
+
+def fast_take(msg, t):
+    """A scan message that reached the main loop some other way than the door (ntfy, from an app of before the door): handed
+    to the thread, which takes it at its next step - checked there against the newest one acted on, like the door's."""
+    with LOCK:
+        _fast["inbox"].append((msg, int(t), time.time()))
+
+
+def fast_sync(v):
+    """(the collector's main loop: at each fast tick and before each save) The scans' state as the thread has it now,
+    copied into the collector's state - for the state file and for scan.bin. True when the thread runs."""
+    if not fast_alive():
+        return False
+    with LOCK:
+        snap = {k: copy.deepcopy(x) for k, x in _fast["sv"].items() if k in SCAN_KEYS}
+    for k in SCAN_KEYS:
+        if k in snap:
+            v[k] = snap[k]
+        else:
+            v.pop(k, None)
+    if time.time() - _fast["beat"] > 300 and time.time() - _fast["err_logged"] > 3600:   # (every call in it has a time limit: never seen)
+        _fast["err_logged"] = time.time()
+        log(f"Scans: the fast path has not moved for {time.time() - _fast['beat']:.0f} s")
+    return True
+
+
+def _fast_loop():
+    while True:
+        t0 = time.time()
+        try:
+            _fast_step()
+        except Exception as e:
+            if time.time() - _fast["err_logged"] > 600:
+                _fast["err_logged"] = time.time()
+                log(f"Scans: a step of the fast path failed ({type(e).__name__}: {str(e)[:200]}); it goes on")
+        _fast["beat"] = time.time()
+        time.sleep(max(0.1, FAST_STEP_S - (time.time() - t0)))
+
+
+def _fast_step():
+    """One look: the phone's new scan messages (the door), scans.csv, the reads; then what changed goes out. Everything
+    that waits on the network happens outside the lock, so fast_sync() never waits for more than a few milliseconds."""
+    sv = _fast["sv"]
+    _fast["steps"] += 1
+    topic, key = _fast["channel"]()
+    lines = _fast["door"](topic, sv.get("scan_door")) or []
+    idx = _fast["idx"]()
+    posts = []
+    with LOCK:
+        got, _fast["inbox"] = list(_fast["inbox"]), []       # (fast_take: signed and read by the main loop already)
+        for line in lines:
+            try:
+                ev = json.loads(line)
+                if ev.get("event") != "message":
+                    continue
+                sv["scan_door"] = ev["id"]
+                env = json.loads(ev["message"])
+                if not isinstance(env, dict) or "m" not in env:
+                    continue
+                if not hmac.compare_digest(hmac.new(key, env["m"].encode(), "sha256").hexdigest(), str(env.get("s"))):
+                    continue
+                msg = json.loads(env["m"])
+                got.append((msg, int(msg["t"]), ev.get("time")))
+            except Exception:
+                continue
+        for msg, t, at in got:
+            kind = msg.get("type")
+            if kind not in ("scan", "scan_clear"):           # everything else on the channel is the main loop's
+                continue
+            if t <= sv.get("scan_msg_t", 0) or abs(time.time() * 1000 - t) > 24 * 3600 * 1000:
+                continue
+            sv["scan_msg_t"] = t
+            if kind == "scan":
+                record(sv, msg, t, at=at)
+            else:
+                clear(sv, msg, t)
+        flush(sv)
+        changed, full = reads_tick(sv, idx)
+        reads = sv.get("scan_reads") or {}
+        if changed:
+            sv["sr_rev"] = sv.get("sr_rev", 0) + 1
+            if not full or len(changed) <= 100:              # a whole re-match after a new index goes by file only
+                posts.append(("reads", [compact(reads[k]) for k in changed if k in reads], {}))
+        if sv.get("scan_cleared_t", 0) and sv.get("scan_cleared_t") != sv.get("scan_cleared_sent"):
+            sv["scan_cleared_sent"] = sv["scan_cleared_t"]
+            posts.append(("cleared", None, {"asked": sv.get("scan_clear_t", 0), "done": sv["scan_cleared_t"]}))
+    for kind, items, extra in posts:
+        _fast["post"](kind, items, **extra)
