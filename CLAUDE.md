@@ -6026,6 +6026,70 @@ and the site password once), and the old screen's two other jobs kept as small b
   which the page check left "between" - the case the number is deliberately not used for; "Pokémon League" =
   [Crosshatch Pokemon League] is the kind of pair the offered equivalence list would settle.
 
+- **THE WORDS SETTLE 69 MORE NAMES LEFT BETWEEN LISTINGS; HOW FAR THE MATCHING CAN BE TRUSTED (2026-12-21 night).**
+  Brett, after his 53-slab test left one slab unnamed (CGC 6225384100 "Arcanine G | Supreme Victors | 15/147 | Pokémon
+  League", between the plain card, [Holo] and [Crosshatch Pokemon League]): "Solve it. Do whatever you think is best.
+  Tell me after you're done. Tell me like how good the matching is and like if I can trust it. Because when I go and
+  see a card, I need to be able to trust that we successfully matched". All 306 "several" names were read by eye
+  first (scratch: sev/several.txt), then card-data tools/clingest/card_words.py got settle() and reads_of() (commit
+  8c6482d; their docstrings hold the rules). Each reading is a statement about the WORDS on the label and on the
+  listings, never a count of slabs and never "the plain one by default", in this order: (1) the year in a listing's
+  set name against the label's year ("WORLD CHAMP-EEVEELUTIONS" 2006 is World Championships 2006, not 2007;
+  McDonald's 2015 not 2019; Celebrations 2021 not the World Championships 2011 deck; Topps TV 1999 not 2000); (2) a
+  letter after the number (SM103a, 105a, 75a); (3) NAMED: the name carries every bracket word that says WHICH
+  printing of exactly one listing and no other printing of the card in the catalog has such words carried ("Pokémon
+  League" = [Crosshatch Pokemon League], "BURGER KING COLL.2008" = [Burger King], "Double" Holo = [Double Holo
+  Error], DITTO = [Ditto], TOP 16 = [Top Sixteen], "Pokémon Center New York" = [Pokemon Center NY], [2026 Pokemon
+  Day] on a 2026 label); two listings named: the one whose words include the other's (SEMI-FINALIST is not
+  [Finalist]), or the set the label names; (4) PRODUCT: the product name TCGplayer gives a listing (PriceCharting's
+  own tcg-id link + card-data data/tcgplayer/details.csv; a TCGplayer product tied to two listings says nothing) says
+  what the label says, both ways ("BEST BUY EXCLUSIVE" = the [Stamped] listing TCGplayer calls "(Best Buy
+  Exclusive)"; PSA's "PRERELEASE" = the one it calls "(Prerelease)"); (5) the finish where every word is read
+  (PSA's "-FOIL" is [Foil], not [Rainbow Foil]; no finish on a PSA label = the listing without one); (6) PSA only:
+  the other listing is the error / Jumbo / Staff printing, the label says nothing of it, and the card has no third
+  printing. THE VOCABULARY BEHIND (5) AND (6), measured on the names already given: PSA writes RAINBOW on 202 of 205
+  names of rainbow foils, JUMBO on 106 of 108 names of jumbo cards, STAFF / STF. / SF. on all 207 of staff cards;
+  "SER.1 CHARACTER CARDS-FOIL" exists beside "SER. 1 CHARACTER CARDS". TWO THINGS CAUGHT WHILE TRYING THE RULES
+  OFFLINE: "Championships" must not carry [Champion] (a bracket word is carried by the SAME word, a SHORTER one - PSA
+  shortens, a listing never does -, or one with an ending; the card's own name is not asked), and a plain "the
+  label's set agrees" rule was wrong (PSA's "DRAGON-SCRYE" Bagon is the Scrye promo PriceCharting spells [Scyre], not
+  the Dragon set's Bagon; "RETAIL PURCHASE BONUS" is not the plain card) - the set only decides between listings
+  whose brackets say the same thing. CGC WITHOUT A SECOND LINE: a read from before the reader kept CGC's "Variant 2"
+  may have lost a Staff / Holo / error there, so for such names only readings that find a word ON the label count;
+  the collector's 08:00 UTC re-read of the CGC pages (variety2) will split those names by itself.
+  RESULT (the ingest's whole chain, run twice, identical files): 306 several -> 237 (the names of ~550 of the 1,916
+  slabs that sat under them); 39,968 of 40,205 names go to one card. Because a name now belongs to the right
+  listing, the page check found 38 more cards on another card's page (870 -> 908: the plain Bulbasaur #1 of 151 was
+  paired with the Best Buy stamped card's Card Ladder page, Espeon #86 likewise, Kingdra [Prerelease Staff] with the
+  plain prerelease's, Champions Festival [Champion] XY27 with the Staff card's, ten Topps foil / plain / rainbow
+  pairs, seven [Jumbo] listings sitting on the regular promo's page) and gave 11 more pages to their owners (164).
+  Site build #328 started by hand (Chrome route) carried the table to the phone. LIVE 23:50 UTC: the index of
+  23:43:39Z (40,205 names, 237 between listings, 15,354 PSA and 5,724 CGC numbers); the Arcanine G read turned
+  into card 7465399 ([Crosshatch Pokemon League]) by itself, its name and CGC's own number agreeing (nu 1) - all 53
+  slabs of the test named, 47 of them proved twice.
+  WHAT IS STILL "SEVERAL" (237, the phone asks and remembers the tap): a product on the label (a tin, a blister, a
+  collection box) against a look in the brackets ([Cosmos Holo], [Stamped], [Cracked Ice], [Holo]) where TCGplayer's
+  name does not say the product either - most of them; CGC names without a second line (Prerelease that may be the
+  Staff copy, World Championships promos); cards PriceCharting lists twice with nothing between them (#286 and
+  #SWSH286); CGC's "First Print" Topps cards; PSA abbreviations nobody can read for sure ("ANIM.S.3
+  ORNG.ISLNDS.-FL.", "DEX-CRSHTCH-1ST PL."). Do not settle these by counts (tried before: wrong too often).
+  HOW GOOD THE MATCHING IS (told to Brett the same night, figures of this build): three links. (a) slab -> the
+  grader's own words and number: read off PSA's / CGC's page, exact. (b) words / number -> our card: 99.4% of the
+  40,205 names on file go to one card; 34,057 of them (85%, and 85% of the slabs) word for word, 5,911 with words on
+  the label the listing does not explain (a product name, an abbreviation) - given because the slabs with that name
+  sit under that one card, 1,355 of those on a single slab (the weakest: "PROMO-TSAREENA GX BOX" given to the
+  [Jumbo] listing on one sale picture); the grader's own number is the second, independent proof (PSA spec = the
+  Card Ladder page's spec; in the index for 15,324 PSA and 5,719 CGC numbers) - in his test 46 of 53 slabs showed
+  it (the phone's ✓ line), 6 were by name alone, 1 asked, none disagreed. (c) Card Ladder page <-> PriceCharting
+  listing: the page check - 15,441 own, 908 wrong page (no Card Ladder figures shown until the night's cert lookup
+  finds the real page), 164 given the page, 48 mixed, 183 unsure, 51 unread. THE RULE OF THUMB GIVEN TO BRETT: the ✓
+  line = name and the grader's number both point to the card: trust it; no ✓ = by name alone: right in nearly every
+  case, glance at the picture when the label has a product name; "Choose the card" = it is not known and nothing is
+  assumed. STILL OPEN ON THE READER'S SIDE: 5 of the test's 29 PSA reads came with no "spec" at all (certs 131614404,
+  82151304, 170322516, 54639020, 151970973 - each file says "This cert does not appear in any sets."), so those
+  could not be proved twice; Brett was given the question for the reader's chat. NOT BUILT (offered): a label on the
+  phone for name-only matches whose words were not all read.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
