@@ -5625,6 +5625,44 @@ and the site password once), and the old screen's two other jobs kept as small b
   - under 1 s to scans.csv, each read passed on ~1 s after its save, the erase, a restart, a main loop that dumps its
   state all the time), fast/t_coll.py (the real door.py and the collector's own read_requests / fast_tick / save_state:
   15 checks, and 6 for the old way), fraud/site/g94_t1.js (the phone's paces, 11 checks).
+- **SLABS GO OUT WHILE THE CAMERA IS ON; THE NEWEST FILE OF A CERT; ONE SSH CONNECTION PER KEY (2026-12-21, the same night;
+  collector f83451d6 + 1908587e, page g95 = phone app g35 / ssc-v56).** Brett, with his other chat's answer to my
+  question: "Yes, send slabs while the camera is still on, as often as you like. Once the reader is open it checks
+  scans.csv itself every 1-2 seconds and opens new links straight away, also while earlier ones are still being read. A
+  start signal that arrives while it is open just waits in line; GitHub keeps only the newest one waiting and drops the
+  older ones, so several a minute do no harm. Keep sending the signal with each batch (or at most once a minute, either
+  works). It only matters when no reader is open." And he asked: "when a cert has more than one file in
+  scan-results/scans, does it use the newest one (the highest number at the end of the file name)?" (1) THE PHONE (g35):
+  a slab is sent SCAN_SEND_MS = 1 s after it was read (slabs read together travel together) and never later than
+  SCAN_SEND_MAX_MS = 2.5 s after the first one still waiting (SCAN_FIRST) - before, "3 s (8 s) after the LAST slab"
+  meant, during a steady sweep, at Stop; and the camera's list (readsRedraw -> recDraw, the native apps' feed too) turns
+  a slab's link into its card - name, grade, chance - as soon as its read is in, while the table is still being
+  recorded. (2) THE START SIGNAL (scans.py signal / signal_due): with a write, but no closer together than
+  SIGNAL_EVERY_S = 5 s; a write inside that time gets ONE more signal when it is over, so the last slabs written always
+  have a signal at or after them (a dozen a minute at most - GitHub rations calls that start things). Nothing else about
+  the signal changed. (3) THE NEWEST FILE: yes - and now to the letter: a read's "at" IS the number at the end of the
+  file's name (when the reader saved it; read_at inside the file, a second or two earlier, only stands in for a name
+  without a number); the collector, the website and the phone all keep the read with the later "at". Looking at it
+  showed something else: about half of the reader's repeat reads of a cert come with "images": [] (the same page
+  otherwise), and whenever such a file was the newest the grader's pictures of the slab vanished from the phone -
+  keep_pictures(): the read that counts keeps the pictures an earlier read of the same cert had. More than 100 changed
+  reads at once (the first look after a start re-stamps them all) go by scan.bin only. (4) THE FIRST REAL SCAN ON THE FAST
+  PATH (05:01 UTC, 10 slabs, read off collector.log as planned): seen at once, written 5 s after it arrived (the first
+  write after card-data's main had moved is refused once and made again), the reader's first read saved ~16 s after the
+  signal, each read passed on 5-9 s after it was saved - all ten in the phone's reach 42 s after the scan arrived, the
+  first after 29 s (at the show: 55-120 s). Those 5-9 s were SSH: a look that finds new reads is four git calls, each
+  opening its own connection to GitHub, about a second apiece. So (5) ONE SSH CONNECTION PER KEY (scans.git_run,
+  ControlMaster; sockets in /opt/pokemon-collector/.ssh/cm, 'sr-' and 'cd-' apart so the two keys never borrow each
+  other's connection; it closes itself MUX_PERSIST_S = 120 s after the last call): every call that talks to GitHub
+  (fetch / push / clone) goes through it; one that fails the way a connection does (_MUX_ERR; never a refused push:
+  _NOT_MUX), or runs out of time, is made again at once on a connection of its own and the sharing rests 15 minutes - a
+  day after three in a row - so the worst case is what was there before. clcerts.py and pp_pop.py go through the same
+  two functions (scans.git / sr_run). Tried here against a real sshd (openssh installs in the sandbox with apt-get
+  update first): 21 connections without, 2 with; a killed master, a stale socket, a refused push, a server that takes
+  one session a connection - all go on working. Whether GitHub takes it shows in collector.log: "the git calls share one
+  SSH connection per key now", or "a git call over the shared SSH connection failed (...)". TESTS (scratch): fast/t_fast.py
+  32 checks (the stream of slabs, the signal's spacing, the newest file, the pictures), t_coll.py 15 + 6, t_mux.py 11,
+  fraud/site/g95_t1.js 17 (the phone's sends during a sweep, the camera's list becoming cards).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
