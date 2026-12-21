@@ -632,7 +632,10 @@ async function recordPurchases(name) {
    holds that up to five minutes, so the topic is read too). A slab whose read names a card of ours takes that card and
    always the grader's grade - with no PSA lookup (none of PSA's 100 a day) and for CGC slabs too - so it gets its price,
    its chance and its place in your buys. A slab the read could not place says why on its table. A card you picked or
-   confirmed yourself stays yours. Read every 15 s while the app is open, unlocked and holds real slabs. */
+   confirmed yourself stays yours. Read every 15 s while the app is open, unlocked and holds real slabs - every 2 s while a
+   slab scanned in the last few minutes still waits for its read (2026-12-21, after the first show: "I had to wait around
+   90 seconds for the results"; most of that was the collector looking once a minute - it has a thread for the scans now -
+   and the rest is taken here: a read is on the door a few seconds after the reader saves it, so the app looks that often). */
 const SCAN_LIVE = 'https://raw.githubusercontent.com/driftcodedev/biotech-catelog/live/';
 const READ_WHY = {'no card': 'Read: not a card in our data (under $50, or one we don’t follow)', several: 'Read: the grader’s name fits more than one of our cards - find it by name',
   'no grade data': 'Read: our card, but no figures for this grade', 'no grade': 'Read: the cert page shows no grade', 'not pokemon': 'Read: not a Pokémon card', wait: 'Read - waiting for the site’s match index'};
@@ -722,6 +725,9 @@ function readsApply() {                                   // each real slab with
 }
 // Slabs still shown as links, scanned lately: their reads are on the way (the cert pages take a few minutes to be read)
 const readsDue = () => slabsArr().some(sl => linkOnly(sl) && !sl.rdWhy && Date.now() - (sl.at || 0) < 20 * 60000);
+// ... and scanned in the last four minutes: the read is seconds away (a look at the door is one small request to Brett's own machine)
+const readsHot = () => slabsArr().some(sl => linkOnly(sl) && !sl.rdWhy && Date.now() - (sl.at || 0) < 4 * 60000);
+const readsEvery = () => readsHot() ? 2000 : readsDue() ? 5000 : 15000;
 // the table is drawn again - unless a box on it is being typed in (the redraw would take the keyboard away): then when the box is left
 function readsRedraw() {
   if (UI.rec && UI.tab === 'scan') return;
@@ -733,7 +739,7 @@ async function readsTick(force) {
   if (!KEY || !D || (!force && document.visibilityState !== 'visible')) return false;
   if (READS.busy && Date.now() - READS.busy < 45000) return false;   // (a look that never came back gives way after 45 s)
   if (!force && !slabsArr().some(sl => !sl.demo)) return false;
-  if (!force && Date.now() - READS.last < (readsDue() ? 5000 : 15000) - 300) return false;   // every 5 s while reads are on the way, else every 15
+  if (!force && Date.now() - READS.last < readsEvery() - 300) return false;   // every 2 s while a fresh scan waits for its read, every 5 while older ones do, else every 15
   const me = READS.busy = READS.last = Date.now();
   let got = false;
   try {
@@ -744,7 +750,7 @@ async function readsTick(force) {
   if (READS.busy === me) READS.busy = 0;
   return got;
 }
-setInterval(() => readsTick(false), 5000);
+setInterval(() => readsTick(false), 1000);
 // back in front (the phone unlocked, the app switched to), or signal back: look at once instead of at the next tick
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => readsTick(true), 300); });
 window.addEventListener('pageshow', () => setTimeout(() => readsTick(true), 300));
@@ -882,7 +888,10 @@ function queueScan(grader, cert) {
   if (!q.slice(from).some(x => x[0] === grader && x[1] === cert)) { q.push([grader, cert]); LS.set(SCANQ, q); }
   scheduleScanSend();
 }
-function scheduleScanSend(ms) { clearTimeout(SCAN_SEND_T); SCAN_SEND_T = setTimeout(sendScans, ms == null ? 8000 : ms); }
+// While the camera is on, a slab goes out SCAN_SEND_MS after the last one was read (Stop sends at once). It was 8 s until
+// 2026-12-21; 3 s now: the reader starts sooner, and a pause that long between two slabs is a pause.
+const SCAN_SEND_MS = 3000;
+function scheduleScanSend(ms) { clearTimeout(SCAN_SEND_T); SCAN_SEND_T = setTimeout(sendScans, ms == null ? SCAN_SEND_MS : ms); }
 async function sendScans() {
   if (SCAN_SENDING || !KEY) return;
   if (!LS.get(SCANQ, []).length) return;
@@ -959,7 +968,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g33';
+const APP_VERSION = 'g34';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
