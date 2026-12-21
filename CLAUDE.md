@@ -5563,6 +5563,25 @@ and the site password once), and the old screen's two other jobs kept as small b
   LIVE 2026-12-21 02:28 UTC (patch commit 46d89da7; app.js 934c25f9, sw.js a6494394 - checked from hit.html, outside the
   app's service worker).
 
+- **NO CORRECTION FOR THE KINDS CHOSEN BY MINIMUMS (2026-12-21, research only, card-data E171 / notes/14; backlog B32
+  closed).** Brett, on the live History after g92 (2 months, kinds by minimums: predicted +22.3%, actual +17.9%; 84%
+  shown, 77% made money): "Does anything need to be fine-tuned?" - offered a correction tested on older months and
+  checked on newer ones, nothing changed before he sees it; "run it". Result: none. On the months whose odds were truly
+  known then (History's starred months left out: they ran on whole-period odds) the 2-month figure is worse than the
+  page shows - +22.9% predicted, +10.1% actual middle, 65% made money, 9 months with buys - but it is FOUR MONTHS
+  (decisions of 2025-08, -09, -10 and 2026-08) in which the whole market fell and the kinds the bar did not pick lost
+  too; the other five months read +22.7% -> +23.2%. The same stretch (2025-07..10) is the miss at 3 and 4 months;
+  outside it 3 months was beaten (+25.2% -> +32.0%). The group made money in 53 of 61 hold-months (87%; the plan's
+  chance shows 85%). Tried: a kind using its own odds only with 6 / 8 / 10 / 12 months behind them (MIN_MONTHS; no
+  difference where both have odds known then - a first "gain" was hindsight tables leaking in for the months the
+  stricter rule could not cover), a pull toward the level's pooled odds (slightly worse), a flat shave (no better),
+  the gap learned on older months and subtracted (the newer months' miss 11.0 -> 21.9 points at 3 months, 9.0 -> 26.8
+  at 4: the gap changes sign between mid-late 2025 and 2026). With the minimum ROI at 0 the model is 1-4 points high at
+  every hold. Two side findings: the stricter the bar for the hold, the bigger the shortfall (2 months: -1 at 0%, -13
+  at 15%, -19 at 25%); at 2 months the 15% bar bought no better slabs (+8.9% without, +10.1% with), at 3+ months it
+  did. NOT done on purpose: a rule fitted to those five turn months (backlog B33: a forward test only). To rerun:
+  card-data data/graded/research/scripts/correction/ (tabs.py rebuilds the odds "known then" under any rule from the
+  model's raw outcomes and equals the replay file's tables).
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
