@@ -959,7 +959,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g32';
+const APP_VERSION = 'g33';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2339,9 +2339,16 @@ function miniBox(k, lab) {
    s.slabs took the place of At most per slab (% of the capital) and Min expected net per slab. ONE RULE: no single slab over
    twice the average - capital x 2 / slabs (10 slabs = the old 20%). The recommended least: 10, more when the capital is so
    large that ten slabs would each be over the price range's top ($5,000).
-   THE FOUR FIGURES are for the slabs you BOUGHT (each with its own kind and the price you paid) plus the slabs STILL TO GO:
-   the money left split evenly over them, each bought at your ask, of the kinds that are on (Show > Kinds) in the mix those
-   kinds sold in last month. Up to 2,000 draws; in each, 70% of a slab's swing is the market's (shared by all) and 30% its own
+   WHAT THE MONEY REALLY BUYS (2026-12-21, g93; Brett, the evening g92 went out: he marked two slabs Bought for $421 of $20,000
+   and the section said "8 to go, about $2,447 each" - "if I have $19,000 left and it's saying that I should buy 8, well, that's
+   incorrect ... The recommended number of cards is specific to the price. The 2 cards that I bought total was $421. It wasn't
+   $2,447 each"). The number typed was taken as an exact count; now it is only the start and the cap. The section counts
+   (1) the slabs you BOUGHT, (2) the slabs IN YOUR BUYS (plan().chosen: what the plan would buy next from your tables, at
+   their own prices), and (3) as many MORE as the money left buys at the average price of (1) and (2) - never over the most
+   one slab may take. With nothing bought or picked yet it is the number typed, at capital / number each. "That makes about
+   N slabs in all at these prices", in amber when N is under the recommended least.
+   THE FOUR FIGURES are for those slabs: (1) and (2) each with its own kind and price, (3) at the ask, of the kinds that are
+   on (Show > Kinds) in the mix those kinds sold in last month. Up to 2,000 draws; in each, 70% of a slab's swing is the market's (shared by all) and 30% its own
    (FC_RHO), and a slab still to go has its kind drawn anew. Chance your N slabs profit together = the draws that end above
    zero (never above the chance's cap, 85%); Typical result = the slabs' middle outcomes added up; Bad month / Good month =
    the 10% and 90% points of the draws. Everything follows Show's boxes and the Bought marks: no button to press. */
@@ -2349,25 +2356,28 @@ const slabsN = () => Math.max(1, Math.min(999, Math.round(+S.settings.slabs) || 
 const slabsRec = cap => Math.max(1, Math.min(Math.max(10, Math.ceil(cap / KBAND[1])), Math.floor(cap / KBAND[0]) || 1));
 function slabsStats() {
   const s = S.settings, fc = D && D.fc, cap = numSet('capital'), ship = numSet('ship'), N = slabsN(), ask = (+s.under || 0) / 100, h = +s.hold || 0;
-  const got = slabsArr().filter(sl => sl.st === 'bought').map(sl => ({sl, x: calc(sl)})).filter(o => o.x.pay > 0);
-  const spent = got.reduce((a, o) => a + o.x.pay, 0), left = cap - spent, B = [];
-  let skip = 0;
-  for (const o of got) {                                 // a bought slab: its own kind's odds, at the price paid
-    const x = o.x;
-    if (x.std == null || x.net == null) { skip++; continue; }
-    if (o.sl.demo) { const c = POOL[o.sl.c]; B.push({std: x.std, d: x.d, pay: x.pay, mid: x.net, nm: [c.mu3 * h / 3, c.sd3 * Math.sqrt(h / 3)]}); }
-    else if (x.t) B.push({std: x.std, d: x.d, pay: x.pay, mid: x.net, t: x.t});
-    else skip++;
-  }
-  const gated = !!(s.gate && marketDown()), st = fc ? kindStats() : null, on = st ? st.kinds.filter(k => k.on && k.t) : [];
-  const m = Math.max(0, N - got.length), each = m > 0 && left > 0 ? left / m : 0;
+  const P = plan(), B = [], Cn = [];
+  const item = o => {                                    // a real slab's odds: its own kind's, at its own price
+    const x = o.x; if (x.std == null || x.net == null) return null;
+    if (o.sl.demo) { const c = POOL[o.sl.c]; return {std: x.std, d: x.d, pay: x.pay, mid: x.net, nm: [c.mu3 * h / 3, c.sd3 * Math.sqrt(h / 3)]}; }
+    return x.t ? {std: x.std, d: x.d, pay: x.pay, mid: x.net, t: x.t} : null;
+  };
+  const got = P.all.filter(o => o.sl.st === 'bought' && o.x.pay > 0);
+  let skip = 0; for (const o of got) { const it = item(o); if (it) B.push(it); else skip++; }
+  for (const o of P.chosen) { const it = item(o); if (it) Cn.push(it); }
+  const spent = P.spent, cSum = P.chosen.reduce((a, o) => a + o.x.pay, 0), left = cap - spent - cSum, known = got.length + P.chosen.length, per = P.per;
+  // WHAT A SLAB STILL TO COME COSTS (2026-12-21, g93): the average of what you paid and of what is in your buys - never over the most
+  // one slab may take; with nothing bought or picked yet, the capital split over the number typed
+  const each = known ? Math.min((spent + cSum) / known, per) : cap / N;
+  const m = each > 0 && left > 0 ? Math.min(1000, Math.floor(left / each + 1e-9)) : 0;
+  const gated = P.gated, st = fc ? kindStats() : null, on = st ? st.kinds.filter(k => k.on && k.t) : [];
   let W = on.map(k => k.sold), tw = W.reduce((a, v) => a + v, 0); if (!(tw > 0)) { W = on.map(() => 1); tw = on.length; }
-  const G = each > 0 && !gated && on.length && ask < 1 ? on.map((k, i) => ({t: k.t, w: W[i] / tw})) : [];
-  const mGo = G.length ? m : 0, stdGo = mGo ? (each + ship) / (1 - ask) : 0, cnt = B.length + mGo;
-  const o = {N, rec: slabsRec(cap), cap, per: cap * Math.min(1, 2 / N), nb: got.length, spent, left, m, each, mGo, cnt, skip, gated, locked: !fc, noKinds: !!fc && !on.length};
+  const G = m > 0 && !gated && on.length && ask < 1 ? on.map((k, i) => ({t: k.t, w: W[i] / tw})) : [];
+  const mGo = G.length ? m : 0, stdGo = mGo ? (each + ship) / (1 - ask) : 0, R = B.concat(Cn), cnt = R.length + mGo;
+  const o = {N, rec: slabsRec(cap), cap, per, nb: got.length, spent, nc: P.chosen.length, cSum, left, known, m, each, mGo, nB: B.length, nC: Cn.length, cnt, total: known + m, skip, gated, locked: !fc, noKinds: !!fc && !on.length};
   if (!cnt) return o;
-  o.mid = B.reduce((a, b) => a + b.mid, 0) + mGo * G.reduce((a, g) => a + g.w * netOf(stdGo, midOf(fc, g.t), ask), 0);
-  o.out = B.reduce((a, b) => a + b.pay + ship, 0) + mGo * (each + ship);
+  o.mid = R.reduce((a, r) => a + r.mid, 0) + mGo * G.reduce((a, g) => a + g.w * netOf(stdGo, midOf(fc, g.t), ask), 0);
+  o.out = R.reduce((a, r) => a + r.pay + ship, 0) + mGo * (each + ship);
   const n = Math.max(300, Math.min(2000, Math.round(60000 / cnt)));
   let seed = 12345; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed + 0.5) / 4294967296; };
   const gauss = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
@@ -2376,7 +2386,7 @@ function slabsStats() {
   const uOf = z => Math.min(0.9995, Math.max(0.0005, Phi(z)));
   for (let k = 0; k < n; k++) {
     const zm = gauss(); let t = 0;
-    for (const b of B) { const z = wm * zm + wo * gauss(); t += netOf(b.std, b.nm ? b.nm[0] + b.nm[1] * z : draw(fc, b.t, uOf(z)), b.d); }
+    for (const r of R) { const z = wm * zm + wo * gauss(); t += netOf(r.std, r.nm ? r.nm[0] + r.nm[1] * z : draw(fc, r.t, uOf(z)), r.d); }
     for (let j = 0; j < mGo; j++) { const v = rnd(); let i = 0; while (i < cum.length - 1 && cum[i] < v) i++; t += netOf(stdGo, draw(fc, G[i].t, uOf(wm * zm + wo * gauss())), ask); }
     tot[k] = t;
   }
@@ -2387,23 +2397,29 @@ function slabsStats() {
 }
 function slabsBody() {
   let o; try { o = slabsStats(); } catch (e) { return '<p class="note" style="margin:0">These figures could not be worked out: ' + esc(String((e && e.message) || e)) + '</p>'; }
-  const N = o.N, few = N < o.rec, nf = v => Number(v || 0).toLocaleString('en-US'), s = S.settings;
-  const prog = o.nb ? 'Bought ' + nf(o.nb) + ' for ' + money(o.spent) + ' · ' + money(Math.max(0, o.left)) + ' left · ' + (o.m > 0 ? nf(o.m) + ' to go' + (o.each > 0 ? ', about ' + money(o.each) + ' each' : '') : 'none to go' + (o.nb > N ? ' (' + (o.nb - N) + ' more than your ' + N + ')' : ''))
-    : nf(N) + ' to buy, about ' + money(o.cap / N) + ' each';
+  const N = o.N, few = N < o.rec, nf = v => Number(v || 0).toLocaleString('en-US'), s = S.settings, more = o.m >= 1000 ? '1,000+' : nf(o.m);
+  const prog = !o.known ? nf(N) + ' to buy, about ' + money(o.cap / N) + ' each'
+    : [o.nb ? 'Bought ' + nf(o.nb) + ' for ' + money(o.spent) : '', o.nc ? nf(o.nc) + ' in your buys for ' + money(o.cSum) : '', money(Math.max(0, o.left)) + ' left',
+       o.m > 0 ? 'room for about ' + more + ' more at about ' + money(o.each) + ' each' : ''].filter(Boolean).join(' · ');
+  // the count the money really makes: what you bought, what is in your buys, and what the rest buys at the price you have been paying
+  const tot = !o.known ? '' : '<p class="note sbtot' + (o.total < o.rec ? ' sbwarn' : '') + '" style="margin:0">That makes about ' + (o.m >= 1000 ? nf(o.known) + ' + 1,000 or more' : nf(o.total)) + ' slab' + (o.total === 1 ? '' : 's') + ' in all at these prices' +
+    (o.total < o.rec ? ' - under the recommended ' + nf(o.rec) + ': fewer adds risk' : o.total < N ? ' - fewer than the ' + nf(N) + ' you set' : '') + '.</p>';
   const why = o.cnt ? '' : o.locked ? 'Unlock the card data (below) to see these figures.' : o.gated ? 'The market is red and the gate is on: nothing to buy now.' : o.noKinds ? 'No kind is on (Kinds, above): nothing to buy.' : !(o.left > 0) ? 'No money left.' : 'Nothing to work these out from yet.';
   const roi = o.cnt && o.out > 0 ? ' <span class="small muted">' + (o.mid >= 0 ? '+' : '−') + pctS(Math.abs(o.mid / o.out), 1) + '</span>' : '';
   const fig = (lab, v, cls) => '<div class="sbfig"><span>' + lab + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b></div>';
   const tone = v => v > 0 ? 'kup' : v < 0 ? 'kdn' : '';
-  const notes = [o.cnt && o.mGo < o.m ? (o.gated ? 'The market is red and the gate is on, so nothing more is bought now: the figures are for what you bought.' : o.noKinds ? 'No kind is on (Kinds, above), so nothing more is bought: the figures are for what you bought.' : !(o.left > 0) ? 'No money left: the figures are for what you bought.' : '') : '',
+  const notes = [o.cnt && o.mGo < o.m ? (o.gated ? 'The market is red and the gate is on, so nothing more is counted.' : o.noKinds ? 'No kind is on (Kinds, above), so nothing more is counted.' : o.locked ? 'Unlock the card data to count the slabs still to come.' : '') : '',
     o.skip ? o.skip + ' bought slab' + (o.skip > 1 ? 's have' : ' has') + ' no price or no odds on file and ' + (o.skip > 1 ? 'are' : 'is') + ' not in these figures (the money is counted).' : ''].filter(Boolean);
+  const parts = [o.nB ? 'the ' + nf(o.nB) + ' you bought' : '', o.nC ? 'the ' + nf(o.nC) + ' in your buys' : '', o.mGo ? (o.known ? 'about ' + more + ' more like them' : nf(o.mGo) + ' slabs') + ' of the kinds that are on, at your ' + (+s.under || 0).toFixed(1) + '% ask' : ''].filter(Boolean);
+  const forWhat = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || '';
   return '<p class="note sbrec' + (few ? ' sbwarn' : '') + '" style="margin:0">Recommended: at least ' + nf(o.rec) + (few ? ' - fewer adds risk' : '') + ' · no slab over ' + money(o.per) + ' (twice the average)</p>' +
-    '<p class="sbprog">' + prog + '</p>' +
+    '<p class="sbprog">' + prog + '</p>' + tot +
     '<div class="sbfigs">' +
     fig('Chance your ' + (o.cnt ? nf(o.cnt) : nf(N)) + ((o.cnt || N) === 1 ? ' slab profits' : ' slabs profit together'), o.cnt ? pctS(o.p) : '-', '') +
     fig('Typical result', o.cnt ? signed(o.mid) + roi : '-', o.cnt ? tone(o.mid) : '') +
     fig('Bad month (1 in 10)', o.cnt ? signed(o.bad) : '-', o.cnt ? tone(o.bad) : '') +
     fig('Good month (1 in 10)', o.cnt ? signed(o.good) : '-', o.cnt ? tone(o.good) : '') + '</div>' +
-    '<p class="note" style="margin:0">' + (why || 'For ' + (o.nb ? (o.mGo ? 'the ' + nf(o.cnt - o.mGo) + ' you bought and ' + nf(o.mGo) + ' still to go' : 'the ' + nf(o.cnt) + ' you bought') : nf(o.mGo) + ' slabs') + (o.mGo ? ' of the kinds that are on, at your ' + (+s.under || 0).toFixed(1) + '% ask' : '') + ', ' + (s.hold ? 'held ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') : 'with no hold') + '. Typical = the middle outcomes added up; a bad or a good month is the 1 in 10 at either end.') +
+    '<p class="note" style="margin:0">' + (why || 'For ' + forWhat + ', ' + (s.hold ? 'held ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') : 'with no hold') + '. Typical = the middle outcomes added up; a bad or a good month is the 1 in 10 at either end.') +
     (notes.length ? ' ' + notes.join(' ') : '') + '</p>';
 }
 const slabsHtml = () => '<div class="sbuy">' + miniBox('slabs', 'Slabs to buy') + '<div class="sbbody" id="sbuy">' + slabsBody() + '</div></div>';
@@ -2473,7 +2489,7 @@ function showHtml() {
     '<div class="frow"><span>Beep for each new slab read</span><button class="btn" style="min-width:76px" data-a="beep">' + (s.beep ? 'On' : 'Off') + '</button></div>' +
     '<div class="frow"><span>Look slabs up (PSA, card, prices)</span><button class="btn" style="min-width:76px" data-a="lookup">' + (s.lookup ? 'On' : 'Off') + '</button></div>' +
     (s.lookup ? '' : '<p class="note" style="margin:0">Off: a slab read is only listed as its cert link and sent to scans.csv.</p>') +
-    '<p class="note">Chance of profit = how often slabs like it made money (broke even or better) over your hold, bought at that % under, after eBay’s fee (14.11%) and shipping - the website’s Recording math. Kinds picks which kinds of line the plan buys - by two minimums (chance of profit and ROI) or by hand - and shows how many slabs of each sold last month. The plan spends on the slabs that qualify, in Buy first’s order (Most money: the best predicted return first; Best chance of profit: the surest first), up to your capital. Predicted net and ROI are the middle outcome of slabs like it (half did better, half worse), with the slab’s own range under it: at Range covers 90%, 1 in 10 such slabs landed under the low end and 1 in 10 above the top (a win) - every slab of one kind shows the same %. Slabs to buy is how many slabs you mean to spread the capital over: no slab may take more than twice the average, and its four figures are for the slabs you bought plus the ones still to go, of the kinds that are on. Min sales last mo keeps slabs that sold fewer times on Card Ladder last month out of your buys.</p>' +
+    '<p class="note">Chance of profit = how often slabs like it made money (broke even or better) over your hold, bought at that % under, after eBay’s fee (14.11%) and shipping - the website’s Recording math. Kinds picks which kinds of line the plan buys - by two minimums (chance of profit and ROI) or by hand - and shows how many slabs of each sold last month. The plan spends on the slabs that qualify, in Buy first’s order (Most money: the best predicted return first; Best chance of profit: the surest first), up to your capital. Predicted net and ROI are the middle outcome of slabs like it (half did better, half worse), with the slab’s own range under it: at Range covers 90%, 1 in 10 such slabs landed under the low end and 1 in 10 above the top (a win) - every slab of one kind shows the same %. Slabs to buy is about how many slabs you mean to spread the capital over: no slab may take more than twice the average. Once you have bought or picked slabs, it counts what the money really buys - the slabs you bought, the ones in your buys, and as many more as the money left buys at the price you have been paying - and its four figures are for those. Min sales last mo keeps slabs that sold fewer times on Card Ladder last month out of your buys.</p>' +
     '<h2 class="h2" style="margin-top:14px">Card data</h2>' +
     '<div class="' + (DSTATE === 'ok' ? 'okbox' : DSTATE === 'err' ? 'warnbox' : 'note') + '">' + dataLine + '</div>' +
     (DSTATE === 'ok' ? '<button class="btn" data-a="reload">Refresh the card data</button>' : '<button class="btn primary" data-a="unlock">Unlock with your site password</button>') +
