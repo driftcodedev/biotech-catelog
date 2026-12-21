@@ -5518,6 +5518,25 @@ and the site password once), and the old screen's two other jobs kept as small b
   suites ported where they named the removed boxes (g79_t12_s, g80_t1_s, g91_t1_s, g91_t2_s, t9_s; t8 tested the share
   box and is retired). g79_t14's phone part is flaky on its own (a re-render between its fill and its click, at the
   build before this one too).
+  LIVE 2026-12-21 01:37 UTC (commits 0501d029 model + collector, 66e42f7d the page patch; the collector restarted on the
+  new code at 01:26; app.js fc6f48c0, sw.js fdb44134, app.css 8cb844b7). VERIFY THE APP'S FILES FROM A PAGE OUTSIDE
+  /app/ (hit.html, fetching app/app.js): Brett's Chrome has the phone app's service worker, and a tab inside /app/ is
+  handed the worker's saved copy first - the old app.js with the new HEAD headers, which looked like a half deploy.
+  WHAT HISTORY SHOWS NOW on the full data ($20,000, 14.1% under; read off the live site): kinds BY MINIMUMS 55 / 15,
+  most money first - 2 months: 19 months with a result, predicted +22.3% -> actual +17.9%, 77% of the 7,802 qualifying
+  slabs made money (Chance shown 84%), the middle slab +16.7% (predicted +22.3%), 80% of baskets profited (the plan's
+  chance 85%), 66 slabs a basket; 3 months: 26 months, +27.5% -> +29.1%, 85% made money (82% shown), 81% of baskets
+  (84%). ALL 13 KINDS BY HAND, best chance first (Brett's setting that evening) - 2 months: 27 months, predicted +7.8%
+  -> actual +12.1% (before this build the top of the list: +20.1% -> +16.4%), 62% of 50,923 slabs made money (64%
+  shown), the middle slab +7.1% (+7.2%), 82% of baskets (69%), ~100 slabs a basket; 3 months: +13.0% -> +18.0%. So
+  the middles added up run UNDER the actual where nothing is selected (a basket of 100 lands near the slabs' average,
+  which a few winners lift above their middle) and OVER it where kinds are chosen by minimums at 2 months (the chosen
+  kinds' luck does not repeat in full) - both are what the correction study (B32) is for. A month with all kinds on
+  has up to 4,567 qualifying slabs; the 59 months run in about 2 seconds in Chrome.
+  ALSO THAT EVENING, Brett asked why History's boxes and Forecasting's How the model did differ ("why aren't they the
+  same?"): the same replay, but How the model did counts only the last 30 months (its "The last __ months" box) and
+  History all 59 - one older month with a result made the difference (27 against 26). He was told to type 59, and
+  offered a default of every month (not changed).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
