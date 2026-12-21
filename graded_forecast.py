@@ -759,7 +759,9 @@ def build(cd, keep_ids=None, today=None, pages=None, link=None, P=None, meta=Non
 # ON THE MODEL OF 2026-11-23 SINCE THAT DAY'S SECOND CHANGE: each month's level as it read then, the odds of each cell
 # from the decisions whose hold was over by then, the month's lines by cell in tie-breaker order.
 HIST_QS = [round(i / 20, 2) for i in range(1, 20)]    # the replay's odds grids: 5% .. 95% (smaller file)
-HIST_K = 16                                           # candidates kept per month, cell and grade, best tie-breaker first
+HIST_K = 0                                            # candidates kept per month, cell and grade, best tie-breaker first; 0 = EVERY candidate
+                                                      # (2026-12-21, Brett: History is to measure every slab that qualified, not the top of the
+                                                      # buy list - it was 16; the file grows from ~0.75 MB to ~2.8 MB gzipped)
 HIST_BAND = (50.0, 5000.0)                            # the replay's candidates: bought inside the page's default band
 HIST_MIN = 30                                         # an odds cell needs this many realized cases over MIN_MONTHS months ...
 
@@ -815,7 +817,8 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None):
     hold was over by then - [mean, the 5% .. 95% grid] - when there were HIST_MIN cases over MIN_MONTHS months and half
     of that level's months so far; else that level's seasoned PSA lines together, known then; else (first[month] = 1
     when the 3-month hold needed it) the whole period's cell, which is hindsight and marked so. cands[month]: the month's lines $50+ with a price that month AND the
-    next (one per Card Ladder page and grade), by cell and grade the HIST_K best by tie-breaker: [card id, line index,
+    next (one per Card Ladder page and grade), by cell and grade in tie-breaker order (every one since 2026-12-21; the HIST_K
+    best when it is set): [card id, line index,
     the price bought at - the NEXT month's median; the month's own for the last month -, code (as doc.fc.sig: tie-breaker
     x 1000 + 1024 x cell + 16384 x flags; F_BEYOND as it read then), the return 1..6 months after the buy x 1000 (null
     while not over or no price), sales that month, sales in the 12 months to it (2026-12-19: History's min 12-month sales),
@@ -882,7 +885,7 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None):
         for c in range(nC):
             for li in range(len(LINES)):
                 idx = np.where(ok & (cell[:, j] == c) & (lix == li))[0]
-                for i in idx[np.argsort(-key[idx], kind="stable")][:HIST_K]:
+                for i in idx[np.argsort(-key[idx], kind="stable")][:HIST_K or None]:
                     ys = []
                     for h in HORIZONS:
                         if last or j + 1 + h > jl or not np.isfinite(Pm[i, j + 1 + h]):

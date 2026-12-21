@@ -2077,7 +2077,7 @@ def gplan_record(v, msg, t, kind="gplan"):
 # {capital, hold, under, ship, bar, share, gate, minSales, minRoi, minNet, rng, order}}); the newest of each side is kept here and published in
 # scan.bin (sync). The other side's Sync button reads the channel itself first (the message is there at once) and falls
 # back on this copy. Nothing is ever changed on either side until its own button is pressed.
-GSET_KEYS = ("capital", "hold", "under", "ship", "bar", "share", "gate", "minSales", "minSales12", "minRoi", "minNet", "rng", "order", "kmode", "kinds")   # kmode / kinds: the Kinds pop-up (2026-12-20) - By minimums or By hand, and the ticked kinds (a bit per kind);   # minSales12: Card Ladder sales in 12 months (2026-12-19)   # rng: Range covers (%), order: Buy first ('money' | 'chance') - 2026-12-10
+GSET_KEYS = ("capital", "hold", "under", "ship", "bar", "share", "gate", "minSales", "minSales12", "minRoi", "minNet", "rng", "order", "kmode", "kinds", "slabs")   # slabs: Slabs to buy (2026-12-21; it took the place of share and minNet, which older pages still send);   # kmode / kinds: the Kinds pop-up (2026-12-20) - By minimums or By hand, and the ticked kinds (a bit per kind);   # minSales12: Card Ladder sales in 12 months (2026-12-19)   # rng: Range covers (%), order: Buy first ('money' | 'chance') - 2026-12-10
 
 
 def gset_record(v, msg, t):
@@ -2090,7 +2090,7 @@ def gset_record(v, msg, t):
             continue
         try:
             vals[k] = (bool(x) if k == "gate" else ("chance" if x == "chance" else "money") if k == "order" else ("hand" if x == "hand" else "min") if k == "kmode"
-                       else int(float(x)) & 8191 if k == "kinds" else round(float(x), 4))
+                       else int(float(x)) & 8191 if k == "kinds" else max(1, min(999, int(float(x)))) if k == "slabs" else round(float(x), 4))
         except (TypeError, ValueError):
             continue
     if vals:
