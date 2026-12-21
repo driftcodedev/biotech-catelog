@@ -5738,8 +5738,20 @@ and the site password once), and the old screen's two other jobs kept as small b
   read. THE ORDER THAT MATTERS: card-data's card_words.csv first, then a site build (the Apply patch workflow does NOT
   start one for graded_site.py: Run workflow by hand), then the collector's next look. Tests: fast/t_words.py 23 (the
   index from a table, the certs, match's order, a new index), fast/t_fast.py 32, t_coll.py 15, t_fast2.py 2; wm/
-  (scratch) holds the comparison of the old and new rule on the real data. NOT DONE: showing a "several" slab's
-  candidates on the phone to pick from; a note on the phone where a match rests on one slab alone.
+  (scratch) holds the comparison of the old and new rule on the real data. LIVE 2026-12-21 07:58:41 UTC (card-data
+  f095c08 at 07:35, the collector on 76eb5442 at 07:38, site build #321 started by hand at 07:37, its index stamped
+  07:54:23Z): "the site's match index ... read - 242,869 certs, 38,844 names (486 fitting several cards)" and "the site's
+  new match index changes the card of 24 read(s) on file", 20 minutes after the push with nothing done on the phone. On
+  Brett's 283 scans on file (scan.bin, before -> after): a card 227 -> 249, several 21 -> 0, not in our data 17 -> 16
+  (the World Championships deck Mew found its card), not Pokemon 17, no figures for the grade 1. The 24: the "several"
+  ones (Shining Raichu 172654917 -> Shining Raichu #111 Neo Destiny; Rayquaza-Rev.Foil 159808076 -> Rayquaza [Reverse
+  Holo] #26 Holon Phantoms; Base Set Alakazam / Charizard / Zapdos, the Legendary Collection reverse foils, Machoke and
+  Hypno 1st Edition, Milotic C Pokemon League ...), the Mew, and TWO THAT HAD BEEN MATCHED TO THE WRONG PRINTING by the
+  old rule's cert route and nobody had noticed: CGC 6135608044 (Wartortle 75/132 Secret Wonders, variant Reverse Holo)
+  sat under the plain Wartortle #75 and PSA 56132349 (Reshiram & Charizard GX SM201, "Promo-Figure Collection") under
+  the [Jumbo] card - both now under the card their words say. Every later Card Ladder ingest refreshes card_words.csv
+  and every site build takes it. NOT DONE: showing a "several" slab's candidates on the phone to pick from; a note on
+  the phone where a match rests on one slab alone.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
