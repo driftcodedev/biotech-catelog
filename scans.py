@@ -461,6 +461,15 @@ def parse_read(o, name=""):
     spec = re.sub(r"\D", "", str(o.get("spec") or ""))       # PSA's number for the card, when the reader attaches it (asked 2026-12-21)
     if g == "psa" and spec:
         rd["spec"] = spec
+    # CGC'S OWN NUMBER FOR THE CARD (2026-12-21 night): the populationID of the page's population-report link, which
+    # the reader attaches as "data": {"links": [...]} (checked on a real read: 491799 = Card Ladder's cgc-491799, the
+    # CGC half of Gardevoir EX #116 Steam Siege's page)
+    if g == "cgc" and isinstance(o.get("data"), dict):
+        for lk in (o["data"].get("links") or []) if isinstance(o["data"].get("links"), list) else []:
+            mm = re.search(r"population-report\S*[?&]populationID=0*(\d{3,9})(?!\d)", str(lk), re.I)
+            if mm:
+                rd["pid"] = mm.group(1)
+                break
     # THE GRADER'S OWN PICTURES of this cert and THIS SLAB'S OWN SALES in PSA's list (2026-12-09, the price checks'
     # step 4): the phone shows them beside the scanned slab - a slab that does not look like its picture is not this
     # cert, and a sale of this very cert is what it last went for
@@ -510,7 +519,10 @@ def match(rd, idx, picks=None):
     cards apart there ("v2": Prerelease / Prerelease + Staff): then it is one of those cards and nothing says which.
     A name whose listings share ONE Card Ladder page ("shr") goes to the listing the table chose, with the others as
     "alt" and sh 1. A LISTING BRETT TAPPED on his phone for a name (picks: {name key: card}, pick()) is that name's
-    card from then on, as long as it is one of the listings the name may be - how 'pick'."""
+    card from then on, as long as it is one of the listings the name may be - how 'pick'.
+    THE GRADER'S OWN NUMBER (the same night; below): how 'spec' where the number found the card; "nu" 1 the number
+    agrees with the name, 2 it found the card, 3 it names another card than the name does (why 'several', both in
+    "alt": asked on the phone, never guessed)."""
     m = {"cid": None, "gk": rd.get("gk"), "how": "", "why": ""}
     if not idx:
         m["why"] = "wait"
@@ -533,19 +545,54 @@ def match(rd, idx, picks=None):
         among = {int(x) for x in a} if a else None           # (an index from before 2026-12-21 does not say: any card)
     cid, how, several = None, "", w == 0
     shared = [int(x) for x in (idx.get("shr") or {}).get(key) or []] if w else []
+    # THE GRADER'S OWN NUMBER FOR THE CARD (2026-12-21 night, Brett: "Build it."): PSA's spec number (rd["spec"]) and
+    # CGC's population number (rd["pid"]) are the same for every slab of one card, and Card Ladder's page is named
+    # after them - the index maps them to our card where the card's page passed the page check ("spec" / "pop": a
+    # card, or the listings that share the page). THE NAME STILL COMES FIRST; the number
+    #   - agrees with the name's card (or a listing on its page): nu 1, a second proof;
+    #   - names ONE of the listings a name fits: that listing, how 'spec' (nu 2) - no tap needed;
+    #   - is all there is for a wording never seen: its card, how 'spec' (nu 2);
+    #   - names ANOTHER card than the name does: nothing is guessed - the read says "several" with both to choose
+    #     from (nu 3), and neither where the cert's sale was filed nor PSA's similar sales decide it.
+    # WHAT THE NUMBER IS NOT USED FOR (tried the same night on the 141,298 slabs pictured on our cards' pages): a page
+    # the page check left open because its slabs carry a name that fits several listings ("between") is not in the
+    # maps. Letting such a page's number choose its paired listing settled 701 of those slabs - Mewtwo #3 rightly (not
+    # the Inverted Stamp Error), but "HO-OH ... NINTENDO POWER NOVEMBER" onto Ho-oh [Pokemon Center NY] and "BULBASAUR
+    # ... BEST BUY EXCLUSIVE" onto the plain Bulbasaur: there the PAIRING of the page is the open question, and the
+    # number only says which page, not which listing. Those names stay with the tap.
+    num = rd.get("spec") if rd["g"] == "psa" else rd.get("pid")
+    nc = (idx.get("spec" if rd["g"] == "psa" else "pop") or {}).get(str(num)) if num else None
+    ncl = [int(x) for x in nc] if isinstance(nc, list) else [int(nc)] if nc else []
+    nu = 0
     if w:
-        cid, how = w, "words"
+        cid, how = int(w), "words"
+        if ncl:
+            if cid in ncl or any(x in shared for x in ncl):
+                nu = 1
+            else:
+                among, several, cid, how, shared, nu = {int(w)} | set(ncl), True, None, "", [], 3
+    elif several:
+        hit = [x for x in ncl if among is None or x in among]
+        if hit:
+            cid, how, shared, nu = hit[0], "spec", hit[1:], 2
+        elif ncl:
+            among, nu = set(among) | set(ncl), 3
+    elif ncl:
+        cid, how, shared, nu = ncl[0], "spec", ncl[1:], 2
     pk = (picks or {}).get(name_key(rd))
     if pk:                                                   # Brett's tap for this name: one of the listings it may be
-        if (several and among and int(pk) in among) or (w and int(pk) in [int(w)] + shared):
-            if w and int(pk) != int(w):
-                shared = [int(w)] + [x for x in shared if x != int(pk)]
-            cid, how = int(pk), "pick"
-    if cid is None:
+        pk = int(pk)
+        if cid is not None and (pk in shared or (pk == cid and (how == "words" or shared))):
+            if pk != cid:                                    # (another listing on the same Card Ladder page)
+                shared = [cid] + [x for x in shared if x != pk]
+            cid, how = pk, "pick"
+        elif cid is None and several and among and pk in among:
+            cid, how = pk, "pick"
+    if cid is None and nu != 3:
         hit = certs.get(rd["g"] + ":" + rd["c"])
         if hit and (among is None or int(hit[0]) in among):
             cid, how = hit[0], "cert"
-    if cid is None and rd.get("sales"):
+    if cid is None and nu != 3 and rd.get("sales"):
         found = {certs[k][0] for k in (rd["g"] + ":" + c for c in rd["sales"]) if k in certs}
         if among is not None:
             found = {c for c in found if int(c) in among}
@@ -557,8 +604,12 @@ def match(rd, idx, picks=None):
         m["why"] = "several" if several else "not pokemon" if rd.get("np") else "no card"
         if several and among:
             m["alt"] = sorted(among)[:6]                     # the listings it may be: the phone shows them to tap
+        if nu == 3:
+            m["nu"] = 3                                      # (the name and the number name different cards)
         return m
     m["cid"], m["how"] = int(cid), how
+    if nu:
+        m["nu"] = nu
     if shared:
         m["alt"], m["sh"] = shared[:6], 1
     elif how == "pick" and among:
@@ -593,6 +644,8 @@ def compact(rd):
         out["alt"] = m["alt"]
         if m.get("sh"):
             out["sh"] = 1
+    if m.get("nu"):                                          # the grader's own number: 1 agrees with the name, 2 found the card,
+        out["nu"] = m["nu"]                                  # 3 names another card than the name (nothing guessed)
     return {k: v for k, v in out.items() if v not in (None, "")}
 
 
@@ -901,7 +954,7 @@ def reads_tick(v, idx=None):
         for k, rd in out.items():
             old = reads.get(k)
             if old is None or rd["at"] > old.get("at", "") or (rd["at"] == old.get("at") and (    # (the same read, parsed by newer
-                    rd.get("wk2") != old.get("wk2") or rd.get("spec") != old.get("spec"))):      # code: CGC's second line, PSA's spec)
+                    rd.get("wk2") != old.get("wk2") or rd.get("spec") != old.get("spec") or rd.get("pid") != old.get("pid"))):   # code: CGC's second line, the graders' numbers)
                 keep_pictures(rd, old)
                 reads[k] = rd
                 changed.append(k)
@@ -937,15 +990,23 @@ def reads_tick(v, idx=None):
             if rd.get("vr2"):
                 rd["wk2"] = words_key(rd["g"], rd.get("nm"), rd.get("st"), rd.get("no"), f"{rd.get('vr') or ''} {rd['vr2']}", rd.get("yr"), rd.get("lg"))
             m, was = match(rd, idx, picks), rd.get("m") or {}
-            if k not in fresh and (m.get("cid"), m.get("gk"), m.get("why"), m.get("alt"), m.get("sh")) != (
-                    was.get("cid"), was.get("gk"), was.get("why"), was.get("alt"), was.get("sh")):
+            if k not in fresh and (m.get("cid"), m.get("gk"), m.get("why"), m.get("alt"), m.get("sh"), m.get("nu")) != (
+                    was.get("cid"), was.get("gk"), was.get("why"), was.get("alt"), was.get("sh"), was.get("nu")):
                 changed.append(k)                            # (the card, the grade or the reason - not merely how it was found)
             rd["m"] = m
         if len(changed) > len(fresh):
             log(f"Scans: the site's new match index changes the card of {len(changed) - len(fresh)} read(s) on file")
+        nall = [(rd.get("m") or {}).get("nu") for rd in reads.values() if rd.get("spec") or rd.get("pid")]
+        if nall:                                             # the reads that carry the grader's own number, against this index
+            log(f"Scans: {len(nall)} read(s) on file carry the grader's own card number - {nall.count(1)} agree with the name, "
+                f"{nall.count(2)} found the card, {nall.count(3)} name another card than the name, {sum(1 for x in nall if not x)} not in the index")
     else:
         for k in changed:
             reads[k]["m"] = match(reads[k], idx, picks)
+    nus = [(reads[k].get("m") or {}).get("nu") for k in changed if k in reads]
+    if any(nus) and not full:                                # the graders' own numbers on the reads that just came
+        log(f"Scans: the grader's own card number on {sum(1 for x in nus if x)} of these {len(nus)} read(s) - "
+            f"{nus.count(1)} agree with the name, {nus.count(2)} found the card, {nus.count(3)} name another card than the name (asked on the phone)")
     if DRY_RUN or time.time() < _sr["next"]:
         return changed, full
     if not sr_pub(v):

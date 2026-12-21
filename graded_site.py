@@ -1839,7 +1839,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     print(f"graded: eBay asks - " + (f"sweep {((asks_doc.get('last') or {}).get('n'))} on file ({len(asks):,} cards); {ask_n['lines with asks']:,} of our lines have copies listed within reach of their price; "
                                      f"sign ak (out) {ask_n['ak']:,}, aw (a note) {ask_n['aw']:,}" if asks_doc else "none on file yet (the collector's sweep, gasks.py)"))
     try:
-        ix = scan_index(doc, ix_certs, ix_rows, ix_known, pg_c, load_card_words(cd))
+        ix = scan_index(doc, ix_certs, ix_rows, ix_known, pg_c, load_card_words(cd), number_maps(cd))
         ix_note = ix.pop("_note", "the names by the old rule (no card_words.csv in card-data)")
         ni = write_enc(os.path.join(out_dir, "scanidx.bin"), ix, key)
         print(f"scan index: {len(ix['certs']):,} certs, {len(ix['words']):,} grader names ({sum(1 for x in ix['words'].values() if not x):,} "
@@ -1930,6 +1930,43 @@ def load_page_check(cd):
     return out
 
 
+def number_maps(cd):
+    """THE GRADERS' OWN NUMBERS FOR OUR CARDS (2026-12-21 night, Brett: "Build it."): PSA's spec number and CGC's
+    population number are the same for every slab of one card, and Card Ladder names its pages after them
+    (card_ids.csv psa_spec / cgc_id; Brett's reader attaches the number to each read since that evening). ->
+    ({PSA spec: card}, {CGC number: card}) for the scan index: scans.match() holds a scanned slab's name against its
+    number, and matches a wording never seen by the number alone. ONLY where the card's Card Ladder page PASSED THE
+    PAGE CHECK (page_check.csv: own, given the page, or mixed) and this grader's slabs on the page say so (own) or
+    none of them is read; never a card on another card's page, and not a page left open because its slabs carry a
+    name that fits several listings (there the pairing itself is the open question - scans.match's note). A number
+    that several listings share (they sit on one Card Ladder page) -> the list, the "confirmed" pairing first, then
+    the lower id."""
+    import csv
+    chk = {}
+    p = os.path.join(cd, "ids", "page_check.csv")
+    if os.path.exists(p):
+        with open(p, newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                chk[str(r.get("pricecharting_id") or "")] = r
+    maps = {"psa": {}, "cgc": {}}
+    p = os.path.join(cd, "ids", "card_ids.csv")
+    if not chk or not os.path.exists(p):
+        return {}, {}
+    with open(p, newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            c = str(r.get("pricecharting_id") or "")
+            k = chk.get(c)
+            if not c.isdigit() or r.get("status") not in ("confirmed", "likely", "review") or not k \
+                    or k.get("verdict") not in ("own", "given the page", "mixed"):
+                continue
+            for g, col in (("psa", "psa_spec"), ("cgc", "cgc_id")):
+                n = re.sub(r"\D", "", r.get(col) or "").lstrip("0")
+                if n and (k.get(g) or "") in ("own", "unread", ""):
+                    maps[g].setdefault(n, []).append((0 if r.get("status") == "confirmed" else 1, int(c)))
+    fin = lambda d: {n: (v[0][1] if len(v) == 1 else [c for _, c in sorted(v)]) for n, v in d.items()}
+    return fin(maps["psa"]), fin(maps["cgc"])
+
+
 def load_card_words(cd):
     """card-data ids/card_words.csv (tools/clingest/card_words.py, each Card Ladder ingest): which of our cards each
     grader's name belongs to - [rows] or None when the file is not there."""
@@ -1941,7 +1978,7 @@ def load_card_words(cd):
         return list(csv.DictReader(f)) or None
 
 
-def scan_index(doc, certs, rows, known, pg_c, table=None):
+def scan_index(doc, certs, rows, known, pg_c, table=None, numbers=None):
     """The scan-match index (scanidx.bin) scans.py matches the reads of Brett's scans with: how each grader names each
     of our cards (words: scans.words_key -> the card, 0 where the name fits several; amb: those several), every cert we
     know with its card and grade, and the grades each card has figures for.
@@ -2025,9 +2062,12 @@ def scan_index(doc, certs, rows, known, pg_c, table=None):
                     sims += 1
         note = (f"names from card_words.csv ({len(table):,} rows); certs by their page's words: {moved:,} moved to another card, "
                 f"{left:,} left out, {sims:,} added from PSA's lists of similar sales")
-        return {"t": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "v": 2, "gk": list(GK), "certs": certs, "words": words,
-                "amb": amb, "shr": shr, "v2": v2s, "rows": rows,
-                "_note": note + f"; {len(shr):,} names shared by listings on one page, {len(v2s)} CGC names a second line tells apart"}
+        spec, pop = numbers or ({}, {})
+        return {"t": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "v": 3, "gk": list(GK), "certs": certs, "words": words,
+                "amb": amb, "shr": shr, "v2": v2s, "spec": spec, "pop": pop, "rows": rows,
+                "_note": note + f"; {len(shr):,} names shared by listings on one page, {len(v2s)} CGC names a second line tells apart"
+                                f"; the graders' own numbers: {len(spec):,} PSA spec numbers and {len(pop):,} CGC numbers of cards whose page "
+                                f"passed the page check ({sum(1 for x in list(spec.values()) + list(pop.values()) if isinstance(x, list)):,} shared by listings on one page)"}
     for (g, cert), w in pg_c.items():
         cid = known.get((g, cert))
         if cid is None:
