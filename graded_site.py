@@ -567,7 +567,8 @@ def list_pages(cl_pg):
     out = {}
     for (g, c), w in cl_pg.items():
         out[(g, c)] = {"grader": g, "cert": c, "card_name": w.get("name") or "", "set": w.get("set") or "",
-                       "card_number": w.get("number") or "", "variety": w.get("variety") or "", "year": w.get("year") or "",
+                       "card_number": w.get("number") or "", "variety": w.get("variety") or "", "variety2": w.get("variety2") or "",
+                       "year": w.get("year") or "",
                        "language": w.get("language") or "", "grade": w.get("grade") or "", "pop_this_grade": w.get("pop") or "",
                        "pop_higher": w.get("pop_higher") or "", "price_estimate": w.get("estimate") or "",
                        "read_at": w.get("read_at") or "", "title": "", "recent_sales": "",
@@ -1254,6 +1255,12 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     last_m = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
     ids_df = load_ids(cd)
     prof = load_profiles(cd)
+    prof_page = {}                                          # Card Ladder page -> its newest read, whichever card it was read for
+    for o_ in prof.values():
+        k_ = cl_page(o_.get("pid"))
+        if k_ not in prof_page or str(o_.get("read", "")) >= str(prof_page[k_].get("read", "")):
+            prof_page[k_] = o_
+    pchk = load_page_check(cd)                              # the page check: {card: {"v": verdict, "off": graders, "wp": [page, owner, name]}}
     marks = load_marks(cd)
     matches = load_matches(cd)
     matched = {int(r["pricecharting_id"]): r for r in ids_df.to_dict("records") if str(r["pricecharting_id"]).isdigit()}
@@ -1288,6 +1295,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     checks = []
     grade_diff = 0                                          # rows whose PC grade and CL grade differ (no price comparison there)
     moved_certs = down_pc = 0                               # certs moved to the grader's grade; half grades priced one grade down
+    mixed_off = 0                                           # cards with one grader's Card Ladder side left out (the page check: mixed)
     ix_certs, ix_rows, ix_known = {}, {}, {}                # the scan-match index (scans.py): cert -> [card, grade], card -> grades, (grader, cert) -> card
     print(f"graded: dictionary {dic.n} terms, TCGplayer facts for {len(tcgf):,} PriceCharting cards, "
           f"TCGplayer product pages read for {sum(1 for d in tdet.values() if d.get('status') == 'ok'):,}, "
@@ -1332,6 +1340,10 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     for cid, rank in base:
         r = matched.get(cid) or {}                          # {} = not matched to Card Ladder (yet)
         pr = prof.get(str(cid)) if r else None
+        if r:                                               # a page GIVEN to its owner by the page check (card-data card_words.py,
+            pg0 = cl_page(r.get("cl_profile_id", ""))       # 2026-12-21) was read under the card it was found with: the page's
+            if not pr or cl_page(pr.get("pid")) != pg0:     # own read counts (a profile is the page's, whichever card it was read for)
+                pr = prof_page.get(pg0) or pr
         nrow0 = len(rows)
         clg = {}                                            # gk -> [pop, cl value, last sold]
         if pr:
@@ -1351,6 +1363,14 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
                 for (m_, c_), ce_ in v_["ce"].items():
                     cert_sales.setdefault(("c" if gk_.startswith("cgc") else "p") + ce_, []).append(
                         [cl_sales.day_str(m_ // 1440), c_ / 100.0, v_["it"].get((m_, c_), ""), int(cid), GI[gk_]])
+        off_ = (pchk.get(int(cid)) or {}).get("off")         # THE PAGE CHECK, "mixed": the page's slabs of this grader are another
+        if off_ and pr:                                     # card's (Card Ladder crossed the Evolutions holo / reverse foil CGC
+            cut_ = lambda d: {k: v for k, v in (d or {}).items() if k.split("|")[0] not in off_}   # noqa: E731 - numbers): no
+            clg, mon = cut_(clg), cut_(mon)                 # Card Ladder side for that grader's rows, rather than the other card's
+            if Pg:
+                Pg = dict(Pg, s=cut_(Pg["s"]), k=cut_(Pg["k"]), m=cut_(Pg["m"]))
+            Ph = cut_(Ph) if Ph else Ph
+            mixed_off += 1
         rday = cl_sales.day_no(Pg["read"]) if Pg and Pg.get("read") else None
         if Pg and int(cid) in gw_cids:                       # a line of a month's Forecasting list: its sales and their eBay items, for the Sell check
             for gk_, (dd_, pp_) in Pg["s"].items():
@@ -1605,7 +1625,8 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
         for f, (a, b, res) in fc.items():
             checks.append([cid, f, a if a is not None else "", b if b is not None else "", res,
                            (a1.get(f) or ["", ""])[0], (a1.get(f) or ["", ""])[1]])
-        cls = "read" if pr else "nomatch" if (not r and cl_runs.get(cid) == "nomatch") else "pending"
+        wp_ = (pchk.get(int(cid)) or {}).get("wp") if not r else None   # on another card's page (the page check): no match, and why
+        cls = "read" if pr else "nomatch" if (not r and (wp_ or cl_runs.get(cid) == "nomatch")) else "pending"
         if not r:                                           # not matched (yet): the PriceCharting side and the slabs only
             tp = {c: v for c in gt.CATS for v in [ps.terms(c)] if v}
             ta = {c: v for c in gt.CATS for v in [au.terms(c)] if v} if au else {}
@@ -1624,6 +1645,8 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
             c0 = {k: v for k, v in c0.items() if v not in ("", None, [], {}) and v != ["", "", ""]}
             c0["pi"] = ps.artist                            # '' = TCGplayer shows none, None = not read: both mean something
             c0["cls"], c0["qr"] = cls, rank
+            if wp_:
+                c0["wp"] = wp_
             cards[str(cid)] = c0
             tr = {"pc": {PC_LINES[c]: v for c, v in (pmon.get(cid) or {}).items() if c == "psa_10"}, "ps": {}, "pm": pm_lines(pmon.get(cid))}
             for k, sl in (psales.get(cid) or {}).items():
@@ -1762,7 +1785,8 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     FP = None
     try:
         import graded_forecast
-        FP = graded_forecast._prep(cd, keep, today, pages=clp, link=link, meta=fc_meta(cd, cards, pc))
+        FP = graded_forecast._prep(cd, keep, today, pages=clp, link=link, meta=fc_meta(cd, cards, pc),
+                                   off={c: x["off"] for c, x in pchk.items() if x.get("off")})
         doc["fc"] = graded_forecast.build(cd, keep, today, P=FP) if FP is not None else {"err": "no Card Ladder sales for the listed cards yet"}
         lvl = doc["fc"].get("level") or {}
         print(f"graded forecast: {doc['fc'].get('n_ranked', 0):,} of {doc['fc'].get('n_lines', 0):,} Card Ladder lines have a standard price and are read "
@@ -1821,6 +1845,8 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
         print(f"scan index: {len(ix['certs']):,} certs, {len(ix['words']):,} grader names ({sum(1 for x in ix['words'].values() if not x):,} "
               f"naming more than one card), {len(ix['rows']):,} cards -> scanidx.bin ({ni / 1e3:.0f} KB gzip); "
               f"{moved_certs:,} certs moved to their grader's grade, {down_pc:,} half-grade rows priced one grade down on the PriceCharting side; "
+              f"the page check: {sum(1 for x in pchk.values() if x.get('wp')):,} cards on another card's page (no Card Ladder side), "
+              f"{mixed_off:,} with one grader's Card Ladder side left out; "
               + ix_note)
     except Exception as e:                                   # noqa: BLE001
         print("scan index failed:", f"{type(e).__name__}: {e}")
@@ -1880,6 +1906,30 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
 _SIM = re.compile(r"PSA\s+(\d+(?:\.5)?)\s+(\d{7,10})")
 
 
+def load_page_check(cd):
+    """card-data ids/page_check.csv (tools/clingest/card_words.py, 2026-12-21): is each paired card's Card Ladder page its
+    own, by the slabs pictured on it? -> {card: {"v": verdict, "off": {graders whose slabs on the page are another
+    card's - verdict mixed}, "wp": [the page, the owner's id, the owner's name] for a card on another card's page}}.
+    A card on another card's page has status wrong_page in card_ids.csv, so it is not matched here at all."""
+    import csv
+    p = os.path.join(cd, "ids", "page_check.csv")
+    out = {}
+    if not os.path.exists(p):
+        return out
+    with open(p, newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            c = str(r.get("pricecharting_id") or "")
+            if not c.isdigit():
+                continue
+            x = {"v": r.get("verdict") or ""}
+            if x["v"] == "mixed":
+                x["off"] = {g for g in ("psa", "cgc") if str(r.get(g) or "").startswith("other")}
+            elif x["v"] == "wrong page":
+                x["wp"] = [r.get("cl_profile_id") or "", r.get("owner") or "", r.get("owner_name") or ""]
+            out[int(c)] = x
+    return out
+
+
 def load_card_words(cd):
     """card-data ids/card_words.csv (tools/clingest/card_words.py, each Card Ladder ingest): which of our cards each
     grader's name belongs to - [rows] or None when the file is not there."""
@@ -1910,24 +1960,45 @@ def scan_index(doc, certs, rows, known, pg_c, table=None):
     words, amb = {}, {}
 
     def key_of(g, w):
-        wk = scans.words_key(g, w.get("card_name", ""), w.get("set", ""), w.get("card_number", ""), w.get("variety", ""),
+        var = w.get("variety", "")
+        if g == "cgc":                                       # (CGC's second line: Brett's own reads keep it in these two columns,
+            var = " ".join(x.strip() for x in (var, w.get("CGC Variant 2") or "", w.get("CGC Error Type") or "",   # the cert list's
+                                               w.get("variety2") or "") if x and x.strip())                       # pages in variety2)
+        wk = scans.words_key(g, w.get("card_name", ""), w.get("set", ""), w.get("card_number", ""), var,
                              w.get("year", ""), w.get("language", ""))
         return g + "|" + wk if wk else ""
 
     if table:
+        shr, firsts = {}, {}
         for r in table:
             g = (r.get("grader") or "").lower()
-            wk = scans.words_key(g, r.get("name", ""), r.get("set", ""), r.get("number", ""), r.get("variety", ""), r.get("year", ""),
-                                 r.get("language", ""))
+            # CGC'S SECOND LINE IS PART OF THE NAME (2026-12-21, card-data card_words.py variant()): "Variant 2" and
+            # the error line, as scans.parse_read joins them for a scanned slab (rd["wk2"])
+            v2 = (r.get("variety2") or "").strip()
+            wk = scans.words_key(g, r.get("name", ""), r.get("set", ""), r.get("number", ""),
+                                 " ".join(x for x in (r.get("variety", ""), v2) if x), r.get("year", ""), r.get("language", ""))
             if not wk:
                 continue
             card = (r.get("card") or "").strip()
             if card.isdigit():
                 words[g + "|" + wk] = int(card)
+                sh = [int(x) for x in (r.get("shares") or "").split(";") if x.isdigit()]
+                if sh:                                       # the other listings on the same Card Ladder page: the Card Ladder
+                    shr[g + "|" + wk] = sh                   # figures are the same whichever it is; which listing is open
             else:                                            # several: the candidates that fit it equally well
                 cands = [x.split(":") for x in (r.get("others") or "").split(";") if x]
                 words[g + "|" + wk] = 0
                 amb[g + "|" + wk] = [int(c[0]) for c in cands if len(c) > 1 and c[1] == cands[0][1] and c[0].isdigit()]
+            if g == "cgc":
+                w1 = scans.words_key(g, r.get("name", ""), r.get("set", ""), r.get("number", ""), r.get("variety", ""), r.get("year", ""),
+                                     r.get("language", ""))
+                f1 = firsts.setdefault(g + "|" + w1, [set(), set()])   # [what its names came to, the cards they may be]
+                f1[0].add(int(card) if card.isdigit() else 0)
+                f1[1].update([int(card)] if card.isdigit() else amb.get(g + "|" + wk, []))
+        # the first lines whose second line tells cards apart (Prerelease / Prerelease + Staff, Cosmos Holo / Galaxy Star
+        # Holo): a scanned slab with a second line the table does not have must NOT fall back to the first line alone -
+        # it is one of these cards
+        v2s = {k: sorted(v[1]) for k, v in firsts.items() if len(v[0]) > 1 and v[1]}
         moved = left = sims = 0
         for (g, cert), w in pg_c.items():
             k, key = g + ":" + cert, key_of(g, w)
@@ -1955,7 +2026,8 @@ def scan_index(doc, certs, rows, known, pg_c, table=None):
         note = (f"names from card_words.csv ({len(table):,} rows); certs by their page's words: {moved:,} moved to another card, "
                 f"{left:,} left out, {sims:,} added from PSA's lists of similar sales")
         return {"t": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "v": 2, "gk": list(GK), "certs": certs, "words": words,
-                "amb": amb, "rows": rows, "_note": note}
+                "amb": amb, "shr": shr, "v2": v2s, "rows": rows,
+                "_note": note + f"; {len(shr):,} names shared by listings on one page, {len(v2s)} CGC names a second line tells apart"}
     for (g, cert), w in pg_c.items():
         cid = known.get((g, cert))
         if cid is None:

@@ -190,7 +190,7 @@ def kit_meta(cd):
     return {int(k): (e, r) for k, e, r in zip(c["pricecharting_id"], c["era"], rel)}
 
 
-def _prep(cd, keep_ids=None, today=None, pages=None, link=None, meta=None):
+def _prep(cd, keep_ids=None, today=None, pages=None, link=None, meta=None, off=None):
     """The matrices both builds use, one row per line (card x grade): Pn (the price then), buy (max of it and the 3-month
     price), W (the month's median), n12, L12, dev12, the rank pct and group, the market; plus today's live rank. For the
     model since 2026-11-23: SD (the spread of the month's sales, log), H (the month's second half over its first, log),
@@ -216,8 +216,9 @@ def _prep(cd, keep_ids=None, today=None, pages=None, link=None, meta=None):
         read_m = int(cl_sales.month_index(np.array([read_day]))[0])
         first_day = min((int(d[0]) for d, _ in P["s"].values() if len(d)), default=read_day)
         first_m = int(cl_sales.month_index(np.array([first_day]))[0])
-        for gk, (days, prices) in P["s"].items():
-            if gk not in LINES or len(days) < PRICE_MIN_N:
+        skip = (off or {}).get(int(cid)) or ()               # (the page check, "mixed": this grader's slabs on the page are
+        for gk, (days, prices) in P["s"].items():            # another card's - graded_site.load_page_check - so not this card's lines)
+            if gk not in LINES or len(days) < PRICE_MIN_N or gk.split("|")[0] in skip:
                 continue
             mi = cl_sales.month_index(days)
             sel = (mi >= m0) & (mi <= min(cur, read_m))

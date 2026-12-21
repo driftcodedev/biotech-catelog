@@ -25,6 +25,12 @@ WHAT IT DOES
   A file already filed (by name - its time is in the name) is not read again. State in v["clp"]: the day done, the
   totals, the last error (retried after RETRY_S).
 
+CGC'S SECOND LINE (2026-12-21): a CGC page has "Variant 1" and, on about a quarter of the slabs, a "Variant 2" (Holo,
+Staff, Cosmos Holo, Red Cheeks ...) and now and then an error line; only the first was filed, so a Prerelease slab
+and a Prerelease STAFF slab read alike. The column variety2 holds them now (scans.parse_read's vr2). The files on
+hand had no such column: the first run under this code reads every CGC file of the folder ONCE more for it and writes
+the month files again with the column (migrate()); from then on it is filed with each new read.
+
 collector.py uses tick(); it sets scans.log / scans.DRY_RUN (shared). Nothing here runs on its own.
 """
 import csv
@@ -47,7 +53,7 @@ RETRY_S = 1800                   # after a failed run
 FRESH_RUNS = 30                  # a fresh clone of scan-results every so many runs (its one commit is replaced on every save)
 CHUNK = 5000                     # files fetched and read at a time
 COLS = ["file", "read_at", "grader", "cert", "name", "set", "number", "variety", "year", "language", "category", "grade",
-        "label", "pop", "pop_higher", "estimate"]
+        "label", "pop", "pop_higher", "estimate", "variety2"]
 _FILE = re.compile(r"^(psa|cgc)_(\d{7,13})_(\d{10,14})\.json$")
 
 _run = {"thread": None, "res": None, "err": None, "next": 0.0}
@@ -67,7 +73,8 @@ def tick(v):
         res, _run["res"] = _run["res"], None
         st.update(day=res["day"], t=int(time.time()), files=res["files"], new=res["new"], filed=res["filed"], err="")
         scans.log(f"CL certs: scan-results/{DIR} has {res['files']:,} read(s); {res['new']:,} new filed into card-data "
-                  f"{CD_DIR} ({res['filed']:,} certs on file)")
+                  f"{CD_DIR} ({res['filed']:,} certs on file)"
+                  + (f"; CGC's second line added to {res['second'][0]:,} of {res['second'][1]:,} CGC rows read again" if res.get("second") else ""))
     if _run["err"]:
         err, _run["err"] = _run["err"], None
         st["err"] = err
@@ -96,7 +103,59 @@ def row_of(name, raw):
     return {"file": name, "read_at": rd["at"], "grader": rd["g"], "cert": rd["c"], "name": rd["nm"], "set": rd["st"],
             "number": rd["no"], "variety": rd["vr"], "year": rd["yr"], "language": rd["lg"], "category": str(cat),
             "grade": rd["gt"], "label": rd["lb"], "pop": "" if rd["pop"] is None else rd["pop"],
-            "pop_higher": "" if rd["ph"] is None else rd["ph"], "estimate": "" if rd["est"] is None else rd["est"]}
+            "pop_higher": "" if rd["ph"] is None else rd["ph"], "estimate": "" if rd["est"] is None else rd["est"],
+            "variety2": rd.get("vr2", "")}
+
+
+def month_files(folder):
+    return [f for f in sorted(os.listdir(folder)) if re.match(r"^cert_pages_\d{4}-\d{2}\.csv$", f)] if os.path.isdir(folder) else []
+
+
+def old_shape(folder):
+    """The month files written before the second line was kept (no variety2 column)."""
+    out = []
+    for f in month_files(folder):
+        with open(os.path.join(folder, f), newline="", encoding="utf-8") as fh:
+            if "variety2" not in (next(csv.reader(fh), None) or []):
+                out.append(f)
+    return out
+
+
+def migrate(folder, listing):
+    """Once: every month file gets the variety2 column - each CGC row's second line from its file in scan-results, read
+    again (PSA rows have none). -> (the rows that gained a second line, the CGC rows read again). A file at a time and
+    a row at a time (the files hold a quarter of a million rows; the machine has little memory to spare); each file
+    is written whole beside itself and then put in its place, so a failure leaves the old files as they were."""
+    files, want = month_files(folder), []
+    for f in os.listdir(folder):                             # (what a run that failed midway left behind)
+        if f.endswith(".new"):
+            os.remove(os.path.join(folder, f))
+    for f in files:
+        with open(os.path.join(folder, f), newline="", encoding="utf-8") as fh:
+            want += [r["file"] for r in csv.DictReader(fh) if (r.get("grader") or "") == "cgc" and not r.get("variety2")
+                     and r.get("file") in listing]
+    second = {}
+    for i in range(0, len(want), CHUNK):
+        part = want[i:i + CHUNK]
+        got = scans.sr_blobs(SR_REPO, [listing[n] for n in part])
+        for n in part:
+            r = row_of(n, got[listing[n]]) if listing[n] in got else None
+            if r and r["variety2"]:
+                second[n] = r["variety2"]
+    done = []
+    for f in files:
+        src, tmp = os.path.join(folder, f), os.path.join(folder, f + ".new")
+        with open(src, newline="", encoding="utf-8") as fh, open(tmp, "w", encoding="utf-8", newline="") as out:
+            w = csv.DictWriter(out, fieldnames=COLS, lineterminator="\n", restval="", extrasaction="ignore")
+            w.writeheader()
+            for r in csv.DictReader(fh):
+                if r.get("file") in second:
+                    r["variety2"] = second[r["file"]]
+                w.writerow(r)
+        done.append((tmp, src))
+    for tmp, src in done:
+        os.replace(tmp, src)
+    return len(second), len(want)
 
 
 def on_file(folder):
@@ -131,6 +190,9 @@ def _daily(fresh=False):
         for _ in range(3):
             scans.git("fetch", "-q", "--depth", "1", "origin", "main", cwd=CD_CHECKOUT, timeout=300)
             scans.git("reset", "-q", "--hard", "FETCH_HEAD", cwd=CD_CHECKOUT)
+            moved = None
+            if old_shape(folder):                            # once: the month files get the second line's column
+                moved = migrate(folder, listing)
             names, newest = on_file(folder)
             todo = sorted(n for n in listing if n not in names)
             best = {}                                        # (grader, cert) -> the newest new read
@@ -146,22 +208,25 @@ def _daily(fresh=False):
                         best[k] = r
             new = sorted(best.values(), key=lambda r: (r["read_at"], r["grader"], r["cert"]))
             filed = len(set(newest) | set(best))
-            res = {"day": _day(), "files": len(listing), "new": len(new), "filed": filed}
-            if not new:
+            res = {"day": _day(), "files": len(listing), "new": len(new), "filed": filed, "second": moved}
+            if not new and moved is None:
                 _run["res"] = res
                 return
-            path = os.path.join(folder, f"cert_pages_{time.strftime('%Y-%m', time.gmtime())}.csv")
-            os.makedirs(folder, exist_ok=True)
-            head = not os.path.exists(path) or os.path.getsize(path) == 0
-            buf = io.StringIO()
-            w = csv.DictWriter(buf, fieldnames=COLS, lineterminator="\n")
-            if head:
-                w.writeheader()
-            w.writerows(new)
-            with open(path, "a", encoding="utf-8", newline="") as fh:
-                fh.write(buf.getvalue())
+            if new:
+                path = os.path.join(folder, f"cert_pages_{time.strftime('%Y-%m', time.gmtime())}.csv")
+                os.makedirs(folder, exist_ok=True)
+                head = not os.path.exists(path) or os.path.getsize(path) == 0
+                buf = io.StringIO()
+                w = csv.DictWriter(buf, fieldnames=COLS, lineterminator="\n")
+                if head:
+                    w.writeheader()
+                w.writerows(new)
+                with open(path, "a", encoding="utf-8", newline="") as fh:
+                    fh.write(buf.getvalue())
             scans.git("add", "--", CD_DIR, cwd=CD_CHECKOUT)
-            scans.git("commit", "-q", "-m", f"CL cert pages: {len(new)} read(s) from scan-results/{DIR}", cwd=CD_CHECKOUT)
+            msg = (f"CL cert pages: {len(new)} read(s) from scan-results/{DIR}" if new else "CL cert pages") + (
+                f"; CGC's second line (variety2) for {moved[0]:,} of {moved[1]:,} CGC rows read again" if moved is not None else "")
+            scans.git("commit", "-q", "-m", msg, cwd=CD_CHECKOUT)
             if scans.git("push", "-q", "origin", "HEAD:main", check=False, cwd=CD_CHECKOUT, timeout=300).returncode == 0:
                 _run["res"] = res
                 return

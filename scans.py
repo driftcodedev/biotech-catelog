@@ -59,6 +59,14 @@ its OWN copy of the scans' state (never the collector's, which the main loop wal
 back at each fast tick and before each save (fast_sync) - for the state file and scan.bin. The log lines say how long
 each step took, so the next show can be read off collector.log.
 
+SINCE THE EVENING OF 2026-12-21 (Brett: "I want everything to be precisely matched, and I want this scans to be read as
+quickly as possible"; he approved the plan): THE DIRECT LANE - the reader takes new links from, and posts finished
+reads to, two addresses of the door (door.py), so neither waits for a GitHub commit (section 1a; the GitHub route
+stays as the record and the backup); scan-results is looked at every second while reads are expected. THE NAME: CGC's
+second line ("Variant 2", the error line) is part of it (parse_read, match); a name whose listings share one Card
+Ladder page comes with those listings; and THE TAP - where a name leaves a choice the phone shows the listings, Brett
+taps one, and the name is that listing from then on (pick(), v["name_picks"]).
+
 collector.py uses fast_start(), fast_alive(), fast_sync() and fast_take() - and record(), clear(), flush(), reads_tick() itself only
 when the thread could not be started (a dry run); it sets log (its own, into collector.log) and DRY_RUN.
 """
@@ -95,11 +103,16 @@ SR_KEY = os.path.join(BASE, ".ssh", "scan_results_ed25519")            # made he
 SR_CHECKOUT = os.path.join(DATA, "scan-results")                       # a bare, tree-less clone: scans/ is all it ever fetches
 SR_DIR = "scans"
 SR_EVERY_S = 15                  # how often the folder is fetched (Brett: "the faster the better")
-SR_HOT_S = 2                     # ... while reads are expected: slabs just written to scans.csv with no read yet (2026-12-21)
+SR_HOT_S = 1                     # ... while reads are expected: slabs just written to scans.csv with no read yet (2026-12-21; 2 s until that evening)
 HOT_S = 300                      # how long after a write its reads are waited for at that pace
 SR_RETRY_S = 120                 # after a failed fetch (the key not let in yet, GitHub unreachable)
 SR_RETRY_HOT_S = 10              # ... while reads are expected (the first three failures in a row)
 FAST_STEP_S = 0.5                # the scans' own thread: one look at the door, scans.csv and the reads this often
+# THE DIRECT LANE (2026-12-21, below): the door's folder the reader's new links wait in and its finished reads arrive in
+LANE = os.path.join(os.environ.get("DOOR_HOME", os.path.join(DATA, "door")), "lane")
+LANE_KEY = os.path.join(os.environ.get("DOOR_HOME", os.path.join(DATA, "door")), "lane.key")
+LANE_AGAIN_S = 600               # a link is not put in the lane twice within this long
+PICKS_MAX = 3000                 # the names Brett tapped a listing for (name_picks), the oldest dropped
 SIGNAL_EVERY_S = 5               # the start signal to scrap: with a write, but no closer together than this (2026-12-21, below)
 DRY_RUN = "--dry-run" in sys.argv   # collector.py sets this too; a dry run never touches git
 
@@ -116,6 +129,7 @@ _sr = {"thread": None, "out": None, "err": None, "next": 0.0, "err_logged": 0.0,
        "errs": 0}
 # reads expected: the slabs written to scans.csv that have no read yet ("g:c" -> when written), and until when they are waited for
 _hot = {"wait": {}, "until": 0.0, "since": None}
+_lane = {"sent": {}, "n": 0, "err_logged": 0.0}   # the lane: links handed to it lately, how many link files written
 LOCK = threading.RLock()         # the scans' state (the fast thread's copy) against fast_sync()
 _CERT = re.compile(r"(psacard\.com/cert|cgccards\.com/certlookup)/(\d{7,13})")
 
@@ -159,7 +173,99 @@ def record(v, msg, t, at=None):
     if n:
         if _hot["since"] is None:
             _hot["since"] = at or time.time()                # the oldest slab now waiting to be written
-        log(f"Scans: {n} slab link(s) from the phone app queued for card-data scans.csv ({len(q)} waiting)")
+        laned = lane_put(q[-n:]) if not DRY_RUN else 0       # ... and straight to the reader, where the direct lane is set up
+        log(f"Scans: {n} slab link(s) from the phone app queued for card-data scans.csv ({len(q)} waiting)"
+            + (f"; {laned} put in the direct lane" if laned else ""))
+        if laned:                                            # their reads may come by the lane before scans.csv is even written
+            now, have = time.time(), v.get("scan_reads") or {}
+            for lk in q[-n:]:
+                for g, c in slabs_in(lk):
+                    if g + ":" + c not in have:
+                        _hot["wait"][g + ":" + c] = now
+            _hot["until"] = max(_hot["until"], now + HOT_S)
+
+
+# ---------------- 1a. THE DIRECT LANE (2026-12-21) ----------------
+# Brett's reader (another chat's work, in another repo this code never reads) learns of a new slab from scans.csv on
+# GitHub and leaves its read in scan-results on GitHub: two commits and their fetches, about half of the 13 s between a
+# scan and its read. Both chats agreed on a shorter way that leaves the GitHub route as it is (the record, and the
+# backup): the door (door.py) has two addresses behind a secret header -
+#     GET  /lane/next   the links not handed out yet (each once; the request may wait up to 25 s for one)
+#     POST /lane/read   a finished read: the same file name and JSON as the file in scan-results/scans
+# - and this module feeds and empties the door's lane folder, on the same disk: record() writes one small file a new
+# link into lane/links/ (lane_put), reads_tick() takes the files of lane/reads/ (lane_take) exactly as it takes
+# scan-results' files - the same parse_read, the same "at" (the number in the file name), and the name is remembered,
+# so the copy that reaches scan-results a few seconds later is not even fetched ("keep the first, ignore the repeat").
+# The lane is ON when the door's key file is there (door.py --lane-key makes it; Brett stores the secret in the
+# reader's repo himself - it passes through no chat). Off, nothing here changes.
+def lane_on():
+    return os.path.exists(LANE_KEY)
+
+
+def lane_put(links):
+    """New links for the reader -> how many were put in the lane (0 when the lane is off)."""
+    if not lane_on():
+        return 0
+    now, n = time.time(), 0
+    for k in [k for k, t in _lane["sent"].items() if now - t > LANE_AGAIN_S]:
+        del _lane["sent"][k]
+    try:
+        d = os.path.join(LANE, "links")
+        os.makedirs(d, exist_ok=True)
+        os.makedirs(os.path.join(LANE, "tmp"), exist_ok=True)
+        for lk in links:
+            if lk in _lane["sent"] or not _CERT.search(lk):
+                continue
+            _lane["sent"][lk] = now
+            _lane["n"] += 1
+            name = "%013d-%06d" % (int(now * 1000), _lane["n"] % 1000000)
+            tmp = os.path.join(LANE, "tmp", name)
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(lk)
+            os.replace(tmp, os.path.join(d, name))           # (the door never sees a half-written file)
+            n += 1
+    except OSError as e:
+        if now - _lane["err_logged"] > 3600:
+            _lane["err_logged"] = now
+            log(f"Scans: the direct lane's folder could not be written ({type(e).__name__}) - the links go by scans.csv alone")
+    return n
+
+
+def lane_take():
+    """The reads the reader posted to the door -> ({grader:cert: read}, [when each was saved]); each file is taken once."""
+    d = os.path.join(LANE, "reads")
+    try:
+        names = sorted(n for n in os.listdir(d) if n.endswith(".json"))
+    except OSError:
+        return {}, []
+    out, stamps = {}, []
+    for name in names[:200]:
+        path = os.path.join(d, name)
+        try:
+            with open(path, "rb") as f:
+                blob = f.read()
+            os.remove(path)
+        except OSError:
+            continue
+        if name in _sr["seen"]:
+            continue
+        _sr["seen"][name] = 1
+        m = re.search(r"_(\d{12,14})\.json$", name)
+        if m:
+            stamps.append(int(m.group(1)) / 1000)
+        try:
+            rd = parse_read(json.loads(blob.decode("utf-8")), name)
+        except (UnicodeDecodeError, ValueError, AttributeError, TypeError):
+            continue
+        if rd:
+            k = rd["g"] + ":" + rd["c"]
+            if k not in out or rd["at"] >= out[k]["at"]:
+                if k in out:
+                    keep_pictures(rd, out[k])
+                out[k] = rd
+            else:
+                keep_pictures(out[k], rd)
+    return out, stamps
 
 
 # ---------------- 1b. Start a new show on the phone (collector.py's read_requests) ----------------
@@ -315,6 +421,7 @@ def parse_read(o, name=""):
     if g == "psa":
         nm, st, no, vr, yr, lg = info.get("Subject"), info.get("Brand/Title"), info.get("Card Number"), info.get("Variety/Pedigree"), info.get("Year"), ""
         gt, lb = info.get("Item Grade") or top.get("Item Grade"), info.get("Label Type")
+        vr2 = ""
         pop, ph, est = _int(top.get("PSA Population")), _int(top.get("PSA Pop Higher")), _money(top.get("PSA Estimate"))
         cat = str(info.get("Category") or "")
         np_ = bool(cat) and "TCG" not in cat.upper()
@@ -325,6 +432,11 @@ def parse_read(o, name=""):
                 sales.append(m.group(2))
     else:
         nm, st, no, vr, yr, lg = info.get("Card Name"), info.get("Card Set"), info.get("Card Number"), info.get("Variant 1"), info.get("Year"), info.get("Language")
+        # CGC'S SECOND LINE (2026-12-21): the page's "Variant 2" (Holo, Staff, Cosmos Holo, Red Cheeks ...) and its error
+        # line are part of the name - a Prerelease slab and a Prerelease STAFF slab are two cards (vr2, wk2 below)
+        vr2 = " ".join(str(info[k]).strip() for k in sorted(info) if re.fullmatch(r"Variant [2-9]", k) and str(info[k] or "").strip())
+        vr2 = " ".join(x for x in [vr2] + [str(info[k]).strip() for k in sorted(info) if re.search(r"error", k, re.I)
+                                           and str(info[k] or "").strip()] if x)
         gt, lb = info.get("Grade"), None
         pp = o.get("pop") or {}
         pop = next((_int(v) for k, v in pp.items() if re.match(r"In .*Grade$", k) and "Higher" not in k), None)
@@ -344,6 +456,11 @@ def parse_read(o, name=""):
     rd = {"g": g, "c": cert, "at": at, "nm": str(nm or ""), "st": str(st or ""), "no": str(no or ""), "vr": str(vr or ""),
           "yr": str(yr or ""), "lg": str(lg or ""), "gt": str(gt or ""), "lb": str(lb or ""), "pop": pop, "ph": ph, "est": est,
           "gk": grade_key(g, gt, lb), "wk": words_key(g, nm, st, no, vr, yr, lg), "sales": sales[:30]}
+    if vr2:                                                  # the name with the second line (the index's key for such a slab)
+        rd["vr2"], rd["wk2"] = vr2, words_key(g, nm, st, no, f"{vr or ''} {vr2}", yr, lg)
+    spec = re.sub(r"\D", "", str(o.get("spec") or ""))       # PSA's number for the card, when the reader attaches it (asked 2026-12-21)
+    if g == "psa" and spec:
+        rd["spec"] = spec
     # THE GRADER'S OWN PICTURES of this cert and THIS SLAB'S OWN SALES in PSA's list (2026-12-09, the price checks'
     # step 4): the phone shows them beside the scanned slab - a slab that does not look like its picture is not this
     # cert, and a sale of this very cert is what it last went for
@@ -365,8 +482,15 @@ def parse_read(o, name=""):
     return rd
 
 
-def match(rd, idx):
-    """Which card and grade of ours a read is: {"cid", "gk" (always the page's grade), "how", "why"}.
+def name_key(rd):
+    """A read's name as the index keys it: with CGC's second line when the page has one."""
+    return rd["g"] + "|" + (rd.get("wk2") or rd["wk"]) if rd.get("wk") else ""
+
+
+def match(rd, idx, picks=None):
+    """Which card and grade of ours a read is: {"cid", "gk" (always the page's grade), "how", "why"} and, where the
+    name leaves a choice, "alt" (the other listings it may be) and "sh" (1 = they share one Card Ladder page: the Card
+    Ladder figures are the same whichever it is).
     how: 'words' - the grader names it as one of our cards is named (the site's index: the card whose own listing
     agrees with those words - card-data card_words.py); 'cert' - this very cert is on file under a card of ours;
     'sales' - PSA's own list of sales of this card and grade on the page names slabs of ours of one card.
@@ -379,21 +503,44 @@ def match(rd, idx):
     match"). The grader's own words are the slab's identity; where the cert sits on file is where PriceCharting filed
     a sale, and about 3 in 100 are filed under the wrong printing. So: the name's card when the index has one; when
     the name fits several (the index lists them, "amb"), this cert's own card or PSA's similar sales may pick ONE OF
-    THOSE - never another card; only a name the index does not know at all goes by the cert and the similar sales."""
+    THOSE - never another card; only a name the index does not know at all goes by the cert and the similar sales.
+
+    SINCE THE EVENING OF 2026-12-21 (card-data card_words.py): CGC's second line is part of the name (wk2) - a second
+    line the index does not have falls back to the first line alone, EXCEPT where the index says a second line tells
+    cards apart there ("v2": Prerelease / Prerelease + Staff): then it is one of those cards and nothing says which.
+    A name whose listings share ONE Card Ladder page ("shr") goes to the listing the table chose, with the others as
+    "alt" and sh 1. A LISTING BRETT TAPPED on his phone for a name (picks: {name key: card}, pick()) is that name's
+    card from then on, as long as it is one of the listings the name may be - how 'pick'."""
     m = {"cid": None, "gk": rd.get("gk"), "how": "", "why": ""}
     if not idx:
         m["why"] = "wait"
         return m
     certs, words, rows, gks = idx.get("certs") or {}, idx.get("words") or {}, idx.get("rows") or {}, idx.get("gk") or []
     key = rd["g"] + "|" + rd["wk"] if rd.get("wk") else ""
-    w = words.get(key) if key else None
     among = None                                             # the cards a name that fits several may still go to
-    if w == 0:
+    w = None
+    if rd.get("wk2"):                                        # CGC, with a second line
+        key2 = rd["g"] + "|" + rd["wk2"]
+        w = words.get(key2)
+        if w is not None:
+            key = key2
+        elif key in (idx.get("v2") or {}):                   # a second line we have no slab of, where the second line matters
+            w, among = 0, {int(x) for x in idx["v2"][key]}
+    if w is None:
+        w = words.get(key) if key else None
+    if w == 0 and among is None:
         a = (idx.get("amb") or {}).get(key)
         among = {int(x) for x in a} if a else None           # (an index from before 2026-12-21 does not say: any card)
     cid, how, several = None, "", w == 0
+    shared = [int(x) for x in (idx.get("shr") or {}).get(key) or []] if w else []
     if w:
         cid, how = w, "words"
+    pk = (picks or {}).get(name_key(rd))
+    if pk:                                                   # Brett's tap for this name: one of the listings it may be
+        if (several and among and int(pk) in among) or (w and int(pk) in [int(w)] + shared):
+            if w and int(pk) != int(w):
+                shared = [int(w)] + [x for x in shared if x != int(pk)]
+            cid, how = int(pk), "pick"
     if cid is None:
         hit = certs.get(rd["g"] + ":" + rd["c"])
         if hit and (among is None or int(hit[0]) in among):
@@ -408,8 +555,14 @@ def match(rd, idx):
             several = True
     if cid is None:
         m["why"] = "several" if several else "not pokemon" if rd.get("np") else "no card"
+        if several and among:
+            m["alt"] = sorted(among)[:6]                     # the listings it may be: the phone shows them to tap
         return m
     m["cid"], m["how"] = int(cid), how
+    if shared:
+        m["alt"], m["sh"] = shared[:6], 1
+    elif how == "pick" and among:
+        m["alt"] = sorted(x for x in among if x != int(cid))[:6]
     gk = rd.get("gk")
     if not gk:
         m["why"] = "no grade"
@@ -433,10 +586,49 @@ def compact(rd):
     m = rd.get("m") or {}
     out = {"g": rd["g"], "c": rd["c"], "at": rd.get("at", ""), "gk": m.get("gk") or rd.get("gk"), "cid": m.get("cid"),
            "how": m.get("how", ""), "why": m.get("why", "")}
-    for k in ("nm", "st", "no", "vr", "yr", "lg", "gt", "lb", "pop", "ph", "est", "im", "own"):
+    for k in ("nm", "st", "no", "vr", "vr2", "yr", "lg", "gt", "lb", "pop", "ph", "est", "im", "own"):
         if rd.get(k) not in (None, ""):
             out[k] = rd[k]
+    if m.get("alt"):                                         # the other listings the name may be; sh: on one Card Ladder page
+        out["alt"] = m["alt"]
+        if m.get("sh"):
+            out["sh"] = 1
     return {k: v for k, v in out.items() if v not in (None, "")}
+
+
+def pick(v, msg, t, idx):
+    """{type: 'npick', t, g, c, cid}: on his phone Brett tapped which listing a slab is, where its name leaves a choice
+    (the tap screen, 2026-12-21). Remembered for the NAME (v["name_picks"]: {name key: card}; cid 0 takes it back), so
+    the next slab with that name is that listing without a tap. Only a listing the name may be is taken (match()).
+    -> the reads whose card changed."""
+    reads = v.get("scan_reads") or {}
+    rd = reads.get(str(msg.get("g") or "").lower() + ":" + re.sub(r"\D", "", str(msg.get("c") or "")))
+    if not rd or not rd.get("wk"):
+        return []
+    key = name_key(rd)
+    picks = v.setdefault("name_picks", {})
+    try:
+        cid = int(msg.get("cid") or 0)
+    except (TypeError, ValueError):
+        return []
+    if cid:
+        if match(rd, idx, {key: cid}).get("how") != "pick":  # not a listing this name may be: the tap is not taken
+            return []
+        picks.pop(key, None)                                 # (the newest at the end)
+        picks[key] = cid
+        for k in list(picks)[:-PICKS_MAX]:
+            del picks[k]
+    else:
+        picks.pop(key, None)
+    changed = []
+    for k, r in reads.items():
+        if r.get("wk") and name_key(r) == key:
+            m, was = match(r, idx, picks), r.get("m") or {}
+            if (m.get("cid"), m.get("how"), m.get("why")) != (was.get("cid"), was.get("how"), was.get("why")):
+                changed.append(k)
+            r["m"] = m
+    log(f"Scans: a listing tapped on the phone for a name - {len(changed)} read(s) follow it ({len(picks)} name(s) remembered)")
+    return changed
 
 
 # ONE SSH CONNECTION PER KEY, SHARED BY THE GIT CALLS (2026-12-21). The first real scan on the fast path (05:01 UTC) showed
@@ -682,29 +874,48 @@ def reads_tick(v, idx=None):
     every read again when the index changed, then start the next fetch once SR_EVERY_S has passed - SR_HOT_S while reads
     are expected (hot). Returns (the keys whose read changed, True when every read was matched again)."""
     changed, full = [], False
+    reads = v.setdefault("scan_reads", {})
+    picks = v.get("name_picks") or {}
+    laned, lst = lane_take() if not DRY_RUN else ({}, [])    # THE DIRECT LANE: what the reader posted to the door, every step
+    for k, rd in laned.items():
+        old = reads.get(k)
+        if old is None or rd["at"] > old.get("at", ""):
+            keep_pictures(rd, old)
+            rd["m"] = match(rd, idx, picks)
+            reads[k] = rd
+            changed.append(k)
+        _hot["wait"].pop(k, None)
+    if changed:
+        now = time.time()
+        log(f"Scans: {len(changed)} new read(s) by the direct lane"
+            + (f" - saved {max(0, now - max(lst)):.0f} s ago" if lst and now - min(lst) < 3600 and max(lst) - now < 60 else ""))
+        if _hot["wait"]:
+            _hot["until"] = max(_hot["until"], now + 60)
     th = _sr["thread"]
     if th is not None and th.is_alive():
         return changed, full
-    reads = v.setdefault("scan_reads", {})
     if _sr["out"] is not None:
         out, _sr["out"] = _sr["out"], None
         ft, _sr["ft"] = _sr["ft"], None
+        fresh = []
         for k, rd in out.items():
             old = reads.get(k)
-            if old is None or rd["at"] > old.get("at", ""):
+            if old is None or rd["at"] > old.get("at", "") or (rd["at"] == old.get("at") and (    # (the same read, parsed by newer
+                    rd.get("wk2") != old.get("wk2") or rd.get("spec") != old.get("spec"))):      # code: CGC's second line, PSA's spec)
                 keep_pictures(rd, old)
                 reads[k] = rd
                 changed.append(k)
+                fresh.append(k)
             _hot["wait"].pop(k, None)                        # (a read that came, new or not: no longer waited for)
         if not v.get("sr_ok"):
             log(f"Scans: scan-results is read ({len(reads)} slab read(s) on file)")
         v["sr_ok"], v["sr_err"] = True, ""
         _sr["errs"] = 0
-        if changed:
+        if fresh:
             now = time.time()
             ago = "" if not ft or now - ft[0] > 3600 or ft[1] - now > 60 else \
                 f" - saved {max(0, now - ft[1]):.0f} s ago" if ft[1] - ft[0] < 1.5 else f" - saved {max(0, now - ft[1]):.0f} to {max(0, now - ft[0]):.0f} s ago"
-            log(f"Scans: {len(changed)} new read(s) from scan-results{ago}")
+            log(f"Scans: {len(fresh)} new read(s) from scan-results{ago}")
             if _hot["wait"]:                                 # reads are coming in: the rest are waited for a little longer
                 _hot["until"] = max(_hot["until"], now + 60)
     if _sr["err"]:
@@ -723,15 +934,18 @@ def reads_tick(v, idx=None):
         full, fresh = True, set(changed)                     # into its card by itself - 2026-12-21, the names by the listing)
         for k, rd in reads.items():
             rd["wk"] = words_key(rd["g"], rd.get("nm"), rd.get("st"), rd.get("no"), rd.get("vr"), rd.get("yr"), rd.get("lg"))
-            m, was = match(rd, idx), rd.get("m") or {}
-            if k not in fresh and (m.get("cid"), m.get("gk"), m.get("why")) != (was.get("cid"), was.get("gk"), was.get("why")):
+            if rd.get("vr2"):
+                rd["wk2"] = words_key(rd["g"], rd.get("nm"), rd.get("st"), rd.get("no"), f"{rd.get('vr') or ''} {rd['vr2']}", rd.get("yr"), rd.get("lg"))
+            m, was = match(rd, idx, picks), rd.get("m") or {}
+            if k not in fresh and (m.get("cid"), m.get("gk"), m.get("why"), m.get("alt"), m.get("sh")) != (
+                    was.get("cid"), was.get("gk"), was.get("why"), was.get("alt"), was.get("sh")):
                 changed.append(k)                            # (the card, the grade or the reason - not merely how it was found)
             rd["m"] = m
         if len(changed) > len(fresh):
             log(f"Scans: the site's new match index changes the card of {len(changed) - len(fresh)} read(s) on file")
     else:
         for k in changed:
-            reads[k]["m"] = match(reads[k], idx)
+            reads[k]["m"] = match(reads[k], idx, picks)
     if DRY_RUN or time.time() < _sr["next"]:
         return changed, full
     if not sr_pub(v):
@@ -880,7 +1094,7 @@ def push(snap, check=False, clr=0, since=None):
 # ---------------- 5. THE FAST PATH: the scans' own thread (2026-12-21; the docstring has the why and the numbers) ----------------
 # What the thread owns of the scans' state; fast_sync() copies exactly these into the collector's state.
 SCAN_KEYS = ("scan_q", "scan_gen", "scan_clear", "scan_clear_t", "scan_cleared_t", "scan_cleared_sent", "scan_n", "scan_t",
-             "scan_reads", "sr_ok", "sr_err", "sr_pub", "sr_idx_t", "sr_rev", "scan_msg_t", "scan_door")
+             "scan_reads", "sr_ok", "sr_err", "sr_pub", "sr_idx_t", "sr_rev", "scan_msg_t", "scan_door", "name_picks")
 _fast = {"thread": None, "sv": None, "beat": 0.0, "err_logged": 0.0, "steps": 0, "inbox": []}
 
 
@@ -900,7 +1114,8 @@ def fast_start(v, door, channel, idx, post):
     _fast["thread"] = threading.Thread(target=_fast_loop, daemon=True, name="scans-fast")
     _fast["thread"].start()
     log(f"Scans: the fast path is on - the phone's scans, scans.csv and the reads are looked at every {FAST_STEP_S:g} s "
-        f"(scan-results every {SR_HOT_S} s while reads are expected, else every {SR_EVERY_S} s)")
+        f"(scan-results every {SR_HOT_S} s while reads are expected, else every {SR_EVERY_S} s); the direct lane is "
+        + ("on" if lane_on() else "off (no key yet: door.py --lane-key)"))
     return True
 
 
@@ -955,7 +1170,7 @@ def _fast_step():
     topic, key = _fast["channel"]()
     lines = _fast["door"](topic, sv.get("scan_door")) or []
     idx = _fast["idx"]()
-    posts = []
+    posts, tapped = [], []
     with LOCK:
         got, _fast["inbox"] = list(_fast["inbox"]), []       # (fast_take: signed and read by the main loop already)
         for line in lines:
@@ -975,17 +1190,20 @@ def _fast_step():
                 continue
         for msg, t, at in got:
             kind = msg.get("type")
-            if kind not in ("scan", "scan_clear"):           # everything else on the channel is the main loop's
+            if kind not in ("scan", "scan_clear", "npick"):  # everything else on the channel is the main loop's
                 continue
             if t <= sv.get("scan_msg_t", 0) or abs(time.time() * 1000 - t) > 24 * 3600 * 1000:
                 continue
             sv["scan_msg_t"] = t
             if kind == "scan":
                 record(sv, msg, t, at=at)
+            elif kind == "npick":                            # the tap screen: which listing a name is (pick())
+                tapped += pick(sv, msg, t, idx)
             else:
                 clear(sv, msg, t)
         flush(sv)
         changed, full = reads_tick(sv, idx)
+        changed += [k for k in tapped if k not in changed]
         reads = sv.get("scan_reads") or {}
         if changed:
             sv["sr_rev"] = sv.get("sr_rev", 0) + 1

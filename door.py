@@ -30,6 +30,28 @@ KEPT: messages MSG_TTL (12 h, as ntfy), a message with a file FILE_TTL (48 h - n
 push the real messages out quickly: per address a ration of publishes and reads and of bytes an hour; at most
 MAX_TOPIC messages a topic, MAX_MSGS and MAX_FILE_BYTES in all (the oldest go first).
 
+THE DIRECT LANE (2026-12-21) - the one part of the door that does keep a secret. Brett's scanned slabs are read by a
+reader of his (another chat's work); it learned of a new slab from a file on GitHub and left its read in another repo
+on GitHub, and the two commits and their fetches were about half of the 13 s between a scan and its read ("I want this
+scans to be read as quickly as possible"). The two chats agreed on two addresses here, behind a secret sent as a
+header over HTTPS (Caddy); the GitHub route stays as it is, as the record and the backup:
+
+    GET  /lane/next[?wait=N]     -> {"links": ["https://www.psacard.com/cert/46790116/psa", ...]}: the slab links not
+                                    handed out yet, each ONCE, written as in scans.csv; an empty list when there is none.
+                                    wait=N (up to 25): the request stays open up to N seconds and answers the moment a
+                                    link arrives, so the reader keeps one request open instead of asking again and again
+    POST /lane/read              a finished read: the body is the same JSON as the file in scan-results/scans, the
+                                    X-Filename header its file name (psa_46790116_1795182191580.json) -> {"ok": true};
+                                    a name it already has: {"ok": true, "repeat": true}. Up to LANE_MAX bytes.
+    both: header X-Lane-Key = the secret; 401 without it; 404 while no secret has been made (the lane is off)
+
+The secret is a file beside the door's data (HOME/lane.key, the collector's user only):
+    sudo -u collector python3 /opt/pokemon-collector/repo/door.py --lane-key
+makes it once and shows it; Brett copies it into the reader's repo as a secret himself - it passes through no chat and
+no log. The links and the reads are files in HOME/lane/ (links/, reads/): the collector's scans.py writes the first and
+takes the second (the same disk, the same user), so the door stays a pipe. Links nobody fetched are dropped after
+LANE_LINK_TTL (the reader then learns of the slab from scans.csv, as before), reads nobody took after LANE_READ_TTL.
+
 It restarts itself when this file changes on disk (the collector's git pull brings a new copy; systemd starts it again).
 Log lines (journalctl -u pokemon-door) carry counts only - never a topic, never a message.
 """
@@ -57,6 +79,12 @@ MAX_TOPIC = 3000                     # messages kept for one topic
 MAX_MSGS = 30000                     # ... and in all
 MAX_FILE_BYTES = 600 * 1024 * 1024   # all files together
 TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{16,90}$")
+LANE_MAX = 256 * 1024                # one read posted to the lane
+LANE_WAIT_MAX = 25                   # seconds /lane/next may stay open
+LANE_LINK_TTL = 600                  # a link nobody fetched
+LANE_READ_TTL = 3600                 # a read the collector did not take
+LANE_NAME_RE = re.compile(r"^(psa|cgc)_\d{7,13}_\d{12,14}\.json$")
+LANE_HEADER = "X-Lane-Key"
 MAX_TOPICS_A_POLL = 8
 
 # the ration of one address (a stranger's, or Brett's): publishes, reads, bytes
@@ -71,7 +99,8 @@ BY_ID = {}                           # id -> q
 SEQ = [0]
 FILE_BYTES = [0]
 BUCKETS = {}                         # address -> [publish tokens, read tokens, stamp, bytes this hour, hour]
-STATS = {"pub": 0, "files": 0, "get": 0, "refused": 0, "bad": 0, "since": time.time()}
+STATS = {"pub": 0, "files": 0, "get": 0, "refused": 0, "bad": 0, "since": time.time(), "lane_links": 0, "lane_reads": 0, "lane_no": 0}
+LANE_SEEN = {}                       # file names of reads taken lately (a repeat is answered, not stored again)
 LOG_FH = [None]
 LOG_LINES = [0]
 STARTED = time.time()
@@ -91,6 +120,82 @@ def log_path():
 
 def file_path(mid):
     return os.path.join(files_dir(), mid)
+
+
+def lane_dir(sub=""):
+    d = os.path.join(HOME, "lane", sub) if sub else os.path.join(HOME, "lane")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def lane_key_path():
+    return os.path.join(HOME, "lane.key")
+
+
+def lane_key():
+    """The lane's secret, or '' while none has been made (the lane is off)."""
+    try:
+        with open(lane_key_path(), "r", encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def lane_make_key():
+    """door.py --lane-key: make the secret once (the collector's user only can read it) and return it."""
+    os.makedirs(HOME, exist_ok=True)
+    k = lane_key()
+    if not k:
+        k = secrets.token_urlsafe(32)
+        p = lane_key_path()
+        fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(k + "\n")
+        try:                                                     # run as root by mistake: the file is the door's user's all the same
+            st = os.stat(HOME)
+            if os.geteuid() == 0 and st.st_uid != 0:
+                os.chown(p, st.st_uid, st.st_gid)
+                for sub in ("", "links", "reads", "tmp"):
+                    os.chown(lane_dir(sub), st.st_uid, st.st_gid)
+        except OSError:
+            pass
+    return k
+
+
+def lane_links():
+    """The links waiting in the lane, oldest first: each is handed out once (its file goes)."""
+    d = lane_dir("links")
+    out = []
+    for name in sorted(os.listdir(d)):
+        p = os.path.join(d, name)
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                link = f.read().strip()
+            os.remove(p)
+        except OSError:
+            continue                                             # (another request took it)
+        if link:
+            out.append(link)
+    return out
+
+
+def lane_sweep(now=None):
+    now = now or time.time()
+    for sub, ttl in (("links", LANE_LINK_TTL), ("reads", LANE_READ_TTL), ("tmp", 600)):
+        d = os.path.join(HOME, "lane", sub)
+        try:
+            names = os.listdir(d)
+        except OSError:
+            continue
+        for name in names:
+            p = os.path.join(d, name)
+            try:
+                if now - os.path.getmtime(p) > ttl:
+                    os.remove(p)
+            except OSError:
+                pass
+    for k in [k for k, t in LANE_SEEN.items() if now - t > 6 * 3600]:
+        LANE_SEEN.pop(k, None)
 
 
 def new_id():
@@ -338,11 +443,87 @@ class Door(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send(204)
 
+    def lane_ok(self):
+        """The lane's secret header: True, or the refusal has been sent. 404 while the lane is off (no secret made)."""
+        key = lane_key()
+        if not key:
+            self.refuse(404, "not found")
+            return False
+        got = self.headers.get(LANE_HEADER) or ""
+        if not secrets.compare_digest(got.encode("utf-8", "replace"), key.encode()):
+            STATS["lane_no"] += 1
+            self.refuse(401, "the lane's key is missing or wrong")
+            return False
+        return True
+
+    def lane_next(self, url):
+        if self.command != "GET":                                # (a HEAD must not take the links)
+            return self.refuse(405, "GET only")
+        if not allow(self.caller(), "get"):
+            return self.refuse(429, "too many requests")
+        if not self.lane_ok():
+            return
+        try:
+            wait = min(LANE_WAIT_MAX, max(0.0, float((parse_qs(url.query).get("wait") or ["0"])[0])))
+        except ValueError:
+            wait = 0.0
+        end = time.time() + wait
+        links = lane_links()
+        while not links and time.time() < end:
+            time.sleep(0.1)
+            links = lane_links()
+        STATS["lane_links"] += len(links)
+        return self.send(200, {"links": links})
+
+    def lane_read(self):
+        try:
+            n = int(self.headers.get("Content-Length") or "")
+        except ValueError:
+            return self.refuse(411, "a Content-Length is needed")
+        if n <= 0 or n > LANE_MAX:
+            left = n if 0 < n <= 4 * LANE_MAX else 0
+            while left > 0:
+                chunk = self.rfile.read(min(65536, left))
+                if not chunk:
+                    break
+                left -= len(chunk)
+            return self.refuse(413, "too large")
+        if not allow(self.caller(), "pub", n):
+            return self.refuse(429, "too many requests")
+        body = b""
+        while len(body) < n:
+            chunk = self.rfile.read(min(65536, n - len(body)))
+            if not chunk:
+                return self.refuse(400, "the body stopped short")
+            body += chunk
+        if not self.lane_ok():
+            return
+        name = self.headers.get("X-Filename") or self.headers.get("Filename") or ""
+        if not LANE_NAME_RE.match(name):
+            return self.refuse(400, "X-Filename must be the read's file name, as in scan-results/scans")
+        try:
+            if not isinstance(json.loads(body.decode("utf-8")), dict):
+                raise ValueError
+        except (UnicodeDecodeError, ValueError):
+            return self.refuse(400, "the body must be the read's JSON")
+        with LOCK:
+            if name in LANE_SEEN:
+                return self.send(200, {"ok": True, "repeat": True})
+            LANE_SEEN[name] = time.time()
+        tmp = os.path.join(lane_dir("tmp"), name + "." + secrets.token_hex(4))
+        with open(tmp, "wb") as f:
+            f.write(body)
+        os.replace(tmp, os.path.join(lane_dir("reads"), name))   # (the collector never sees a half-written file)
+        STATS["lane_reads"] += 1
+        return self.send(200, {"ok": True})
+
     def do_GET(self):
         url = urlsplit(self.path)
         parts = [p for p in url.path.split("/") if p]
         if parts == ["v1", "health"]:
             return self.send(200, {"healthy": True, "door": 1})
+        if parts == ["lane", "next"]:
+            return self.lane_next(url)
         if not allow(self.caller(), "get"):
             return self.refuse(429, "too many requests")
         if len(parts) == 2 and parts[0] == "file":
@@ -375,6 +556,8 @@ class Door(BaseHTTPRequestHandler):
     def publish(self):
         url = urlsplit(self.path)
         parts = [p for p in url.path.split("/") if p]
+        if parts == ["lane", "read"]:
+            return self.lane_read()
         if len(parts) != 1 or not TOPIC_RE.match(unquote(parts[0])):
             return self.refuse(400, "bad topic")
         topic = unquote(parts[0])
@@ -434,14 +617,17 @@ def keeper(first_hash):
         time.sleep(60)
         try:
             sweep()
+            lane_sweep()
             now = time.time()
             if now - last_line >= 3600:
                 with LOCK:
                     say("Door: %d messages and %d files (%.1f MB) kept on %d topics; this hour %d published (%d files), "
-                        "%d reads, %d refused for the ration, %d bad requests" % (
+                        "%d reads, %d refused for the ration, %d bad requests; the lane (%s): %d links handed out, %d reads taken, "
+                        "%d requests without its key" % (
                             len(MSGS), sum(1 for m in MSGS if m.get("attachment")), FILE_BYTES[0] / 1e6, len(BY_TOPIC),
-                            STATS["pub"], STATS["files"], STATS["get"], STATS["refused"], STATS["bad"]))
-                    for k in ("pub", "files", "get", "refused", "bad"):
+                            STATS["pub"], STATS["files"], STATS["get"], STATS["refused"], STATS["bad"],
+                            "on" if lane_key() else "off", STATS["lane_links"], STATS["lane_reads"], STATS["lane_no"]))
+                    for k in ("pub", "files", "get", "refused", "bad", "lane_links", "lane_reads", "lane_no"):
                         STATS[k] = 0
                 last_line = now
             h = own_hash()
@@ -464,10 +650,15 @@ class Server(ThreadingHTTPServer):
 
 
 def main():
+    if "--lane-key" in sys.argv:                                 # make (once) and show the direct lane's secret - for Brett, on the machine
+        k = lane_make_key()
+        print("The direct lane's secret (header %s). Copy it into the reader's repo as a secret; it is shown nowhere else:" % LANE_HEADER)
+        print(k)
+        return
     n = load()
     srv = Server((BIND, PORT), Door)
     threading.Thread(target=keeper, args=(own_hash(),), daemon=True).start()
-    say("Door: listening on %s:%d, %d messages kept from before" % (BIND, PORT, n))
+    say("Door: listening on %s:%d, %d messages kept from before; the direct lane is %s" % (BIND, PORT, n, "on" if lane_key() else "off"))
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

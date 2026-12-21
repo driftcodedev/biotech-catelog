@@ -1680,13 +1680,15 @@ def read_requests(state, cat=None, cards=None):
             gplan_record(v, msg, t)
         elif msg.get("type") in ("gspot", "gspot_del", "gspot_arch", "gspot_name"):   # Graded > Forecasting / Recording: Add to Pre-Sales Spotcheck (2026-11-05)
             gplan_record(v, msg, t, "gspot")
-        elif msg.get("type") in ("scan", "scan_clear") and scans.fast_alive():
+        elif msg.get("type") in ("scan", "scan_clear", "npick") and scans.fast_alive():
             if since_key != "door_since":                            # the scans' own thread reads the door itself, within a second (scans.py, the fast
                 scans.fast_take(msg, t)                              # path, 2026-12-21); one that came by ntfy is handed to it
         elif msg.get("type") == "scan":                              # Slab Show Scanner's reads -> card-data scans.csv (scans.py)
             scans.record(v, msg, t)
         elif msg.get("type") == "scan_clear":                        # Start a new show on the phone: scans.csv emptied (scans.py, 2026-11-14)
             scans.clear(v, msg, t)
+        elif msg.get("type") == "npick":                             # the phone's tap screen: which listing a name is (scans.pick, 2026-12-21)
+            scans.pick(v, msg, t, scan_idx())
         elif msg.get("type") == "gset":                              # Your Plan of the phone or the website, for the other's Sync button (2026-11-14)
             gset_record(v, msg, t)
         elif msg.get("type") == "gwatch":                            # the month's graded Forecasting list, to follow ("Will it sell?", 2026-12-19)
