@@ -1,0 +1,77 @@
+diff --git a/page/app/app.js b/page/app/app.js
+index 72229bc9..8aaa7fc3 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -638,6 +638,7 @@ async function recordPurchases(name) {
+    and the rest is taken here: a read is on the door a few seconds after the reader saves it, so the app looks that often). */
+ const SCAN_LIVE = 'https://raw.githubusercontent.com/driftcodedev/biotech-catelog/live/';
+ const READ_WHY = {'no card': 'Read: not a card in our data (under $50, or one we don’t follow)', several: 'Read: the grader’s name fits more than one of our cards - find it by name', pick: 'Read: the grader’s name fits more than one of our cards - choose the one in your hand',
++  differ: 'Read: the name on the slab and the grader’s own card number point to different cards - choose the one in your hand',
+   'no grade data': 'Read: our card, but no figures for this grade', 'no grade': 'Read: the cert page shows no grade', 'not pokemon': 'Read: not a Pokémon card', wait: 'Read - waiting for the site’s match index'};
+ const READS = {map: new Map(Object.entries(LS.get(READS_STORE, {}) || {})), since: '12h', fileB: -1, sync: {}, clearDone: 0, busy: 0, ch: null, last: 0, redraw: false, how: ''};
+ function readPut(r) {
+@@ -718,6 +719,11 @@ function readsApply() {                                   // each real slab with
+     // on ONE Card Ladder page, so the Card Ladder price is the same whichever) - the slab keeps them for its Choose button
+     const alt = (rd.alt || []).filter(c => D.cards[String(c)]), shv = rd.sh ? 1 : 0;
+     if (JSON.stringify(sl.alt || []) !== JSON.stringify(alt) || (sl.sh || 0) !== shv) { if (alt.length) { sl.alt = alt; sl.sh = shv; } else { delete sl.alt; delete sl.sh; } ch = true; }
++    // THE GRADER'S OWN CARD NUMBER (g38; PSA's spec, CGC's population number - the collector's match): nu 1 = it agrees
++    // with the name, 2 = it found the card (a wording new to us, or one of a name's listings), 3 = it names another card
++    // than the name does (nothing is guessed: the slab waits for your choice)
++    const nu = +rd.nu || 0;
++    if ((sl.nu || 0) !== nu) { if (nu) sl.nu = nu; else delete sl.nu; ch = true; }
+     if (ok && !mine) {
+       if (sl.cid !== rd.cid || sl.gk !== rd.gk || sl.look !== 'ok') { sl.cid = rd.cid; sl.gk = rd.gk; sl.look = 'ok'; sl.how = sl.how === 'spec' && sl.cid === rd.cid ? 'spec' : 'read'; sl.cands = null; sl.lookWhy = null; ch = true; }
+       if (sl.rdWhy) { sl.rdWhy = null; ch = true; }
+@@ -880,7 +886,7 @@ function linkRowHtml(sl) {
+   const w = scanWaiting(sl);
+   return '<div class="lrow" data-id="lk-' + esc(sl.id) + '"><span class="tag t-look">' + esc(String(sl.grader || '').toUpperCase()) + '</span><a href="' + esc(scanLink(sl.grader, sl.cert)) + '" target="_blank" rel="noopener">' + esc(sl.cert) + '</a>' +
+     '<span class="small ' + (w ? 'muted' : 'up') + '">' + (w ? (KEY ? 'waiting to send' : 'unlock to send') : 'sent to scans.csv') + '</span>' +
+-    (sl.rdWhy ? '<span class="small muted" style="flex-basis:100%">' + esc(sl.rdWhy === 'several' && (sl.alt || []).length ? READ_WHY.pick : READ_WHY[sl.rdWhy] || sl.rdWhy) + '</span>' : '') +
++    (sl.rdWhy ? '<span class="small muted" style="flex-basis:100%">' + esc(sl.rdWhy === 'several' && (sl.alt || []).length ? (sl.nu === 3 ? READ_WHY.differ : READ_WHY.pick) : READ_WHY[sl.rdWhy] || sl.rdWhy) + '</span>' : '') +
+     (sl.rdWhy === 'several' && (sl.alt || []).length ? '<button class="btn sm primary" style="flex-basis:100%" data-a="npick" data-id="' + esc(sl.id) + '">Choose the card (' + sl.alt.length + ')</button>' : '') +
+     (soldHint(sl) ? '<span class="small" style="flex-basis:100%">' + esc(soldHint(sl)) + '</span>' : '') + '</div>';
+ }
+@@ -982,7 +988,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g37';
++const APP_VERSION = 'g38';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -2547,6 +2553,7 @@ function renderModal() {                                  // Record scans' name
+     box.innerHTML = '<div class="sheetwrap modalwrap" data-a="modalbg"><div class="sheet modal stack" role="dialog" aria-modal="true" style="gap:12px">' +
+       '<h2 class="h2">Which card is it?</h2><p class="note" style="margin:0">' + (words ? 'The slab says: <b>' + esc(words) + '</b>. ' : '') +
+       (sl.sh ? 'These listings share one Card Ladder page, so the Card Ladder price is the same - this only sets which listing it is.'
++             : sl.nu === 3 ? 'The name points to one of these listings and the grader’s own card number to another, so nothing is assumed. Look at the card and tap the one in your hand.'
+              : 'That name fits these listings and nothing on the slab’s page tells them apart. Look at the card and tap the one in your hand.') +
+       ' The app remembers your answer for every slab with this name.</p><div class="results">' + rows + '</div>' +
+       '<div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-a="modalno">Cancel</button></div></div></div>';
+@@ -2631,7 +2638,13 @@ function slabHtml(sl, x) {
+   if (!sl.demo && sl.look === 'ok' && (sl.alt || []).length)   // the name leaves a choice between listings (the tap, g36)
+     idbox += '<div class="note" style="display:flex;gap:10px;align-items:center"><span style="flex:1">' + (sl.sh
+       ? 'One of ' + (sl.alt.length + 1) + ' listings on the same Card Ladder page: the Card Ladder price is the same whichever it is.'
++      : sl.nu === 3 ? 'You chose this listing. The slab’s name and the grader’s own card number point to different listings.'
+       : 'You chose this listing; the grader’s name fits ' + (sl.alt.length + 1) + '.') + '</span><button class="btn sm" data-a="npick" data-id="' + esc(sl.id) + '">Choose</button></div>';
++  if (!sl.demo && sl.look === 'ok' && (sl.nu === 1 || sl.nu === 2) && (sl.how === 'read' || sl.how === 'pick')) {   // the grader's own card number (g38)
++    const G = String(sl.grader || '').toUpperCase();
++    idbox += '<div class="small muted" id="sh-nu" style="margin:-2px 2px 0">' + (sl.nu === 1 ? '✓ The name and ' + esc(G) + '’s own card number both point to this card.'
++      : '✓ Matched by ' + esc(G) + '’s own card number for this card.') + '</div>';
++  }
+   return idbox + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
+     (x.std == null ? '' : '<div class="card stack" style="gap:12px"><div class="spread" style="align-items:center"><span class="label">The vendor’s price</span><div class="seg" style="width:150px" role="group" aria-label="Price as">' +
+       '<button class="' + (mode === 'pct' ? 'on' : '') + '" data-a="mode" data-v="pct">% under</button><button class="' + (mode === 'usd' ? 'on' : '') + '" data-a="mode" data-v="usd">$ price</button></div></div>' +
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 8a6dd974..932556f4 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -2,7 +2,7 @@
+    opens it at once. The app's own files: the copy on the phone first, a newer one fetched behind it for the next start.
+    The card data (data.bin) and the slabs' own sales (certsales.bin): the network when it answers within 6 seconds, else
+    the copy on the phone. */
+-const CACHE = 'ssc-v58';
++const CACHE = 'ssc-v59';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
