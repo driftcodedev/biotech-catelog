@@ -5941,6 +5941,22 @@ and the site password once), and the old screen's two other jobs kept as small b
   fitting several (477 that afternoon), 72 shared, 23 second-line splits; graded.bin - 821 listed cards on another
   card's page (cls nomatch, none of them on Forecasting); the app's files g36 / ssc-v57, then g37 / ssc-v58 with g97.
   The collector keeps its hourly look for the site's index, so it matched on the old index until about 22:04.
+  THE READER'S SIDE, AS ITS CHAT REPORTED IT AND AS CHECKED IN scan-results/scans (2026-12-21 ~21:45 UTC): (a) a PSA
+  read carries "spec" (text) since 19:50 UTC - psa_179660423 -> 17428715 = Card Ladder psa-17428715 (Jirachi ex #155,
+  30th Celebration), psa_172984922 -> 2671116 = matched-2671116 (Professor Elm's Lecture #213): the spec IS the page's
+  number; parse_read keeps it. (b) a CGC read may carry "data" {links, pictures, attributes, scripts}, ~4,900
+  characters (cgc_6148294013 at 20:25 UTC): CGC'S CARD NUMBER IS THE populationID OF THE PAGE'S population-report
+  LINK (/population-report/tcg/.../?populationID=491799; also ng-init=$popctrl.init('00491799', ...)) = card_ids.csv
+  cgc_id / cl_cgc_profile_id cgc-491799 (Gardevoir EX #116 Steam Siege). The reader was asked to trim "data" to the
+  population-report links alone. parse_read ignores "data" today. (c) the reader's lane: secrets LANE_LINKS_URL,
+  LANE_READS_URL, LANE_HEADER, LANE_SECRET in the reader's repo; one request open at a time with ?wait=25; one POST a
+  read with X-Filename before its GitHub save, 4 s, no retry; any failure or redirect = lane off, one try every 5
+  minutes; it takes a link only when it equals the one in scans.csv character for character (the lane hands out
+  scans.link(): PSA .../cert/<n>/psa, CGC .../certlookup/<n>/). NOT BUILT, OFFERED TO BRETT: matching by these numbers
+  (index maps spec -> card and CGC number -> card where the number names one card whose page passed the page check;
+  the name still comes first; the number picks among a name's listings, matches a wording never seen, and a
+  disagreement between name and number is asked on the phone, never guessed). Measured on the 306 open names: in 137
+  (94 PSA, 43 CGC) at least one listing has a number of its own; in 163 none has (no Card Ladder page at all); 6 mixed.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
