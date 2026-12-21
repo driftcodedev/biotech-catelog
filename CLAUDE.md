@@ -5870,6 +5870,77 @@ and the site password once), and the old screen's two other jobs kept as small b
   Rapidash #51 "Nintendo Power November" (their cards' pages' slabs say POKEMON CENTER NY) and Kyogre #SM129
   "Prerelease" (its page's slabs say STAFF): the right listing, on the dearer printing's page. card_words now refuses
   to settle a name onto a listing whose page's slabs say other names and none says this one; 477 "several".
+- THE PAGE CHECK, CGC'S SECOND LINE, THE TAP, THE DIRECT LANE (2026-12-21 evening; card-data de6f5d5, biotech-catelog
+  34f9a546 + patches g96 and g97, phone app g37 / ssc-v58). Brett, after the plan: "Yeah, we can probably just forget the group
+  that card ladder doesn't cover ... Build steps 1-3 and my speed trim? sure you can can do the tap screen" (so: no
+  eBay lookups, no Card Ladder search - cards with no Card Ladder page stay without one).
+  (1) THE PAGE CHECK (card-data tools/clingest/card_words.py, in every ingest after cert_match; data/ids/page_check.csv):
+  for every paired card and grader, what the slabs PICTURED ON THE CARD'S CARD LADDER PAGE say (the top group of slabs
+  naming one card; CGC by its first line) is looked up in the name table. Per grader: own / other:<card> (2+ slabs) /
+  one slab / between / no card / tie / unread; per card: own / wrong page / mixed (one grader's slabs are another
+  card's) / unsure / unread / "given the page". It runs in passes: a card on a wrong page stops counting that page's
+  slabs as its own, until nothing changes (2 passes). First run, 16,631 paired cards: 15,449 own, 870 WRONG PAGE (109
+  had been "confirmed", 760 "review"; about 1,579 PSA + CGC sales in 30 days), 48 mixed, 213 unsure, 51 unread. Of the
+  870: 632 share the page with its real owner, 163 owners had no page (they are GIVEN it: status confirmed,
+  confirmed_by "page check: the slabs pictured on ...", the Card Ladder columns copied; 153 given), 36 owners sit on
+  another page. A wrong-page card gets card_ids.csv status "wrong_page" (note "page check (was <status>): ...") -
+  not confirmed / likely / review, so the site, the forecast, pp_match and the queue drop its Card Ladder side by
+  themselves; recomputed every run and taken back when the page's slabs change. cert_match.load_cl_certs now counts
+  a picture's cert for every card paired with the page that shows it.
+  (2) THE NAME TABLE (same file, data/ids/card_words.csv; 41,459 grader names from 253,660 read slabs): how "page" (76:
+  the listing whose own page's slabs say the name, every other tied listing verified on a different page), "shared"
+  (72: tied listings on ONE Card Ladder page - column shares; the page's other grader's slabs name one of them, else
+  a sharer that owns its own plain name the page does not show is out, else the confirmed pairing, then the lower
+  id), "base" (9: a CGC name with a second line takes its first line's card unless a listing accounts for the second
+  line better). 306 names still fit several listings: those are the tap's. CGC'S SECOND LINE: variety2 = Variant 2
+  + Error Type (Brett's results.csv "CGC Variant 2" / "CGC Error Type"; cert_pages gets a variety2 column - clcerts.py
+  reads the CGC files once more for it at its next daily run, 08:00 UTC, streaming, a month file at a time).
+  (3) THE NIGHTLY LOOKUPS (make_refresh.py lookups()): up to 100 wrong-page cards a night that have a cert of their
+  own (712 do; rank 3,400,000+, most sales first) are handed to the Card Ladder tab as sealed hand-offs on the side
+  channel -s1 - the format the PriceCharting tab uses ({sid, cards: [{pc, psa, cgc, r, again: 1, rej}]}; job "f": cert
+  lookup, the rejected page left out) - no new code in the tab; tried again after 30 days when a lookup found no
+  page. Wrong-page cards are not "known pages" and not on the PriceCharting list. First list: after 13:00 UTC Dec 22;
+  refresh.json counts lookups / lookups_waiting; the morning summary counts their results in timing_<month>.csv.
+  (4) THE SITE BUILD (graded_site.py load_page_check; graded_forecast._prep off=): a wrong-page card is cls "nomatch"
+  with wp = [page, owner id, owner name] (CL Status tip: "The Card Ladder page that was found for this card ... is
+  another card's"); a mixed card loses the off grader's Card Ladder lines (site rows, trend, forecast); an owner given
+  a page takes the page's newest read (prof_page). scanidx.bin: the name key carries the second line; "shr" = {name:
+  the other listings on the same page}; "v2" = {first-line name: every card a second line there may be} (23 names).
+  (5) THE COLLECTOR (scans.py): match(rd, idx, picks) - the second line (wk2; one we have no slab of falls back to the
+  first line, except where v2 says a second line tells cards apart: then "several" among those), shared pages (the
+  table's listing, the others as alt, sh 1), and BRETT'S TAP: the phone sends signed {type 'npick', t, g, c, cid};
+  pick() stores v["name_picks"][name key] = card (only a listing the name may be - tried with a match first; cid 0
+  takes it back; 3,000 names kept), the reads with that name are matched again and re-sent (how 'pick'). compact()
+  adds vr2, alt (up to 6), sh. The fast thread takes 'npick' off the door itself; SR_HOT_S 1 (it was 2).
+  (6) THE PHONE (g36; g37 = the link row wraps, so the read's note and the button get lines of their own): a link row whose read says "several" with alt has "Choose the card (N)"; the pop-up ("Which
+  card is it?") lists the listings with their Card Ladder / PriceCharting price for the slab's grade; a tap makes the
+  slab that card at once (how 'pick'), patches the phone's copy of the read and sends npick; a card with alt shows a
+  note on its sheet (shared page: "the Card Ladder price is the same whichever it is") with Choose. A slab is sent
+  0.3 s after it is read, 1.5 s at the latest (1 s / 2.5 s before); the app looks for reads every second while a
+  fresh scan waits (2 s before).
+  (7) THE DIRECT LANE (door.py; the reader's chat asked for it): GET https://165-22-191-104.sslip.io/lane/next
+  [?wait=N, N up to 25: a long poll] -> {"links": [...]} as in scans.csv, each handed out once; POST .../lane/read,
+  body = the read's JSON, header X-Filename = its file name in scan-results/scans (psa|cgc_<cert>_<ms>.json) ->
+  {"ok": true} (a repeat too); both need the header X-Lane-Key; 404 while there is no key (the lane is off), 401 wrong
+  key, 405 HEAD, 413 over 256 KB, 400 a bad name or JSON. The key lives in the door's home as lane.key (0600) and is
+  made / shown ONLY by Brett in the droplet's console: `sudo -u collector python3
+  /opt/pokemon-collector/repo/door.py --lane-key` - it passes through no chat and no log; he stores the two
+  addresses, the header name and the key as secrets in the reader's repo. scans.py: record() writes each new link
+  into the door's lane/links (lane_put), reads_tick() takes lane/reads every half second (lane_take: the same
+  parse_read, the same "at"; the file name is remembered so the GitHub copy is not fetched again); the door sweeps
+  links after 10 minutes and reads after an hour. scan-results stays the backup and the record. parse_read keeps a
+  PSA read's "spec" when the reader attaches it (not used yet).
+  Tests (stand-ins; never the real collector): $S/fast t_lane 32, t_match2 19, t_clc 9, t_fast 32, t_fast2, t_coll
+  15, t_mux 11 (a killed run leaves its sshd on the port: the next run then fails on the host key - kill it first),
+  t_words, t_sidx; fraud/site g96_t1 (the tap, the speeds: 27) and g96_t2 (the tip: 6); card-data: the chain run
+  twice, byte-identical. OPEN: the 306 "several" names (the tap), 2 names that wait for the cert pages' second line,
+  PSA's spec number and CGC's data answer (the reader's chat decides how they arrive), the lane's key (Brett).
+  LIVE 2026-12-21 21:03-21:10 UTC: the collector restarted on the new code at 21:03:18 ("the direct lane is off (no key
+  yet: door.py --lane-key)"; scan-results every 1 s); the door answers 405 to a HEAD on /lane/next (the new door) and
+  404 to the lane without a key; site build #325 (12 min): scanidx.bin of 21:07 - 244,049 certs, 40,200 names, 306
+  fitting several (477 that afternoon), 72 shared, 23 second-line splits; graded.bin - 821 listed cards on another
+  card's page (cls nomatch, none of them on Forecasting); the app's files g36 / ssc-v57, then g37 / ssc-v58 with g97.
+  The collector keeps its hourly look for the site's index, so it matched on the old index until about 22:04.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
