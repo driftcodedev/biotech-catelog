@@ -637,7 +637,7 @@ async function recordPurchases(name) {
    90 seconds for the results"; most of that was the collector looking once a minute - it has a thread for the scans now -
    and the rest is taken here: a read is on the door a few seconds after the reader saves it, so the app looks that often). */
 const SCAN_LIVE = 'https://raw.githubusercontent.com/driftcodedev/biotech-catelog/live/';
-const READ_WHY = {'no card': 'Read: not a card in our data (under $50, or one we don’t follow)', several: 'Read: the grader’s name fits more than one of our cards - find it by name',
+const READ_WHY = {'no card': 'Read: not a card in our data (under $50, or one we don’t follow)', several: 'Read: the grader’s name fits more than one of our cards - find it by name', pick: 'Read: the grader’s name fits more than one of our cards - choose the one in your hand',
   'no grade data': 'Read: our card, but no figures for this grade', 'no grade': 'Read: the cert page shows no grade', 'not pokemon': 'Read: not a Pokémon card', wait: 'Read - waiting for the site’s match index'};
 const READS = {map: new Map(Object.entries(LS.get(READS_STORE, {}) || {})), since: '12h', fileB: -1, sync: {}, clearDone: 0, busy: 0, ch: null, last: 0, redraw: false, how: ''};
 function readPut(r) {
@@ -714,6 +714,10 @@ function readsApply() {                                   // each real slab with
     const auth = {src: rd.g, subject: rd.nm || '', brand: rd.st || '', num: rd.no || '', variety: rd.vr || '', grade: rd.gt || '', pop: rd.pop, popHi: rd.ph, est: rd.est, read: rd.at || ''};
     if (JSON.stringify(sl.rd || null) !== JSON.stringify(auth)) { sl.rd = auth; if (!sl.auth || sl.auth.src !== 'psa') sl.auth = Object.assign({}, sl.auth || {}, auth); ch = true; }
     const ok = rd.cid != null && rd.gk && D.cards[String(rd.cid)] && (!rd.why || rd.why === 'no grade data');
+    // THE TAP (g36): where the grader's name leaves a choice the read lists the listings it may be (alt; sh = they are
+    // on ONE Card Ladder page, so the Card Ladder price is the same whichever) - the slab keeps them for its Choose button
+    const alt = (rd.alt || []).filter(c => D.cards[String(c)]), shv = rd.sh ? 1 : 0;
+    if (JSON.stringify(sl.alt || []) !== JSON.stringify(alt) || (sl.sh || 0) !== shv) { if (alt.length) { sl.alt = alt; sl.sh = shv; } else { delete sl.alt; delete sl.sh; } ch = true; }
     if (ok && !mine) {
       if (sl.cid !== rd.cid || sl.gk !== rd.gk || sl.look !== 'ok') { sl.cid = rd.cid; sl.gk = rd.gk; sl.look = 'ok'; sl.how = sl.how === 'spec' && sl.cid === rd.cid ? 'spec' : 'read'; sl.cands = null; sl.lookWhy = null; ch = true; }
       if (sl.rdWhy) { sl.rdWhy = null; ch = true; }
@@ -727,7 +731,7 @@ function readsApply() {                                   // each real slab with
 const readsDue = () => slabsArr().some(sl => linkOnly(sl) && !sl.rdWhy && Date.now() - (sl.at || 0) < 20 * 60000);
 // ... and scanned in the last four minutes: the read is seconds away (a look at the door is one small request to Brett's own machine)
 const readsHot = () => slabsArr().some(sl => linkOnly(sl) && !sl.rdWhy && Date.now() - (sl.at || 0) < 4 * 60000);
-const readsEvery = () => readsHot() ? 2000 : readsDue() ? 5000 : 15000;
+const readsEvery = () => readsHot() ? 1000 : readsDue() ? 5000 : 15000;   // (hot: every second since g36 - it was two)
 // the table is drawn again - unless a box on it is being typed in (the redraw would take the keyboard away): then when the box is left
 function readsRedraw() {
   if (UI.rec && UI.tab === 'scan') { recDraw(); return; }   // the camera's list: a slab's link becomes its card as soon as it has been read (2026-12-21)
@@ -739,7 +743,7 @@ async function readsTick(force) {
   if (!KEY || !D || (!force && document.visibilityState !== 'visible')) return false;
   if (READS.busy && Date.now() - READS.busy < 45000) return false;   // (a look that never came back gives way after 45 s)
   if (!force && !slabsArr().some(sl => !sl.demo)) return false;
-  if (!force && Date.now() - READS.last < readsEvery() - 300) return false;   // every 2 s while a fresh scan waits for its read, every 5 while older ones do, else every 15
+  if (!force && Date.now() - READS.last < readsEvery() - 300) return false;   // every second while a fresh scan waits for its read, every 5 while older ones do, else every 15
   const me = READS.busy = READS.last = Date.now();
   let got = false;
   try {
@@ -876,7 +880,8 @@ function linkRowHtml(sl) {
   const w = scanWaiting(sl);
   return '<div class="lrow" data-id="lk-' + esc(sl.id) + '"><span class="tag t-look">' + esc(String(sl.grader || '').toUpperCase()) + '</span><a href="' + esc(scanLink(sl.grader, sl.cert)) + '" target="_blank" rel="noopener">' + esc(sl.cert) + '</a>' +
     '<span class="small ' + (w ? 'muted' : 'up') + '">' + (w ? (KEY ? 'waiting to send' : 'unlock to send') : 'sent to scans.csv') + '</span>' +
-    (sl.rdWhy ? '<span class="small muted" style="flex-basis:100%">' + esc(READ_WHY[sl.rdWhy] || sl.rdWhy) + '</span>' : '') +
+    (sl.rdWhy ? '<span class="small muted" style="flex-basis:100%">' + esc(sl.rdWhy === 'several' && (sl.alt || []).length ? READ_WHY.pick : READ_WHY[sl.rdWhy] || sl.rdWhy) + '</span>' : '') +
+    (sl.rdWhy === 'several' && (sl.alt || []).length ? '<button class="btn sm primary" style="flex-basis:100%" data-a="npick" data-id="' + esc(sl.id) + '">Choose the card (' + sl.alt.length + ')</button>' : '') +
     (soldHint(sl) ? '<span class="small" style="flex-basis:100%">' + esc(soldHint(sl)) + '</span>' : '') + '</div>';
 }
 let SCAN_SEND_T = 0, SCAN_SENDING = false;
@@ -888,8 +893,10 @@ const isClr = x => x[0] === '__clear__';
 // is sent SCAN_SEND_MS after it was read - a second, so slabs read together travel together - and never later than
 // SCAN_SEND_MAX_MS after the first one still waiting, however fast the next ones follow. So the reader works on a table
 // while it is still being scanned, and the camera's list fills in with the cards as they are read. (It was "8 s after the
-// last slab", which during a steady sweep meant: at Stop.)
-const SCAN_SEND_MS = 1000, SCAN_SEND_MAX_MS = 2500;
+// last slab", which during a steady sweep meant: at Stop.) g36, the same evening (Brett: "I want this scans to be read as
+// quickly as possible"): a third of a second, and no later than a second and a half - the reader takes new links one
+// at a time by the direct lane now, so nothing is gained by waiting for a few to travel together.
+const SCAN_SEND_MS = 300, SCAN_SEND_MAX_MS = 1500;
 let SCAN_FIRST = 0;                          // when the oldest slab now waiting was read (0: none is waiting)
 function queueScan(grader, cert) {
   const q = LS.get(SCANQ, []), from = q.map(isClr).lastIndexOf(true) + 1;
@@ -975,7 +982,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g35';
+const APP_VERSION = 'g36';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2529,6 +2536,22 @@ function renderModal() {                                  // Record scans' name 
   if (!m) { box.innerHTML = ''; box.dataset.kind = ''; return; }
   if (m.kind === 'kinds') { if (box.dataset.kind !== 'kinds' || !box.firstChild) { box.dataset.kind = 'kinds'; box.innerHTML = kindsShell(); } kindsFill(); return; }
   if (box.dataset.kind === m.kind && box.firstChild) return;   // open already: never redrawn under the typing
+  if (m.kind === 'npick') {                               // THE TAP (g36): which listing is the slab in your hand?
+    const sl = S.slabs[m.id] || {}, rd = READS.map.get(sl.grader + ':' + sl.cert) || {};
+    const list = (sl.look === 'ok' && sl.cid != null ? [sl.cid] : []).concat(sl.alt || []), gk = sl.gk || rd.gk || '';   // (a slab still shown as a link has its grade on the read)
+    const words = [rd.nm, [rd.vr, rd.vr2].filter(Boolean).join(' · '), [rd.st, rd.no ? '#' + rd.no : ''].filter(Boolean).join(' ')].filter(Boolean).join(' — ');
+    const rows = list.map(cid => { const k = D.cards[String(cid)] || [], r = gk ? IDX.row.get(cid + '|' + gk) : null, cur = sl.look === 'ok' && cid === sl.cid;
+      return '<button class="res' + (cur ? ' cur' : '') + '" data-a="npickgo" data-v="' + cid + '"><b>' + esc(k[0] || String(cid)) + '</b><span class="small muted">' + esc(k[1] || '') + (k[2] ? ' #' + esc(k[2]) : '') + '</span>' +
+        '<span class="small">' + (r && r[2] != null ? 'Card Ladder ' + money(r[2]) : 'no Card Ladder price') + (r && r[8] != null ? ' · PriceCharting ' + money(r[8]) : '') + (gk ? ' · ' + esc(gkLabel(gk)) : '') + (cur ? ' · shown now' : '') + '</span></button>'; }).join('');
+    box.dataset.kind = m.kind;
+    box.innerHTML = '<div class="sheetwrap modalwrap" data-a="modalbg"><div class="sheet modal stack" role="dialog" aria-modal="true" style="gap:12px">' +
+      '<h2 class="h2">Which card is it?</h2><p class="note" style="margin:0">' + (words ? 'The slab says: <b>' + esc(words) + '</b>. ' : '') +
+      (sl.sh ? 'These listings share one Card Ladder page, so the Card Ladder price is the same - this only sets which listing it is.'
+             : 'That name fits these listings and nothing on the slab’s page tells them apart. Look at the card and tap the one in your hand.') +
+      ' The app remembers your answer for every slab with this name.</p><div class="results">' + rows + '</div>' +
+      '<div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-a="modalno">Cancel</button></div></div></div>';
+    return;
+  }
   const nameBox = '<label class="field"><span class="label">Show name</span><input class="input" type="text" id="recname" maxlength="80" enterkeyhint="send" value="' + esc(m.name) + '" data-in="recname"></label>';
   const body = m.kind === 'recscans'
     ? '<h2 class="h2">Record scans</h2><p class="note" style="margin:0">' + slabsArr().filter(sl => !sl.demo && sl.cert).length + ' slabs of this show so far go to the website (History › Pre-Sales Spotcheck), with your plan, under this name.</p>' +
@@ -2605,6 +2628,10 @@ function slabHtml(sl, x) {
     else idbox = '<div class="warnbox">' + esc(WHY[sl.lookWhy] || 'Not identified yet.') + '</div><button class="btn primary" data-a="search">Find the card</button>';
   }
   const status = [['asked', 'Asked'], ['declined', 'No deal'], ['agreed', 'Agreed'], ['bought', 'Bought']].map(q => '<button class="' + (sl.st === q[0] ? 's-' + q[0] : '') + '" data-a="st" data-v="' + q[0] + '">' + q[1] + '</button>').join('');
+  if (!sl.demo && sl.look === 'ok' && (sl.alt || []).length)   // the name leaves a choice between listings (the tap, g36)
+    idbox += '<div class="note" style="display:flex;gap:10px;align-items:center"><span style="flex:1">' + (sl.sh
+      ? 'One of ' + (sl.alt.length + 1) + ' listings on the same Card Ladder page: the Card Ladder price is the same whichever it is.'
+      : 'You chose this listing; the grader’s name fits ' + (sl.alt.length + 1) + '.') + '</span><button class="btn sm" data-a="npick" data-id="' + esc(sl.id) + '">Choose</button></div>';
   return idbox + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
     (x.std == null ? '' : '<div class="card stack" style="gap:12px"><div class="spread" style="align-items:center"><span class="label">The vendor’s price</span><div class="seg" style="width:150px" role="group" aria-label="Price as">' +
       '<button class="' + (mode === 'pct' ? 'on' : '') + '" data-a="mode" data-v="pct">% under</button><button class="' + (mode === 'usd' ? 'on' : '') + '" data-a="mode" data-v="usd">$ price</button></div></div>' +
@@ -2912,6 +2939,18 @@ async function act(a, ds, el) {
       UI.scanRecMsg = null; UI.modal = {kind: 'recscans', name: recName()}; break;
     case 'recscansgo': { const nm = ((($('recname') || {}).value) || '').trim() || recName(); UI.modal = null; render(); return recordScans(nm); }
     case 'modalno': UI.modal = null; break;
+    case 'npick': { const t = S.slabs[ds.id || UI.sheet]; if (t && (t.alt || []).length) UI.modal = {kind: 'npick', id: t.id}; break; }   // the tap (g36)
+    case 'npickgo': {
+      const m = UI.modal, t = m && m.kind === 'npick' ? S.slabs[m.id] : null, cid = +ds.v; UI.modal = null;
+      if (!t || !D.cards[String(cid)]) break;
+      const k = t.grader + ':' + t.cert, rd = READS.map.get(k), all = (t.look === 'ok' && t.cid != null ? [t.cid] : []).concat(t.alt || []);
+      t.alt = all.filter(c => c !== cid); t.cid = cid; t.gk = (rd && rd.gk) || t.gk; t.look = t.gk ? 'ok' : 'manual'; t.how = 'pick'; t.rdWhy = null; t.cands = null; t.lookWhy = t.gk ? null : 'nf';
+      if (rd) { READS.map.set(k, Object.assign({}, rd, {cid, how: 'pick', why: '', alt: t.alt})); readsSave(); }   // (until the collector's own word comes)
+      save(); render();
+      try { await alSend({type: 'npick', t: nextT(), g: t.grader, c: t.cert, cid}); toast('Remembered for this name.'); }
+      catch (e) { const w = await sendWhy(e); toast(w ? 'Chosen on this phone, not sent: ' + w + '.' : 'Chosen on this phone (no signal: not remembered for the next slab yet).'); }
+      return;
+    }
     case 'modalbg': if (el && el.closest && el.closest('.modal')) return; UI.modal = null; break;
     case 'syncweb': return syncFromWebsite();
     case 'newshowgo': {                                  // the erase after this show's waiting slabs, then a clean phone

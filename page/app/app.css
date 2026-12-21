@@ -164,6 +164,7 @@ a{color:var(--blt)}
 .results{display:flex;flex-direction:column;gap:6px}
 .res{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--ln2);border-radius:11px;background:var(--s1);text-align:left;width:100%;cursor:pointer}
 .res b{font-weight:600}
+.res.cur{border-color:var(--bl,#5AA9FF)}
 .gradepick{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
 .gradepick button{flex:none}
 .gradepick button{min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--ln);background:var(--s1);font:600 13px Inter,sans-serif;cursor:pointer}
