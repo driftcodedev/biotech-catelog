@@ -5957,6 +5957,14 @@ and the site password once), and the old screen's two other jobs kept as small b
   the name still comes first; the number picks among a name's listings, matches a wording never seen, and a
   disagreement between name and number is asked on the phone, never guessed). Measured on the 306 open names: in 137
   (94 PSA, 43 CGC) at least one listing has a number of its own; in 163 none has (no Card Ladder page at all); 6 mixed.
+  THE LANE IS ON (2026-12-21 21:55 UTC): Brett made the key on the droplet and stored the four secrets; the reader's
+  first request to /lane/next got 200, and from outside both lane addresses answer 401 without the key (404 before).
+  No link or read had gone over it yet - the first real scan shows in collector.log as "...; N put in the direct
+  lane" and "N new read(s) by the direct lane - saved X s ago". The reader posts reads in the order they finish, skips
+  one that waited over 15 s (GitHub has it), rests 30 s on a 429 and 5 minutes on any other failure; its "data" is
+  trimmed to {"links": [the population-report links]} since 21:55 UTC. It was told the door's ration is a BURST of
+  240 posts (600 requests) per address refilled at 2 (10) a second - not a ceiling of 2 a second - so it may drop its
+  0.55 s spacing between posts.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
