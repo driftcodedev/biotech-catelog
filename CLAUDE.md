@@ -5537,6 +5537,29 @@ and the site password once), and the old screen's two other jobs kept as small b
   same?"): the same replay, but How the model did counts only the last 30 months (its "The last __ months" box) and
   History all 59 - one older month with a result made the difference (27 against 26). He was told to type 59, and
   offered a default of every month (not changed).
+- **THE PHONE'S SLABS TO BUY COUNTS WHAT THE MONEY REALLY BUYS (2026-12-21, g93; phone app g33, sw.js ssc-v54; page only).**
+  Brett, within the hour of g92: he marked two slabs Bought for $421 of $20,000 and Show said "8 to go, about $2,447
+  each" - "if I have $19,000 left and it's saying that I should buy 8, well, that's incorrect. Right? The recommended
+  number of cards is specific to the price. The 2 cards that I bought total was $421. It wasn't $2,447 each. So I don't
+  know why it's not recommending it on that basis." g92 had taken the number typed as an EXACT count (to go = number -
+  bought, the money left split evenly over them). Now (app.js slabsStats / slabsBody) the number typed is only the start
+  and the cap (no slab over capital x 2 / number), and the section counts: (1) the slabs BOUGHT; (2) the slabs IN YOUR
+  BUYS - plan().chosen, what the plan would buy next from the scanned tables, at their own prices and kinds - so the
+  section agrees with the Buys tab; (3) as many MORE as the money left buys at the average price of (1) and (2),
+  never over the cap (at most 1,000 counted). With nothing bought or picked it is as before: the number typed, at
+  capital / number each. The lines: "Bought 2 for $421 · $19,579 left · room for about 93 more at about $211 each",
+  with "N in your buys for $X" between when the plan has picks, then "That makes about 95 slabs in all at these
+  prices." - in amber with "under the recommended 10: fewer adds risk" when the count is under the recommended least
+  (one $1,900 slab of $10,000: about 5 in all), or "fewer than the 30 you set". The four figures are for those slabs
+  ((1) and (2) each with its own kind and price, (3) at the ask in the kinds-that-are-on mix): "Chance your 95 slabs
+  profit together". Locked (no card data): the bought and picked sample slabs have figures, the rest is not counted
+  and a line says to unlock. Test: g93_t2.js (39 checks; g92_t2 with its Bought part rewritten, Brett's case among
+  them). THE SAME EVENING he asked whether the market level and the kinds' chances and ROIs keep up with new data:
+  yes - every site build (daily 10:00 UTC, and after every patch) rebuilds the level, the odds tables, each line's
+  kind and standard price, the replay file and the phone's data.bin from all the Card Ladder sales on file, which
+  grow each night; an outcome enters the odds when its hold is over; what does NOT move by itself is the rules (the
+  level's thresholds, the kinds' definitions, the 85% cap, the 70% shared swing, the 55 / 15 start) - those wait for
+  the forward test (card-data research, from February 2027) and the correction study (B32).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
