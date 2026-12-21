@@ -5776,7 +5776,41 @@ and the site password once), and the old screen's two other jobs kept as small b
   the site's "no match" status treating cards scanned on the nights of 2026-12-18..20 as not scanned); a guard in
   pc_tab.js that stops the tab when a page's photos are all the lock ("PriceCharting shows locks in place of the sale
   photos") instead of filing empty scans; the morning summary now also counts the pc rows' certs, so this cannot go
-  unseen for three nights again.
+  unseen for three nights again. BRETT'S DECISION (15:10 UTC Dec 21): "I'll leave it off for now" (no subscription);
+  "Let's still collect from price charting, but we don't need the image of the photo" - the collector's PriceCharting
+  collection (prices, the sold-listings tables, the guide, the population; 2,267 new sales on file that day) goes on
+  untouched, and the Chrome tab's photo scan is OFF: S1.run = false set ~15:16 UTC (the tab left as it is, key in it);
+  the evening routine no longer restarts it. In Review he opens PriceCharting's page by its link and compares with
+  Card Ladder's picture; the slab photos already saved stay. He also wants the 8 pm Card Ladder start to need no tap
+  from him: it does not - the tab's loop is alive and waits for 8 pm by itself; the evening check only freshens it.
+- WHAT STILL DOES NOT MATCH ON A SCAN, MEASURED (2026-12-21 afternoon, after Brett: "we have the exact same text read
+  and compared to what we currently have ... you're saying that there's no matches for some of these. And this to me
+  does not make any sense ... I want everything to be precisely matched, and I want this scans to be read as quickly as
+  possible"). The scan IS his cert method: the scanned slab's PSA / CGC words are looked up among the words of the
+  247,405 slabs whose cert pages are read (PriceCharting's sale photos + Card Ladder's pictures - the same certs that
+  paired the two sites). HIS 283 SCANS ON FILE: 250 are our cards (one without figures for its grade, CGC 7.5 Lum
+  Berry), 16 are Japanese / Korean / One Piece / Naruto, 17 are sports cards (certs on the test sheets that came off
+  sale photos) - no English Pokemon slab is left unmatched. BY SALES (PSA / CGC sales of the last 30 days on cards
+  whose slabs sell at $50+, card-data graded_sales): a PSA slab's card has a PSA name on file for 98.2% of sales
+  (7,238 of 7,562 cards), a CGC slab's for 96.9% (3,393 of 3,591). THE REST, PSA: 180 cards (1.1% of sales) whose
+  name is "several" or went to no card - special printings (Umbreon ex #60 "Surprise Box Exclusive" 64 sales a month,
+  Mimikyu #75 "Paldean Fates ETB" 47, Dark Dragonite [Holo] #5, Surfing Pikachu #28, Mewtwo #3 "The First Movie");
+  144 cards (0.7%) with no PSA slab read at all (new sets: 30th Celebration Lapras #131, 40 sales). The cert list is
+  read (200,473 of 202,330), so reading more of it adds almost nothing: 2 of those cards have an unread cert waiting.
+  TRIED AND NOT USED: giving a name that sits between two listings to the one most of its slabs are under, or to the
+  one whose slabs agree on both sites - wrong too often on exactly these cards (card-data card_words.py's notes:
+  Blissey #153, Umbreon ex #60, Ho-Oh #52 crossed). USED (card-data 1aa9bfc, 12 names: Pikachu #58 "Yellow Cheeks",
+  Ho-Oh / Rapidash "Nintendo Power November", Dark Persian, Snorlax #51, the GX / Tag Team promos beside their
+  [Jumbo], prerelease promos beside their [Staff]): a listing that is named in the grader's own words elsewhere does
+  not also own the name without them; 486 -> 474 "several". The reader's files carry no PSA spec number (name, set,
+  number, variety, year, grade, label, pop, estimate): with it a PSA slab could go spec -> Card Ladder page -> card
+  with no words at all, also for a card no slab of which is read - a thing to ask the other chat for. SPEED, from the
+  log: a slab reaches scans.csv 2-3 s after the phone sends it; the first read is back 13-15 s after the scan; then
+  ONE READ EVERY ~1.9 s (the 49 slabs of 07:02 UTC: first 07:02:17, 47th 07:03:43, last 07:04:23) - the reader opens
+  the cert pages one after another, so a table of 40 takes over a minute whatever this side does; a read is seen here
+  4-7 s after the reader stamps it (its own save, then four git round trips of ours). Offered to Brett: the phone
+  showing a "several" slab's two or three candidates to tap (and keeping his answer for that name); asking the other
+  chat to read several certs at once and to save PSA's spec number.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
