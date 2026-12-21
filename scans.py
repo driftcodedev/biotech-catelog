@@ -426,10 +426,90 @@ def compact(rd):
     return {k: v for k, v in out.items() if v not in (None, "")}
 
 
+# ONE SSH CONNECTION PER KEY, SHARED BY THE GIT CALLS (2026-12-21). The first real scan on the fast path (05:01 UTC) showed
+# where the seconds still went: a look at scan-results that finds new reads is four git calls - the commit, two listings,
+# the files - and each opened its own SSH connection to GitHub, about a second apiece: a read was passed on 5-9 s after
+# the reader saved it. ssh can keep one connection open and run every call through it (ControlMaster): the first call
+# opens it, the next ones take a tenth of the time, and it closes itself MUX_PERSIST_S after the last call. One
+# connection per key (their sockets are apart: scan-results' read-only key and card-data's write key must never borrow
+# each other's connection). If a call over the shared connection fails in a way that looks like the connection (or runs
+# out of time), it is made again at once on a connection of its own and the sharing rests for MUX_REST_S - a day after
+# three such failures in a row - so the worst this can do is what was there before.
+MUX_DIR = os.path.join(BASE, ".ssh", "cm")
+MUX_PERSIST_S = 120
+MUX_REST_S = 900
+_mux = {"off_until": 0.0, "fails": 0, "said": False}
+_MUX_ERR = re.compile(r"mux_client|[Cc]ontrol ?[Ss]ocket|ControlPath|Session open refused|Connection (closed|reset|refused|timed out)|Broken pipe|"
+                      r"kex_exchange|ssh_exchange_identification|Could not read from remote repository|unexpected disconnect|early EOF|"
+                      r"remote end hung up|Connection to \S+ (closed|timed out)|administratively prohibited")
+
+
+# (a push card-data refused because someone else pushed first is the write's business, whatever else git printed)
+_NOT_MUX = re.compile(r"\[rejected\]|\[remote rejected\]|\(fetch first\)|non-fast-forward")
+
+
+def ssh_command(key, tag, shared=True):
+    """GIT_SSH_COMMAND for a key; with shared, through the key's one open connection (tag keeps the keys' sockets apart)."""
+    cmd = f"ssh -i {key} -o UserKnownHostsFile={KNOWN_HOSTS} -o IdentitiesOnly=yes -o BatchMode=yes"
+    if shared:
+        cmd += (f" -o ControlMaster=auto -o ControlPath={MUX_DIR}/{tag}-%C -o ControlPersist={MUX_PERSIST_S}"
+                " -o ServerAliveInterval=15 -o ServerAliveCountMax=2")
+    return cmd
+
+
+def mux_on():
+    if time.time() < _mux["off_until"]:
+        return False
+    try:
+        os.makedirs(MUX_DIR, mode=0o700, exist_ok=True)
+        return True
+    except OSError:
+        return False
+
+
+def git_run(args, cwd, key, tag, inp=None, timeout=120, text=False):
+    """One git call with a key: over the key's shared SSH connection, and - when that fails like a connection does - once
+    more on a connection of its own. -> the finished process (its return code is the caller's to judge)."""
+    r = None
+    net = any(a in ("fetch", "push", "clone", "ls-remote") for a in args[:4])   # the calls that talk to GitHub at all
+    for shared in (True, False):
+        use = shared and net and mux_on()
+        if shared and not use:
+            continue
+        env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND=ssh_command(key, tag, use))
+        try:
+            r = subprocess.run(["git", *args], cwd=cwd, input=inp, capture_output=True, text=text, env=env, timeout=timeout)
+            err = r.stderr if text else r.stderr.decode("utf-8", "replace")
+            lost = r.returncode != 0 and bool(_MUX_ERR.search(err)) and not _NOT_MUX.search(err)
+        except subprocess.TimeoutExpired:
+            if not use:
+                raise
+            err, lost = "no answer in time", True
+        if not use:
+            return r
+        if not lost:
+            if r.returncode == 0:
+                _mux["fails"] = 0
+                if not _mux["said"]:
+                    _mux["said"] = True
+                    log("Scans: the git calls share one SSH connection per key now (a tenth of the time of a new one each)")
+            return r
+        _mux["fails"] += 1                                   # the shared connection let this call down: rest it, drop its socket,
+        rest = MUX_REST_S if _mux["fails"] < 3 else 86400    # and make the call again on a connection of its own
+        _mux["off_until"] = time.time() + rest
+        try:
+            for f in os.listdir(MUX_DIR):
+                if f.startswith(tag + "-"):
+                    os.remove(os.path.join(MUX_DIR, f))
+        except OSError:
+            pass
+        log(f"Scans: a git call over the shared SSH connection failed ({' '.join(str(err).split())[:140]}); each call opens its own again "
+            f"for {'a day' if rest > MUX_REST_S else f'{MUX_REST_S // 60} minutes'}")
+    return r
+
+
 def sr_git(*args, cwd=None, check=True, timeout=120):
-    env = dict(os.environ)
-    env["GIT_SSH_COMMAND"] = f"ssh -i {SR_KEY} -o UserKnownHostsFile={KNOWN_HOSTS} -o IdentitiesOnly=yes -o BatchMode=yes"
-    r = subprocess.run(["git", *args], cwd=cwd or SR_CHECKOUT, capture_output=True, text=True, env=env, timeout=timeout)
+    r = git_run(list(args), cwd or SR_CHECKOUT, SR_KEY, "sr", timeout=timeout, text=True)
     if check and r.returncode != 0:
         raise RuntimeError(f"git {' '.join(args[:2])}: {r.stderr.strip()[:300]}")
     return r
@@ -472,9 +552,7 @@ _SR_GET = ["-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags", 
 
 def sr_run(args, cwd, inp=None, timeout=300):
     """git with this machine's scan-results key, raw bytes in and out."""
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
-    env["GIT_SSH_COMMAND"] = f"ssh -i {SR_KEY} -o UserKnownHostsFile={KNOWN_HOSTS} -o IdentitiesOnly=yes -o BatchMode=yes"
-    r = subprocess.run(["git", *args], cwd=cwd, input=inp, capture_output=True, env=env, timeout=timeout)
+    r = git_run(list(args), cwd, SR_KEY, "sr", inp=inp, timeout=timeout)
     if r.returncode != 0:
         raise RuntimeError(f"git {' '.join(a for a in args[:4] if not a.startswith('-c'))}: {r.stderr.decode('utf-8', 'replace').strip()[:300]}")
     return r.stdout
@@ -644,9 +722,7 @@ def reads_tick(v, idx=None):
 
 # ---------------- 3. the write itself (in its own thread) ----------------
 def git(*args, cwd=None, check=True, timeout=120):
-    env = dict(os.environ)
-    env["GIT_SSH_COMMAND"] = f"ssh -i {KEY} -o UserKnownHostsFile={KNOWN_HOSTS} -o IdentitiesOnly=yes -o BatchMode=yes"
-    r = subprocess.run(["git", *args], cwd=cwd or CHECKOUT, capture_output=True, text=True, env=env, timeout=timeout)
+    r = git_run(list(args), cwd or CHECKOUT, KEY, "cd", timeout=timeout, text=True)
     if check and r.returncode != 0:
         raise RuntimeError(f"git {' '.join(args[:3])}: {r.stderr.strip()[:300]}")
     return r
