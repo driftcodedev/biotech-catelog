@@ -1,0 +1,48 @@
+diff --git a/page/app/app.css b/page/app/app.css
+index 0e3995b5..90fc200f 100644
+--- a/page/app/app.css
++++ b/page/app/app.css
+@@ -228,7 +228,7 @@ button.rvb:disabled,button.tbtn:disabled{opacity:.4;cursor:default}
+ @keyframes rvspin{to{transform:rotate(360deg)}}
+ .rtmini button.rvb,.rtmini button.tbtn{min-height:28px;font-size:12px;padding:0 10px}
+ /* links only (g15b): a table's slabs as their cert links */
+-.lrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #222A35}
++.lrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:11px 0;border-bottom:1px solid #222A35}   /* (wraps since g37: the read's note and the Choose button take lines of their own) */
+ .lrow:last-of-type{border-bottom:0}
+ .lrow a{color:var(--blt);font:600 17px Inter,sans-serif;font-variant-numeric:tabular-nums;flex:1}
+ .lrow .up{color:var(--grt)}
+diff --git a/page/app/app.js b/page/app/app.js
+index ccb4fdaa..72229bc9 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -982,7 +982,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g36';
++const APP_VERSION = 'g37';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -2541,7 +2541,7 @@ function renderModal() {                                  // Record scans' name
+     const list = (sl.look === 'ok' && sl.cid != null ? [sl.cid] : []).concat(sl.alt || []), gk = sl.gk || rd.gk || '';   // (a slab still shown as a link has its grade on the read)
+     const words = [rd.nm, [rd.vr, rd.vr2].filter(Boolean).join(' · '), [rd.st, rd.no ? '#' + rd.no : ''].filter(Boolean).join(' ')].filter(Boolean).join(' — ');
+     const rows = list.map(cid => { const k = D.cards[String(cid)] || [], r = gk ? IDX.row.get(cid + '|' + gk) : null, cur = sl.look === 'ok' && cid === sl.cid;
+-      return '<button class="res' + (cur ? ' cur' : '') + '" data-a="npickgo" data-v="' + cid + '"><b>' + esc(k[0] || String(cid)) + '</b><span class="small muted">' + esc(k[1] || '') + (k[2] ? ' #' + esc(k[2]) : '') + '</span>' +
++      return '<button class="res' + (cur ? ' cur' : '') + '" data-a="npickgo" data-v="' + cid + '"><b>' + esc(k[0] || String(cid)) + '</b><span class="small muted">' + esc(k[1] || '') + (k[2] ? ' #' + esc(String(k[2]).replace(/\/none$/, '')) : '') + '</span>' +
+         '<span class="small">' + (r && r[2] != null ? 'Card Ladder ' + money(r[2]) : 'no Card Ladder price') + (r && r[8] != null ? ' · PriceCharting ' + money(r[8]) : '') + (gk ? ' · ' + esc(gkLabel(gk)) : '') + (cur ? ' · shown now' : '') + '</span></button>'; }).join('');
+     box.dataset.kind = m.kind;
+     box.innerHTML = '<div class="sheetwrap modalwrap" data-a="modalbg"><div class="sheet modal stack" role="dialog" aria-modal="true" style="gap:12px">' +
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 2c7bfdc9..8a6dd974 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -2,7 +2,7 @@
+    opens it at once. The app's own files: the copy on the phone first, a newer one fetched behind it for the next start.
+    The card data (data.bin) and the slabs' own sales (certsales.bin): the network when it answers within 6 seconds, else
+    the copy on the phone. */
+-const CACHE = 'ssc-v57';
++const CACHE = 'ssc-v58';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
