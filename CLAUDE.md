@@ -5447,6 +5447,77 @@ and the site password once), and the old screen's two other jobs kept as small b
   THESE CERTS SHOW UP in scans.csv, a Spotcheck set or the cert pages, they are from this test, not from a show: the
   keys of every such list (also November's two) are in card-data data/testlists/, its README says how the list was made,
   and tools/testlists/ (pool.py, select.py, make.py, verify.py) makes another one that repeats none of them.
+- **SLABS TO BUY, THE MIDDLES ADDED UP, AND HISTORY "AS FOUND" (2026-12-21, g92; phone app g32, sw.js ssc-v53; no Android
+  rebuild).** It came out of a day of questions from Brett about what the numbers mean ("how is the history even made?
+  ... which cards are selected for the plan?"; "it operates under the assumption that all cards will be available"; "we
+  can do median"; "Shouldnt chance be specific to the number of cards I purchase given my capital ... Diversifying
+  portfolio is less risky"; "I want to keep my current shows tab like pretty much the same ... we can just add the slabs
+  to buy section to the shows tab"; "When I select bought, the number should automatically update"; of a line on the
+  Buys card: "Just shows only"; "you may proceed with build") and four first looks at the data (card-data
+  data/graded/research notes/13, experiments E166-E170). FIVE CHANGES:
+  (1) THE PLAN'S TOTAL IS THE MIDDLES ADDED UP (graded_fc.js fcgBasket; the phone's basket()): Predicted net profit =
+  each green slab's middle outcome added up - the Net column itself - so a plan never shows more than its best kind.
+  From 2026-12-10 (g72) it was the slabs' AVERAGES added up, a figure the plan usually fell short of at short holds
+  (History, 2 months, kinds by minimums: predicted +33.0% on averages, +23.9% on middles, actual +18.1%; the actual
+  beat the averages in 3 of 19 months, the middles in 10 of 19 - E167). mc.sim still keeps the draws' average.
+  (2) "CHANCE YOUR N SLABS PROFIT TOGETHER" (fcgTogether; it was "Chance the plan profits" - Brett: "it can be a little
+  bit confusing ... named something else so that I know the chances on the basis of diversifying"): N = the slabs
+  counted (mc.n), and the slabs now share 70% of their swing, FCG_RHO = 0.7 (the phone's FC_RHO; the RAW tab keeps
+  FC_RHO 0.5, fcgMonteCarlo takes rho as its last argument). At 0.5 the plan's low end held in 68% of History's 2-month
+  months where 90% was promised (0.7: 79%; 3 months 81% -> 88%; E170), and baskets of one kind lost 14% of the time
+  with ten slabs where the simulation said 10% (E169).
+  (3) SLABS TO BUY TOOK THE PLACE OF "AT MOST PER CARD (% OF THE CAPITAL)" AND "MIN PREDICTED NET PER SLAB" (Brett:
+  "maybe we don't need the min number of cards to buy or the % capital variable"; "we can probably just remove ... the
+  min net per slab"; no dollar twin for the minimum ROI either - Kinds keeps its two minimums). ONE RULE: no single
+  slab over twice the average, most per slab = capital x 2 / slabs (10 slabs = the old 20%), so I.share = min(1, 2 /
+  slabs) and every place that read the share works as before (fcgInputs; I.minnet is always 0). Website: #fcg-slabs
+  (FCG_IN.slabs, 1-999, kept over a refresh with the capital and the hold) with "recommended: at least N" beside it
+  (fcgSlabsRec: 10, more when ten slabs would each be over the price range's top, never more than the capital buys at
+  the range's bottom; amber "fewer adds risk" under it); the messages name the cap as "$X (twice the average for N
+  slabs)" (fcgCapWord). It is a guide, not a count: the plan still buys down its list until the money is gone. The
+  sync carries slabs (FCG_SYNC_MAP, the phone's PLAN_KEYS, collector GSET_KEYS; share / minNet from an older page are
+  ignored). The raw tab's At most per card is untouched.
+  (4) THE PHONE'S SHOW TAB: everything as it was, minus the two rows, plus a SLABS TO BUY SECTION right under Kinds
+  (app.js slabsHtml / slabsBody / slabsStats, repainted by slabsPaint while a box is typed in): the typed / stepped
+  number, "Recommended: at least N · no slab over $X (twice the average)", "Bought 2 for $1,240 · $8,760 left · 8 to
+  go, about $1,095 each" (before anything is bought: "10 to buy, about $1,000 each"), and four figures - Chance your N
+  slabs profit together, Typical result (+$ and ROI), Bad month (1 in 10), Good month (1 in 10). They are for the slabs
+  marked BOUGHT (each with its own kind and the price paid) plus the slabs STILL TO GO: the money left split evenly
+  over them, each at the ask, of the kinds that are on in the mix those kinds sold in last month (kindStats' sold; a
+  to-go slab's kind is drawn anew in each of up to 2,000 draws, 70% of each swing shared). Typical = the middles added
+  up; bad / good = the 10% and 90% points; the chance never above the cap (85%). They follow every box of Show, the
+  Kinds pop-up and the Bought marks with no button (Agreed takes no money; a Bought taken back undoes it; more bought
+  than the number: "none to go", the figures are the bought slabs'; a bought slab with no price or odds on file counts
+  as money only; no kind on, a red market with the gate, or the card data locked: no figures and a line saying why).
+  The buys' cap is plan().per = capital x min(1, 2 / slabs); a dearer slab's line says so. NOTHING of it on the Buys tab.
+  WHAT THE FIGURES SHOW (test data): 1 slab -$1,116 bad month / 78% chance, 3 slabs -$734 / 81%, 10 -$726 / 82%, 40
+  -$633 / 84% at the same typical result - more slabs help most up to about five, as E169 found.
+  (5) HISTORY MEASURES EVERY SLAB THAT QUALIFIED, BOUGHT AS FOUND (graded_fh.js fhgRows / fhgCell; the phone's hmdRows
+  / hmdCell, the same seeds and loops - the two agree month for month, tested). graded_forecast.py HIST_K = 0: the
+  replay file holds EVERY candidate of every month (139,295 against 32,073 at 16 a kind and grade; 2.8 MB gzipped
+  against 0.75; the phone's How the model did loads it only when opened). A month: the slabs that passed the boxes
+  (c.n, c.picks - all of them, in buy order); 200 baskets (FHG_B) bought in a RANDOM order, one copy each, no slab
+  over the cap, until the money is gone; Actual = the average basket, with an unlucky and a lucky basket under it (the
+  10% / 90% points: alo / ahi, rlo / rhi); Predicted = the average basket's middles added up; the range and the plan's
+  chance = fcgBasket (500 draws) on the first four baskets, averaged. Why not the top of the list any more: at a show
+  he buys what is there, not the model's sixteen best - and it barely matters where the kinds are picked by minimums
+  (one top-of-list basket +18.1% against every qualifying slab +17.8%), but with all kinds ticked the top of the list
+  flattered (+16.4% against +12.1%; E168). THREE CHECKS above the table (fhgCards' extra boxes) and under each month:
+  Chance of profit, checked (the share of the qualifying slabs that made money beside the Chance they were shown);
+  The middle slab, checked (its ROI beside the predicted middle); Your slabs together, checked (the share of baskets
+  that profited beside the plan's chance). A month opened lists its first 200 qualifying slabs. Recorded Purchases and
+  Pre-Sales Spotcheck are as they were (their predictions are middles now, through fcgBasket). Also: the Hold bar is
+  not redrawn when nothing changed (fhgHoldPaint) - a click on a Hold button right after typing in a pane box used to
+  be lost (the box's change event redrew the bar between mouse-down and mouse-up; found by the test).
+  NOT IN THIS BUILD, promised to Brett after it: a correction for the optimism left where kinds are chosen by
+  minimums (to be tested on older months and checked on newer ones, reported before any number changes - research
+  backlog B32); availability and vendors' real prices once he has scanned three or four shows (B31; "I suppose we
+  wont really know the outcome on availability and typical asking price until we start scanning at shows").
+  Tests (the session's harness): g92_t1.js (website, 28 checks, among them "with money for everything a month's basket
+  is every qualifying slab" and the phone equals the website month for month), g92_t2.js (phone, 39 checks), the older
+  suites ported where they named the removed boxes (g79_t12_s, g80_t1_s, g91_t1_s, g91_t2_s, t9_s; t8 tested the share
+  box and is retired). g79_t14's phone part is flaky on its own (a re-render between its fill and its click, at the
+  build before this one too).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
