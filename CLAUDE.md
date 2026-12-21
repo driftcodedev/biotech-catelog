@@ -6011,6 +6011,20 @@ and the site password once), and the old screen's two other jobs kept as small b
   build #327 -> scanidx.bin of 22:39:52Z, v 3, 15,324 spec + 5,719 pop numbers; app files g38 / ssc-v59; scan.bin of
   22:42:41: the three reads on file that carry a number (Jirachi ex 179660423, Professor Elm's Lecture 172984922,
   Gardevoir EX 6148294013) all read nu 1. The reader dropped its spacing at 22:08 UTC (up to 8 posts at once).
+  THE LANE'S FIRST REAL TEST (Brett, 2026-12-21 22:52-22:54 UTC, from the 25-page PDF; "I read like 50 in a minute, and
+  I read 8 in 15 seconds, so I think we're good"): 53 new slabs (29 PSA, 24 CGC), every link put in the direct lane,
+  every read back BY the lane (none first seen in scan-results), each "saved 0-1 s ago" when the collector took it.
+  Run 1: 45 slabs scanned in 41 s - all 45 read 80 s after the first link (39 s after the last); a slab took a
+  median 20 s (PSA 29 s, CGC 16 s; 9 in 10 within 42 s, the slowest 55 s) - the reader's twelve browsers were the
+  queue. Run 2: 8 slabs sent together - all read within 12 s (7-11 s each). (Measured as the read's save time minus
+  the time its link was written to scans.csv less 2 s.) Before the lane the reader's chat had measured 49 slabs in 2
+  min 20 s, and at the show Brett waited about 90 s. 52 of the 53 matched by their words, 46 of them with the
+  grader's number agreeing (nu 1), none disagreeing; 3 PSA reads came without pictures. THE ONE NOT MATCHED ("on
+  table 11, there was one slab that didn't get read properly"): CGC 6225384100, "Arcanine G | Supreme Victors |
+  15/147 | Pokémon League" - why 'several' among Arcanine G #15 (1287062), [Crosshatch Pokemon League] #15 (7465399)
+  and [Holo] #15 (13016621): the phone shows Choose the card (3). Its CGC number is the Crosshatch listing's page,
+  which the page check left "between" - the case the number is deliberately not used for; "Pokémon League" =
+  [Crosshatch Pokemon League] is the kind of pair the offered equivalence list would settle.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
