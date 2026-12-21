@@ -5613,7 +5613,7 @@ and the site password once), and the old screen's two other jobs kept as small b
   looks at the door every 2 s while a slab scanned in the last four minutes waits for its read (readsHot / readsEvery;
   older ones every 5 s, else 15). THE LOG NOW TIMES EVERY STEP - read the next show off collector.log: "N slab link(s)
   added to card-data ... (X s after they reached this machine)", "asked scrap to open ...", "N new read(s) from
-  scan-results - saved A to B s ago". First start on the droplet 04:03:04 UTC ("Scans: the fast path is on"). WHAT IS LEFT
+  scan-results - saved A to B s ago". First start on the droplet 04:03:04 UTC ("Scans: the fast path is on"); g94 live 04:19:38 UTC (app.js 6bb38e71, sw.js 6a839af6). WHAT IS LEFT
   IS MOSTLY THE READER'S (for the other chat, through Brett): its 13-17 s start per batch; one slab after another at ~3 s
   each; and it reads the same certs again and again (most of that show's certs were saved 3-6 times, a whole pass about
   every half hour that evening). NOT DONE, on purpose: sending slabs WHILE the camera is still on in rolling batches (the
