@@ -5752,6 +5752,31 @@ and the site password once), and the old screen's two other jobs kept as small b
   the [Jumbo] card - both now under the card their words say. Every later Card Ladder ingest refreshes card_words.csv
   and every site build takes it. NOT DONE: showing a "several" slab's candidates on the phone to pick from; a note on
   the phone where a match rests on one slab alone.
+- PRICECHARTING LOCKS THE PHOTOS OF COMPLETED SALES WITHOUT THE SUBSCRIPTION - THE PRICECHARTING TAB READS NO SLAB CERTS
+  ANY MORE (found 2026-12-21 at the Card Ladder morning summary; three nights late). The November test "signed out, card
+  pages carry every sold-listings table" was right about the TABLES (dates, titles, prices - the collector's sales
+  record is not affected) and never looked at the photos: they are PriceCharting's "Time Warp", a subscriber feature.
+  Since Brett's subscription ran out (~Dec 18) every `td.image img` of a sold listing is `/images/lock.gif` (20 x 20,
+  title "Click to learn about TimeWarp", "Time Warp shows photos of completed sales") - seen WITHOUT a new page read:
+  in the PriceCharting run tab, `fetch('/game/<id>', {cache: 'only-if-cached', mode: 'same-origin'})` answers from the
+  browser's cache (ids of the last cards in S1.log): the page read 06:02 UTC Dec 21 had 31 of 31 photos locked, Brett
+  signed in, no volume bars. pc_tab.js fetches that gif, finds no barcode and files the card as scanned with no certs:
+  the nights of Dec 18, 19, 20 = 4,500 cards (492 selling without a Card Ladder page, 4,008 never-scanned $50+ cards;
+  2,694 of them with sale photos), 0 certs; before the lock 1,000-1,250 of 1,500 cards gave certs a night
+  (data/cardladder/matches: 1,750-3,300 PSA and 420-1,330 CGC codes a night on Dec 8-11). The sign in the timing file:
+  a photo scan took 0.3 s (median) before and 0.03 s since; psa_certs / cgc_certs 0 on every pc row. (No run on the
+  nights of Dec 11-17.) WHAT IT COSTS: no new PriceCharting-photo certs - so no Card Ladder page for a card that has
+  none yet (new releases, cards that start selling: the cert lookup needs a cert), no new PC Cert rows; the 4,500 cards
+  count as scanned (the selling ones are tried again after 14 days, the never-scanned ones not at all) and the site
+  says "no match" for those with rows where "pending" is true. NOT AFFECTED: the Card Ladder tab's 900 re-reads a
+  night, Card Ladder's own pictures and their certs (cl_certs.js), the scans' name table (card_words.csv), prices and
+  sales. Brett was told (push + chat, 13:00 UTC) and asked: subscribe again, or leave the PriceCharting tab off. Until
+  he answers the tab is held from the evening of Dec 21 (S1.run = false, the tab left as it is so the run key stays in
+  it) - the night routine file has it. OFFERED, NOT DONE: voiding the three nights' empty scans (make_refresh.py and
+  the site's "no match" status treating cards scanned on the nights of 2026-12-18..20 as not scanned); a guard in
+  pc_tab.js that stops the tab when a page's photos are all the lock ("PriceCharting shows locks in place of the sale
+  photos") instead of filing empty scans; the morning summary now also counts the pc rows' certs, so this cannot go
+  unseen for three nights again.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
