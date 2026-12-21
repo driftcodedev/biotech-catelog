@@ -5811,6 +5811,65 @@ and the site password once), and the old screen's two other jobs kept as small b
   4-7 s after the reader stamps it (its own save, then four git round trips of ours). Offered to Brett: the phone
   showing a "several" slab's two or three candidates to tap (and keeping his answer for that name); asking the other
   chat to read several certs at once and to save PSA's spec number.
+- THE INVESTIGATION BEFORE THE NEXT BUILD (2026-12-21 evening; Brett: is the special printing not on PSA's / CGC's
+  site? did the other chat drop text when it sped up? "all new cards from new sets ... need to be read"; "Before doing
+  the build, please investigate, research, and bring me back what your plan is"). NOTHING BELOW IS BUILT except the
+  one correction at the end; scratch scripts in the session's wm/ (lab1-5, gap1-6, repair, show1-2, newsets).
+  (1) THE READER'S FILES (scan-results/scans, 859 files; cardladder/ the same shape): PSA = info {Brand/Title, Card
+  Number, Category, Cert Number, Item Grade, Label Type, Reverse Cert/Barcode, Subject, Variety/Pedigree, Year}, other
+  {Set Registry}, sales (PSA's five similar sales: cert, eBay lot, price), title, top {grade, estimate, pop, pop
+  higher}, images, url - every line of PSA's page; the special printing IS there (Variety/Pedigree, and -HOLO /
+  -REV.FOIL in the Subject). NO SPEC NUMBER (the page links to /spec/psa/<n>; Card Ladder's pages are psa-<spec>).
+  CGC = info {Card Name, Card Number, Card Set, Cert #, Game, Grade, Grade Date, Language, Variant 1, and "Variant 2"
+  / error lines when the page has them}, pop, images, url. THE OTHER CHAT DROPPED NO TEXT: since Dec 20 CGC's
+  "images" is empty (it held the slab's two pictures; files went from ~680 to ~450 bytes) and "Grade Date" became
+  "Grade Date (YYYY-MM-DD)" - neither is used for matching. WHAT IS DROPPED IS ON OUR SIDE: scans.parse_read, clcerts.py
+  (cert_pages has no column for it) and card_words take CGC's Variant 1 ONLY. On Brett's own 20,421 CGC reads
+  (certs/results.csv keeps "CGC Variant 2" / "CGC Error Type"): a second line on 23% (mostly "Holo"), and 43 names
+  whose slabs differ in a real printing word there (Prerelease + Staff, Cosmos Holo against Galaxy Star Holo on the
+  Aerodactyl prerelease, Red Cheeks, Error Illustrator against Corrected). TO DO: the second variant and the error
+  line into the CGC name on both sides (the table and the scan), cert_pages re-read once for the new columns.
+  (2) THE PAIRING IS WHERE A SPECIAL PRINTING GOES WRONG, NOT THE SCAN. Checked for every paired card with the name
+  table: do the slabs pictured on its Card Ladder page say the card's own name (the name its LISTING takes)? PSA:
+  14,904 of 16,631 cards yes (96% of PSA sales); 580 cards (66 confirmed, 514 review; 1.1% of sales) sit on ANOTHER of
+  our cards' page - Blastoise [Shadowless] #2 on the unlimited Blastoise's page, Eevee [1st Edition] Jungle on the
+  unlimited's, Chansey #3 Base Set on Base Set 2's (confirmed), Mewtwo GX #31 Hidden Fates on Battle Academy's
+  (confirmed), Gengar #13 Expedition on the reverse foil's - so the row and the phone show the other printing's Card
+  Ladder prices; 244 say a name left between cards, 114 a name given to no card, 789 have no picture cert read. CGC:
+  5,598 yes, 168 another card's, 10,771 no CGC picture cert read. Both graders together: 910 cards (5.5% of the
+  paired, 1.9% of graded sales; 785 review, 125 confirmed); for 667 the true owner is already on that same page (751
+  pages are paired with two or more of our cards), for 168 the owner has no page and would get this one; 781 of the
+  910 have one of their OWN certs on file to look their right page up (Card Ladder's cert lookup), 25 have it on file
+  already. AT THE REAL SHOW (Dec 20, 88 slabs: 83 PSA, 5 CGC; scans.csv at card-data 611232d): 80 are our cards now
+  (6 of them read "several" on the day), 6 are Japanese / Korean Pokemon (not carried), 1 Naruto, 1 Topsun; of the 80,
+  79 sit on a verified page and 1 (Tyranitar #17 Mysterious Treasures PSA 8) on the reverse foil's page. Only 4 of the
+  88 certs had ever been read by us, so answering from our own archive before the read comes is not worth building.
+  (3) THE 477 NAMES BETWEEN LISTINGS, BY PAGE: for 141 (the busiest: Umbreon ex #60 and Umbreon ex [Stamped] #60 are
+  both paired with matched-12761757, whose Card Ladder label is "Surprise Box Exclusive") every candidate shares ONE
+  Card Ladder page - the Card Ladder figures are the same whichever listing; for 150 exactly one candidate's page has
+  slabs that say the name (Eevee / Flareon / Sylveon / Espeon ex "Surprise Box Exclusive" -> the [Stamped] listing's
+  page); 132 none; 49 no candidate has a page. So the page can settle about 290 of them; the rest (about 0.3% of
+  sales) need a person looking at the card. Card Ladder's own label is PSA's description written out ("Full Art /",
+  "Reverse Foil") - cert_match.same() calls it the same as PSA's words for only 81% of well-read names, so labels
+  are not a ready key; the slabs pictured on the page are.
+  (4) NEW SETS (cards whose slabs sell at $50+): 30th Celebration (Oct 2) 81 cards, 77 paired but only 35 on a PSA
+  page (the rest on a CGC-only page: the pairing was found through a CGC slab, Card Ladder's page says hasMatches
+  false) - PSA names for 40 of 79; Delta Reign (Nov 6) 18 cards, 2 paired; Ascended Heroes 54 of 71 paired. With
+  PriceCharting's photos locked no new cert reaches us. SOURCES LEFT: Card Ladder's own sale records (every sale has
+  the listing's picture link; cl_certs.js reads ONE picture a grade) for cards that have a page; eBay's official
+  Browse API - a graded listing's conditionDescriptors carry Professional Grader 27501, Grade 27502 and the seller's
+  Certification Number 27503 (optional free text; category 183454) - for cards with no page; the slabs Brett scans
+  (each cert whose card has no verified page handed to the night's Card Ladder lookup); PSA's spec number from the
+  reader (psa-<spec> IS the page); or PriceCharting's subscription back for a month.
+  (5) SPEED: this side's hops are already lean (the phone waits 1 s, scans.csv 2-3 s with no fetch first, the reads
+  four git round trips, the phone looks every 2 s) - 1.5-2 s more can come out alone. The big ones need the other
+  chat: several cert pages at once (49 slabs: 2 min 20 s -> about 30 s), and a direct lane through the door (the
+  reader takes new certs from, and posts each read to, an address of the door's; scans.csv and scan-results stay as
+  the record and the check) - about 14 s -> 4 s a slab.
+  THE ONE THING CHANGED TODAY (card-data 2c4dab7): three of the afternoon's 12 names were taken back - Ho-Oh #52 and
+  Rapidash #51 "Nintendo Power November" (their cards' pages' slabs say POKEMON CENTER NY) and Kyogre #SM129
+  "Prerelease" (its page's slabs say STAFF): the right listing, on the dearer printing's page. card_words now refuses
+  to settle a name onto a listing whose page's slabs say other names and none says this one; 477 "several".
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
