@@ -5659,8 +5659,9 @@ and the site password once), and the old screen's two other jobs kept as small b
   day after three in a row - so the worst case is what was there before. clcerts.py and pp_pop.py go through the same
   two functions (scans.git / sr_run). Tried here against a real sshd (openssh installs in the sandbox with apt-get
   update first): 21 connections without, 2 with; a killed master, a stale socket, a refused push, a server that takes
-  one session a connection - all go on working. Whether GitHub takes it shows in collector.log: "the git calls share one
-  SSH connection per key now", or "a git call over the shared SSH connection failed (...)". TESTS (scratch): fast/t_fast.py
+  one session a connection - all go on working. GitHub takes it: collector.log 05:24:55 UTC "the git calls share one SSH
+  connection per key now" (a failure would read "a git call over the shared SSH connection failed (...)"); g95 live
+  05:32:59 UTC (app.js 8a7eaa28, sw.js 44212d57). The next real scan's lines in collector.log give the new timing. TESTS (scratch): fast/t_fast.py
   32 checks (the stream of slabs, the signal's spacing, the newest file, the pictures), t_coll.py 15 + 6, t_mux.py 11,
   fraud/site/g95_t1.js 17 (the phone's sends during a sweep, the camera's list becoming cards).
 
