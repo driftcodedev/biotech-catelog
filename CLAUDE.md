@@ -5685,6 +5685,61 @@ and the site password once), and the old screen's two other jobs kept as small b
   ALSO MEASURED, the first real scans with the rolling sends and the shared SSH connection (06:03 and 06:04 UTC, 6 and 7
   slabs): in scans.csv 1-4 s after reaching the collector, the first read passed on after 10-13 s, the last after 16-18 s
   (05:01: 29 s and 42 s; at the show about 90 s); each read was passed on 4-6 s after the reader saved it.
+- A SCANNED SLAB'S NAME GOES TO THE CARD WHOSE LISTING AGREES WITH IT - NOT TO WHERE A SALE WAS FILED (2026-12-21, Brett,
+  after page 9 of his test sheets left PSA 159808076 "2006 Pokemon EX Holon Phantoms #26 Rayquaza-Rev.Foil" unmatched
+  ("Read: the grader's name fits more than one of our cards") as the Shining Raichu on page 6 had been: "We should have
+  precise name matches already ... It's not as if we can have 1 out of 10 cards not be read and correctly matched. I
+  don't want to guess match ... I bet you on the PSA website there is some sort of text that says that one of them is
+  first edition"). HE WAS RIGHT, AND THE FAULT WAS OURS: PSA's page says it (1ST EDITION in the variety, REV.FOIL after
+  the name; CGC: the variant) and PriceCharting says the same in the card's [brackets] - but the scan index never read
+  either. graded_site.scan_index gave a grader's name to a card when every slab on file with that name sat under that
+  card, and wrote 0 ("several") as soon as ONE such slab sat under a second card. The slabs on file are the ones in
+  PriceCharting's sale photos and Card Ladder's pictures, and 2.9% of them (6,553 of 228,079 on cards with three or more
+  read) sit under a card whose other slabs say something else - a sale filed under the other printing. So 4,396 of 39,714
+  names (11%: his "1 out of 10") read "several": the plain Shining Raichu because 1 slab with that name sits under
+  Shining Raichu [1st Edition] beside 10 under Shining Raichu; the Rayquaza because PriceCharting lists that card twice
+  ([Reverse Holo], 9 slabs, and [Stamped], 3). And a name whose only slab on file was a misfiled one went to the wrong
+  card with no warning.
+  WHAT DECIDES NOW: card-data tools/clingest/card_words.py (each Card Ladder ingest, after cert_match.py; its header has
+  the rule in full) writes data/ids/card_words.csv - per grader's name, the card. (1) How a card's LISTING takes a name
+  (fit_of, built on cardmatch.structure): agrees (every word accounted for) / spelling (only the name or set written
+  another way) / unsure (words the checker cannot read: "SVI PC ETB", "CR ICE HOLO", "NO SET SYMBOL") / ANOTHER CARD -
+  only where it is sure: another card number or language; the listing is the 1st Edition / Shadowless / reverse foil /
+  Staff / Jumbo / Master Ball / Poke Ball printing and the name reads, in full, as a card without it; or the name says
+  one of those and the listing does not (reverse foil, 1st Edition, Shadowless: where PriceCharting lists that printing
+  apart). ANOTHER never gets the name, however many slabs sit under it. (2) A card CARRIES the names its listing agrees
+  with, what most of its slabs say among the names not ruled out, and any other such name on two or more of its slabs; a
+  single slab with a name of its own is a stray sale. (3) The name goes to the best fit among the cards that carry it and
+  the other printings of those cards in PriceCharting's catalog whose listing "agrees" (so "Zygarde-Rev.Foil" finds
+  Zygarde [Reverse Holo] although its one slab on file sits under the plain Zygarde). Equal fits: the one that carries
+  it; else the one the grader's own words name (holo / foil / non-holo; the listing whose bracket words the name carries:
+  "POKEMON CTR ETB" = [Pokemon Center]); else "several" with its candidates. NO COUNT OF SLABS DECIDES BETWEEN TWO CARDS
+  (a "two slabs beat one" tie-break was built and taken out again: it gave Team Rocket's Tyranitar "Prerelease" to the
+  [Staff] card). A name no card may take is not written: that slab reads "not a card in our data", not a card it is not.
+  ON THE DATA OF 2026-12-21 (245,339 read slabs, 39,971 names): 38,358 names -> one card (the old rule 35,318), 486
+  several (4,396), 1,127 not written. Against the old rule: 33,898 names keep their card, 3,884 of the "several" get one,
+  268 MOVE to another card (40 + 34 read through: the printing the words say - REV.FOIL to [Reverse Holo], plain to
+  plain, "Pokemon League" to [League Promo], "Poke Ball Reverse Holo" to [Poke Ball] where the old rule said [Master
+  Ball]), 1,143 lose their card (their slabs sat under a listing that says another card: Japanese cards under English
+  ones, other numbers, staff promos under the plain card, a Tiger Woods golf card under Koffing). Of the one-card names
+  31,268 "agree" with the listing, 1,520 differ in spelling, 5,579 rest on the slabs alone ("unsure": 1,347 of them on
+  one slab) - those are the weakest and are marked in the file (fit, slabs).
+  THE SITE BUILD: graded_site.load_card_words + scan_index(..., table): words {key: card | 0}, amb {key: the candidates
+  of a "several"}, "v": 2. THE CERTS FOLLOW THE NAMES: a cert whose page has been read goes to the card its words name
+  (5,635 moved on the local run) and is left out when they name no card of ours (1,358); the slabs in PSA's list of
+  similar sales on a page go to the card that page's words name. A cert with no page read stays where its sale was
+  filed. No card_words.csv = the old rule (the build log says which). scans.match: THE WORDS COME FIRST (they came after
+  the cert and PSA's similar sales): the name's card; a "several" name may be settled by this cert's own card or the
+  similar sales only among its candidates; only a name the index does not know goes by the cert / the similar sales.
+  scans._norm reads CGC's "Pok^mon" as pokemon (keep card_words.py's copy of the key alike). reads_tick: a new index
+  matches every read again (its key made again) and sends on only the reads whose card changed - so the phone turns such
+  a slab into its card by itself ("... changes the card of N read(s) on file" in the log). collector.scan_idx looks at
+  the index's stamp every 5 minutes (a HEAD request; it was a download an hour) in a thread of its own after the first
+  read. THE ORDER THAT MATTERS: card-data's card_words.csv first, then a site build (the Apply patch workflow does NOT
+  start one for graded_site.py: Run workflow by hand), then the collector's next look. Tests: fast/t_words.py 23 (the
+  index from a table, the certs, match's order, a new index), fast/t_fast.py 32, t_coll.py 15, t_fast2.py 2; wm/
+  (scratch) holds the comparison of the old and new rule on the real data. NOT DONE: showing a "several" slab's
+  candidates on the phone to pick from; a note on the phone where a match rests on one slab alone.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect

@@ -1815,11 +1815,13 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     print(f"graded: eBay asks - " + (f"sweep {((asks_doc.get('last') or {}).get('n'))} on file ({len(asks):,} cards); {ask_n['lines with asks']:,} of our lines have copies listed within reach of their price; "
                                      f"sign ak (out) {ask_n['ak']:,}, aw (a note) {ask_n['aw']:,}" if asks_doc else "none on file yet (the collector's sweep, gasks.py)"))
     try:
-        ix = scan_index(doc, ix_certs, ix_rows, ix_known, pg_c)
+        ix = scan_index(doc, ix_certs, ix_rows, ix_known, pg_c, load_card_words(cd))
+        ix_note = ix.pop("_note", "the names by the old rule (no card_words.csv in card-data)")
         ni = write_enc(os.path.join(out_dir, "scanidx.bin"), ix, key)
         print(f"scan index: {len(ix['certs']):,} certs, {len(ix['words']):,} grader names ({sum(1 for x in ix['words'].values() if not x):,} "
               f"naming more than one card), {len(ix['rows']):,} cards -> scanidx.bin ({ni / 1e3:.0f} KB gzip); "
-              f"{moved_certs:,} certs moved to their grader's grade, {down_pc:,} half-grade rows priced one grade down on the PriceCharting side")
+              f"{moved_certs:,} certs moved to their grader's grade, {down_pc:,} half-grade rows priced one grade down on the PriceCharting side; "
+              + ix_note)
     except Exception as e:                                   # noqa: BLE001
         print("scan index failed:", f"{type(e).__name__}: {e}")
     # the phone app's own small file (2026-11-09, Brett: "proceed to build app"): what a scanned slab needs, nothing more
@@ -1878,22 +1880,88 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
 _SIM = re.compile(r"PSA\s+(\d+(?:\.5)?)\s+(\d{7,10})")
 
 
-def scan_index(doc, certs, rows, known, pg_c):
-    """The scan-match index (scanidx.bin) scans.py matches the reads of Brett's scans with: every cert we know with its
-    card and grade (the photo certs on their grader's grade, the cards' own certs, and the slabs in PSA's own list of
-    sales of the same card and grade on each PSA page Brett opened), how each grader names each of our cards (from the
-    pages Brett opened for slabs of ours: scans.words_key - 0 where one name fits more than one card), and the grades
-    each card has figures for."""
+def load_card_words(cd):
+    """card-data ids/card_words.csv (tools/clingest/card_words.py, each Card Ladder ingest): which of our cards each
+    grader's name belongs to - [rows] or None when the file is not there."""
+    import csv
+    p = os.path.join(cd, "ids", "card_words.csv")
+    if not os.path.exists(p):
+        return None
+    with open(p, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f)) or None
+
+
+def scan_index(doc, certs, rows, known, pg_c, table=None):
+    """The scan-match index (scanidx.bin) scans.py matches the reads of Brett's scans with: how each grader names each
+    of our cards (words: scans.words_key -> the card, 0 where the name fits several; amb: those several), every cert we
+    know with its card and grade, and the grades each card has figures for.
+
+    THE NAMES COME FROM card-data's card_words.csv SINCE 2026-12-21 (Brett: "We should have precise name matches
+    already ... I don't want to guess match"): the card whose own LISTING agrees with the grader's words - 1st Edition,
+    reverse foil, the card number - not the card a slab happens to sit under. Until then a name went to a card when
+    every slab on file with it sat under that card, and read "several" as soon as ONE slab with it sat under a second
+    card; about 3 slabs in 100 sit under the wrong card (a sale PriceCharting filed under the other printing), so 11% of
+    the names read "several" (PSA's plain "Shining Raichu" because one such slab sat under the 1st Edition) and some
+    went to a card they are not. The certs follow the names: a cert whose page has been read goes to the card its
+    WORDS name (not the card PriceCharting filed its sale under) and is left out when they name no card of ours; the
+    slabs in PSA's own list of sales of the same card on a page go to that page's card by its words. A cert with no
+    page read yet stays where its sale was filed. Without the file (table None): the old rule."""
     certs = dict(certs)
-    words = {}
+    words, amb = {}, {}
+
+    def key_of(g, w):
+        wk = scans.words_key(g, w.get("card_name", ""), w.get("set", ""), w.get("card_number", ""), w.get("variety", ""),
+                             w.get("year", ""), w.get("language", ""))
+        return g + "|" + wk if wk else ""
+
+    if table:
+        for r in table:
+            g = (r.get("grader") or "").lower()
+            wk = scans.words_key(g, r.get("name", ""), r.get("set", ""), r.get("number", ""), r.get("variety", ""), r.get("year", ""),
+                                 r.get("language", ""))
+            if not wk:
+                continue
+            card = (r.get("card") or "").strip()
+            if card.isdigit():
+                words[g + "|" + wk] = int(card)
+            else:                                            # several: the candidates that fit it equally well
+                cands = [x.split(":") for x in (r.get("others") or "").split(";") if x]
+                words[g + "|" + wk] = 0
+                amb[g + "|" + wk] = [int(c[0]) for c in cands if len(c) > 1 and c[1] == cands[0][1] and c[0].isdigit()]
+        moved = left = sims = 0
+        for (g, cert), w in pg_c.items():
+            k, key = g + ":" + cert, key_of(g, w)
+            c = words.get(key) if key else None
+            if k in certs and key:
+                if c:
+                    if certs[k][0] != c:
+                        certs[k] = [c, certs[k][1]]
+                        moved += 1
+                elif not (c == 0 and certs[k][0] in amb.get(key, ())):
+                    del certs[k]                             # its words name no card of ours (or several, and not this one)
+                    left += 1
+        for (g, cert), w in pg_c.items():                    # PSA's own list of sales of this card and grade: the same card
+            if g != "psa" or not w.get("recent_sales"):
+                continue
+            key = key_of(g, w)
+            c = words.get(key) if key else None
+            if not c:
+                continue
+            for gr, c2 in _SIM.findall(w.get("recent_sales", "") or ""):
+                gk = scans.grade_key("psa", gr)
+                if gk in GI and "psa:" + c2 not in certs:
+                    certs["psa:" + c2] = [c, GI[gk]]
+                    sims += 1
+        note = (f"names from card_words.csv ({len(table):,} rows); certs by their page's words: {moved:,} moved to another card, "
+                f"{left:,} left out, {sims:,} added from PSA's lists of similar sales")
+        return {"t": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "v": 2, "gk": list(GK), "certs": certs, "words": words,
+                "amb": amb, "rows": rows, "_note": note}
     for (g, cert), w in pg_c.items():
         cid = known.get((g, cert))
         if cid is None:
             continue
-        wk = scans.words_key(g, w.get("card_name", ""), w.get("set", ""), w.get("card_number", ""), w.get("variety", ""),
-                             w.get("year", ""), w.get("language", ""))
-        if wk:
-            key = g + "|" + wk
+        key = key_of(g, w)
+        if key:
             words[key] = cid if words.get(key, cid) == cid else 0
         if g == "psa":                                       # PSA's own list of sales of this card and grade: their slabs are ours too
             for gr, c2 in _SIM.findall(w.get("recent_sales", "") or ""):

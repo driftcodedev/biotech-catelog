@@ -1747,33 +1747,60 @@ def forecast_doc():
 
 SCANIDX_URL = "https://driftcodedev.github.io/biotech-catelog/scanidx.bin"   # the scan-match index the site build writes (graded_site.py)
 _sidx = {"doc": None, "t": 0.0}
+SIDX_LOOK_S = 300                # how often the index's stamp is looked at
 
 
 def scan_idx():
-    """The site's scan-match index (scanidx.bin: the certs we know -> card and grade, how the graders name our cards ->
-    card, the grades each card has figures for), decrypted with the live key and re-read every hour like forecast.bin;
-    None until it has been read once (the reads then wait as 'wait')."""
+    """The site's scan-match index (scanidx.bin: how the graders name our cards -> card, the certs we know -> card and
+    grade, the grades each card has figures for), decrypted with the live key; None until it has been read once (the
+    reads then wait as 'wait'). Looked at every five minutes (it was every hour: a site build's better index reached the
+    scans up to an hour late) - by the file's stamp alone (a HEAD request: a few hundred bytes); the file itself, some
+    megabytes, only when the stamp moved, and once an hour whatever the stamp says. After the first read the looks run in
+    a thread of their own: the scans' fast path calls this twice a second and must never wait on the network for it."""
     now = time.time()
-    if _sidx["doc"] is not None and now - _sidx["t"] < FC_FETCH_S:
+    if _sidx["doc"] is not None and now - _sidx["t"] < SIDX_LOOK_S:
         return _sidx["doc"]
     if _sidx["doc"] is None and now - _sidx["t"] < FC_RETRY_S:
         return None
-    _sidx["t"] = now
     if not es.PASSWORD or DRY_RUN:
+        _sidx["t"] = now
         return _sidx["doc"]
+    th = _sidx.get("th")
+    if th is not None and th.is_alive():
+        return _sidx["doc"]
+    _sidx["t"] = now
+    if _sidx["doc"] is None:
+        _scan_idx_read(now)                                  # the first read: the reads wait for it anyway
+    else:
+        _sidx["th"] = threading.Thread(target=_scan_idx_read, args=(now,), daemon=True)
+        _sidx["th"].start()
+    return _sidx["doc"]
+
+
+def _scan_idx_read(now):
     try:
-        r = requests.get(SCANIDX_URL, params={"t": int(now // 3600)}, timeout=60, headers={"Cache-Control": "no-cache"})
+        if _sidx["doc"] is not None:
+            tag = None
+            try:
+                h = requests.head(SCANIDX_URL, params={"t": int(now // SIDX_LOOK_S)}, timeout=20, headers={"Cache-Control": "no-cache"})
+                tag = (h.headers.get("ETag") or h.headers.get("Last-Modified") or "") if h.status_code == 200 else None
+            except Exception:
+                tag = None
+            if tag and tag == _sidx.get("tag") and now - _sidx.get("got", 0) < FC_FETCH_S:
+                return
+        r = requests.get(SCANIDX_URL, params={"t": int(now // SIDX_LOOK_S)}, timeout=60, headers={"Cache-Control": "no-cache"})
         r.raise_for_status()
         doc = fm.decrypt_doc(r.content, es.live_key(es.PASSWORD))
         if not (isinstance(doc.get("certs"), dict) and doc.get("gk")):
             raise ValueError("not a scan index")
+        _sidx["tag"], _sidx["got"] = (r.headers.get("ETag") or r.headers.get("Last-Modified") or ""), now
         if doc.get("t") != (_sidx["doc"] or {}).get("t"):
-            log(f"Scans: the site's match index of {doc.get('t')} read - {len(doc['certs']):,} certs, {len(doc.get('words') or {}):,} names")
+            log(f"Scans: the site's match index of {doc.get('t')} read - {len(doc['certs']):,} certs, {len(doc.get('words') or {}):,} names"
+                + (f" ({sum(1 for x in doc['words'].values() if not x):,} fitting several cards)" if doc.get("words") else ""))
         _sidx["doc"] = doc
     except Exception as e:
         if _sidx["doc"] is None:
             log(f"Scans: the site's match index could not be read ({str(e)[:120]}); the reads wait for it")
-    return _sidx["doc"]
 
 
 def scan_post(kind, items=None, **extra):

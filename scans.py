@@ -272,7 +272,7 @@ def lower_grade(gk):
 
 def _norm(x):
     x = unicodedata.normalize("NFKD", str(x or "")).encode("ascii", "ignore").decode().lower()
-    return " ".join(re.sub(r"[^a-z0-9]+", " ", x).split())
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", x).split()).replace("pok mon", "pokemon")   # (CGC's "Pok^mon the First Movie")
 
 
 def _num(x):
@@ -366,32 +366,45 @@ def parse_read(o, name=""):
 
 
 def match(rd, idx):
-    """Which card and grade of ours a read is: {"cid", "gk" (always the page's grade), "how" ('cert' - the same cert is
-    ours; 'sales' - PSA's own list of sales of this card and grade on the page names slabs of ours of one card; 'words' -
-    the grader names it exactly as on a page Brett opened for a slab of ours), "why" ('' matched; 'no card' - not a card
-    in our data, e.g. under $50; 'several' - it could be more than one of our cards; 'no grade' - the page shows no
-    grade; 'no grade data' - our card, but we have no figures for this grade or the one below; 'not pokemon'; 'wait' -
-    the site's index not read yet)}."""
+    """Which card and grade of ours a read is: {"cid", "gk" (always the page's grade), "how", "why"}.
+    how: 'words' - the grader names it as one of our cards is named (the site's index: the card whose own listing
+    agrees with those words - card-data card_words.py); 'cert' - this very cert is on file under a card of ours;
+    'sales' - PSA's own list of sales of this card and grade on the page names slabs of ours of one card.
+    why: '' matched; 'no card' - not a card in our data (under $50, or the words name a card we do not have);
+    'several' - the name fits more than one of our cards and nothing tells them apart; 'no grade' - the page shows no
+    grade; 'no grade data' - our card, but no figures for this grade or the one below; 'not pokemon'; 'wait' - the
+    site's index not read yet.
+
+    THE WORDS COME FIRST (2026-12-21, Brett: "We should have precise name matches already ... I don't want to guess
+    match"). The grader's own words are the slab's identity; where the cert sits on file is where PriceCharting filed
+    a sale, and about 3 in 100 are filed under the wrong printing. So: the name's card when the index has one; when
+    the name fits several (the index lists them, "amb"), this cert's own card or PSA's similar sales may pick ONE OF
+    THOSE - never another card; only a name the index does not know at all goes by the cert and the similar sales."""
     m = {"cid": None, "gk": rd.get("gk"), "how": "", "why": ""}
     if not idx:
         m["why"] = "wait"
         return m
     certs, words, rows, gks = idx.get("certs") or {}, idx.get("words") or {}, idx.get("rows") or {}, idx.get("gk") or []
-    cid, how, several = None, "", False
-    hit = certs.get(rd["g"] + ":" + rd["c"])
-    if hit:
-        cid, how = hit[0], "cert"
+    key = rd["g"] + "|" + rd["wk"] if rd.get("wk") else ""
+    w = words.get(key) if key else None
+    among = None                                             # the cards a name that fits several may still go to
+    if w == 0:
+        a = (idx.get("amb") or {}).get(key)
+        among = {int(x) for x in a} if a else None           # (an index from before 2026-12-21 does not say: any card)
+    cid, how, several = None, "", w == 0
+    if w:
+        cid, how = w, "words"
+    if cid is None:
+        hit = certs.get(rd["g"] + ":" + rd["c"])
+        if hit and (among is None or int(hit[0]) in among):
+            cid, how = hit[0], "cert"
     if cid is None and rd.get("sales"):
         found = {certs[k][0] for k in (rd["g"] + ":" + c for c in rd["sales"]) if k in certs}
+        if among is not None:
+            found = {c for c in found if int(c) in among}
         if len(found) == 1:
             cid, how = found.pop(), "sales"
         elif len(found) > 1:
-            several = True
-    if cid is None and rd.get("wk"):
-        w = words.get(rd["g"] + "|" + rd["wk"])
-        if w:
-            cid, how = w, "words"
-        elif w == 0:
             several = True
     if cid is None:
         m["why"] = "several" if several else "not pokemon" if rd.get("np") else "no card"
@@ -705,11 +718,20 @@ def reads_tick(v, idx=None):
             log(f"Scans: scan-results could not be read ({err[:200]}) - "
                 + ("add this machine's public key to driftcodedev/scan-results as a read-only deploy key" if v["sr_err"].startswith("the key") else "next try in a while"))
     stamp = (idx or {}).get("t") if idx else None
-    if stamp is not None and stamp != v.get("sr_idx_t"):
-        v["sr_idx_t"] = stamp
-        changed, full = list(reads), True
-    for k in changed:
-        reads[k]["m"] = match(reads[k], idx)
+    if stamp is not None and stamp != v.get("sr_idx_t"):     # a new index: every read is matched again, and the ones whose
+        v["sr_idx_t"] = stamp                                # card changed go out like new reads (the phone turns the slab
+        full, fresh = True, set(changed)                     # into its card by itself - 2026-12-21, the names by the listing)
+        for k, rd in reads.items():
+            rd["wk"] = words_key(rd["g"], rd.get("nm"), rd.get("st"), rd.get("no"), rd.get("vr"), rd.get("yr"), rd.get("lg"))
+            m, was = match(rd, idx), rd.get("m") or {}
+            if k not in fresh and (m.get("cid"), m.get("gk"), m.get("why")) != (was.get("cid"), was.get("gk"), was.get("why")):
+                changed.append(k)                            # (the card, the grade or the reason - not merely how it was found)
+            rd["m"] = m
+        if len(changed) > len(fresh):
+            log(f"Scans: the site's new match index changes the card of {len(changed) - len(fresh)} read(s) on file")
+    else:
+        for k in changed:
+            reads[k]["m"] = match(reads[k], idx)
     if DRY_RUN or time.time() < _sr["next"]:
         return changed, full
     if not sr_pub(v):
