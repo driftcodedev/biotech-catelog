@@ -100,6 +100,7 @@ HOT_S = 300                      # how long after a write its reads are waited f
 SR_RETRY_S = 120                 # after a failed fetch (the key not let in yet, GitHub unreachable)
 SR_RETRY_HOT_S = 10              # ... while reads are expected (the first three failures in a row)
 FAST_STEP_S = 0.5                # the scans' own thread: one look at the door, scans.csv and the reads this often
+SIGNAL_EVERY_S = 5               # the start signal to scrap: with a write, but no closer together than this (2026-12-21, below)
 DRY_RUN = "--dry-run" in sys.argv   # collector.py sets this too; a dry run never touches git
 
 
@@ -177,6 +178,8 @@ def clear(v, msg, t):
 def flush(v):
     """Settle the last push, then start one for whatever is waiting - the erase first when one was asked (never two at
     once)."""
+    if not DRY_RUN:
+        signal_due()                                         # (a start signal held back a moment ago)
     th = _run["thread"]
     if th is not None and th.is_alive():
         return
@@ -329,10 +332,15 @@ def parse_read(o, name=""):
         est, sales = None, []
         game = str(info.get("Game") or "")
         np_ = bool(game) and "pok" not in _norm(game)
-    at = str(o.get("read_at") or "")
-    if not at:
-        m = re.search(r"_(\d{12,14})\.json$", name)
-        at = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(int(m.group(1)) / 1000)) if m else ""
+    # WHICH READ OF A CERT COUNTS (2026-12-21, Brett: "when a cert has more than one file in scan-results/scans, does it
+    # use the newest one (the highest number at the end of the file name)?"): yes - "at" IS that number (when the reader
+    # saved the file; read_at inside it is the same moment, a second or two earlier, and only stands in for a name
+    # without a number). The collector, the website and the phone all keep the read with the later "at".
+    m = re.search(r"_(\d{12,14})\.json$", name)
+    if m:
+        at = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(int(m.group(1)) // 1000)) + ".%03dZ" % (int(m.group(1)) % 1000)
+    else:
+        at = str(o.get("read_at") or "")
     rd = {"g": g, "c": cert, "at": at, "nm": str(nm or ""), "st": str(st or ""), "no": str(no or ""), "vr": str(vr or ""),
           "yr": str(yr or ""), "lg": str(lg or ""), "gt": str(gt or ""), "lb": str(lb or ""), "pop": pop, "ph": ph, "est": est,
           "gk": grade_key(g, gt, lb), "wk": words_key(g, nm, st, no, vr, yr, lg), "sales": sales[:30]}
@@ -398,6 +406,13 @@ def match(rd, idx):
     if (gk not in gks or gks.index(gk) not in have) and (lo not in gks or gks.index(lo) not in have):
         m["why"] = "no grade data"
     return m
+
+
+def keep_pictures(rd, other):
+    """The grader's pictures of a cert do not change, and about half of the reader's repeat reads come without them
+    ("images": []): the read that counts keeps the pictures another read of the same cert had (2026-12-21)."""
+    if not rd.get("im") and other and other.get("im"):
+        rd["im"] = list(other["im"])
 
 
 def compact(rd):
@@ -559,7 +574,11 @@ def _sr_fetch():
             if rd:
                 k = rd["g"] + ":" + rd["c"]
                 if k not in out or rd["at"] >= out[k]["at"]:
+                    if k in out:
+                        keep_pictures(rd, out[k])
                     out[k] = rd
+                else:
+                    keep_pictures(out[k], rd)
         _sr["ft"] = (min(stamps), max(stamps)) if stamps else None
         _sr["head"] = head
         _sr["out"] = out
@@ -582,6 +601,7 @@ def reads_tick(v, idx=None):
         for k, rd in out.items():
             old = reads.get(k)
             if old is None or rd["at"] > old.get("at", ""):
+                keep_pictures(rd, old)
                 reads[k] = rd
                 changed.append(k)
             _hot["wait"].pop(k, None)                        # (a read that came, new or not: no longer waited for)
@@ -630,6 +650,36 @@ def git(*args, cwd=None, check=True, timeout=120):
     if check and r.returncode != 0:
         raise RuntimeError(f"git {' '.join(args[:3])}: {r.stderr.strip()[:300]}")
     return r
+
+# THE START SIGNAL WHILE SLABS ARRIVE IN A STREAM (2026-12-21). The phone sends slabs while the camera is still on now, so
+# scans.csv is written every couple of seconds during a table. Brett (from his other chat, whose reader this starts):
+# "Once the reader is open it checks scans.csv itself every 1-2 seconds and opens new links straight away ... A start
+# signal that arrives while it is open just waits in line; GitHub keeps only the newest one waiting and drops the older
+# ones, so several a minute do no harm. Keep sending the signal with each batch (or at most once a minute, either
+# works). It only matters when no reader is open." So: a signal with a write, unless one went out in the last
+# SIGNAL_EVERY_S - then ONE more as soon as that time is over (signal_due, from flush), so the last slabs written always
+# have a signal at or after them. At most a dozen a minute; nothing else about the signal changed.
+_sig = {"last": 0.0, "due": 0, "thread": None}
+
+
+def signal(n):
+    """(push's thread) n new links were written: the start signal now, or - one went out a moment ago - shortly."""
+    if time.time() - _sig["last"] >= SIGNAL_EVERY_S:
+        _sig["last"] = time.time()
+        start_scan_run(n)
+    else:
+        _sig["due"] += n
+
+
+def signal_due():
+    """(flush, every step) The signal that was held back, once SIGNAL_EVERY_S has passed since the last one."""
+    th = _sig["thread"]
+    if not _sig["due"] or time.time() - _sig["last"] < SIGNAL_EVERY_S or (th is not None and th.is_alive()):
+        return
+    n, _sig["due"], _sig["last"] = _sig["due"], 0, time.time()
+    _sig["thread"] = threading.Thread(target=start_scan_run, args=(n,), daemon=True)
+    _sig["thread"].start()
+
 
 def start_scan_run(n):
     """Tells driftcodedev/scrap to open the new scans now. Only "start" is sent - scrap reads scans.csv itself.
@@ -720,7 +770,7 @@ def push(snap, check=False, clr=0, since=None):
                     f"Scans: {len(new)} slab link(s) added to card-data {FILE} ({len(have)} in the file{took})" if new else
                     f"Scans: card-data's key works (read and write); the Cert ID header is in {FILE}")
                 if new:
-                    start_scan_run(len(new))
+                    signal(len(new))
                 return
             _run["fresh"] = False                            # someone else pushed in between: fetch, write again
         raise RuntimeError("card-data refused the push three times")
@@ -841,7 +891,7 @@ def _fast_step():
         reads = sv.get("scan_reads") or {}
         if changed:
             sv["sr_rev"] = sv.get("sr_rev", 0) + 1
-            if not full or len(changed) <= 100:              # a whole re-match after a new index goes by file only
+            if len(changed) <= 100:                          # more at once (a new index, the first look after a start) go by file only
                 posts.append(("reads", [compact(reads[k]) for k in changed if k in reads], {}))
         if sv.get("scan_cleared_t", 0) and sv.get("scan_cleared_t") != sv.get("scan_cleared_sent"):
             sv["scan_cleared_sent"] = sv["scan_cleared_t"]
