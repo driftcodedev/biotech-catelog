@@ -228,7 +228,7 @@ button.rvb:disabled,button.tbtn:disabled{opacity:.4;cursor:default}
 @keyframes rvspin{to{transform:rotate(360deg)}}
 .rtmini button.rvb,.rtmini button.tbtn{min-height:28px;font-size:12px;padding:0 10px}
 /* links only (g15b): a table's slabs as their cert links */
-.lrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #222A35}
+.lrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:11px 0;border-bottom:1px solid #222A35}   /* (wraps since g37: the read's note and the Choose button take lines of their own) */
 .lrow:last-of-type{border-bottom:0}
 .lrow a{color:var(--blt);font:600 17px Inter,sans-serif;font-variant-numeric:tabular-nums;flex:1}
 .lrow .up{color:var(--grt)}

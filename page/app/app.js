@@ -982,7 +982,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g36';
+const APP_VERSION = 'g37';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2541,7 +2541,7 @@ function renderModal() {                                  // Record scans' name 
     const list = (sl.look === 'ok' && sl.cid != null ? [sl.cid] : []).concat(sl.alt || []), gk = sl.gk || rd.gk || '';   // (a slab still shown as a link has its grade on the read)
     const words = [rd.nm, [rd.vr, rd.vr2].filter(Boolean).join(' · '), [rd.st, rd.no ? '#' + rd.no : ''].filter(Boolean).join(' ')].filter(Boolean).join(' — ');
     const rows = list.map(cid => { const k = D.cards[String(cid)] || [], r = gk ? IDX.row.get(cid + '|' + gk) : null, cur = sl.look === 'ok' && cid === sl.cid;
-      return '<button class="res' + (cur ? ' cur' : '') + '" data-a="npickgo" data-v="' + cid + '"><b>' + esc(k[0] || String(cid)) + '</b><span class="small muted">' + esc(k[1] || '') + (k[2] ? ' #' + esc(k[2]) : '') + '</span>' +
+      return '<button class="res' + (cur ? ' cur' : '') + '" data-a="npickgo" data-v="' + cid + '"><b>' + esc(k[0] || String(cid)) + '</b><span class="small muted">' + esc(k[1] || '') + (k[2] ? ' #' + esc(String(k[2]).replace(/\/none$/, '')) : '') + '</span>' +
         '<span class="small">' + (r && r[2] != null ? 'Card Ladder ' + money(r[2]) : 'no Card Ladder price') + (r && r[8] != null ? ' · PriceCharting ' + money(r[8]) : '') + (gk ? ' · ' + esc(gkLabel(gk)) : '') + (cur ? ' · shown now' : '') + '</span></button>'; }).join('');
     box.dataset.kind = m.kind;
     box.innerHTML = '<div class="sheetwrap modalwrap" data-a="modalbg"><div class="sheet modal stack" role="dialog" aria-modal="true" style="gap:12px">' +
