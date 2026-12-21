@@ -5562,7 +5562,6 @@ and the site password once), and the old screen's two other jobs kept as small b
   the forward test (card-data research, from February 2027) and the correction study (B32).
   LIVE 2026-12-21 02:28 UTC (patch commit 46d89da7; app.js 934c25f9, sw.js a6494394 - checked from hit.html, outside the
   app's service worker).
-
 - **NO CORRECTION FOR THE KINDS CHOSEN BY MINIMUMS (2026-12-21, research only, card-data E171 / notes/14; backlog B32
   closed).** Brett, on the live History after g92 (2 months, kinds by minimums: predicted +22.3%, actual +17.9%; 84%
   shown, 77% made money): "Does anything need to be fine-tuned?" - offered a correction tested on older months and
@@ -5582,6 +5581,7 @@ and the site password once), and the old screen's two other jobs kept as small b
   did. NOT done on purpose: a rule fitted to those five turn months (backlog B33: a forward test only). To rerun:
   card-data data/graded/research/scripts/correction/ (tabs.py rebuilds the odds "known then" under any rule from the
   model's raw outcomes and equals the replay file's tables).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
