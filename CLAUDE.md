@@ -5560,6 +5560,8 @@ and the site password once), and the old screen's two other jobs kept as small b
   grow each night; an outcome enters the odds when its hold is over; what does NOT move by itself is the rules (the
   level's thresholds, the kinds' definitions, the 85% cap, the 70% shared swing, the 55 / 15 start) - those wait for
   the forward test (card-data research, from February 2027) and the correction study (B32).
+  LIVE 2026-12-21 02:28 UTC (patch commit 46d89da7; app.js 934c25f9, sw.js a6494394 - checked from hit.html, outside the
+  app's service worker).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
