@@ -278,3 +278,14 @@ button.rvb:disabled,button.tbtn:disabled{opacity:.4;cursor:default}
 .krow .klab{font:600 10px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
 .krow .knum b{min-width:52px;text-align:right}
 .krow.on .kup{color:var(--grt)}.krow.on .kdn{color:var(--rdt)}
+/* Slabs to buy (Show, right under Kinds; 2026-12-21, g92): the number, the recommended least, what is bought and left, four figures */
+.sbuy{border-bottom:1px solid #222A35;padding-bottom:12px}
+.sbuy .frow{border-bottom:0;padding-bottom:6px}
+.sbbody{display:flex;flex-direction:column;gap:8px}
+.sbwarn{color:var(--am)}
+.sbprog{margin:0;font-size:14px;color:var(--tx);font-variant-numeric:tabular-nums}
+.sbfigs{display:flex;flex-direction:column;border:1px solid var(--ln2);border-radius:12px;background:var(--s1);overflow:hidden}
+.sbfig{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 12px;border-top:1px solid var(--ln2);font-size:14px}
+.sbfig:first-child{border-top:0}
+.sbfig b{font:700 16px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.sbfig b.kup{color:var(--grt)}.sbfig b.kdn{color:var(--rdt)}

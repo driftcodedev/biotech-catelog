@@ -79,10 +79,23 @@ const fhH = () => Math.max(1, fcgInputs().h);
 const fhgKey = S => JSON.stringify(Object.assign({}, S, {lines: [...S.lines].sort()})) + '|' + (FHG.doc ? FHG.doc.t : '');   // the shown hold only
 const fhgQ = (t, p) => t.q[Math.round(p * 20) - 1];       // the replay's grids run 5% .. 95%: the p-quantile (0.1 -> t.q[1], 0.9 -> t.q[17])
 const fhRngC = () => fcgInputs().rng || 0.9;              // Range covers in Your plan (2026-12-10): a slab's range runs from the (1 - c) to the c point of its kind's grid
-// one month's plan at one hold: the candidates through the boxes (the minimum ROI / net per slab too), chance at the
-// break-even, buy order (Buy first: most money or best chance of profit), the greedy allocation; each pick also carries its
-// own range (the (1 - c) to the c point of its kind's grid, c = Range covers)
-function fhgPlan(mi, h, S) {
+/* EVERY SLAB THAT QUALIFIED, BOUGHT AS FOUND (2026-12-21, g92). Brett: "when we determine the actual for historical events, what
+   cards are being selected? ... I would prefer that it's as accurate as possible and more representative"; "it operates under the
+   assumption that all cards will be available". Until then a month's plan was ONE basket - the top of the buy list (the best
+   kind first, inside a kind the best-ranked and the dearer first) from the 16 best-ranked slabs of each kind and grade: about
+   44 slabs of the 410 that qualified, and with every kind ticked it had the pick of the best kinds (it made +16.4% over 2
+   months where the slabs that qualified made +12.1%; card-data research E168). Now:
+   - fhgRows: EVERY slab of the month that passes Your plan's boxes (graded_hist.bin carries every candidate since this day);
+   - a month's plan is the average of FHG_B baskets bought AS FOUND - the qualifying slabs in a random order (seeded, so the
+     figures stand still), each up to the most a slab may take, the copies and the capital: predicted (the middles added up),
+     the money, the actual, and the unlucky / lucky basket (1 in 10 either way) and the share of baskets that profited;
+   - the plan's range and its chance come from the basket simulation on FHG_K of those baskets, averaged;
+   - two checks over the slabs themselves: the share that made money beside the Chance they were shown, and the middle
+     slab's ROI beside the predicted middle.
+   A cell keeps its old names (n, picks, exp, out, spent, lo, hi, p, actual, roi, atAbove, above, sold) so the rows, the boxes
+   and How the model did read it as before: n and picks are the qualifying slabs now, bn the slabs in an average basket. */
+const FHG_B = 200, FHG_K = 4, FHG_SHOW = 200;
+function fhgRows(mi, h, S) {
   const doc = FHG.doc, QD = {qs: doc.qs}, tabs = doc.tab[mi][h - 1], be = fcgBreak(S.disc, S.fee), rows = [], ts = {}, cap = doc.cap || 0.85, rc = S.rng || 0.9;
   for (const c of doc.cands[mi]) {
     const li = c[1], std = c[2];
@@ -95,34 +108,53 @@ function fhgPlan(mi, h, S) {
     if (!fcgKindOk(g, null, S)) continue;                             // the Kinds pop-up, by hand (2026-12-20): only the ticked kinds, as the line read that month (the replay buys at the plan's % under)
     const t = ts[g] || (ts[g] = {mean: grid[0], q: grid.slice(1)});
     const en = fcgNet(std, fcgMid(QD, t), S.disc, S.fee);   // the middle outcome (2026-12-09; it was the average)
-    if (!fcgMinOk(en, en / (buy + S.ship), S)) continue;            // the ROI on the price plus the shipping (2026-12-08)                          // under your minimum ROI / net per slab that month
+    if (!fcgMinOk(en, en / (buy + S.ship), S)) continue;            // under your minimum ROI that month (on the price plus the shipping)
     const y = c[4 + h - 1];
     rows.push({cid: c[0], li, std, pct: sg.tb == null ? -1 : sg.tb, g, t, buy, en, lo: fcgNet(std, fhgQ(t, 1 - rc), S.disc, S.fee), hi: fcgNet(std, fhgQ(t, rc), S.disc, S.fee),
-               p: Math.min(cap, 1 - fcgCdf(QD, t, be)), y: y == null ? null : y / (doc.yscale || 1000), q: 0, s: c.length > 12 ? c[12] : null});
+               p: Math.min(cap, 1 - fcgCdf(QD, t, be)), y: y == null ? null : y / (doc.yscale || 1000), s: c.length > 12 ? c[12] : null});
   }
   const byChance = (a, b) => Math.round(b.p * 100) - Math.round(a.p * 100) || b.pct - a.pct || b.std - a.std;
-  rows.sort(S.order === 'chance' ? byChance : (a, b) => Math.round(b.en / (b.buy + S.ship) * 1000) - Math.round(a.en / (a.buy + S.ship) * 1000) || byChance(a, b));   // Buy first (2026-12-10, graded_fc.js fcgOrderBy): most money = the predicted return on the money, then Chance, the tie-breaker, the price; best chance of profit = Chance, the tie-breaker, the price
-  const gated = !!(S.gate && !doc.up[mi]), elig = rows.filter(r => r.p >= S.minp);
-  let left = S.cap;
-  if (!gated) for (const r of elig) { const q = Math.min(Math.floor(S.cap * S.share / r.buy), S.copies, Math.floor(left / r.buy)); if (q > 0) { r.q = q; left -= q * r.buy; } }
-  const picks = elig.filter(r => r.q > 0);   // spent added up, not capital - money left (a very large capital lost the cents: +998% predicted ROI, 2026-12-10)
-  return {picks, spent: picks.reduce((s, r) => s + r.q * r.buy, 0), gated, best: rows.reduce((b, r) => Math.max(b, r.p), 0), n: rows.length};
+  rows.sort(S.order === 'chance' ? byChance : (a, b) => Math.round(b.en / (b.buy + S.ship) * 1000) - Math.round(a.en / (a.buy + S.ship) * 1000) || byChance(a, b));   // buy order: for the list only - the baskets are bought as found
+  return {elig: rows.filter(r => r.p >= S.minp), gated: !!(S.gate && !doc.up[mi]), best: rows.reduce((b, r) => Math.max(b, r.p), 0)};
 }
 // a hold decided in month mi is over when the month it is sold in is complete: bought the month after, sold h months on
 const fhgDone = (mi, h) => mi + 1 + h <= FHG.doc.months.length - 1;
+const fhgAt = (a, p) => a.length ? a[Math.min(a.length - 1, Math.floor(p * a.length))] : null;
 function fhgCell(mi, h, S) {
-  const doc = FHG.doc, P = fhgPlan(mi, h, S), picks = P.picks, done = fhgDone(mi, h);
-  const c = {n: picks.length, copies: picks.reduce((s, r) => s + r.q, 0), spent: P.spent, gated: P.gated, best: P.best, done, out: P.spent + picks.reduce((s, r) => s + r.q, 0) * S.ship,   // out: the prices plus the shipping, the ROI's base (2026-12-08)
-             picks: picks.map(r => [r.cid, r.li, r.std, r.buy, r.q, r.p, r.en, r.y, r.lo, r.hi, r.s])};
-  if (!picks.length) return c;
-  c.sold = fhSold(picks.map(r => r.s), h);
-  const mc = fcgBasket({qs: doc.qs, cap: doc.cap || 0.85}, picks.map(r => ({fcQ: r.q, fcS: r.std, fcT: r.t, fcD: S.disc})), S, S.fee, 1000);   // exp: the picks' predicted nets added up (2026-12-08); the draws give the range and the chance
-  Object.assign(c, {exp: mc.mean, lo: mc.lo, hi: mc.hi, p: mc.p});
-  const priced = picks.filter(r => r.y != null);
-  if (done && priced.length) {
-    const spent = priced.reduce((s, r) => s + r.q * (r.buy + S.ship), 0);
-    c.actual = priced.reduce((s, r) => s + r.q * fcgNet(r.std, r.y, S.disc, S.fee), 0); c.roi = spent ? c.actual / spent : null;
-    c.atAbove = c.actual >= mc.lo; c.above = c.actual >= mc.hi; c.priced = priced.length;   // at or above the predicted low end (2026-12-10: above the top is a win, not a miss)
+  const doc = FHG.doc, P = fhgRows(mi, h, S), E = P.gated ? [] : P.elig, done = fhgDone(mi, h), n = E.length;
+  const c = {n, copies: n, gated: P.gated, best: P.best, done, bn: 0, spent: 0, out: 0,
+             picks: E.map(r => [r.cid, r.li, r.std, r.buy, 1, r.p, r.en, r.y, r.lo, r.hi, r.s])};
+  if (!n) return c;
+  c.sold = fhSold(E.map(r => r.s), h);
+  let seed = (mi * 7919 + h * 104729 + 12345) >>> 0; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed + 0.5) / 4294967296; };
+  const minBuy = E.reduce((m, r) => Math.min(m, r.buy), Infinity), per = S.cap * S.share, idx = E.map((_, i) => i);
+  const B = [], sims = [];
+  for (let b = 0; b < FHG_B; b++) {                      // one basket: the qualifying slabs as found (a random order), until the money is gone
+    let left = S.cap, k = 0, out = 0, pn = 0, an = 0, outP = 0, np = 0, spent = 0; const pk = b < FHG_K ? [] : null;
+    for (let i = 0; i < n && left >= minBuy; i++) {
+      const j = i + Math.floor(rnd() * (n - i)), x = idx[i]; idx[i] = idx[j]; idx[j] = x;
+      const r = E[idx[i]], q = Math.min(Math.floor(per / r.buy), S.copies, Math.floor(left / r.buy)); if (!(q > 0)) continue;
+      left -= q * r.buy; k += q; spent += q * r.buy; out += q * (r.buy + S.ship); pn += q * r.en;
+      if (r.y != null) { np += q; outP += q * (r.buy + S.ship); an += q * fcgNet(r.std, r.y, S.disc, S.fee); }
+      if (pk) pk.push({fcQ: q, fcS: r.std, fcT: r.t, fcD: S.disc});
+    }
+    if (!k) continue;
+    B.push({k, out, spent, pn, an: np ? an : null, roi: np && outP ? an / outP : null});
+    if (pk && pk.length) sims.push(fcgBasket({qs: doc.qs, cap: doc.cap || 0.85}, pk, S, S.fee, 500));
+  }
+  if (!B.length) { c.n = 0; c.copies = 0; c.picks = []; c.dear = n; return c; }   // nothing fits the most a slab may take
+  const avg = (L, f) => L.reduce((s, x) => s + f(x), 0) / L.length;
+  Object.assign(c, {bn: avg(B, x => x.k), spent: avg(B, x => x.spent), out: avg(B, x => x.out), exp: avg(B, x => x.pn)});
+  if (sims.length) Object.assign(c, {lo: avg(sims, x => x.lo), hi: avg(sims, x => x.hi), p: avg(sims, x => x.p)});
+  const R = B.filter(x => x.an != null), priced = E.filter(r => r.y != null);
+  c.priced = priced.length;
+  if (done && R.length) {
+    const nets = R.map(x => x.an).sort((a, b) => a - b), rois = R.map(x => x.roi).sort((a, b) => a - b);
+    Object.assign(c, {actual: avg(R, x => x.an), roi: avg(R, x => x.roi), alo: fhgAt(nets, 0.1), ahi: fhgAt(nets, 0.9), rlo: fhgAt(rois, 0.1), rhi: fhgAt(rois, 0.9), won: R.filter(x => x.an > 0).length / R.length});
+    c.atAbove = c.lo != null && c.actual >= c.lo; c.above = c.hi != null && c.actual >= c.hi;
+    // the slabs themselves: how many made money beside the Chance they were shown; the middle slab beside the predicted middle
+    const real = priced.map(r => fcgNet(r.std, r.y, S.disc, S.fee) / (r.buy + S.ship)).sort((a, b) => a - b);
+    Object.assign(c, {sw: real.filter(v => v > 0).length / real.length, sp: avg(priced, r => r.p), smid: real[Math.floor((real.length - 1) / 2)], pmid: avg(priced, r => r.en / (r.buy + S.ship))});
   }
   return c;
 }
@@ -179,7 +211,8 @@ function fhCells(P, A, money) {
   let s = P ? td(money(P.net) + rng(P.lo, P.hi, money)) + td(fcPct(P.roi, 1) + (base ? rng(P.lo == null ? null : P.lo / base, P.hi == null ? null : P.hi / base, v => fcPct(v, 1)) : '')) : td(fhDash) + td(fhDash);
   if (A && A.net != null) {
     const mark = A.mark != null ? ' <span class="dim fh-mark">' + esc(A.mark) + '</span>' : fhMarkHtml(fhVerdict(P, A.net));
-    s += td('<b class="' + fhCls(A.net) + '">' + money(A.net) + '</b>' + mark, A.tip) + td('<b class="' + fhCls(A.roi) + '">' + fcPct(A.roi, 1) + '</b>');
+    const tipR = A.lo != null ? 'Under it: 1 basket in 10 made less than the first figure, 1 in 10 more than the second (the slabs bought as found)' : '';
+    s += td('<b class="' + fhCls(A.net) + '">' + money(A.net) + '</b>' + mark + rng(A.lo, A.hi, money), A.tip || tipR) + td('<b class="' + fhCls(A.roi) + '">' + fcPct(A.roi, 1) + '</b>' + rng(A.rlo, A.rhi, v => fcPct(v, 1)), tipR);
   } else s += td('<span class="dim">' + esc((A && A.msg) || '-') + '</span>') + td(fhDash);
   return s;
 }
@@ -192,7 +225,8 @@ function fhStats(L, o) {
     box('Predicted, average ' + o.one, n ? fcPct(avg('pr'), 1) : '-', n ? money(avg('pn')) + ' net' : '') +
     box('Actual, average ' + o.one, n ? fcPct(ar, 1) : '-', n ? money(avg('an')) + ' net' : '', n ? fhCls(ar) : '') +
     box('Actual at or above the predicted low end', n ? ins + ' of ' + n : '-', esc(o.unit) + ' · Range covers ' + Math.round(fhRngC() * 100) + '%') +
-    (o.sold && o.sold.n ? box('Slabs with a buyer at or above their price', Math.round(o.sold.yes / o.sold.n * 100) + '%', o.sold.yes + ' of ' + o.sold.n + ' within the hold (Card Ladder’s sales)') : '') + '</div>';
+    (o.sold && o.sold.n ? box('Slabs with a buyer at or above their price', Math.round(o.sold.yes / o.sold.n * 100) + '%', o.sold.yes + ' of ' + o.sold.n + ' within the hold (Card Ladder’s sales)') : '') +
+    (o.extra ? o.extra.map(x => box(x[0], x[1], x[2], x[3])).join('') : '') + '</div>';
 }
 const fhgName = cid => { const r = idRow.get(+cid); return r ? [r[1], String(r[2] || '').replace(/^Pokemon /, '')] : ['card ' + cid, '']; };   // the catalog's name and set
 function fhCardName(cid, gk) {                            // a slab's card name, set (and number) and grade, as the graded pages show them
@@ -229,8 +263,16 @@ function fhgCards() {
   if (!FHG.doc || !FHG.cells || FHG.todo) { box.innerHTML = ''; return; }
   const cs = FHG.cells.filter(c => c && c.n), done = cs.filter(c => c.roi != null), red = FHG.cells.filter(c => c && c.gated).length;
   const sold = cs.reduce((a, c) => { if (c.sold) { a.yes += c.sold.yes; a.n += c.sold.n; } return a; }, {yes: 0, n: 0});
+  // the three checks (2026-12-21): the slabs' Chance, the middle slab, and the plan's own chance, each beside what happened
+  const k = done.length, av = f => k ? done.reduce((s, c) => s + f(c), 0) / k : null, pc = v => Math.round(v * 100) + '%';
+  const np = done.reduce((s, c) => s + (c.priced || 0), 0), sw = np ? done.reduce((s, c) => s + c.sw * c.priced, 0) / np : null, sp = np ? done.reduce((s, c) => s + c.sp * c.priced, 0) / np : null;
+  const dp = done.filter(c => c.p != null), pp = dp.length ? dp.reduce((s, c) => s + c.p, 0) / dp.length : null, won = dp.length ? dp.reduce((s, c) => s + c.won, 0) / dp.length : null;
+  const extra = !k ? [] : [
+    ['Chance of profit, checked', pc(sw) + ' made money', 'of the ' + np.toLocaleString('en-US') + ' slabs that qualified; the model showed ' + pc(sp) + ' on average', sw >= sp - 0.05 ? 'up' : 'down'],
+    ['The middle slab, checked', fcPct(av(c => c.smid), 1), 'the middle slab’s ROI, the average month; predicted ' + fcPct(av(c => c.pmid), 1), fhCls(av(c => c.smid))],
+    ['Your slabs together, checked', won == null ? '-' : pc(won) + ' of baskets profited', pp == null ? '' : 'the plan’s chance showed ' + pc(pp) + ' on average (' + Math.round(av(c => c.bn)) + ' slabs a basket)', won == null ? '' : won >= pp - 0.05 ? 'up' : 'down']];
   box.innerHTML = fhStats(done.map(c => ({pn: c.exp, pr: c.out ? c.exp / c.out : 0, an: c.actual, ar: c.roi, lo: c.lo, hi: c.hi})),
-    {what: 'Months with a result', of: 'of ' + cs.length + ' with buys' + (red ? ' · ' + red + ' red months sat out (the gate)' : ''), one: 'month', unit: 'months', sold});
+    {what: 'Months with a result', of: 'of ' + cs.length + ' with slabs that qualified' + (red ? ' · ' + red + ' red months sat out (the gate)' : ''), one: 'month', unit: 'months', sold, extra});
 }
 function fhgRowsData() {
   if (!FHG.doc || !FHG.cells || FHG.todo) return [];
@@ -244,22 +286,24 @@ function fhgRowsData() {
   return out;
 }
 function fhgRow(r) {
-  const doc = FHG.doc, c = r.c, first = doc.first && doc.first[r.mi];
-  const sub = !c.n ? (c.gated ? 'market red: the gate keeps the plan out' : 'no slab cleared your boxes' + (c.best ? ' · best chance ' + Math.round(c.best * 100) + '%' : ''))
-    : c.n + ' slab' + (c.n > 1 ? 's' : '') + (c.copies !== c.n ? ' (' + c.copies + ' copies)' : '') + ' · ' + fcMoney(c.spent) + ' spent' + (c.sold && c.sold.n ? ' · ' + fhSoldWord(c.sold, FHG.h || 1) : '');
-  const A = !c.n ? {msg: ''} : c.actual != null ? {net: c.actual, roi: c.roi, tip: c.priced < c.n ? c.priced + ' of the ' + c.n + ' slabs had a Card Ladder price when the hold was up' : ''} : {msg: c.done ? 'no price' : 'hold not up yet'};
+  const doc = FHG.doc, c = r.c, first = doc.first && doc.first[r.mi], pc = v => Math.round(v * 100) + '%';
+  const sub = !c.n ? (c.gated ? 'market red: the gate keeps the plan out' : c.dear ? c.dear + ' qualified, each over the most one slab may take' : 'no slab cleared your boxes' + (c.best ? ' · best chance ' + Math.round(c.best * 100) + '%' : ''))
+    : c.n.toLocaleString('en-US') + ' slab' + (c.n > 1 ? 's' : '') + ' qualified · a basket: ' + Math.round(c.bn) + ' slab' + (Math.round(c.bn) === 1 ? '' : 's') + ', ' + fcMoney(c.spent) + ' spent' + (c.sold && c.sold.n ? ' · ' + fhSoldWord(c.sold, FHG.h || 1) : '');
+  const chk = c.sw == null ? '' : '<br><span class="dim fh-sub" title="Of the slabs that qualified: the share that made money beside the Chance of profit they were shown, and the middle slab’s ROI beside the predicted middle">' + pc(c.sw) + ' made money (Chance ' + pc(c.sp) + ') · middle slab ' + fcPct(c.smid, 1) + ' (predicted ' + fcPct(c.pmid, 1) + ')</span>';
+  const A = !c.n ? {msg: ''} : c.actual != null ? {net: c.actual, roi: c.roi, lo: c.alo, hi: c.ahi, rlo: c.rlo, rhi: c.rhi, tip: c.priced < c.n ? c.priced + ' of the ' + c.n + ' slabs had a Card Ladder price when the hold was up' : ''} : {msg: c.done ? 'no price' : 'hold not up yet'};
   return '<td><span class="fh-tw"></span><b>' + esc(r.m) + '</b> ' + fhLevel(r.g) + (first ? ' <span class="dim" title="Too few outcomes at this market level were known yet that month: the odds of the whole period stand in (hindsight - the predictions here look ahead)">*</span>' : '') +
-    '<br><span class="dim fh-sub">' + esc(sub) + '</span></td>' + fhCells(c.n ? {net: c.exp, roi: c.out ? c.exp / c.out : null, lo: c.lo, hi: c.hi, base: c.out} : null, A, fcMoney);
+    '<br><span class="dim fh-sub">' + esc(sub) + '</span>' + chk + '</td>' + fhCells(c.n ? {net: c.exp, roi: c.out ? c.exp / c.out : null, lo: c.lo, hi: c.hi, base: c.out} : null, A, fcMoney);
 }
-function fhgDetail(r) {                                  // a month opened: the slabs its plan bought, at the shown hold
+function fhgDetail(r) {                                  // a month opened: the slabs that qualified, at the shown hold
   const doc = FHG.doc, c = r.c, S = fhgSettings(), h = FHG.h || S.h;
-  if (!c || !c.n) return '<p class="dim">' + (c && c.gated ? 'No buys: the market was red and “Buy only when the market is green or amber” is on.' : 'No buys: no slab cleared your boxes that month' + (c && c.best ? ' (best chance ' + Math.round(c.best * 100) + '%)' : '') + '.') + '</p>';
-  const j = fhsYi(r.m), rows = c.picks.map(p => {
+  if (!c || !c.n) return '<p class="dim">' + (c && c.gated ? 'No buys: the market was red and “Buy only when the market is green or amber” is on.' : c && c.dear ? 'No buys: the ' + c.dear + ' slab' + (c.dear > 1 ? 's' : '') + ' that qualified each cost more than ' + fcgCapWord(S) + '.' : 'No buys: no slab cleared your boxes that month' + (c && c.best ? ' (best chance ' + Math.round(c.best * 100) + '%)' : '') + '.') + '</p>';
+  const j = fhsYi(r.m), rows = c.picks.slice(0, FHG_SHOW).map(p => {
     const [cid, li, std, buy, q, ch, en, y, lo, hi, sd] = p, real = y == null ? null : fcgNet(std, y, S.disc, S.fee), sw = fhSoldOne(sd, h);
-    return fhCardRow({cid, gk: doc.lines[li], d: S.disc, ship: S.ship, fee: S.fee, sub: 'paid ' + (q > 1 ? q + ' × ' : '') + fcMoney2(buy) + ' · chance ' + Math.round(ch * 100) + '%' + (sw ? ' · ' + sw : '')},
+    return fhCardRow({cid, gk: doc.lines[li], d: S.disc, ship: S.ship, fee: S.fee, sub: 'price ' + fcMoney2(buy) + ' · chance ' + Math.round(ch * 100) + '%' + (sw ? ' · ' + sw : '')},
       {net: q * en, roi: en / (buy + S.ship), lo: lo == null ? null : q * lo, hi: hi == null ? null : q * hi, base: q * (buy + S.ship)}, real == null ? {msg: c.done ? 'no price when the hold was up' : 'hold not up yet'} : {net: q * real, roi: real / (buy + S.ship)});
   }).join('');
-  return '<p class="dim fh-dnote">The ' + c.n + ' slab' + (c.n > 1 ? 's' : '') + ' the model picked at the end of ' + fhMonthWord(r.m) + ' - bought in ' + fhMonthWord(fhsYm(j + 1)) + ' at that month’s price, ' + fcgDiscWord(S.disc) + ' under less the shipping, sold in ' + fhMonthWord(fhsYm(j + 1 + h)) + '. <b>Click a card to see it month by month.</b></p>' + fhCardTable(rows);
+  return '<p class="dim fh-dnote">The ' + c.n.toLocaleString('en-US') + ' slab' + (c.n > 1 ? 's' : '') + ' that passed your boxes at the end of ' + fhMonthWord(r.m) + (c.n > FHG_SHOW ? ' - the first ' + FHG_SHOW + ' in buy order are listed' : ', in buy order') + '. Each is bought in ' + fhMonthWord(fhsYm(j + 1)) + ' at that month’s price, ' + fcgDiscWord(S.disc) + ' under less the shipping, and sold in ' + fhMonthWord(fhsYm(j + 1 + h)) +
+    '. The month’s own figures are the average of ' + FHG_B + ' baskets of about ' + Math.round(c.bn) + ' of these, bought as found (a random order) with your capital. <b>Click a card to see it month by month.</b></p>' + fhCardTable(rows);
 }
 const fhxColspan = id => [...document.querySelectorAll('#' + id + '-t thead tr:last-child th')].filter(th => !th.classList.contains('col-hidden')).length || 40;
 function fhxInsert(id, t, isOpen, detail) {               // the opened rows' details, under each
@@ -855,7 +899,7 @@ $('rows-fhr').addEventListener('click', e => {
 function fhgNote() {
   const el = $('fhg-note'); if (!el) return;
   const I = fcgInputs(), grades = [...GF.fc.gsel].filter(gk => FCG_LINE(gk)).map(grLabel);
-  el.innerHTML = 'Your plan: <b>' + fmtMoneyPlain(I.cap) + '</b>, <b>' + fcgDiscWord(I.disc) + ' under</b>, ' + fmtMoneyPlain(I.ship) + ' shipping, $' + I.pmin.toLocaleString('en-US') + '–$' + I.pmax.toLocaleString('en-US') + ', ' + Math.round(I.share * 100) + '% per card, ' + fcgKindsWord(I) + ' (<button type="button" class="linkbtn fcg-kinds-open">Kinds…</button>)' +
+  el.innerHTML = 'Your plan: <b>' + fmtMoneyPlain(I.cap) + '</b>, <b>' + fcgDiscWord(I.disc) + ' under</b>, ' + fmtMoneyPlain(I.ship) + ' shipping, $' + I.pmin.toLocaleString('en-US') + '–$' + I.pmax.toLocaleString('en-US') + ', ' + I.slabs + ' slabs to buy (no slab over ' + fmtMoneyPlain(I.cap * I.share) + '), ' + fcgKindsWord(I) + ' (<button type="button" class="linkbtn fcg-kinds-open">Kinds…</button>)' +
     (fcgMinOn(I) ? ', ' + esc(fcgMinWord(I)) : '') + ', ' + I.copies + ' cop' + (I.copies === 1 ? 'y' : 'ies') + ' per card, gate ' + (I.gate ? 'on' : 'off') + ', ' + fcgOrderWord(I) + ', range covers ' + Math.round(I.rng * 100) + '% · ' + (grades.length ? esc(grades.length > 8 ? grades.length + ' grades ticked' : grades.join(', ')) : 'no PSA or CGC grade ticked') + ' - the plan pane on the left and Graded Forecasting’s Grading button.';
 }
 function fhgPaint() {                                     // the cards and the replay table, once its cells are in
@@ -960,7 +1004,9 @@ const FHG_HOLD_WORD = {rp: 'each month’s own cards, picked by the model as it 
   sl: 'Sell check counts days after each line went on the list (30, 60, 90, 180), whatever the hold'};
 function fhgHoldPaint() {
   const box = $('fhg-hold'); if (!box) return;
-  box.innerHTML = fhHoldBar() + '<span class="dim">one hold at a time - Hold for in Your plan · ' + FHG_HOLD_WORD[FHG.win] + '</span>';
+  const html = fhHoldBar() + '<span class="dim">one hold at a time - Hold for in Your plan · ' + FHG_HOLD_WORD[FHG.win] + '</span>';
+  if (box._h === html) return;   // not redrawn when nothing changed: a click on a Hold button that starts while a typed box of the pane loses the focus (its change redraws History) still lands on the button (2026-12-21)
+  box.innerHTML = html; box._h = html;
 }
 function fhgRender() {
   fhgWinPaint(); fhgHoldPaint();
@@ -1007,21 +1053,23 @@ Object.assign(HELP, {
     '- History › Forecasting Replay now also shows, for every past month since 2022, how many of the plan’s slabs found a buyer at or above their price within the hold.'].join('\n'),
     now: () => { const M = fhlMonths()[0]; return M ? 'newest list: ' + fhMonthWord(M.m) + ', ' + M.sum.lines + ' lines' : 'no list yet'; }},
   fhg_replay: {t: 'Forecasting Replay', md: 1, m: [
-    '> How the model would have done if you had used it every month since 2022: each month it picks its own cards, knowing only what was known that month, and you see what it predicted against what they made.',
+    '> How the model would have done if you had used it every month since 2022: each month it finds the slabs that pass your plan, knowing only what was known that month, and you see what it predicted against what they made.',
     '## Each month',
     '1. **The market’s level then** (green / amber / red) and every Card Ladder line’s kind that month (the kinds behind Chance: the three rules, the era, busy or thin, new card, CGC).',
     '2. **The odds of each kind** at that level, from the outcomes already over by then. A month marked * had too few yet, so the whole period’s odds stand in - that is hindsight.',
-    '3. **Your plan** with Your plan’s boxes and Graded Forecasting’s Grading ticks: capital, % under, shipping, the price band, the share, the chance bar, the minimum ROI / net per slab, the minimum Card Ladder sales (in THAT month: a slab with 10 sales in January but 9 in November can be bought in January and not in November), the copies, the gate (red = nothing bought).',
+    '3. **Your plan** with Your plan’s boxes and Graded Forecasting’s Grading ticks: capital, % under, shipping, the price band, Slabs to buy (the most one slab may take), the kinds and their two minimums, the minimum Card Ladder sales (in THAT month: a slab with 10 sales in January but 9 in November can be bought in January and not in November), the copies, the gate (red = nothing bought).',
     '4. **Bought the month after** the decision, at that month’s price, and sold at the price your hold later, after eBay’s fee and the shipping.',
+    '5. **Bought as found** (since 2026-12-21). Every slab that passed is a candidate, and the month’s figures are the average of 200 baskets bought in a random order with your capital - what you would have made buying qualifying slabs as you came across them. Until then a month was ONE basket, the top of the buy list from a shortlist: about 44 slabs of the 410 that qualified.',
     'Today’s Best to Buy list is never used for a past month: every month has its own cards.',
     '## The columns',
     '| Column | What it is |',
     '|---|---|',
-    '| Predicted Net | the plan’s predicted net that month: its slabs’ average outcomes added up (from 2026-12-09 to 2026-12-10 the middle outcomes); under it, the plan’s range - as wide as Range covers in Your plan (90%: the 10th to the 90th percentile of the basket) |',
+    '| Predicted Net | the average basket’s predicted net that month: its slabs’ middle outcomes added up (the averages from 2026-12-10 to 2026-12-21); under it, the plan’s range - as wide as Range covers in Your plan (90%: the 10th to the 90th percentile of the basket) |',
     '| Predicted ROI | that net on the money spent, with the range on the same money |',
-    '| Actual Net | what the slabs made when the hold was up: “above the top” (a win), “in range”, or “below” the low end |',
-    '| Actual ROI | that on the money spent |',
-    'The boxes above the table average the months whose hold is over. Click a month for its slabs, and a slab for its months (a pop-up).',
+    '| Actual Net | what the average basket made when the hold was up: “above the top” (a win), “in range”, or “below” the low end; under it the unlucky and the lucky basket - 1 in 10 made less than the first figure, 1 in 10 more than the second |',
+    '| Actual ROI | that on the money spent, with the unlucky and the lucky basket |',
+    'Under each month: how many slabs qualified and what a basket held; then, of the slabs that qualified, **the share that made money beside the Chance they were shown**, and **the middle slab’s ROI beside the predicted middle** - the model’s two numbers, checked.',
+    'The boxes above the table average the months whose hold is over; the last three are the checks over all of them: the Chance of profit, the middle slab, and **your slabs together** - the plan’s own chance beside the share of baskets that profited. Click a month for its slabs, and a slab for its months (a pop-up).',
     '**Did it sell (2026-12-19):** under each month, how many of its slabs found a buyer at or above the price they were bought at (that month’s Card Ladder price) within the hold - any Card Ladder sale of that card and grade at that price or more; the fifth box adds them up over the months. A buyer of some copy, not of yours: an upper bound. The plan also leaves out a slab under Your plan’s Min Card Ladder sales in the last 12 months, counted to that month.',
     '## Keep in mind',
     '- One hold at a time: History’s Hold buttons are Your plan’s Hold for.',
@@ -1086,11 +1134,11 @@ GD.page = GD_PAGES[grLS('fcg-readme-page', 'main')] ? grLS('fcg-readme-page', 'm
 const gdP = () => GD_PAGES[GD.page] || GD_PAGES.main;
 const gdOrig = () => GD.page === 'sell' ? README_FCG_SELL : README_FCG;
 const README_FCG = '<h3>Graded Forecast · how the four pages fit together</h3>' +
-  '<p>Every page here works on PSA and CGC slabs with the same plan pane on the left (capital, hold, % under, shipping, the price band, the per-card share, <b>Kinds</b> - which kinds of line the plan buys, picked by a minimum chance of profit and a minimum ROI or by hand, with each kind’s chance, ROI and slabs sold last month -, the minimum net and sales, the copies, the gate, <b>Buy first</b> - most money or best chance of profit - and <b>Range covers</b>, how wide the range under each Net and ROI is) and the same filter buttons.</p>' +
+  '<p>Every page here works on PSA and CGC slabs with the same plan pane on the left (capital, hold, % under, shipping, the price band, Slabs to buy, <b>Kinds</b> - which kinds of line the plan buys, picked by a minimum chance of profit and a minimum ROI or by hand, with each kind’s chance, ROI and slabs sold last month -, the minimum sales, the copies, the gate, <b>Buy first</b> - most money or best chance of profit - and <b>Range covers</b>, how wide the range under each Net and ROI is) and the same filter buttons.</p>' +
   '<h4>Forecasting</h4><p>Every slab Card Ladder prices (each card at each PSA and CGC grade), assumed for sale, best to buy first. The green rows are what your capital buys. Prices, chances and the money are Card Ladder’s; PriceCharting’s price and sales are shown under them for reference. Use it before a show to see what is worth looking for. <b>How the model did</b>, above the list, runs your plan as it is set on the last months of history and says how often it did at least its predicted low end.</p>' +
   '<h4>Recording</h4><p>The slabs you record at a show, one row each. Type the vendor’s price (or their % under Card Ladder’s price) into the row: its chance and its place follow, and the green rows re-plan. Mark <b>Yes</b> when you buy (the money comes off the capital), <b>No</b> when the vendor wants more (the row drops to the bottom).</p>' +
   '<h4>Purchases</h4><p>The slabs you marked Yes, at what you paid. <b>Record Purchases</b> keeps them on History.</p>' +
-  '<h4>History</h4><ul><li><b>Forecasting Replay</b>: the plan run on every month since 2022 with only what was known then.</li><li><b>Sell check</b>: each month’s Forecasting list, followed - did buyers pay the list’s price or more, and did the copies on eBay sell (see the “Will it sell?” page).</li><li><b>Recorded Purchases</b>: your records, scored when each hold is up.</li><li><b>Pre-Sales Spotcheck</b>: the green rows you sent with Add to Pre-Sales Spotcheck, each slab looked back on month by month.</li></ul>' +
+  '<h4>History</h4><ul><li><b>Forecasting Replay</b>: the plan run on every month since 2022 with only what was known then - every slab that qualified that month, bought as found (the average of 200 baskets, with an unlucky and a lucky one).</li><li><b>Sell check</b>: each month’s Forecasting list, followed - did buyers pay the list’s price or more, and did the copies on eBay sell (see the “Will it sell?” page).</li><li><b>Recorded Purchases</b>: your records, scored when each hold is up.</li><li><b>Pre-Sales Spotcheck</b>: the green rows you sent with Add to Pre-Sales Spotcheck, each slab looked back on month by month.</li></ul>' +
   '<h4>At a show</h4><ol><li>Record the slabs you see.</li><li>Ask each vendor; type their price into the row.</li><li>Check the green rows (and Add to Pre-Sales Spotcheck if you want the look back first).</li><li>Mark Yes or No as you go; Record Purchases at the end.</li></ol>' +
   '<p><i>Edit this page like a document: select text and use the toolbar or ⌘B / ⌘I / ⌘U, ⌘⇧. / ⌘⇧, for size, then Save.</i></p>';
 const README_FCG_SELL = "<h3>Will it sell?</h3><p><i>Written on 2026-12-19 from your question: “buying $20,000 worth of cards, putting them on eBay, and then not getting any sales.” The figures are Card Ladder’s sales from 2022 to 2026 and the collector’s eBay sweep of that day. They are statistics, not financial advice.</i></p><h4>The short answer</h4><p>It can be measured. For slabs like the ones on the list, “nobody buys it at the going price” has been uncommon. The real risk was that the list filled up from the thinnest lines the filter allowed. The <b>Min Card Ladder sales in the last 12 months</b> box (48 by default) now guards against that.</p><h4>Do buyers show up at the going price?</h4><p>This looks at every Card Ladder sale from 2022 to 2026 for slabs priced $100–5,000, about 220,000 cases. After a month with this many sales, how often at least one buyer paid the going price or more:</p><table><thead><tr><th>Sales last month</th><th>Within 30 days</th><th>60 days</th><th>90 days</th></tr></thead><tbody><tr><td>1–2</td><td>51%</td><td>70%</td><td>80%</td></tr><tr><td>3–4</td><td>64%</td><td>81%</td><td>88%</td></tr><tr><td>5–9</td><td>83%</td><td>93%</td><td>96%</td></tr><tr><td>10–19</td><td>95%</td><td>98%</td><td>98%</td></tr></tbody></table><p>In the falling market of 2022 the 5–9 row was 78% / 90% / 94%, and the 1–2 row dropped to 38% / 55% / 65%.</p><h4>Rare or unwanted?</h4><p>The sales over the whole year tell them apart. For lines with 5–9 sales last month:</p><table><thead><tr><th>Sales in the past 12 months</th><th>Within 30 days</th><th>60 days</th><th>90 days</th></tr></thead><tbody><tr><td>Under 24 (last month was a spike)</td><td>66%</td><td>82%</td><td>87%</td></tr><tr><td>24–47</td><td>80%</td><td>92%</td><td>96%</td></tr><tr><td>48 or more (5 a month is its normal pace)</td><td>90%</td><td>97%</td><td>98%</td></tr></tbody></table><p>The same split held in 2022. With 48 or more sales a year, last month’s count hardly mattered: lines with 1–5 sales last month found a buyer at the going price within 30 days 84–88% of the time. That is why <b>Min Card Ladder sales last month</b> now defaults to 3 (it was 5). Three is also the number of sales the standard price needs to rest on last month alone.</p><h4>Copies in the way</h4><p>The collector reads every fixed-price graded listing on eBay every day or two. For lines with 5–9 sales a month, 87% had no copy listed at or under the going price. That count is low: the sweep reads only about 4 in 10 listings as a card and grade, and it does not see auctions.</p><h4>The list of 2026-12-19</h4><p>Your settings ($20,000, 2-month hold, 14.1% under, 55% bar, at least 5 sales last month, amber market) gave 19 slabs for $19,966.</p><ul><li><b>Sales last month:</b> all 19 had 5–9, and ten had exactly 5, the minimum. The model gives thin older lines the highest chance, so the list fills from the thinnest lines the filter lets through.</li><li><b>Sales in the year:</b> two were spike lines (21 and 22), ten had 24–47, and seven had 48 or more.</li><li><b>Competition:</b> 17 had no copy listed at or under the going price, and 2 had one.</li><li><b>By the history above:</b> about 3 or 4 of the 19 would see no buyer at the going price in the first 30 days, 1 or 2 after 60 days, and about 1 after 90.</li></ul><h4>Asking price and the worst case</h4><ul><li>Asking 10% above the going price cut the 90-day figure from 96% to 91% (85% in the falling market). Asking 10% under raised it to 98%.</li><li>Half of all sales are auctions, which closed about 9% under fixed-price sales in the earlier research. A slab bought 14.1% under and auctioned 9% under the going price loses about 9% of what you paid, if the price has not moved. The worst case is a lower price, not a slab that never sells.</li></ul><h4>What this does not show</h4><ul><li>It counts a buyer for <i>some</i> copy of the card, not necessarily yours.</li><li>It says nothing about how your own eBay account sells (feedback, photos).</li><li>The eBay listing data started on 2026-12-09, so how long a listed copy waits is still being measured (History › Sell check).</li></ul><h4>What was built from it (2026-12-19)</h4><ul><li><b>Min Card Ladder sales in the last 12 months</b> in Your plan (48 by default), on the website and the phone app; the last-month default is now 3.</li><li><b>Buyer within hold</b> column: of past lines with the same sales last month and in the year, in a market like this one, the share that had a buyer pay the going price or more within your hold.</li><li><b>eBay copies at or under</b> column: how many copies are listed on eBay at or under the going price right now (under it, the copies up to 1.3x).</li><li><b>The collector follows each month’s list:</b> Graded Forecasting sends it once a day. The collector has the list’s cards read first on Card Ladder each night and follows their copies on eBay at no extra eBay calls.</li><li><b>History › Sell check:</b> each month’s list scored. It shows whether buyers paid the list’s price or more within 30, 60, 90 and 180 days, and whether the copies listed at or under it sold (by their eBay item number among Card Ladder’s sales), ended without a sale, or are still up.</li><li><b>History › Forecasting Replay</b> now also shows how many of each past month’s slabs found a buyer at or above their price within the hold, since 2022.</li></ul><h4>How to use it</h4><ol><li>Before a show, look at <b>Buyer within hold</b> and <b>eBay copies at or under</b> next to the chance. Steady sales and few copies ahead of you mean a slab that should go.</li><li>Each month, open <b>History › Sell check</b> and compare <i>Expected</i> with the 30 / 60 / 90-day columns. If the lists sell as expected, trust the columns. If not, raise the minimums.</li><li>Your own first sales are the real test: the Transaction Report reads your eBay account. A smaller first round shows how your listings sell before the full amount is out. That is your call.</li></ol>";
@@ -1252,8 +1300,8 @@ function fcgCheckPaint() {
   const pAvg = o.slabs ? o.pSum / o.slabs : null, pReal = o.slabs ? o.prof / o.slabs : null;
   const tiles = '<div class="stats fc-stats fck-stats">' +
     box1('Plans at or above their low end', k ? o.at + ' of ' + k : '-', k ? share(o.at, k) + ' of the months with a result · ' + o.above + ' above the top (a win), ' + (k - o.at) + ' below' : 'no month with a result in this window', k ? (o.at / k >= (S.rng || 0.9) - 0.1 ? 'up' : 'down') : '') +
-    box1('Slabs at or above their own low end', o.slabs ? o.sAt + ' of ' + o.slabs : '-', o.slabs ? share(o.sAt, o.slabs) + ' of the slabs those plans bought (Range covers ' + c100 + '%: about ' + c100 + '% expected) · ' + o.sAbove + ' above the top' : '', o.slabs ? (o.sAt / o.slabs >= (S.rng || 0.9) - 0.1 ? 'up' : 'down') : '') +
-    box1('Chance of profit, checked', pReal == null ? '-' : Math.round(pReal * 100) + '% made a profit', pAvg == null ? '' : 'the model said ' + Math.round(pAvg * 100) + '% on average for the slabs it bought', pReal == null ? '' : pReal >= pAvg - 0.05 ? 'up' : 'down') +
+    box1('Slabs at or above their own low end', o.slabs ? o.sAt + ' of ' + o.slabs : '-', o.slabs ? share(o.sAt, o.slabs) + ' of the slabs that qualified (Range covers ' + c100 + '%: about ' + c100 + '% expected) · ' + o.sAbove + ' above the top' : '', o.slabs ? (o.sAt / o.slabs >= (S.rng || 0.9) - 0.1 ? 'up' : 'down') : '') +
+    box1('Chance of profit, checked', pReal == null ? '-' : Math.round(pReal * 100) + '% made a profit', pAvg == null ? '' : 'the model said ' + Math.round(pAvg * 100) + '% on average for the slabs that qualified', pReal == null ? '' : pReal >= pAvg - 0.05 ? 'up' : 'down') +
     box1('Predicted → actual, average month', k ? fcgPct(o.pr / k) + ' → ' + fcgPct(o.ar / k) : '-', k ? 'ROI on the money spent · net ' + fcMoney(o.pn / k) + ' → ' + fcMoney(o.an / k) : '', k ? fhCls(o.ar) : '') + '</div>';
   const note = '<p class="dim fck-note">The last ' + o.N + ' months: ' + [k ? k + ' with a result' : '', o.red ? o.red + ' red (the gate kept the plan out)' : '', o.none ? o.none + ' with no slab that cleared your boxes' : '', o.pend ? o.pend + ' still holding (a ' + h + '-month hold is not up yet)' : '', o.noprice ? o.noprice + ' with no price when the hold was up' : ''].filter(Boolean).join(', ') + '. ' +
     (o.first ? o.first + ' of the months with a result used the whole period’s odds (marked *: too few outcomes were known yet that month - hindsight). ' : '') +
