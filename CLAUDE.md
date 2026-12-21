@@ -5664,6 +5664,27 @@ and the site password once), and the old screen's two other jobs kept as small b
   05:32:59 UTC (app.js 8a7eaa28, sw.js 44212d57). The next real scan's lines in collector.log give the new timing. TESTS (scratch): fast/t_fast.py
   32 checks (the stream of slabs, the signal's spacing, the newest file, the pictures), t_coll.py 15 + 6, t_mux.py 11,
   fraud/site/g95_t1.js 17 (the phone's sends during a sweep, the camera's list becoming cards).
+- THE PHONE NEVER WAITS FOR A SLAB'S PICTURES; WHAT "DID NOT SHOW" WAS (2026-12-21, Brett, from his other chat: "the two that
+  didn't show on the phone were the only two with `images` filled ... Does it wait for the pictures before showing the slab?").
+  The ten reads of his 05:01 UTC scan (page 6 of his test sheets), as the door still held them: eight named a card and had no
+  pictures; psa 172654917 (Shining Raichu, Neo Destiny #111, PSA 5; two picture links) went out as why "several", no card;
+  psa 169913118 (Politoed 1st Edition, Neo Discovery #8, PSA 7; two picture links) went out as card 2158463, psa|g7, how
+  "sales" - a card in app/data.bin with a row for that grade ($316.31). WHAT THE PICTURES DO: scans.parse_read keeps up to two
+  https links as `im`; the phone uses them in ONE place, the slab's own sheet (graderCard: two lazy <img>, and realCard's
+  sentence); the table, the camera's list and readsApply never look at them. Tested with the picture host never answering
+  (fraud/site/q_im.js, on g35 and on g34 as it was at 05:01): the Politoed's slab is a card on the table within 3 s of its
+  read reaching the door, no picture is asked for until its sheet is opened, the sheet opens with the pictures still loading.
+  So the Raichu did not become a card because of "several", not its pictures: graded_site.scan_index sets a grader's wording
+  to 0 as soon as ONE slab with that wording sits under another of our cards (words[key] = cid if words.get(key, cid) == cid
+  else 0) - PSA's plain "2002 Pokemon Neo Destiny #111 Shining Raichu" is on slabs under both Shining Raichu #111 (762642,
+  49 certs in the index) and its [1st Edition] (2183382, 9 certs; which slab carries the plain wording there was not looked up), and none of the
+  four other slabs in PSA's sales list on its page is ours. On the phone such a slab stays under "Cert links" with "Read: the
+  grader's name fits more than one of our cards - find it by name". Offered to Brett, NOT built: a majority rule for the
+  wording (the card nearly all its slabs sit under). The Politoed: nothing found that would keep it from showing - Brett was
+  told so and asked what its row says. By 05:52 the reader had read all ten again and every one carries pictures now.
+  ALSO MEASURED, the first real scans with the rolling sends and the shared SSH connection (06:03 and 06:04 UTC, 6 and 7
+  slabs): in scans.csv 1-4 s after reaching the collector, the first read passed on after 10-13 s, the last after 16-18 s
+  (05:01: 29 s and 42 s; at the show about 90 s); each read was passed on 4-6 s after the reader saved it.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
