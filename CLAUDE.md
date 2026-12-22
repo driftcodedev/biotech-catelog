@@ -6222,6 +6222,38 @@ and the site password once), and the old screen's two other jobs kept as small b
   4.3), Look harder 2.9 s (most 3.9), about 4 listings read. (SELFTEST = 1 is done; raise it to run again.) Not yet used
   by a real scan: at the next show look for the hourly "eBay check: ..." line. Tests: fast/t_ebck.py (stand-in eBay +
   a real local door), fraud/site/g100_t1.js. CERT_TRIAL_RUN = 0.
+- **THE % UNDER STARTS AT 10% AND IS TAKEN OFF CARD LADDER'S VALUE (2026-12-22, g101; phone app g41 / ssc-v62).** Brett,
+  back from a show: "Vendors sell at card shows instead of eBay to avoid the eBay buy tax ... The most generous of vendors
+  will maybe sell at a maximum of 10% under ... change the mobile app and the website so that its default is 10% instead
+  of 14.1% ... if I refresh the web page, then it should revert to 10%"; and "vendors sell at card ladder's value ...
+  vendors don't know the median ... the whole 10% under thing ... it should be under card ladder's value for that card"
+  (the model staying on the Card Ladder price "is okay"). BUILT: (1) DEFAULTS - website FCG_IN_DEFAULT disc / rdisc 10
+  (only capital and hold survive a refresh, so it comes back to 10), body.html's boxes, the raw page's RFC_IN_DEFAULT 10
+  too; phone DEFAULTS.under 10, a phone still at 14.1 moved once ('ssc-under10'; a number he chose stays). eBay's fee
+  stays 14.1%: the two are no longer the same number, so a flat price now LOSES about 4%. (2) THE VALUE - the buy price
+  = Card Ladder's value (website r[68], phone row[10]; the standard / CL price where there is none) x (1 - % under) -
+  shipping. THE MODEL STAYS ON THE STANDARD PRICE: that buy price is put against it (website fcgUnderStd -> r.fcD, with
+  r.fcDv = the % under the value and r.fcVal = the value; phone x.d with x.dv / x.val / x.onVal) and the chance, net and
+  ROI are read there - so everything that used r.fcD / x.d (the basket, the order, the minimums, what Record Purchases
+  and Record scans file: % under the standard price, the standard, the price paid) is unchanged, and History needs
+  nothing. Recording: rec.d is under the value; a Yes keeps rec.val; a Yes from before (no rec.val) reads against its
+  standard as it was. By hand (Kinds), "price at your ask or better" compares the % under the value. Shown: the pane's
+  label "% Under Card Ladder's Value", "CLV $x" under each Buy price with both figures on hover, Recording's % box tip;
+  on the phone "10.0% under CL value" under You pay and one line under the price box ("Card Ladder value $112 - $95.15
+  is 19.7% under the CL price of $125 - the chance goes by that"). NOT CHANGED, AND SAID SO IN THE HELP: History's replay
+  and How the model did buy at the % under each month's going price (the value's history starts 2026-10-29); the market
+  box and the Kinds figures are for a slab whose value equals its price. WHAT IT DOES TO THE LIST (live data of
+  2026-12-22, amber, 3 months, his filters 3 / 48 sales, 55% / 15%): the value is within 10% of the standard price on 48%
+  of 4,635 busy lines (5% tails 0.69 and 1.25; under it on 60%; confidence 5 on 93%), so the slabs that qualify go from
+  272 (14.1% under the price) / 248 (10% under the price) to 1,469 of 4,093 not-suspect lines - 1,111 of them with a
+  value 10%+ under the recent sales; where the value is within 3% only 51 of 820 qualify. IS THAT REAL? card-data research
+  E172 (notes/15): with a month's last sale standing in for the value, a fifth of the gap was news and four fifths noise
+  (slope 0.17-0.20); bought 10% under the last sale and sold 3 months on, a last sale 13% under the median made a median
+  +11% and money 68% of the time, 21% under +19% / 78%, within 3% +1% / 53%, 15% over -8% / 36%. So the site overstates
+  such slabs by about a fifth of the gap. OFFERED TO BRETT, NOT BUILT: lean the going price a fifth toward the value
+  (standard^0.8 x value^0.2; 1,469 -> 1,341 qualify); and chips on the phone's slab sheet that start under 10% (they
+  are 10-20% now). The far ends (value under half or over twice the price) are mostly lines the price check already
+  calls suspect. Tests: fraud/site/g101_t1.js (out101).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
