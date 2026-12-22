@@ -6443,6 +6443,12 @@ and the site password once), and the old screen's two other jobs kept as small b
   sales in the month; the eBay count changing; a card's sheet; old card data; a sample slab); g105_t1 / t2, g103_t1 and
   g101_t1 pass on the new app. STILL OFFERED, NOT BUILT: the two figures as website columns; Min sales last month 10 / 20;
   the recommended slabs by past loss odds; days listed beside the eBay copies.
+  CHECKED LIVE 21:12 UTC (a Chrome tab of mine, read-only; the site build started by the patch at 20:57): app/app.js g45,
+  sw.js ssc-v66, the three files byte-identical to the tested ones; graded.bin and app/data.bin (built 2026-12-22, 188,944
+  rows) carry the table - 415,900 cases, 50 cells. Of the 4,663 lines at Brett's minimums ($50-5,000, 3+ sales last month,
+  48+ a year): Quick 1,736 (37%), Fair 2,342 (50%), Slow 585 (13%); on average a buyer within a week in 61% and within a
+  month in 91%; the sweep's eBay count is known for 2,934 of them and puts 0 copies ahead on 4,017 (the unswept counted as
+  0), 1 on 410, 2 on 106, 3 or more on 130.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
