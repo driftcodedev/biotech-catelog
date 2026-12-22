@@ -57,6 +57,7 @@ import scans                                                 # Slab Show Scanner
 import clcerts                                               # scan-results/cardladder -> card-data cert_pages, once a day (2026-11-17)
 import pp_pop                                                # PSA's population history from PokemonPrice.com -> card-data data/graded (2026-11-20)
 import gasks                                                 # eBay's open graded listings, the asks, for the price checks (2026-12-09)
+import cert_ebay                                             # is this slab on eBay? the phone's check by cert number (2026-12-22)
 import seller_check                                          # the eBay seller check of a show vendor, asked from the phone or the website (2026-12-10)
 
 # ---------------- layout ----------------
@@ -131,7 +132,7 @@ COST_CONFIRM, COST_BOOK, COST_KW = 1, 1, 1
 # ---------------- one-off trial: can a filtered search stand in for reading item specifics one by one? ----------------
 TRIAL_RUNS = 0                   # how many times aspect_trial() runs (0 = off; it ran on 2026-10-04, see CLAUDE.md)
 TRIAL_EVERY_S = 12 * 3600
-CERT_TRIAL_RUN = 4               # cert_trial(): the number of the run wanted (0 = off; a run is made once, then it stops by itself)
+CERT_TRIAL_RUN = 0               # cert_trial(): the number of the run wanted (0 = off; a run is made once, then it stops by itself)
 CERT_TRIAL_SELLERS = 10          # run 3 (cert_trial3): sellers sampled ...
 CERT_TRIAL_PER = 4               # ... graded listings read of each ...
 CERT_TRIAL_STEP3 = 8             # ... listings a cycle (each: one lookup and two to five searches)
@@ -244,6 +245,8 @@ def log(*a):
 
 scans.log = log                  # scans.py writes into this log too
 scans.DRY_RUN = DRY_RUN
+cert_ebay.log, cert_ebay.DRY_RUN = log, DRY_RUN
+scans.EBAY = cert_ebay.take
 gasks.log, gasks.DRY_RUN, gasks.DATA = log, DRY_RUN, DATA   # gasks.py: the sweep of eBay's open graded listings
 
 
@@ -399,6 +402,7 @@ def refill(state):
     reserve = mins * ((2 / 3 if v.get("facts_big") else 1) + 60 / KW_EVERY_S)   # discovery: every minute, or 2 in 3 during the facts pass
     reserve += mins * gasks.per_min()                        # the graded asks' sweep, while one is under way (Brett, 2026-12-08:
     #                                                          "I'm okay with the graded search taking over the calls for the raw card collection")
+    reserve += cert_ebay.room()                              # the phone's eBay check, while its switch is on (2026-12-22)
     spare = remaining - SAFETY - reserve
     per_min = max(0.0, spare / mins)
     v["tokens"] = min(TOKEN_CAP, v.get("tokens", 0.0) + per_min)
@@ -2002,6 +2006,9 @@ def read_requests(state, cat=None, cards=None):
             t = int(msg["t"])
         except Exception:
             continue
+        if msg.get("type") == "ebay":                                # the phone's eBay check: the scans' thread hands it over within a
+            cert_ebay.take(msg, t)                                   # second (scans.EBAY); taken here only when that thread did not
+            continue
         if t <= v.get("req_t", 0) or abs(time.time() * 1000 - t) > 24 * 3600 * 1000:
             continue
         v["req_t"] = t
@@ -2183,6 +2190,8 @@ def scan_post(kind, items=None, **extra):
         body = json.dumps(m, separators=(",", ":"))
         data = json.dumps({"m": body, "s": hmac.new(key, body.encode(), "sha256").hexdigest()}).encode()
         door_post(f"{topic}-scr", data)                      # where the pages read since 2026-12-19; ntfy for those from before
+        if kind == "ebay":                                   # (only pages that read the door know this one)
+            return
         try:
             requests.post(f"{NTFY_SERVER}/{topic}-scr", data=data, timeout=5)
         except Exception:
@@ -2216,6 +2225,11 @@ def fast_tick(state, cat, counters):
             scan_post("seller", r=r)
     except Exception as e:
         log(f"Seller check: {str(e)[:200]}")
+    try:
+        cert_ebay.sync(state, allowance)                     # the phone's eBay check: its calls booked, its answers kept
+        cert_ebay.selftest(v)
+    except Exception as e:
+        log(f"eBay check: {type(e).__name__} in the tick")
     # THE FAST PATH (2026-12-21, scans.py): the scans have a thread of their own - the phone's scan messages, scans.csv,
     # the start signal, the reads and their way to the phone, every half second. A cycle lets this tick through only
     # once or twice a minute, which was most of the 90 s Brett waited for his results at a show. Here its state is
@@ -2247,7 +2261,7 @@ def fast_tick(state, cat, counters):
     if not fast and v.get("scan_cleared_t", 0) and v.get("scan_cleared_t") != v.get("scan_cleared_sent"):
         v["scan_cleared_sent"] = v["scan_cleared_t"]
         scan_post("cleared", asked=v.get("scan_clear_t", 0), done=v["scan_cleared_t"])
-    sig = (v.get("sr_rev", 0), v.get("gspot_t", 0), v.get("gset_t", 0), v.get("scan_clear_t", 0), v.get("scan_cleared_t", 0), v.get("seller_t", 0), v.get("gwatch_t", 0), v.get("tcg_t", 0),
+    sig = (v.get("sr_rev", 0), v.get("gspot_t", 0), v.get("gset_t", 0), v.get("scan_clear_t", 0), v.get("scan_cleared_t", 0), v.get("seller_t", 0), v.get("gwatch_t", 0), v.get("tcg_t", 0), cert_ebay.rev(),
            bool(v.get("sr_ok")), v.get("sr_err", ""), v.get("sr_pub", ""))
     if sig == v.get("fast_sig") or DRY_RUN or push_running():
         return
@@ -2278,6 +2292,7 @@ def scan_file(v):
             "key": {"pub": v.get("sr_pub") or "", "ok": bool(v.get("sr_ok")), "err": v.get("sr_err", "")},
             "clear": {"asked": v.get("scan_clear_t", 0), "done": v.get("scan_cleared_t", 0)},
             "sync": v.get("gsets") or {}, "spots_t": v.get("gspot_t", 0), "sellers": v.get("sellers") or [],
+            "ebay": cert_ebay.live(v),
             "tcg": v.get("tcg_sellers") or []}                   # TCGplayer store checks (seller_check.tcg_record)
 
 
@@ -5128,6 +5143,7 @@ def main():
         log(f"PriceCharting history: store failed to open ({e})")
     pc_worker(state)                                         # PriceCharting pictures for the Review button, in the background
     try:                                                     # the scans' own thread (scans.py, the fast path, 2026-12-21)
+        cert_ebay.start(state["vps"], scan_post)
         scans.fast_start(state["vps"], door_lines, alert_channel, scan_idx, scan_post)
     except Exception as e:
         log(f"Scans: the fast path could not be started ({str(e)[:200]}); the scans go by the fast tick as before")

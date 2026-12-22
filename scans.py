@@ -1156,6 +1156,7 @@ def push(snap, check=False, clr=0, since=None):
 # What the thread owns of the scans' state; fast_sync() copies exactly these into the collector's state.
 SCAN_KEYS = ("scan_q", "scan_gen", "scan_clear", "scan_clear_t", "scan_cleared_t", "scan_cleared_sent", "scan_n", "scan_t",
              "scan_reads", "sr_ok", "sr_err", "sr_pub", "sr_idx_t", "sr_rev", "scan_msg_t", "scan_door", "name_picks")
+EBAY = None                      # cert_ebay.take: the phone's "is this slab on eBay?" asks, handed over as they are read (2026-12-22)
 _fast = {"thread": None, "sv": None, "beat": 0.0, "err_logged": 0.0, "steps": 0, "inbox": []}
 
 
@@ -1251,6 +1252,9 @@ def _fast_step():
                 continue
         for msg, t, at in got:
             kind = msg.get("type")
+            if kind == "ebay" and EBAY is not None:          # the eBay check has a queue, a clock and threads of its own (cert_ebay.py)
+                EBAY(msg, t)
+                continue
             if kind not in ("scan", "scan_clear", "npick"):  # everything else on the channel is the main loop's
                 continue
             if t <= sv.get("scan_msg_t", 0) or abs(time.time() * 1000 - t) > 24 * 3600 * 1000:
