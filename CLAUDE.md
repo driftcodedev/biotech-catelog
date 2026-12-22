@@ -6254,7 +6254,8 @@ and the site password once), and the old screen's two other jobs kept as small b
   (standard^0.8 x value^0.2; 1,469 -> 1,341 qualify); and chips on the phone's slab sheet that start under 10% (they
   are 10-20% now). The far ends (value under half or over twice the price) are mostly lines the price check already
   calls suspect. Tests: fraud/site/g101_t1.js (out101).
-- THE CARDS TAB (g103, 2026-12-22; phone only: page/app/app.js "THE CARDS TAB" block, app.css, sw.js; phone app g42 / ssc-v63).
+- THE CARDS TAB (g103 + g104, 2026-12-22; phone only: page/app/app.js "THE CARDS TAB" block, app.css, sw.js; phone app g43 /
+  ssc-v64).
   Brett: "On the left of Tables, I would like to add an additional tab called Cards ... all of the cards that I could
   potentially buy in accordance to the parameters that I set in the Shows tab"; "as I wait for my scanner to scan, I can go to
   this cards tab and maybe type in a card that I see on the table"; "the option to add it to one of our specific tables";
@@ -6269,6 +6270,12 @@ and the site password once), and the old screen's two other jobs kept as small b
   money left, the most one slab may take, a slab's status). IF plan() GAINS A TEST, whyNot (and, for a plain reason, rowOut -
   the quick look at the row that spares most grades the pricing) MUST GAIN IT TOO: g103_t1.js holds every priced grade of the
   test data against plan() under seven settings.
+  AND $50 TO $5,000 (g104, offBand / KBAND, as Show's Kinds and the website's Forecasting list): not in the mock. On the real
+  data (10,165 cards with a price, 36,870 grades) 30 of the first 60 cards were slabs under $50 "to buy" for a dollar or two -
+  their price less the shipping. The list and the ✓ keep to the range; a slab on a table is judged as before, and a card's
+  sheet outside it says "Clears your minimums, but it is priced under $50".
+  MEASURED ON THE REAL DATA: the list is built in 0.14 s in Chrome (0.04 s after a setting changes), a search takes 2 ms; a
+  Card Ladder picture is 160 KB to 1.3 MB, about 340 KB as a rule, and may not be kept by the browser (max-age 0).
   THE LIST IS LEFT STANDING: render() on the Cards tab skips the redraw while cardsSig() is unchanged (a slab read during a
   recording must not reload pictures or take the keyboard) - anything new the list shows must go into cardsSig().
   A CARD'S SHEET is a slab's sheet for a slab on no table (UI.card, UI.cardSl; openSl() = the open slab or card, in place of

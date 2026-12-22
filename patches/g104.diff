@@ -1,0 +1,89 @@
+diff --git a/page/app/app.js b/page/app/app.js
+index 276f94be..3e245741 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -1008,7 +1008,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g42';
++const APP_VERSION = 'g43';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -2922,7 +2922,7 @@ function paintSheetNumbers() {                // while typing: the numbers only,
+   if ($('sh-result')) $('sh-result').innerHTML = resultHtml(x);
+   if ($('sh-val')) $('sh-val').textContent = valLine(x);
+   if ($('sh-chips')) $('sh-chips').innerHTML = chipsHtml(x);
+-  if ($('sh-plan')) { const el = $('sh-plan'); if (sl.virt) { const w = whyNot(x); el.textContent = cardVerdict(w); el.style.color = w ? '' : 'var(--grt)'; } else el.textContent = planLine(sl, x); }
++  if ($('sh-plan')) { const el = $('sh-plan'); if (sl.virt) { const v = cardVerdict(x); el.textContent = v[0]; el.style.color = v[1] ? 'var(--grt)' : ''; } else el.textContent = planLine(sl, x); }
+   renderTop(); renderTabs();
+ }
+ // what cannot be done while a table is recorded says so (the page can be browsed meanwhile: sscNativeIn.mini)
+@@ -3697,12 +3697,16 @@ function whyNot(x) {
+   if (s.gate && marketDown()) return 'the market is red and your gate is on (Show)';
+   return '';
+ }
+-const cardVerdict = w => w ? 'Not a buy: ' + w : 'Could buy at your settings';
++// THE LIST KEEPS TO $50 - $5,000 (KBAND, as Show's Kinds and the website's Forecasting list): the odds were measured on lines
++// priced in that range, and under it the shipping makes nonsense - on the real data half of the first screens were $5 - $30
++// slabs "to buy" for a dollar or two. A slab on a table is judged as before; a card's sheet says why it is not in the list.
++const offBand = x => x.std != null && x.std < KBAND[0] ? 'it is priced under $50' : x.std > KBAND[1] ? 'it is priced over $5,000' : '';
++const cardVerdict = x => { const w = whyNot(x), b = w ? '' : offBand(x); return [w ? 'Not a buy: ' + w : b ? 'Clears your minimums, but ' + b + ': the odds were measured on $50 to $5,000 slabs' : 'Could buy at your settings', !w && !b]; };
+ const cardSlab = (cid, gk) => ({id: '~card', virt: 1, cid, gk, grader: String(gk).split('|')[0], cert: '', look: 'ok', how: 'name', st: 'new', mode: 'pct', vd: null, vp: null, at: Date.now()});
+ // the plain reasons, read off the row itself: most grades stop here and are never priced (a half grade may be priced one grade down, so never here)
+ function rowOut(r, gk, minS, minS12) {
+   if (lowerGk(gk)) return false;
+-  if ((r[7] || 0) < minS || (minS12 > 0 && (r[5] || 0) < minS12) || (r[11] && r[11][0] >= 2)) return true;
++  if (r[2] < KBAND[0] || r[2] > KBAND[1] || (r[7] || 0) < minS || (minS12 > 0 && (r[5] || 0) < minS12) || (r[11] && r[11][0] >= 2)) return true;
+   const fc = D.fc, li = fc && fc.sig ? IDX.lines.indexOf(gk) : -1;
+   return li < 0 || (fc.sig[String(r[0])] || {})[li] == null;
+ }
+@@ -3735,7 +3739,7 @@ function cardsBuild() {
+   const s = S.settings, minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0);
+   for (const o of CARDS.list) o.gs = o.rows.map(r => {
+     const gk = D.gk[r[1]]; if (rowOut(r, gk, minS, minS12)) return {gk, ok: false};
+-    const x = calc(cardSlab(o.cid, gk)); if (whyNot(x)) return {gk, ok: false};
++    const x = calc(cardSlab(o.cid, gk)); if (whyNot(x) || offBand(x)) return {gk, ok: false};
+     return {gk, ok: true, ch: x.chance, pay: x.pay, std: x.std, pct: x.pct, ret: x.net != null && x.std > 0 && x.d < 1 ? Math.round(x.net / (x.std * (1 - x.d)) * 1000) : -1e9};
+   });
+   CARDS.key = key; CARDS.res = null; CARDS.ms = Math.round(performance.now() - t0);
+@@ -3773,7 +3777,7 @@ function cardRow(q) {
+ }
+ const cardsMoreBtn = (n, all) => n < all ? '<button class="btn" data-a="cmore" id="cards-more">Show ' + Math.min(60, all - n) + ' more (' + (all - n).toLocaleString('en-US') + ' left)</button>' : '';
+ function cardsBodyHtml() {
+-  const R = cardsList(), N = v => v.toLocaleString('en-US'), at = ' to buy at ' + (+(+S.settings.under || 0).toFixed(1)) + '% under CL value', red = S.settings.gate && marketDown();
++  const R = cardsList(), N = v => v.toLocaleString('en-US'), at = ' to buy at ' + (+(+S.settings.under || 0).toFixed(1)) + '% under CL value ($50 to $5,000 slabs)', red = S.settings.gate && marketDown();
+   const line = !R.words && UI.cmode !== 'all' ? N(R.nb) + ' card' + (R.nb === 1 ? '' : 's') + ' · ' + N(R.ng) + ' grade' + (R.ng === 1 ? '' : 's') + at
+     : N(R.L.length) + ' card' + (R.L.length === 1 ? '' : 's') + (R.words ? ' found' : '') + ' · ' + N(R.nb) + (R.nb === 1 ? '' : ' of them') + ' (' + N(R.ng) + ' grade' + (R.ng === 1 ? '' : 's') + ')' + at;
+   let none = '';
+@@ -3833,14 +3837,14 @@ function cardOpen(cid) {                                   // on its best grade
+   cardSet(cid, b.gk); Object.assign(UI, {sheet: null, view: 'slab', cardPick: false, picBig: false, q: '', pickGk: null});
+ }
+ function cardSheetHtml(sl, x) {
+-  const o = CARDS.by.get(sl.cid), w = whyNot(x), T = UI.cardAdd ? tableOf(UI.cardAdd) : null, lab = esc(gkLabel(sl.gk));
++  const o = CARDS.by.get(sl.cid), v = cardVerdict(x), T = UI.cardAdd ? tableOf(UI.cardAdd) : null, lab = esc(gkLabel(sl.gk));
+   const add = T ? '<button class="btn primary" data-a="cardadd" data-id="' + esc(T.id) + '" id="card-add">Add ' + lab + ' to Table ' + T.n + '</button>'
+     : UI.cardPick ? '<div class="card stack" style="gap:8px" id="card-to"><span class="label">Add ' + lab + ' to</span>' + tablesSorted().reverse().map(t => '<button class="btn" data-a="cardadd" data-id="' + esc(t.id) + '">Table ' + t.n + (t.vendor ? ' · ' + esc(t.vendor) : '') + '</button>').join('') + '<button class="btn" data-a="cardadd" data-id="new">New table</button></div>'
+     : '<button class="btn primary" data-a="cardpick" id="card-add">Add to a table</button>';
+   return picHtml(sl, x) + '<div class="stack" style="gap:6px"><span class="label">Grade · ✓ could be bought at your ask</span><div class="gradepick" id="card-gks">' +
+       ((o && o.gs) || []).map(g => '<button class="' + (g.gk === sl.gk ? 'on' : '') + '" data-a="cardgk" data-v="' + g.gk + '">' + esc(gkLabel(g.gk)) + (g.ok ? ' ✓' : '') + '</button>').join('') + '</div></div>' +
+     rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
+-    priceCard(sl, x, '<div class="spread" style="align-items:center"><span class="small muted" id="sh-plan"' + (w ? '' : ' style="color:var(--grt)"') + '>' + esc(cardVerdict(w)) + '</span>' + (x.hasVendor ? '<button class="linkbtn" data-a="resetask">Back to my ask</button>' : '') + '</div>') +
++    priceCard(sl, x, '<div class="spread" style="align-items:center"><span class="small muted" id="sh-plan"' + (v[1] ? ' style="color:var(--grt)"' : '') + '>' + esc(v[0]) + '</span>' + (x.hasVendor ? '<button class="linkbtn" data-a="resetask">Back to my ask</button>' : '') + '</div>') +
+     add + pricesCard(sl, x) + pkCard(sl, x) + lineCard(sl, x);
+ }
+ function cardAddTo(id) {                                   // the slab on the table: no cert, so no scans.csv, no cert page and no eBay check
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 6447ac37..6e2c98b5 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -2,7 +2,7 @@
+    opens it at once. The app's own files: the copy on the phone first, a newer one fetched behind it for the next start.
+    The card data (data.bin) and the slabs' own sales (certsales.bin): the network when it answers within 6 seconds, else
+    the copy on the phone. */
+-const CACHE = 'ssc-v63';
++const CACHE = 'ssc-v64';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
