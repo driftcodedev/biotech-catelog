@@ -6130,6 +6130,40 @@ and the site password once), and the old screen's two other jobs kept as small b
   PSA READS WITHOUT A SPEC: the reader's chat confirmed that a cert "not in any set" has no spec number on its page
   (nothing to fix there). OFFERED, NOT BUILT: the ✓ from PSA's list of similar sales (another slab of the same card
   already on file under the card) - it would cover three of the five test slabs.
+- **THE CERT TRIAL, RUN 3, AND WHETHER ANYTHING ELSE FINDS A LISTING BY ITS CERT (2026-12-22 02:20-02:31 UTC,
+  cert_trial3() in collector.py; still nothing built on the phone).** Brett: "Is the look harder 4 and 10, or is the
+  automatic 4 and 10? ... Are you sure there's no other means to find this? Maybe someone has already created a website
+  with a better search feature ... investigate, research, and confirm that there's no other way to improve it."
+  ANSWERED: the AUTOMATIC cert search is the 4 in 10; Look harder is the other. LOOKED AT AND RULED OUT (eBay's own
+  documentation and the sites' own help pages, read that night): the Browse search's filters (29 of them: none on the
+  grading details; the aspect filter is ignored, as run 2 measured); eBay's bulk tools - the Feed API (every listing of
+  a category as a file) and getItems (20 listings a call) are "Limited Release", for approved partners only (eBay
+  Partner Network account, an application with mock-ups, contracts; "acceptance ... is based on the proposed business
+  model"), and the feed's record has no grading details anyway; PSA and CGC cert pages (the record only - eBay checks a
+  seller's PSA number against PSA's database, one way); Alt (searches listings across marketplaces by card, $100+, no
+  cert search), GoCollect (a cert lookup that shows the PAST sales it recorded of that very cert, CGC and PSA Pokemon -
+  not live listings), Card Ladder / 130point (sales by card or title); web search engines hold only some of eBay's
+  listing pages, days late (not measured). Nobody offers a search of live eBay listings by cert number: the number lives
+  only in eBay's grading details and eBay opens that field to a search for no one. RUN 3 (36 graded listings: 4 or so of
+  each of 10 sellers taken from the top of eBay's results - so bigger sellers; 19 PSA, 17 CGC; about 190 calls): a
+  number in the grading details on 23 of 36. THE CERT SEARCH FOUND 14 OF 23 (10 plainly, 4 more with descriptions; the
+  card category with every buying option added nothing) - with run 2, 58 of 122, about half. IT GOES BY SELLER: of 6
+  sellers with 2+ numbered listings, every listing was found for 3, none for 2, some for 1 (of 8 sellers with any
+  numbered listing, at least one found for 6). Age said nothing (20 of 23 were under 3 days old: 13 found). LOOK HARDER,
+  MEASURED (card name + grader + grade searched, graded only, every buying option, 200 a page): the listing was in the
+  first 200 results for 33 of 36, in the next 200 for 1, not there for 2; such a search returns a median of 332 listings
+  (one in ten over 3,363, the most 31,625), and after keeping only the titles that carry the card's number a median of 15
+  are left to read one by one (nine in ten under 62, the most 91; the listing itself was still among them for 28 of 30).
+  TOGETHER: of 23 numbered listings the cert search found 14 and Look harder reached 8 of the 9 it missed - 22 of 23.
+  Over both runs 122 of 156 graded listings state their number (78%); the rest can be found by no cert route. WHAT THIS
+  CHANGES IN THE PROPOSAL (told to Brett, not built): a table is one vendor, and a hit names the seller - so after the
+  first slab of a table is found (by the automatic search, or by one Look harder), read that seller's own graded
+  listings (the sellers filter, 200 a call - the trial drew its sample with it) and match the table's other slabs
+  there by card and grade, confirming each by its number (a call each); a listing of the same card and grade in that
+  store with no number stated can be shown as "same card and grade in this store, no cert stated". Look harder costs
+  about 15 calls a slab (sometimes 60+), so it stays on a tap; a show day needs calls set aside (the collector uses
+  nearly all 5,000). CAVEATS: small samples; sellers from the top of eBay's results; the store step is not measured.
+  CERT_TRIAL_RUN stays 3 (the run is done and makes no more calls).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
