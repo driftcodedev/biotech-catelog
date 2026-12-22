@@ -131,9 +131,9 @@ COST_CONFIRM, COST_BOOK, COST_KW = 1, 1, 1
 # ---------------- one-off trial: can a filtered search stand in for reading item specifics one by one? ----------------
 TRIAL_RUNS = 0                   # how many times aspect_trial() runs (0 = off; it ran on 2026-10-04, see CLAUDE.md)
 TRIAL_EVERY_S = 12 * 3600
-CERT_TRIAL_RUN = 1               # cert_trial(): the number of the run wanted (0 = off; a run is made once, then it stops by itself)
+CERT_TRIAL_RUN = 2               # cert_trial(): the number of the run wanted (0 = off; a run is made once, then it stops by itself)
 CERT_TRIAL_GROUP = 30            # graded listings read per group (PSA / CGC x newly listed / eBay's own order)
-CERT_TRIAL_STEP = 8              # listings a cycle (each: one lookup and up to three searches)
+CERT_TRIAL_STEP = 12             # listings a cycle (each: one lookup and up to three searches)
 CERT_TRIAL_FILTERS = 20          # of them, how many also try eBay's item-specific filter
 TRIAL_CLAIMS = [("Finish", "Reverse Holo", "reverse"), ("Features", "1st Edition", "1st"),
                 ("Card Size", "Oversized", "jumbo"), ("Language", "Japanese", "japanese")]
@@ -875,7 +875,14 @@ def cert_trial(state):
     cert number: the item specifics, the title, the description, nowhere), then searches eBay for that number -
     plainly; if that misses, with descriptions included; and for the first CERT_TRIAL_FILTERS with eBay's
     item-specific filter - and counts how often the listing itself comes back. About 450 calls, a few listings a
-    cycle, outside the token bucket. The log gets counts only: no seller, no item, no cert number."""
+    cycle, outside the token bucket. The log gets counts only: no seller, no item, no cert number.
+    RUN 1 (2026-12-22 00:34-01:01 UTC) LOOKED IN THE WRONG PLACE: it read the item specifics (localizedAspects) and
+    found a cert number there on 3 of 120 listings - eBay keeps a graded card's grader, grade and certification
+    number in the CONDITION DESCRIPTORS (the same block as a raw card's "Card Condition"). What run 1 did show: a
+    number written in the description is found with descriptions included (10 of 10 that the plain search missed;
+    the plain search found 2 of 12), a number in the item specifics by the plain search (3 of 3), a hit returns
+    that listing alone, and eBay ignores the item-specific filter (37.9 million listings back). Run 2 reads the
+    condition descriptors first ("grading details" below) and logs which descriptor names it met."""
     v = state.setdefault("vps", {})
     tr = v.get("cert_trial") or {}
     if tr.get("run") != CERT_TRIAL_RUN:
@@ -917,6 +924,17 @@ def cert_trial(state):
         it = es.api_get(state, f"/buy/browse/v1/item/{iid}", {}, ok_404=True)
         if it:
             asp = {str(a.get("name", "")).lower(): str(a.get("value", "")) for a in it.get("localizedAspects") or []}
+            in_cd = ""
+            for dsc in it.get("conditionDescriptors") or []:
+                if not isinstance(dsc, dict):
+                    continue
+                nm = str(dsc.get("name") or "")[:40]
+                tr.setdefault("names", {})[nm] = tr.setdefault("names", {}).get(nm, 0) + 1
+                if "cert" in nm.lower():
+                    for val in dsc.get("values") or []:
+                        t = re.sub(r"\D", "", str(val.get("content") if isinstance(val, dict) else val or ""))
+                        if 7 <= len(t) <= 13:
+                            in_cd = t
             in_asp = next((re.sub(r"\D", "", val) for k, val in asp.items() if "certification number" in k or k in ("cert number", "certification #")), "")
             if not 7 <= len(in_asp) <= 13:
                 in_asp = ""
@@ -925,8 +943,8 @@ def cert_trial(state):
             m = re.search(r"cert[a-z .:#]{0,24}(\d[\d ]{6,14}\d)", text, re.I)
             if m:
                 in_desc = cert_digits(grader, m.group(1).replace(" ", ""))
-            cert = in_asp or in_title or in_desc
-            row.update(w="specifics" if in_asp else "title" if in_title else "description" if in_desc else "nowhere",
+            cert = in_cd or in_asp or in_title or in_desc
+            row.update(w="grading details" if in_cd else "specifics" if in_asp else "title" if in_title else "description" if in_desc else "nowhere",
                        t=int(bool(cert and cert in re.sub(r"\D", " ", str(it.get("title") or "")).split())),
                        d=int(bool(cert and cert in re.sub(r"\D", " ", text).split())),
                        auc=int("AUCTION" in (it.get("buyingOptions") or [])))
@@ -934,7 +952,7 @@ def cert_trial(state):
                 row["h1"], row["n1"] = search({"q": cert}, iid, "plain")
                 if not row["h1"]:
                     row["h2"], row["n2"] = search({"q": cert, "filter": "searchInDescription:true"}, iid, "descriptions")
-                if in_asp and sum(1 for r in tr["rows"] if "h3" in r) < CERT_TRIAL_FILTERS:
+                if (in_cd or in_asp) and sum(1 for r in tr["rows"] if "h3" in r) < CERT_TRIAL_FILTERS:
                     row["h3"], row["n3"] = search({"category_ids": es.CATEGORY_CCG_SINGLES, "aspect_filter":
                                                    f"categoryId:{es.CATEGORY_CCG_SINGLES},Certification Number:{{{cert}}}"}, iid, "filter")
         tr["rows"].append(row)
@@ -947,14 +965,14 @@ def cert_trial(state):
         G = [r for r in R if not grader or r["g"] == grader]
         C = [r for r in G if r["w"] != "nowhere"]
         where = ", ".join(f"{sum(1 for r in G if r['w'] == k)} in {k}" if k != "nowhere" else f"{sum(1 for r in G if r['w'] == k)} nowhere"
-                          for k in ("specifics", "title", "description", "nowhere"))
+                          for k in ("grading details", "specifics", "title", "description", "nowhere"))
         h1 = sum(1 for r in C if r.get("h1"))
         h2 = sum(1 for r in C if r.get("h2"))
         log(f"Cert trial: {(grader or 'all').upper()} - {len(G)} listings read; the cert number: {where} "
             f"(also in the title {sum(r.get('t', 0) for r in G)}, also in the description {sum(r.get('d', 0) for r in G)}). "
             f"Searching eBay for the number brings the listing back: plainly {h1} of {len(C)}; with descriptions "
             f"{h2} more of the {len(C) - h1} it missed; either way {h1 + h2} of {len(C)}")
-        for k in ("specifics", "title", "description"):
+        for k in ("grading details", "specifics", "title", "description"):
             K = [r for r in C if r["w"] == k]
             if K:
                 log(f"Cert trial:   {(grader or 'all').upper()} number found in the {k}: plainly {sum(1 for r in K if r.get('h1'))} of {len(K)}, "
@@ -973,6 +991,7 @@ def cert_trial(state):
     n3 = sorted(r["n3"] for r in F if r.get("n3") is not None)
     log(f"Cert trial: eBay's item-specific filter (Certification Number) - the listing came back in {sum(1 for r in F if r.get('h3'))} of {len(F)}; "
         f"listings returned {n3[0] if n3 else '-'} to {n3[-1] if n3 else '-'} (thousands = the filter was ignored)")
+    log("Cert trial: condition descriptors met - " + (", ".join(f"{k} {n}" for k, n in sorted((tr.get("names") or {}).items(), key=lambda x: -x[1])[:8]) or "none"))
     if tr["errs"]:
         log("Cert trial: eBay refused - " + "; ".join(f"{k}: {e}" for k, e in tr["errs"].items()))
     log(f"Cert trial: finished ({sum(1 for r in tr['rows'] if r['w'] == 'gone')} listing(s) had ended before the lookup)")
