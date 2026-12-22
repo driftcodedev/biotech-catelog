@@ -60,7 +60,7 @@ const capOf = fc => (fc && fc.cap) || FC_P_CAP;
 const KEY_STORE = 'ssc-key', STATE_STORE = 'ssc-state-1', PSA_TOKEN = 'ssc-psa-token', PSA_DAY = 'ssc-psa-day', PSA_MAX = 100;
 const SCANQ = 'ssc-scan-q', SCANN = 'ssc-scan-n';   // cert links waiting for the collector / sent so far (scans.csv)
 const READS_STORE = 'ssc-reads', SHOW_N = 'ssc-show-n', SYNC_STORE = 'ssc-sync', GSET_DAY = 'ssc-gset-day';   // the reads of the scans; shows recorded; Sync from website; the plan sent today (2026-11-14)
-const DEFAULTS = {show: 'Saturday Card Show', capital: 10000, hold: 3, under: 14.1, ship: 5.2, bar: 55, slabs: 10, minSales: 3, minSales12: 48, minRoi: 15, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false, kmode: 'min', kinds: 0};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10); slabs: Slabs to buy (2026-12-21: it took the place of share - At most per slab, % - and minNet)
+const DEFAULTS = {ebay: 'off', show: 'Saturday Card Show', capital: 10000, hold: 3, under: 14.1, ship: 5.2, bar: 55, slabs: 10, minSales: 3, minSales12: 48, minRoi: 15, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false, kmode: 'min', kinds: 0};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10); slabs: Slabs to buy (2026-12-21: it took the place of share - At most per slab, % - and minNet)
 // How the model did (the Buys tab's card, 2026-12-10; its code is at the end of the file): open or not, the months, the replay
 const HMD_OPEN = 'ssc-hmd-open', HMD_N = 'ssc-hmd-n';
 const HMD = {on: !!LS.get(HMD_OPEN, false), n: Math.max(3, +LS.get(HMD_N, 30) || 30), doc: null, st: 'idle', err: '', key: '', res: null, open: new Set()};
@@ -676,6 +676,7 @@ async function readsFile(force) {                        // scan.bin, once a min
     if (f.clear && f.clear.done > READS.clearDone) READS.clearDone = f.clear.done;
     (f.sellers || []).forEach(r => { if (sellerPut(r)) ch = true; });
     (f.tcg || []).forEach(r => { if (tcgPut(r)) ch = true; });
+    if (f.ebay && ebTake(f.ebay)) ch = true;
     return ch;
   } catch (e) { return false; }
 }
@@ -699,6 +700,7 @@ async function readsPoll() {                              // the channel: new re
       if (m.type === 'reads') (m.r || []).forEach(r => { if (readPut(r)) got = true; });
       else if (m.type === 'seller' && m.r) { if (sellerPut(m.r)) got = true; }
       else if (m.type === 'tcg' && m.r) { if (tcgPut(m.r)) got = true; }
+      else if (m.type === 'ebay') { if (ebTake(m)) got = true; }
       else if (m.type === 'gset' && m.src === 'web') { if (!READS.sync.web || m.t > READS.sync.web.t) READS.sync.web = {t: m.t, v: m.v || {}}; }
       else if (m.type === 'cleared') { if ((m.done || 0) > READS.clearDone) { READS.clearDone = m.done; if (LS.get('ssc-clear-asked', 0) && m.done >= LS.get('ssc-clear-asked', 0)) { LS.del('ssc-clear-asked'); toast('scans.csv emptied for the new show.'); } } }
     } catch (e) { continue; }
@@ -737,7 +739,7 @@ function readsApply() {                                   // each real slab with
 const readsDue = () => slabsArr().some(sl => linkOnly(sl) && !sl.rdWhy && Date.now() - (sl.at || 0) < 20 * 60000);
 // ... and scanned in the last four minutes: the read is seconds away (a look at the door is one small request to Brett's own machine)
 const readsHot = () => slabsArr().some(sl => linkOnly(sl) && !sl.rdWhy && Date.now() - (sl.at || 0) < 4 * 60000);
-const readsEvery = () => readsHot() ? 1000 : readsDue() ? 5000 : 15000;   // (hot: every second since g36 - it was two)
+const readsEvery = () => readsHot() || ebWaiting() ? 1000 : readsDue() ? 5000 : 15000;   // (hot: every second since g36 - it was two)
 // the table is drawn again - unless a box on it is being typed in (the redraw would take the keyboard away): then when the box is left
 function readsRedraw() {
   if (UI.rec && UI.tab === 'scan') { recDraw(); return; }   // the camera's list: a slab's link becomes its card as soon as it has been read (2026-12-21)
@@ -988,7 +990,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g39';
+const APP_VERSION = 'g40';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -1726,6 +1728,7 @@ function addScan(grader, cert, opts) {
   const sl = {id: sid, t: tid, grader, cert, at: Date.now(), look: 'queued', mode: 'pct', vd: null, vp: null, st: 'new'};
   S.slabs[sid] = sl; save();
   queueScan(grader, cert);                   // -> scans.csv
+  ebScan(sl);                                // is it on eBay? (only with Show's Check eBay switch on)
   UI.feed = [{sid}].concat(UI.feed).slice(0, 6); UI.feedN++; UI.dup = null;
   if (live) beep();
   if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
@@ -1745,6 +1748,7 @@ window.sscNativeIn = {
     const sl = slabsArr().find(x => x.t === UI.recTable && !x.demo && x.cert === c[1] && x.st === 'new'); if (!sl) return;
     delete S.slabs[sl.id]; UI.feed = UI.feed.filter(f => f.sid !== sl.id);
     LS.set(SCANQ, LS.get(SCANQ, []).filter(q => !(q[0] === c[0] && q[1] === c[1])));
+    ebDrop(c[0], c[1]);
     save(); recDraw();
   },
   stop() { if (UI.rec) stopRec(); },
@@ -2000,7 +2004,7 @@ function rowHtml(o, P, withTable) {
     badge(x) + '<span class="rmain"><span class="rname">' + esc(x.name) + '</span><span class="rsub">' + esc(x.sub) + '</span><span class="rsub">' + esc(line2) +
     (isSus ? ' · suspect price' : few && x.std != null ? ' · ' + (x.sold || 0) + ' sold last mo' : '') + '</span>' + (soldHint(sl) ? '<span class="rsub">' + esc(soldHint(sl)) + '</span>' : '') + '</span>' +
     '<span class="rside"><span class="' + pillCls(x) + '">' + (x.chance == null ? '-' : pctS(x.chance)) + '</span>' +
-    '<span style="font-weight:600">' + (x.std == null ? '' : money(x.std)) + '</span><span class="tag ' + tc + '">' + esc(tag) + '</span></span></button>';
+    '<span style="font-weight:600">' + (x.std == null ? '' : money(x.std)) + '</span><span style="display:flex;gap:4px;justify-content:flex-end">' + (ebFound(sl) ? '<span class="tag" style="background:rgba(66,133,244,.2);color:var(--blt)">eBay</span>' : '') + '<span class="tag ' + tc + '">' + esc(tag) + '</span></span></span></button>';
 }
 function renderTop() {
   const P = plan(), total = P.chosen.reduce((a, o) => a + o.x.pay, 0);
@@ -2517,7 +2521,7 @@ function showHtml() {
     (UI.syncMsg ? '<div class="' + (UI.syncMsg[0] === 'ok' ? 'okbox' : UI.syncMsg[0] === 'warn' ? 'warnbox' : 'note') + '">' + esc(UI.syncMsg[1]) + '</div>' : syncNote()) + '</div>' +
     '<div class="frow"><span>Beep for each new slab read</span><button class="btn" style="min-width:76px" data-a="beep">' + (s.beep ? 'On' : 'Off') + '</button></div>' +
     '<div class="frow"><span>Look slabs up (PSA, card, prices)</span><button class="btn" style="min-width:76px" data-a="lookup">' + (s.lookup ? 'On' : 'Off') + '</button></div>' +
-    (s.lookup ? '' : '<p class="note" style="margin:0">Off: a slab read is only listed as its cert link and sent to scans.csv.</p>') +
+    (s.lookup ? '' : '<p class="note" style="margin:0">Off: a slab read is only listed as its cert link and sent to scans.csv.</p>') + ebShowHtml() +
     '<p class="note">Chance of profit = how often slabs like it made money (broke even or better) over your hold, bought at that % under, after eBay’s fee (14.11%) and shipping - the website’s Recording math. Kinds picks which kinds of line the plan buys - by two minimums (chance of profit and ROI) or by hand - and shows how many slabs of each sold last month. The plan spends on the slabs that qualify, in Buy first’s order (Most money: the best predicted return first; Best chance of profit: the surest first), up to your capital. Predicted net and ROI are the middle outcome of slabs like it (half did better, half worse), with the slab’s own range under it: at Range covers 90%, 1 in 10 such slabs landed under the low end and 1 in 10 above the top (a win) - every slab of one kind shows the same %. Slabs to buy is about how many slabs you mean to spread the capital over: no slab may take more than twice the average. Once you have bought or picked slabs, it counts what the money really buys - the slabs you bought, the ones in your buys, and as many more as the money left buys at the price you have been paying - and its four figures are for those. Min sales last mo keeps slabs that sold fewer times on Card Ladder last month out of your buys.</p>' +
     '<h2 class="h2" style="margin-top:14px">Card data</h2>' +
     '<div class="' + (DSTATE === 'ok' ? 'okbox' : DSTATE === 'err' ? 'warnbox' : 'note') + '">' + dataLine + '</div>' +
@@ -2530,7 +2534,7 @@ function showHtml() {
     '<button class="btn" data-a="demo">Load the sample show (3 tables)</button>' +
     '<button class="btn danger" data-a="newshow">Start a new show</button>' +
     (DSTATE === 'ok' ? '<button class="linkbtn" style="align-self:flex-start" data-a="lock">Lock: forget the password on this phone</button>' : '') + '</div>' +
-    '<p class="note" style="margin-top:10px">Your tables, asks and prices stay on this phone. What leaves it: each real slab’s cert link (to scans.csv), Record purchases and Review answers. Sample slabs and Test mode are never sent. Sample slabs have invented prices.</p>' +
+    '<p class="note" style="margin-top:10px">Your tables, asks and prices stay on this phone. What leaves it: each real slab’s cert link (to scans.csv), the eBay check’s questions while it is on, Record purchases and Review answers. Sample slabs and Test mode are never sent. Sample slabs have invented prices.</p>' +
     '<p class="note" id="app-ver" style="margin-top:0">Test mode: the scanner’s own test recordings - nothing is saved to your show.' + (ANDROID_BUILD >= 19 ? ' App tools &amp; updates: the app’s first page (its update, Send the scanner’s data, the camera report).' : '') +
     ' This page is ' + APP_VERSION + (ANDROID_BUILD ? ', the app build ' + ANDROID_BUILD : '') + '.</p></div>';
 }
@@ -2645,7 +2649,7 @@ function slabHtml(sl, x) {
     idbox += '<div class="small muted" id="sh-nu" style="margin:-2px 2px 0">' + (sl.nu === 1 ? '✓ The name and ' + esc(G) + '’s own card number both point to this card.'
       : '✓ Matched by ' + esc(G) + '’s own card number for this card.') + '</div>';
   }
-  return idbox + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
+  return idbox + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' + ebBox(sl) +
     (x.std == null ? '' : '<div class="card stack" style="gap:12px"><div class="spread" style="align-items:center"><span class="label">The vendor’s price</span><div class="seg" style="width:150px" role="group" aria-label="Price as">' +
       '<button class="' + (mode === 'pct' ? 'on' : '') + '" data-a="mode" data-v="pct">% under</button><button class="' + (mode === 'usd' ? 'on' : '') + '" data-a="mode" data-v="usd">$ price</button></div></div>' +
       (mode === 'pct' ? '<div class="stepper"><button class="stepbtn" data-a="pctstep" data-d="-0.5" aria-label="Half a percent less">−</button><div class="stepval"><div class="pctwrap"><input class="pctin" type="text" inputmode="decimal" value="' + cur.toFixed(1) + '" data-in="pct" data-ch="pct" aria-label="Percent under the Card Ladder price"><span class="pctsign">%</span></div><div class="small muted">under CL price · tap to type</div></div><button class="stepbtn" data-a="pctstep" data-d="0.5" aria-label="Half a percent more">+</button></div>' +
@@ -2973,6 +2977,9 @@ async function act(a, ds, el) {
       scheduleScanSend(50); toast('New show started - scans.csv is being emptied.'); break;
     }
     case 'hold': s.hold = +ds.v; save(); planChanged('hold'); break;
+    case 'ebmode': ebSet(ds.v); break;
+    case 'eblook': if (sl) ebAsk(sl); return;
+    case 'ebprice': { const r = sl && ebFound(sl); if (r && r.p > 0) { sl.vp = r.p; sl.vpTxt = null; sl.vd = null; sl.mode = 'usd'; if (sl.st === 'new') sl.st = 'asked'; save(); } break; }
     case 'gate': s.gate = !s.gate; save(); planChanged('gate'); break;
     case 'order': s.order = ds.v === 'chance' ? 'chance' : 'money'; save(); planChanged('order'); break;
     case 'rng': s.rng = RNG_OPTS.includes(+ds.v) ? +ds.v : 90; save(); planChanged('rng'); break;
@@ -3474,3 +3481,125 @@ document.addEventListener('visibilitychange', async () => {
   if (document.hidden || !UI.rec || !SCAN.stream) return;
   if (SCAN.stream.getVideoTracks().every(t => t.readyState === 'ended')) { try { await camStart(); } catch (e) { UI.camErr = 'The camera did not come back - stop and record again.'; paintScan(); } }
 });
+
+/* ---------------- IS THIS SLAB ON EBAY? (g40, 2026-12-22) ----------------
+   Brett: on a slab's sheet, "something that tells me whether or not that cert number for that card is on eBay ... provide the
+   link ... the asking price" - a vendor who says he has no eBay store, and a price nobody can haggle about. Show's "Check eBay":
+   Off (nothing is asked: tests and printed barcodes cost nothing) / Quick only (each real slab scanned or typed is searched by
+   its cert number) / Quick + buys (and a slab in your buys the quick search did not find gets Look harder by itself, once).
+   Every other slab has the Look harder button. The collector does the looking (cert_ebay.py, eBay's official API) and an
+   answer is kept for the eBay day (3 am Eastern to 3 am). A listing counts only when it states this very cert number; a miss is
+   "not found by cert", never "not on eBay" (1 graded listing in 5 states no number). */
+const EB_STORE = 'ssc-ebay', EB_CEIL = 1500;
+const EB = Object.assign({d: '', n: 0, recs: {}, q: [], auto: {}, lim: ''}, LS.get(EB_STORE, {}) || {});
+const EBW = {wait: new Map(), err: {}, t: null, sending: false, modeAt: 0};      // of this session only
+const ebDay = () => new Date(Date.now() - 8 * 3600000).toISOString().slice(0, 10);
+const ebMode = () => ['quick', 'buys'].includes(S.settings.ebay) ? S.settings.ebay : 'off';
+const ebKey = sl => sl.grader + ':' + sl.cert;
+const ebRec = sl => sl.demo ? null : EB.recs[ebKey(sl)] || null;
+const ebFound = sl => { const r = ebRec(sl); return r && r.st === 'f' ? r : null; };
+const ebSave = () => LS.set(EB_STORE, EB);
+const ebUsed = () => EB.d === ebDay() ? EB.n : 0;
+const ebWaiting = () => [...EBW.wait.values()].some(t => Date.now() - t < 90000);
+function ebTake(m) {                                       // an answer of the collector (the channel), or scan.bin's part
+  if (m.d && m.n != null && (m.d > EB.d || (m.d === EB.d && m.n > EB.n))) { EB.d = m.d; EB.n = m.n; const el = $('eb-n'); if (el) el.textContent = ebLine(); }
+  let ch = false;
+  for (const r of m.r || []) {
+    if (!r || !r.g || !r.c) continue;
+    const k = r.g + ':' + r.c, o = EB.recs[k], w = EBW.wait.get(k);
+    if (r.st === 'f' || r.st === 'n') { if (!o || (r.t || 0) > (o.t || 0)) { EB.recs[k] = r; delete EBW.err[k]; ch = true; } if (w && r.d === ebDay()) { EBW.wait.delete(k); ch = true; } }
+    else if (w && (r.t || 0) > w - 120000) { if (r.st === 'l') EB.lim = r.d; else EBW.err[k] = r.w || 'no answer from eBay'; EBW.wait.delete(k); ch = true; }
+  }
+  const ks = Object.keys(EB.recs); if (ks.length > 1000) ks.sort((a, b) => (EB.recs[a].t || 0) - (EB.recs[b].t || 0)).slice(0, ks.length - 1000).forEach(k => delete EB.recs[k]);
+  ebSave();
+  if (ch) readsRedraw();                                   // (the reads' own look only redraws for a read)
+  return ch;
+}
+function ebScan(sl) {                                      // a real slab scanned or typed: its quick search (once an eBay day)
+  if (ebMode() === 'off' || sl.demo || !KEY) return;
+  sl.eb = ebDay(); save();
+  const r = ebRec(sl); if (r && r.d === ebDay()) return;
+  if (!EB.q.some(x => x[0] === sl.grader && x[1] === sl.cert)) EB.q.push([sl.grader, sl.cert]);
+  EBW.wait.set(ebKey(sl), Date.now()); ebSave();
+  if (!EBW.t) EBW.t = setTimeout(ebSendQ, 400);
+}
+function ebDrop(g, c) { EB.q = EB.q.filter(x => !(x[0] === g && x[1] === c)); EBW.wait.delete(g + ':' + c); ebSave(); }
+async function ebSendQ() {
+  EBW.t = null;
+  if (EBW.sending || !KEY) return;
+  if (ebMode() === 'off') { EB.q = []; ebSave(); return; }
+  EBW.sending = true;
+  try {
+    while (EB.q.length) {
+      const part = EB.q.slice(0, 60);
+      await alSend({type: 'ebay', t: nextT(), k: 'q', a: 1, m: ebMode(), c: part});
+      part.forEach(x => EBW.wait.set(x[0] + ':' + x[1], Date.now()));
+      EB.q = EB.q.filter(x => !part.includes(x)); ebSave(); EBW.modeAt = Date.now();
+    }
+  } catch (e) { if (!EBW.t) EBW.t = setTimeout(ebSendQ, 30000); }   // no signal: again in half a minute
+  EBW.sending = false;
+}
+const ebGrade = gk => { const m = /\|g(\d+)(?:_(\d))?/.exec(gk || ''); return m ? m[1] + (m[2] ? '.' + m[2] : '') : ''; };
+const ebCard = sl => { const c = D && sl.cid != null ? D.cards[String(sl.cid)] : null; return c && identified(sl) ? [sl.grader, sl.cert, c[0], ebGrade(sl.gk), String(c[2] || '')] : null; };
+async function ebAsk(sl) {                                 // the button: Look harder (or, for a slab with no card yet, the quick search)
+  if (!KEY) return toast('Unlock the app first (Show tab).');
+  const k = ebKey(sl), card = ebCard(sl), r = ebRec(sl);
+  if (!card && r && r.d === ebDay()) return toast('Look harder needs to know the card first.');
+  delete EBW.err[k]; EBW.wait.set(k, Date.now()); render();
+  try { await alSend({type: 'ebay', t: nextT(), k: card ? 'h' : 'q', m: ebMode(), c: [card || [sl.grader, sl.cert]]}); }
+  catch (e) { EBW.wait.delete(k); const w = await sendWhy(e); render(); toast(w ? 'Not sent: ' + w + '.' : 'Not sent (no signal) - try again.'); }
+}
+async function ebAuto() {                                  // Quick + buys: a buy the quick search missed gets Look harder, once
+  const d = ebDay();
+  if (ebMode() !== 'buys' || !KEY || !D || EB.lim === d || EBW.autoBusy) return;
+  const c = slabsArr().filter(sl => { const r = ebRec(sl); return !sl.demo && sl.eb === d && r && r.d === d && r.st === 'n' && !r.h && EB.auto[ebKey(sl)] !== d && !EBW.wait.has(ebKey(sl)); });
+  if (!c.length) return;
+  const P = plan(), go = c.filter(sl => P.picks[sl.id] && ebCard(sl)).slice(0, 20); if (!go.length) return;
+  EBW.autoBusy = true;
+  go.forEach(sl => { EB.auto[ebKey(sl)] = d; EBW.wait.set(ebKey(sl), Date.now()); });
+  Object.keys(EB.auto).forEach(k => { if (EB.auto[k] !== d) delete EB.auto[k]; }); ebSave();
+  try { await alSend({type: 'ebay', t: nextT(), k: 'h', a: 1, m: ebMode(), c: go.map(ebCard)}); }
+  catch (e) { go.forEach(sl => { delete EB.auto[ebKey(sl)]; EBW.wait.delete(ebKey(sl)); }); ebSave(); }
+  EBW.autoBusy = false;
+}
+function ebSet(v) {
+  S.settings.ebay = v; save(); EBW.modeAt = Date.now();
+  if (v === 'off') { EB.q.forEach(x => EBW.wait.delete(x[0] + ':' + x[1])); EB.q = []; ebSave(); }
+  if (KEY) alSend({type: 'ebay', t: nextT(), k: 'mode', m: v}).catch(() => { EBW.modeAt = 0; });
+}
+setInterval(() => {
+  if (document.visibilityState !== 'visible' || !KEY) return;
+  let late = false;
+  EBW.wait.forEach((t, k) => { if (Date.now() - t > 90000 && !EB.q.some(x => x[0] + ':' + x[1] === k)) { EBW.wait.delete(k); if (!EB.recs[k]) EBW.err[k] = 'no answer yet - try again'; late = true; } });
+  if (late) readsRedraw();
+  if (ebMode() !== 'off' && Date.now() - EBW.modeAt > 2 * 3600000) { EBW.modeAt = Date.now(); alSend({type: 'ebay', t: nextT(), k: 'mode', m: ebMode()}).catch(() => { EBW.modeAt = 0; }); }   // the collector keeps lookups free while the phone is about
+  if (EB.q.length && !EBW.t) EBW.t = setTimeout(ebSendQ, 400);
+  ebAuto();
+}, 2000);
+const ebLine = () => 'eBay lookups today: ' + ebUsed().toLocaleString('en-US') + ' of ' + EB_CEIL.toLocaleString('en-US') + (EB.lim === ebDay() || ebUsed() >= EB_CEIL ? ' - used up: the automatic checks stop until 3 am Eastern; the button still works.' : '.');
+function ebShowHtml() {
+  const m = ebMode();
+  return '<div class="field" style="padding:12px 0;border-bottom:1px solid #222A35"><span>Check eBay <span class="muted small">(is the slab listed, by its cert)</span></span><div class="seg" role="group" aria-label="Check eBay">' +
+    [['off', 'Off'], ['quick', 'Quick only'], ['buys', 'Quick + buys']].map(([v, w]) => '<button class="' + (m === v ? 'on' : '') + '" data-a="ebmode" data-v="' + v + '">' + w + '</button>').join('') + '</div>' +
+    '<span class="muted small" id="eb-n">' + esc(ebLine()) + '</span></div>';
+}
+function ebBox(sl) {                                       // the sheet's line
+  if (sl.demo) return '';
+  const r = ebRec(sl), k = ebKey(sl), on = ebMode() !== 'off', old = r && r.d !== ebDay(), wait = EBW.wait.has(k);
+  if (!r && !on) return '';
+  const box = (t, more) => '<div class="card stack" id="sh-ebay" style="gap:6px"><div class="spread" style="align-items:center;gap:10px"><span class="small">' + t + '</span>' +
+    (wait || !on || (r && !old && (r.st === 'f' || r.h)) || (r && !old && !ebCard(sl)) ? '' : '<button class="btn sm" style="flex:none" data-a="eblook">' + (ebCard(sl) ? 'Look harder' : 'Check eBay') + '</button>') + '</div>' + (more || '') + '</div>';
+  if (r && r.st === 'f') {
+    const bid = r.b === 'a', ship = r.s == null ? '' : r.s > 0 ? ' + ' + money(r.s) + ' shipping' : ', free shipping', keep = r.p != null ? (r.p + (r.s || 0)) * (1 - FEE) - 5 : null;
+    return box('<b>On eBay' + (bid ? ' (auction)' : '') + (r.p == null ? '' : ': ' + (bid ? 'bid now ' : '') + money(r.p)) + '</b>' + esc(ship) + (r.u ? ' · store <b>' + esc(r.u) + '</b>' : '') +
+      (/^\d{9,15}$/.test(r.i || '') ? ' · <a href="' + esc(ebayItem(r.i)) + '" target="_blank" rel="noopener">open</a>' : '') + (old ? ' <span class="muted">(checked ' + esc(dayShort(r.d, 1)) + ')</span>' : ''),
+      bid || !(r.p > 0) ? '' : '<div class="spread" style="align-items:center;gap:10px"><span class="small muted">Sold there, they’d keep about ' + money(keep) + ' after eBay’s fee and shipping.</span><button class="linkbtn" style="flex:none" data-a="ebprice">Use ' + money(r.p) + ' as the price</button></div>');
+  }
+  if (wait) return box(r && r.st === 'n' ? 'Looking harder on eBay… (5 to 20 seconds)' : 'Checking eBay…');
+  if (EBW.err[k]) return box('Could not check eBay: ' + esc(EBW.err[k]) + '.');
+  if (r && !old) return box(!r.h ? 'Not found on eBay by its cert (quick search).'
+    : r.x === 1 ? 'Not found by its cert in the first ' + r.n + ' listings of this card and grade.'
+    : !r.n ? 'Not found by its cert: no listing of this card and grade came up.'
+    : 'Not found by its cert: ' + r.n + ' listing' + (r.n === 1 ? '' : 's') + ' of this card and grade read' + (r.k ? ', ' + r.k + ' of them state' + (r.k === 1 ? 's' : '') + ' no cert' : '') + (r.x === 2 ? ' (eBay has more than were looked through)' : '') + '.');
+  return box(EB.lim === ebDay() ? 'Not checked: today’s automatic eBay lookups are used up.' : 'Not checked on eBay' + (old ? ' today' : '') + '.');
+}
