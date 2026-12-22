@@ -60,7 +60,7 @@ const capOf = fc => (fc && fc.cap) || FC_P_CAP;
 const KEY_STORE = 'ssc-key', STATE_STORE = 'ssc-state-1', PSA_TOKEN = 'ssc-psa-token', PSA_DAY = 'ssc-psa-day', PSA_MAX = 100;
 const SCANQ = 'ssc-scan-q', SCANN = 'ssc-scan-n';   // cert links waiting for the collector / sent so far (scans.csv)
 const READS_STORE = 'ssc-reads', SHOW_N = 'ssc-show-n', SYNC_STORE = 'ssc-sync', GSET_DAY = 'ssc-gset-day';   // the reads of the scans; shows recorded; Sync from website; the plan sent today (2026-11-14)
-const DEFAULTS = {ebay: 'off', show: 'Saturday Card Show', capital: 10000, hold: 3, under: 14.1, ship: 5.2, bar: 55, slabs: 10, minSales: 3, minSales12: 48, minRoi: 15, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false, kmode: 'min', kinds: 0};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10); slabs: Slabs to buy (2026-12-21: it took the place of share - At most per slab, % - and minNet)
+const DEFAULTS = {ebay: 'off', show: 'Saturday Card Show', capital: 10000, hold: 3, under: 10, ship: 5.2, bar: 55, slabs: 10, minSales: 3, minSales12: 48, minRoi: 15, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false, kmode: 'min', kinds: 0};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10); slabs: Slabs to buy (2026-12-21: it took the place of share - At most per slab, % - and minNet)
 // How the model did (the Buys tab's card, 2026-12-10; its code is at the end of the file): open or not, the months, the replay
 const HMD_OPEN = 'ssc-hmd-open', HMD_N = 'ssc-hmd-n';
 const HMD = {on: !!LS.get(HMD_OPEN, false), n: Math.max(3, +LS.get(HMD_N, 30) || 30), doc: null, st: 'idle', err: '', key: '', res: null, open: new Set()};
@@ -174,6 +174,14 @@ if (!LS.get('ssc-ms1219', 0)) {
   if (+S.settings.minSales === 5) S.settings.minSales = 3;
   const sy = LS.get(SYNC_STORE, null); if (sy && sy.prev && +sy.prev.minSales === 5) { sy.prev.minSales = 3; LS.set(SYNC_STORE, sy); }
   LS.set('ssc-ms1219', 1); LS.set(STATE_STORE, S);
+}
+// YOUR ASK STARTS AT 10% (2026-12-22, g41; Brett, back from a show: "vendors are unlikely to sell at 14.1% under. The most generous
+// of vendors will maybe sell at a maximum of 10% under ... change the mobile app and the website so that its default is 10%"): a
+// phone keeps its settings, so an ask still at the old 14.1 is put to 10 once; a number you chose stays.
+if (!LS.get('ssc-under10', 0)) {
+  if (Math.abs(+S.settings.under - 14.1) < 0.001) S.settings.under = 10;
+  const sy = LS.get(SYNC_STORE, null); if (sy && sy.prev && Math.abs(+sy.prev.under - 14.1) < 0.001) { sy.prev.under = 10; LS.set(SYNC_STORE, sy); }
+  LS.set('ssc-under10', 1); LS.set(STATE_STORE, S);
 }
 S.marks = S.marks || {};
 let UI = {tab: 'tables', openTable: null, sheet: null, view: 'slab', rec: false, recMini: false, recTable: null, recStart: 0,
@@ -442,9 +450,16 @@ function calc(sl) {
     x.sig = sv == null ? null : sv; x.cell = sv == null ? null : (sv >> 10) & 15; x.flags = sv == null ? 0 : sv >> 14;   // the line's code: tie-breaker x 1000 (1023: none) + 1024 x cell + 16384 x flags
     x.pct = sv == null || (sv & 1023) === 1023 ? null : (sv & 1023) / 1000;
   }
-  const std = x.std;
-  if (std != null && sl.vp != null && sl.vp > 0) { x.pay = sl.vp; x.d = 1 - (sl.vp + ship) / std; }
-  else { x.d = (sl.vd != null ? sl.vd : s.under) / 100; x.pay = std != null ? std * (1 - x.d) - ship : sl.vp || null; }
+  // THE % UNDER IS UNDER CARD LADDER'S VALUE (2026-12-22, g41; Brett: "vendors sell at card ladder's value ... vendors don't know
+  // the median ... the whole 10% under thing ... should be under card ladder's value for that card"). Your ask, a slab's own % and a
+  // typed price are all against the value (x.val; the CL price where Card Ladder gives no value): x.dv. The model is still built
+  // on the CL price - the middle of the recent sales - so the price that comes out is put against it: x.d, what the chance, the
+  // net and the ROI are read at (and what Record purchases files). A value under the recent sales = cheaper than the % says.
+  const std = x.std, val = x.clv > 0 ? x.clv : std;
+  x.val = val; x.onVal = x.clv > 0 && std != null;
+  if (std != null && sl.vp != null && sl.vp > 0) { x.pay = sl.vp; x.dv = 1 - (sl.vp + ship) / val; }
+  else { x.dv = (sl.vd != null ? sl.vd : s.under) / 100; x.pay = std != null ? val * (1 - x.dv) - ship : sl.vp || null; }
+  x.d = std != null && x.pay != null ? 1 - (x.pay + ship) / std : x.dv;
   x.hasVendor = sl.vp != null || sl.vd != null;
   if (std == null) { x.chance = x.net = x.roi = null; return x; }
   if (sl.demo) {
@@ -510,7 +525,7 @@ function plan() {
   const minR = hand ? 0 : Math.max(0, +s.minRoi || 0) / 100;
   // THE KINDS, BY HAND (2026-12-20): no minimum chance or ROI - a slab qualifies when its kind is ticked (Show > Kinds) and its
   // price is at your ask or better (0.05 of a point of slack); offk[id] = why not ('kind' | 'price'). A sample has no kind.
-  const offOf = o => !hand ? '' : !o.sl.demo && !(o.x.cell != null && (mask >> o.x.cell) & 1) ? 'kind' : o.x.d != null && o.x.d < ask - 5e-4 ? 'price' : '';
+  const offOf = o => !hand ? '' : !o.sl.demo && !(o.x.cell != null && (mask >> o.x.cell) & 1) ? 'kind' : o.x.dv != null && o.x.dv < ask - 5e-4 ? 'price' : '';
   const offk = {};
   const lowOf = x => minR > 0 && !(x.roi != null && x.roi >= minR - 1e-9);
   const picks = {}, chosen = [], missed = [], few = {}, few12 = {}, low = {}, blocked = [], sus = {};
@@ -990,7 +1005,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g40';
+const APP_VERSION = 'g41';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2509,7 +2524,7 @@ function showHtml() {
     '<div class="frow" style="margin-top:8px"><span>Capital</span><input class="input" style="width:140px;text-align:right" type="text" inputmode="decimal" value="' + esc(s.capital) + '" data-in="set:capital" aria-label="Capital"></div>' +
     '<div class="field" style="padding:12px 0;border-bottom:1px solid #222A35"><span>Hold before selling</span><div class="seg" role="group" aria-label="Hold in months">' +
     [0, 1, 2, 3, 4, 5, 6].map(h => '<button class="' + (s.hold === h ? 'on' : '') + '" data-a="hold" data-v="' + h + '"' + (h ? '' : ' title="No hold: sold the day you buy it - a check of the % under, not a forecast"') + '>' + (h ? h + ' mo' : 'None') + '</button>').join('') + '</div></div>' +
-    mini('under', 'Your ask (% under)') + kindsRowHtml() + slabsHtml() +
+    mini('under', 'Your ask (% under CL value)') + kindsRowHtml() + slabsHtml() +
     mini('minSales', 'Min sales last mo (Card Ladder)') + mini('minSales12', 'Min sales a year (Card Ladder)') +
     '<div class="frow"><span>eBay shipping</span><input class="input" style="width:110px;text-align:right" type="text" inputmode="decimal" value="' + esc(s.ship) + '" data-in="set:ship" aria-label="eBay shipping"></div>' +
     '<div class="frow"><span>Buy only when the market is green or amber</span><button class="btn" style="min-width:76px" data-a="gate">' + (s.gate ? 'On' : 'Off') + '</button></div>' +
@@ -2522,7 +2537,7 @@ function showHtml() {
     '<div class="frow"><span>Beep for each new slab read</span><button class="btn" style="min-width:76px" data-a="beep">' + (s.beep ? 'On' : 'Off') + '</button></div>' +
     '<div class="frow"><span>Look slabs up (PSA, card, prices)</span><button class="btn" style="min-width:76px" data-a="lookup">' + (s.lookup ? 'On' : 'Off') + '</button></div>' +
     (s.lookup ? '' : '<p class="note" style="margin:0">Off: a slab read is only listed as its cert link and sent to scans.csv.</p>') + ebShowHtml() +
-    '<p class="note">Chance of profit = how often slabs like it made money (broke even or better) over your hold, bought at that % under, after eBay’s fee (14.11%) and shipping - the website’s Recording math. Kinds picks which kinds of line the plan buys - by two minimums (chance of profit and ROI) or by hand - and shows how many slabs of each sold last month. The plan spends on the slabs that qualify, in Buy first’s order (Most money: the best predicted return first; Best chance of profit: the surest first), up to your capital. Predicted net and ROI are the middle outcome of slabs like it (half did better, half worse), with the slab’s own range under it: at Range covers 90%, 1 in 10 such slabs landed under the low end and 1 in 10 above the top (a win) - every slab of one kind shows the same %. Slabs to buy is about how many slabs you mean to spread the capital over: no slab may take more than twice the average. Once you have bought or picked slabs, it counts what the money really buys - the slabs you bought, the ones in your buys, and as many more as the money left buys at the price you have been paying - and its four figures are for those. Min sales last mo keeps slabs that sold fewer times on Card Ladder last month out of your buys.</p>' +
+    '<p class="note">Chance of profit = how often slabs like it made money (broke even or better) over your hold, bought at that price, after eBay’s fee (14.11%) and shipping - the website’s Recording math. Your ask and every % under are taken off Card Ladder’s value, the number a vendor prices from; the chance then goes by where that price sits against the CL price (the middle of the recent sales), so a slab whose value is under its recent sales is cheaper than its % says. Kinds picks which kinds of line the plan buys - by two minimums (chance of profit and ROI) or by hand - and shows how many slabs of each sold last month. The plan spends on the slabs that qualify, in Buy first’s order (Most money: the best predicted return first; Best chance of profit: the surest first), up to your capital. Predicted net and ROI are the middle outcome of slabs like it (half did better, half worse), with the slab’s own range under it: at Range covers 90%, 1 in 10 such slabs landed under the low end and 1 in 10 above the top (a win) - every slab of one kind shows the same %. Slabs to buy is about how many slabs you mean to spread the capital over: no slab may take more than twice the average. Once you have bought or picked slabs, it counts what the money really buys - the slabs you bought, the ones in your buys, and as many more as the money left buys at the price you have been paying - and its four figures are for those. Min sales last mo keeps slabs that sold fewer times on Card Ladder last month out of your buys.</p>' +
     '<h2 class="h2" style="margin-top:14px">Card data</h2>' +
     '<div class="' + (DSTATE === 'ok' ? 'okbox' : DSTATE === 'err' ? 'warnbox' : 'note') + '">' + dataLine + '</div>' +
     (DSTATE === 'ok' ? '<button class="btn" data-a="reload">Refresh the card data</button>' : '<button class="btn primary" data-a="unlock">Unlock with your site password</button>') +
@@ -2601,7 +2616,12 @@ function renderSheet() {
 function kpisHtml(x) {
   return '<div class="kpi"><div class="label">CL price</div><div class="v">' + money(x.std) + '</div><div class="s">' + (x.std == null ? 'no Card Ladder price' : (x.down ? gkLabel(x.down) + ' ↓ (its own line is thin) · ' : '') + (x.n || '?') + ' sales, ' + (x.win || '30 days')) + '</div></div>' +
     '<div class="kpi"><div class="label">Chance of profit</div><div class="v" style="color:' + (x.chance == null ? 'var(--mu)' : x.chance >= 0.6 ? 'var(--grt)' : x.chance >= S.settings.bar / 100 ? 'var(--blt)' : 'var(--mu)') + '">' + (x.chance == null ? '-' : pctS(x.chance)) + '</div><div class="s">' + S.settings.hold + '-month hold</div></div>' +
-    '<div class="kpi"><div class="label">You pay</div><div class="v">' + money(x.pay) + '</div><div class="s">' + (x.std == null ? '' : (x.d * 100).toFixed(1) + '% under') + '</div></div>';
+    '<div class="kpi"><div class="label">You pay</div><div class="v">' + money(x.pay) + '</div><div class="s">' + (x.std == null ? '' : (x.dv * 100).toFixed(1) + '% under ' + (x.onVal ? 'CL value' : 'CL price')) + '</div></div>';
+}
+// under the vendor's price: the value the % is taken off, and the same price against the CL price (what the odds are read at)
+function valLine(x) {
+  if (x.std == null || x.pay == null) return '';
+  return (x.onVal ? 'Card Ladder value ' + money(x.val) : 'No Card Ladder value: the CL price ' + money(x.std) + ' stands in') + ' · ' + money(x.pay) + ' is ' + Math.abs(x.d * 100).toFixed(1) + '% ' + (x.d < 0 ? 'over' : 'under') + ' the CL price' + (x.onVal ? ' of ' + money(x.std) : '') + ' - the chance goes by that.';
 }
 function resultHtml(x) {
   return '<div><div class="k">You pay</div><div class="v">' + money(x.pay) + '</div></div><div><div class="k">Chance of profit</div><div class="v">' + (x.chance == null ? '-' : pctS(x.chance)) + '</div></div>' +
@@ -2620,18 +2640,18 @@ function planLine(sl, x) {
   if (!sl.demo && (x.flags || 0) & 256) return 'No chance given: its era has run beyond anything in the history';
   if (!sl.demo && x.chance == null) return 'No chance for this slab - not in your buys';
   if (P.offk && P.offk[sl.id] === 'kind') return 'Its kind (' + (cellWord(x.cell) || 'not read') + ') is not ticked in Kinds (Show)';
-  if (P.offk && P.offk[sl.id] === 'price') return 'Price is ' + (x.d * 100).toFixed(1) + '% under; your plan says ' + (+s.under).toFixed(1) + '% (kinds picked by hand)';
+  if (P.offk && P.offk[sl.id] === 'price') return 'Price is ' + (x.dv * 100).toFixed(1) + '% under; your plan says ' + (+s.under).toFixed(1) + '% (kinds picked by hand)';
   if (!P.hand && x.chance != null && x.chance < Math.min(capOf(D && D.fc), s.bar / 100)) return 'Chance ' + pctS(x.chance) + ' is under your ' + s.bar + '% minimum (Show > Kinds)';
   if (P.low && P.low[sl.id]) return 'Predicted ' + (x.roi == null ? 'ROI -' : pctS(x.roi, 1) + ' ROI') + ', ' + signed(x.net) + ' net ' + (s.hold ? 'over ' + s.hold + ' mo' : 'with no hold') + ' - under your minimum (' + (Math.round(P.minR * 1000) / 10) + '% ROI, Show > Kinds)';
   if (P.gated && !sl.demo) return 'Left out: the market is red and the gate is on';
   return x.pay > P.per ? 'Not in your buys: ' + money(x.pay) + ' is over the most one slab may take (' + money(P.per) + ', twice the average of your ' + slabsN() + ' slabs to buy)' : 'Not in your buys (over the money left)';
 }
 function chipsHtml(x) {
-  const cur = Math.round(x.d * 1000) / 10, s = S.settings;
+  const cur = Math.round(x.dv * 1000) / 10, s = S.settings;
   return [10, 11, 12, 13, 14, 15, 18, 20].map(p => '<button class="chipbtn' + (Math.abs(cur - p) < 0.05 ? ' on' : '') + (Math.abs(s.under - p) < 0.05 ? ' mine' : '') + '" data-a="pct" data-v="' + p + '">' + p + '%</button>').join('');
 }
 function slabHtml(sl, x) {
-  const mode = sl.mode || 'pct', cur = Math.round(x.d * 1000) / 10, gap = x.clv && x.std ? x.clv / x.std - 1 : 0;
+  const mode = sl.mode || 'pct', cur = Math.round(x.dv * 1000) / 10, gap = x.clv && x.std ? x.clv / x.std - 1 : 0;
   let idbox = '';
   if (!sl.demo && sl.look !== 'ok') {
     if (sl.look === 'queued' || sl.look === 'looking') idbox = '<div class="note">Looking this slab up with PSA…</div>';
@@ -2652,9 +2672,10 @@ function slabHtml(sl, x) {
   return idbox + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' + ebBox(sl) +
     (x.std == null ? '' : '<div class="card stack" style="gap:12px"><div class="spread" style="align-items:center"><span class="label">The vendor’s price</span><div class="seg" style="width:150px" role="group" aria-label="Price as">' +
       '<button class="' + (mode === 'pct' ? 'on' : '') + '" data-a="mode" data-v="pct">% under</button><button class="' + (mode === 'usd' ? 'on' : '') + '" data-a="mode" data-v="usd">$ price</button></div></div>' +
-      (mode === 'pct' ? '<div class="stepper"><button class="stepbtn" data-a="pctstep" data-d="-0.5" aria-label="Half a percent less">−</button><div class="stepval"><div class="pctwrap"><input class="pctin" type="text" inputmode="decimal" value="' + cur.toFixed(1) + '" data-in="pct" data-ch="pct" aria-label="Percent under the Card Ladder price"><span class="pctsign">%</span></div><div class="small muted">under CL price · tap to type</div></div><button class="stepbtn" data-a="pctstep" data-d="0.5" aria-label="Half a percent more">+</button></div>' +
+      (mode === 'pct' ? '<div class="stepper"><button class="stepbtn" data-a="pctstep" data-d="-0.5" aria-label="Half a percent less">−</button><div class="stepval"><div class="pctwrap"><input class="pctin" type="text" inputmode="decimal" value="' + cur.toFixed(1) + '" data-in="pct" data-ch="pct" aria-label="Percent under the Card Ladder price"><span class="pctsign">%</span></div><div class="small muted">under CL value · tap to type</div></div><button class="stepbtn" data-a="pctstep" data-d="0.5" aria-label="Half a percent more">+</button></div>' +
         '<div class="chips" id="sh-chips">' + chipsHtml(x) + '</div>'
-        : '<label class="field"><span class="small muted">What the vendor will take</span><input class="input" style="height:56px;font:700 26px \'Space Grotesk\',Inter,sans-serif" type="text" inputmode="decimal" placeholder="' + esc(money(x.std * (1 - S.settings.under / 100) - numSet('ship'))) + '" value="' + esc(sl.vpTxt != null ? sl.vpTxt : sl.vp != null ? sl.vp : '') + '" data-in="usd"></label>') +
+        : '<label class="field"><span class="small muted">What the vendor will take</span><input class="input" style="height:56px;font:700 26px \'Space Grotesk\',Inter,sans-serif" type="text" inputmode="decimal" placeholder="' + esc(money(x.val * (1 - S.settings.under / 100) - numSet('ship'))) + '" value="' + esc(sl.vpTxt != null ? sl.vpTxt : sl.vp != null ? sl.vp : '') + '" data-in="usd"></label>') +
+      '<div class="small muted" id="sh-val">' + esc(valLine(x)) + '</div>' +
       '<div class="result" id="sh-result">' + resultHtml(x) + '</div><div class="status" role="group" aria-label="Status">' + status + '</div>' +
       '<div class="spread" style="align-items:center"><span class="small muted" id="sh-plan">' + esc(planLine(sl, x)) + '</span>' + (x.hasVendor ? '<button class="linkbtn" data-a="resetask">Back to my ask</button>' : '') + '</div></div>') +
     '<div class="card"><div class="label" style="margin-bottom:4px">Prices</div>' +
@@ -2881,6 +2902,7 @@ function paintSheetNumbers() {                // while typing: the numbers only,
   const x = calc(sl);
   if ($('sh-kpis')) $('sh-kpis').innerHTML = kpisHtml(x);
   if ($('sh-result')) $('sh-result').innerHTML = resultHtml(x);
+  if ($('sh-val')) $('sh-val').textContent = valLine(x);
   if ($('sh-chips')) $('sh-chips').innerHTML = chipsHtml(x);
   if ($('sh-plan')) $('sh-plan').textContent = planLine(sl, x);
   renderTop(); renderTabs();

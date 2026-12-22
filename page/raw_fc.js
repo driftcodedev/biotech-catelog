@@ -17,7 +17,7 @@
    not rank shows "no score" and gets no money. The old raw Forecasting / Planning (#fc-al) stays in the page, hidden: the
    Raw Data tab's Forecast % column and the alerts' forecast filter still read its boxes. Stitched after graded_fh.js. */
 const RFC = {rows: [], key: '', I: null, fee: 0, picks: [], spent: 0, mc: null, gated: false, elig: 0, D: null, Dsrc: null, drawn: null, lp: null};
-const RFC_IN_DEFAULT = {cap: 1000, h: 3, disc: 14.1, ship: 5.2, pmin: 50, pmax: 500, share: 20, minp: 50, copies: 1, gate: true, young: false, fold: false};
+const RFC_IN_DEFAULT = {cap: 1000, h: 3, disc: 10, ship: 5.2, pmin: 50, pmax: 500, share: 20, minp: 50, copies: 1, gate: true, young: false, fold: false};
 // what a refresh keeps: the capital, the hold and the fold, as on the graded side (Brett, 2026-11-04); the other boxes start
 // at their defaults each visit
 const RFC_KEEP = ['cap', 'h', 'fold'];
@@ -33,7 +33,7 @@ function rfcD() {                                          // the raw model as g
 const rfcUp = D => !!(D && D.regime && ('up' in D.regime ? D.regime.up : D.regime.reg3 > 0));
 function rfcInputs() {
   const n = (id, d) => { const v = parseFloat($(id).value); return isNaN(v) ? d : v; }, h = +$('rfc-h').value;
-  return {cap: Math.max(0, n('rfc-cap', 1000)), h: [1, 3, 6].includes(h) ? h : 3, disc: Math.min(0.6, Math.max(0, n('rfc-disc', 14.1) / 100)),
+  return {cap: Math.max(0, n('rfc-cap', 1000)), h: [1, 3, 6].includes(h) ? h : 3, disc: Math.min(0.6, Math.max(0, n('rfc-disc', 10) / 100)),
           ship: Math.max(0, n('rfc-ship', 5.2)), pmin: Math.max(0, n('rfc-pmin', 50)), pmax: Math.max(0, n('rfc-pmax', 500)), share: Math.min(1, Math.max(0.05, n('rfc-share', 20) / 100)),
           minp: Math.min(0.95, Math.max(0, n('rfc-minp', 50) / 100)), copies: Math.min(5, Math.max(1, Math.round(n('rfc-copies', 1)))), gate: $('rfc-gate').checked, young: $('rfc-young').checked};
 }
@@ -241,7 +241,7 @@ rfcShow();
 Object.assign(HELP, {
   rfc_cap: {t: 'Capital to spend', f: 'the dollars the plan may spend: the sum of the Buy prices of the cards it buys', m: 'The plan buys the best-chance cards first, at most the per-card share of this each and at most the copies per card, until the money runs out. Every listed card is assumed for sale (where you buy is not known in advance).', e: '$1,000 and 20% per card: at most $200 on any one card.'},
   rfc_hold: {t: 'Hold for', f: '1, 3 or 6 months: how long you keep a card before selling it on eBay', m: 'The odds are specific to the hold: how cards of the same rank group did over exactly that many months, in this kind of market, 2022 on. The raw model measures these three holds; the market box shows them side by side.', e: 'Hold 6 months: the chances use what each group did over six months.'},
-  rfc_disc: {t: '% Under PriceCharting’s Raw Price', f: 'Buy price = PriceCharting’s raw price x (1 - this) - the eBay Shipping Fee', m: 'How far under PriceCharting’s raw (ungraded) price you pay. 14.1% by default: eBay’s fee, so a card bought 14.1% under whose price does not move nets $0 - the profit is the move over the hold, and anything you buy deeper under. The market box’s last column follows this box.', e: 'PriceCharting $100, 14.1% under, $5.20 shipping: pay at most $80.70.'},
+  rfc_disc: {t: '% Under PriceCharting’s Raw Price', f: 'Buy price = PriceCharting’s raw price x (1 - this) - the eBay Shipping Fee', m: 'How far under PriceCharting’s raw (ungraded) price you pay. 10% by default (about the most a vendor gives at a show; a refresh brings it back). eBay’s fee is 14.1%, so a card bought 14.1% under whose price does not move nets $0 - the profit is the move over the hold, and anything you buy deeper under. The market box’s last column follows this box.', e: 'PriceCharting $100, 14.1% under, $5.20 shipping: pay at most $80.70.'},
   rfc_ship: {t: 'eBay Shipping Fee', f: 'what one sale costs to ship (label and supplies); $5.20 by default', m: 'Taken off the Buy price (what to pay) and paid again as the label when the card sells, so it cancels out in Net: Net and Chance depend on the % under, the Buy price and ROI on the shipping too. The "Fees assumed" figure shows it.', e: 'Shipping $4 instead of $5.20: every Buy price rises $1.20.'},
   rfc_price: {t: 'Card price between', f: 'only cards whose PriceCharting raw price is inside this range are listed', m: 'The band narrows the listing and the plan. $50 to $500 by default: the raw tab’s band, and the one the History replay’s standard plans use.', e: '$100 to $300: the cheaper and the dearer cards leave the list.'},
   rfc_share: {t: 'At most per card', f: 'copies of one card x buy price stays under this share of the capital', m: 'Spreads the money over many cards: picks are nearly independent, so twenty cards are far safer than two.', e: '20% of $1,000: no single card gets more than $200.'},

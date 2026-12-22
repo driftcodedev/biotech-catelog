@@ -45,7 +45,7 @@ const FCG_SEL_DEFAULT = ['psa|g10', 'psa|g9', 'psa|g8_5', 'psa|g8', 'psa|g7', 'p
   'cgc|g4_5', 'cgc|g4', 'cgc|g3_5', 'cgc|g3', 'cgc|g2_5', 'cgc|g2', 'cgc|g1_5', 'cgc|g1'];
 { const old = ['psa|g10', 'psa|g9', 'psa|g8', 'psa|g7', 'cgc|g9_5', 'cgc|g9', 'cgc|g8', 'cgc|g7'], sv = grLS('fcg-pcg-grades', null);
   if (Array.isArray(sv) && sv.length === old.length && old.every(k => sv.includes(k))) { try { localStorage.removeItem('fcg-pcg-grades'); } catch (e) {} } }
-const FCG_IN_DEFAULT = {cap: 1000, h: 3, disc: 14.1, rdisc: 14.1, ship: 5.2, pmin: 50, pmax: 5000, slabs: 10, minp: 55, minroi: 15, minsales: 3, minsales12: 48, copies: 1, gate: true, order: 'money', rng: 90, fold: false, kmode: 'min', kt: 0};   // order: Buy first (money | chance); rng: Range covers, %; rdisc: Recording's % under for new rows; minroi (%) / minnet ($): the minimum per slab, 0 = none; minsales: Card Ladder sales last month (the phone's default, 5)
+const FCG_IN_DEFAULT = {cap: 1000, h: 3, disc: 10, rdisc: 10, ship: 5.2, pmin: 50, pmax: 5000, slabs: 10, minp: 55, minroi: 15, minsales: 3, minsales12: 48, copies: 1, gate: true, order: 'money', rng: 90, fold: false, kmode: 'min', kt: 0};   // order: Buy first (money | chance); rng: Range covers, %; rdisc: Recording's % under for new rows; minroi (%) / minnet ($): the minimum per slab, 0 = none; minsales: Card Ladder sales last month (the phone's default, 5)
 // what a refresh keeps (2026-11-04, Brett: "Capital to spend" and "Hold" "should hold the modification ... even at the expense
 // of a page refresh"; every other box of the pane returns to its default on a refresh). Within a visit every box stays
 // shared by Forecasting, Recording, Planning and History. The fold (Hide) is not a box: it is kept too, and so are the two
@@ -174,6 +174,19 @@ const fcgRng = (D, t, c) => !t || t.h0 ? null : [fcgDraw(D, t, 1 - c), fcgDraw(D
 const FCG_RNG_OPTS = [60, 70, 75, 80, 85, 90, 95];   // 5% steps: History's replay grids run 5% .. 95%
 const fcgRngWord = c => { const p = Math.round(c * 100); return p + '% did at least the low end (' + (100 - p) + '% landed under it, ' + (100 - p) + '% above the top)'; };
 const fcgBuy = (std, d, ship) => std == null ? null : std * (1 - d) - ship;
+/* THE % UNDER IS UNDER CARD LADDER'S VALUE, AND STARTS AT 10% (2026-12-22, g101). Brett, back from a show: vendors "are unlikely
+   to sell at 14.1% under. The most generous of vendors will maybe sell at a maximum of 10% under"; and "vendors sell at card
+   ladder's value ... vendors don't know the median ... the whole 10% under thing ... should be under card ladder's value for
+   that card". So the % under of the pane and of every Recording row is taken off CARD LADDER'S VALUE (r[68]; the standard
+   price where Card Ladder gives none): Buy price = value x (1 - % under) - shipping. The model is still built on the standard
+   price (the middle of the recent sales): that buy price is put against it - fcgUnderStd, the row's fcD - and the Chance, the
+   Net and the ROI are read there. A value under the recent sales makes the slab cheaper than its % under says, a value above
+   them dearer: on 2026-12-08's data the value sat within 10% of the standard price on under half the busy lines. r.fcVal = the
+   value used, r.fcDv = the % under it; r.fcD (and what History records) stays the % under the standard price.
+   History's replay and How the model did buy at the % under each month's GOING PRICE: Card Ladder's value of past months is
+   not on file. The market box and the Kinds figures are for a slab whose value equals its standard price. */
+const fcgVal = (r, std) => r && r[68] > 0 ? r[68] : std;
+const fcgUnderStd = (val, std, dv) => std > 0 && val > 0 ? 1 - val * (1 - dv) / std : dv;
 // the plan pane's boxes: one pane for Forecasting, Recording and Planning (2026-11-04, Brett: shared "EXCEPT % under" - the
 // box shows Forecasting's own % under there, Recording's starting % for new rows there, and is not on Planning, whose
 // rows keep the % they were bought at). disc here is always Forecasting's.
@@ -228,7 +241,7 @@ const fcgSales12Ok = (n, I) => !(I.minsales12 > 0) || (n != null && n >= I.minsa
 // THE KINDS, BY HAND (2026-12-20): a slab qualifies when its kind is ticked and its price is at the plan's % under or better
 // (a ticked kind's Chance and ROI in the pop-up are for a slab bought at that % under; 0.05 of a point of slack)
 const fcgKindOk = (g, d, I) => I.kmode !== 'hand' || (g != null && !!((I.kt >> g) & 1) && (d == null || d >= I.kd - 5e-4));
-const fcgRowMinOk = (r, I) => fcgMinOk(r.fcN, r.fcR == null ? null : r.fcR / 100, I) && fcgSalesOk(r[37], I) && fcgSales12Ok(r[81], I) && fcgKindOk(r.fcG, r.fcD, I);
+const fcgRowMinOk = (r, I) => fcgMinOk(r.fcN, r.fcR == null ? null : r.fcR / 100, I) && fcgSalesOk(r[37], I) && fcgSales12Ok(r[81], I) && fcgKindOk(r.fcG, r.fcDv != null ? r.fcDv : r.fcD, I);
 // ... and the minimum chance (By minimums) - Forecasting lists only the slabs of the kinds that are on, so this goes with the list too
 const fcgBarOk = (r, I) => I.kmode === 'hand' ? r.fcP != null : !(I.minp > 0) || (r.fcP != null && r.fcP / 100 >= I.minp - 1e-9);
 const fcgListOk = (r, I) => fcgRowMinOk(r, I) && fcgBarOk(r, I);
@@ -325,7 +338,9 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 const fcgStd = r => [r[75] === 'read' && r[79] != null ? r[79] : null, r[67] != null ? r[67] : r[6]];
 // a row's rank and odds, and its money at standard prices pc / cl bought d under less the shipping (Forecasting: the pane's
 // % under; Recording and Planning: the row's own)
-function fcgCalc(r, std, pcRef, d, ship, D, I, fee) {
+function fcgCalc(r, std, pcRef, d, ship, D, I, fee, dv, val) {   // d: under the standard price (the model's); dv, val: the % under Card Ladder's value, and that value
+  r.fcVal = val != null ? val : fcgVal(r, std);
+  r.fcDv = dv != null ? dv : std > 0 && r.fcVal > 0 ? 1 - std * (1 - d) / r.fcVal : d;
   const sg = D ? fcgSig(D, r) : null, g = sg ? sg.g : null;
   const t = D && std != null ? (I.h === 0 ? fcgHold0(D) : !(sg && sg.f & FCG_F.beyond) ? fcgTab(D, I.h, g) : null) : null, ch = t ? fcgChance3(D, t, fcgBreak(d, fee)) : null;   // beyond the history: no odds (no hold needs none)
   r.fcS = std; r.fcSc = pcRef; r.fcD = d; r.fcB = fcgBuy(std, d, ship);
@@ -421,7 +436,7 @@ function fcgRows() {
     const sus = fcgSus(r);                                    // a suspect price: listed only behind the Suspect prices button
     if (sus) nsus++;
     if (sus !== FCG_SUS.on) continue;
-    out.push(fcgCalc(r, std, pcRef, I.disc, I.ship, D, I, fee));
+    out.push(fcgCalc(r, std, pcRef, fcgUnderStd(fcgVal(r, std), std, I.disc), I.ship, D, I, fee, I.disc));   // the pane's % under is under Card Ladder's value (g101)
   }
   out.sort(fcgOrderBy(I));
   fcgPlaces(out);
@@ -599,7 +614,9 @@ function fcgCells(r, I) {
   const pcDown = r[67] != null ? String(r[43] || '').startsWith('down:') : (r[69] || [])[2] === 'down';   // a half grade priced one grade down on the PriceCharting side (2026-11-14)
   const pcFrom = (r[67] != null ? 'PriceCharting’s price of this grade today' : 'PriceCharting’s price of this grade last month (none today)') + (pcDown ? ' - rounded down (↓): PriceCharting has no price of its own for this half grade, so the whole grade below’s' : '') + ' - shown for reference; the chance and the money use Card Ladder’s';
   const sw = r[80] || [], clFrom = 'The standard price: the middle (Hodges-Lehmann) of Card Ladder’s ' + (sw[1] || '') + ' sales of this grade in the ' + (sw[0] || 30) + ' days to the card’s Card Ladder read' + (sw[2] ? ' (' + grDay(sw[2]) + ')' : '') + '. ' + (r[68] != null ? 'Card Ladder’s value: ' + fmtMoneyPlain(r[68]) + (r[82] ? ' (confidence ' + r[82] + ' of 5)' : '') + '.' : 'No Card Ladder value for it.');
-  const buyTip = 'Card Ladder’s standard price x (1 - ' + fcgDiscWord(d) + ') - ' + fmtMoneyPlain(I.ship) + ' shipping: the most to pay the vendor';
+  const onVal = r[68] > 0 && r.fcVal === r[68];
+  const buyTip = (onVal ? 'Card Ladder’s value ' + fmtMoneyPlain(r.fcVal) : 'Card Ladder’s standard price (it gives no value for this grade)') + ' x (1 - ' + fcgDiscWord(r.fcDv != null ? r.fcDv : d) + ') - ' + fmtMoneyPlain(I.ship) + ' shipping: the most to pay the vendor.' +
+    (onVal && r.fcS != null ? ' Against the standard price of ' + fmtMoneyPlain(r.fcS) + ' (the middle of the recent sales) that is ' + fcgDiscWord(d) + ' under - what the Chance, the Net and the ROI are read at.' : '');
   const pcSold = r[76] && r[16] != null ? '~' + fmtInt(r[16]) : r[16] == null && (r[69] || [])[2] === 'not_read' ? '<span class="dim">not read</span>' : r[16] == null ? '<span class="dim">-</span>' : fmtInt(r[16]);
   return {flag: '<td class="gflc">' + (r[42] ? '<button class="gflag on" data-k="' + k + '" title="' + esc('Your flag: ' + r[42] + '. Click to change it or take it off.') + '">⚑ ' + esc(r[42]) + '</button>' : '<button class="gflag" data-k="' + k + '" title="Flag this row with a reason - the same flags as the PriceCharting tab’s graded rows">⚐</button>') + '</td>',
     review: (!c.pid ? '<td><span class="dim" title="Review puts PriceCharting’s card beside Card Ladder’s - this card has no Card Ladder card yet">-</span></td>'
@@ -608,7 +625,7 @@ function fcgCells(r, I) {
     name: '<td class="fcr-nm">' + esc(r[1]) + '<br><span class="dim">' + esc(String(r[2] || '').replace(/^Pokemon /, '')) + (r[3] ? ' · #' + esc(r[3]) : '') + '</span></td>',
     grade: '<td><b>' + esc(r[25]) + '</b></td>',
     std: fcg2(fcgM(r.fcS) + fcgClv(r) + fcgPkTag(r) + fcgOldTag(r), fcgM(r.fcSc) + (pcDown && r.fcSc != null ? '<sup class="gdown">↓</sup>' : ''), clFrom, pcFrom, r),
-    buy: fcg1(fcgM(r.fcB), buyTip, r),
+    buy: fcg1(fcgM(r.fcB) + (onVal ? '<span class="fcg-rng">CLV ' + fcgM(r.fcVal) + '</span>' : ''), buyTip, r),
     sold: fcg2(r[37] == null ? '<span class="dim">-</span>' : fmtInt(r[37]), pcSold, 'Card Ladder’s sales of this grade last month' + (r[81] != null ? ' (' + fmtInt(r[81]) + ' in the 12 months to its read)' : ''), 'PriceCharting’s recorded sales of this grade and grader last month' + (r[76] ? ' (an estimate: its list of sales does not reach back to the start of the month)' : '') + ' - reference', r),
     chance: fcgChanceCell(r, I),
     st: fcgStCellHtml(r, I), ak: fcgAkCellHtml(r),
@@ -1070,7 +1087,7 @@ fcgShow();
 Object.assign(HELP, {
   fcg_cap: {t: 'Capital to spend', f: 'the dollars the plan may spend at the vendor: the sum of the Buy prices of the slabs it buys', m: 'The plan buys in Best to Buy order (the best predicted return on the money first), no single slab over twice the average for your Slabs to buy, at most the copies per card, until the money runs out. Every listed slab is assumed for sale (a vendor\'s stock is not known in advance).', e: '$1,000 and 10 slabs to buy: at most $200 on any one slab.'},
   fcg_hold: {t: 'Hold for', f: 'no hold, or 1 to 6 months: how long you keep a slab before selling it on eBay', m: 'The odds are specific to the hold: how lines of the same kind did over exactly that many months after a month at today\'s market level, 2022 on. In the research a 3-month hold was the one that held up under harder prices; a 1-month flip did not. The market box shows every kind of line at this hold. No hold is a check, not a forecast: each slab is sold the day it is bought at Card Ladder\'s price, so it nets exactly what the % under leaves after eBay\'s fee and the shipping - $0 at 14.1% under, a 10% ROI at about 22% - and its chance is 100% or 0%. History has no no-hold view: with No hold here it shows 1 month.', e: 'Hold 6 months: the chances use what each kind of line did over six months.'},
-  fcg_disc: {t: '% Under The Standard Grade Price', f: 'Buy price = standard price x (1 - this) - the eBay Shipping Fee', m: 'How far under the standard price (Card Ladder\'s: the middle of the grade\'s sales in the 30 days to the card\'s read, else 60 or 90) you pay the vendor. 14.1% by default: eBay\'s fee, so a slab bought 14.1% under whose price does not move nets $0 - the profit is the move over the hold, and anything you buy deeper under. The market box\'s last column follows this box.', e: 'Standard $200, 14.1% under, $5.20 shipping: pay at most $166.60.'},
+  fcg_disc: {t: '% Under Card Ladder’s Value', f: 'Buy price = Card Ladder\'s value x (1 - this) - the eBay Shipping Fee', m: 'How far under Card Ladder\'s value you pay the vendor - the number a vendor prices from (where Card Ladder gives no value for a grade, the standard price stands in). 10% by default: about the most a vendor gives at a show; a refresh brings it back to 10. The model is built on the standard price - the middle of the grade\'s recent sales - so each slab\'s buy price is put against that, and its Chance, Net and ROI are read there: a slab whose value sits under its recent sales is cheaper than this % says, one whose value sits above them is dearer (hover a Buy price for both figures). eBay\'s fee is 14.1%, so a slab bought 14.1% under its standard price whose price does not move nets $0. The market box\'s last column and the Kinds figures follow this box as if value and standard price were equal. History and How the model did buy at this % under each month\'s going price: Card Ladder\'s value of past months is not on file.', e: 'Value $190, standard $200, 10% under, $5.20 shipping: pay at most $165.80 - 14.5% under the standard price.'},
   fcg_ship: {t: 'eBay Shipping Fee', f: 'what one sale costs to ship (label and supplies); $5.20 by default', m: 'Taken off the Buy price (what to pay the vendor) and paid again as the label when the slab sells, so it cancels out in Net: Net and Chance depend on the % under, the Buy price and ROI on the shipping too. The "Fees assumed" figure shows it.', e: 'Shipping $6 instead of $5.20: every Buy price drops 80 cents.'},
   fcg_price: {t: 'Card price between', f: 'only slabs whose standard price (Card Ladder\'s) is inside this range are listed', m: 'The band narrows the listing and the plan, on Forecasting, Recording and Purchases alike (a bought slab by the price it was bought at; its money stays spent). $50 to $5,000 by default.', e: '$100 to $1,000: the cheaper and the dearer slabs leave the list.'},
   fcg_slabs: {t: 'Slabs to buy', md: 1, m: [
@@ -1093,7 +1110,7 @@ Object.assign(HELP, {
   fcg_name: {t: 'PC Card Name', f: 'PriceCharting\'s name of the card, with its set and number under it', m: 'Not a link (Brett). Review compares it with Card Ladder\'s card; the prices are Card Ladder\'s page for it.', e: 'Umbreon VMAX #215 · Evolving Skies.'},
   fcg_grade: {t: 'Grade', f: 'the grader and grade of the row: one row per card per grade', m: 'Every PSA and CGC grade is its own line in the model, priced from Card Ladder\'s sales of that grade (CGC 10 Pristine and CGC 10 apart). A grade with fewer than 3 sales in the 90 days to the card\'s read has no standard price and is not listed.', e: 'PSA 9 and CGC 9 are two lines with their own prices and readings.'},
   fcg_std: {t: 'Standard Price', f: 'CL: the middle (Hodges-Lehmann) of Card Ladder\'s sales of the grade in the 30 days to the card\'s read (60 or 90 days when there are fewer than 3); PC: PriceCharting\'s price of the grade - reference only', m: 'The price a slab is bought under and sold at, and the one the chance, Net and ROI use (decision 1, 2026-11-05: the same comps a vendor sees on Card Ladder). ≠CLV marks a slab whose Card Ladder value is 25% or more away from it (hover for the value): at its top confidence the value is just the last sale, so check the recent sales. Sorting and the filter chip use the CL figure.', e: 'CL $185.00 / PC $200.00.'},
-  fcg_buy: {t: 'Buy Price', f: 'Card Ladder\'s standard price x (1 - % under) - eBay Shipping Fee', m: 'The most to pay the vendor for the slab.', e: 'CL $200, 14.1% under, $5.20: $166.60.'},
+  fcg_buy: {t: 'Buy Price', f: 'Card Ladder\'s value x (1 - % under) - eBay Shipping Fee', m: 'The most to pay the vendor for the slab; CLV under it is Card Ladder\'s value, the number the vendor prices from. Hover it for the same price as a % under the standard price (what the Chance is read at).', e: 'Value $190, 10% under, $5.20: $165.80.'},
   fcg_sold: {t: 'Sold (last month)', f: 'CL: Card Ladder\'s sales of the grade last month (hover: the 12 months to its read); PC: PriceCharting\'s recorded sales of the grade and grader last month - reference', m: 'How liquid the slab is - what you would sell against. A ~ marks PriceCharting\'s estimate (its list of sales does not reach back to the start of the month).', e: 'CL 12 / PC 9.'},
   fcg_hits: {t: 'Only Hits', f: 'on = only the green rows: the slabs the plan buys', m: 'One switch for Graded Forecasting and Recording (not on Purchases, where every row is bought). The plan is still worked out on every row the other filters and the boxes leave, best chance first; Only Hits then lists just its buys, and the count beside the search box says how many. The number on the button is the green rows at these settings.', e: '$1,000 at 14.1% under: Only Hits lists the 15 slabs the plan buys.'},
   fcg_qty: {t: 'QTY', f: 'how many copies the plan buys', m: 'Best to Buy order among the rows on view, only at or above your bar, never more than the copies per card or the most one slab may take (Slabs to buy), until the capital runs out; nothing while the market is red and the gate is on.', e: '1 on the first ten rows of a $1,000 plan.'},

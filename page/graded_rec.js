@@ -51,12 +51,14 @@ const fcrFrozen = rec => rec.sb === 'cl' ? [rec.std, rec.stdc] : [rec.stdc, rec.
 function fcrBuild(rec, D, I, fee) {
   const base = fcrMap().get(rec.c + '|' + rec.gk); if (!base) return null;
   const r = base.slice(); r.rec = rec; r.pk = base.pk; r.ak = base.ak;   // pk: the price check rides along (fcgSus); ak: the eBay copies (2026-12-19)
-  let std, pcRef, ship, d = rec.d || 0;
+  let std, pcRef, ship, dv = rec.d || 0;                     // rec.d: the % under CARD LADDER'S VALUE since g101 (2026-12-22; fcgVal in graded_fc.js has the why)
   const frozen = rec.pur === 1 && rec.std !== undefined;
   if (frozen) { [std, pcRef] = fcrFrozen(rec); ship = rec.ship; } else { [std, pcRef] = fcgStd(base); ship = I.ship; }
+  const val = frozen ? (rec.val > 0 ? rec.val : std) : fcgVal(base, std);   // a Yes keeps the value of its moment (one from before g101: its standard price)
   const px = frozen ? rec.paid : rec.px;
-  if (px != null && std) d = 1 - (px + ship) / std;          // a price typed (or paid): its % under follows today's standard
-  fcgCalc(r, std, pcRef, d, ship, D, I, fee);
+  if (px != null && val) dv = 1 - (px + ship) / val;         // a price typed (or paid): its % under follows today's value
+  const d = px != null && std ? 1 - (px + ship) / std : fcgUnderStd(val, std, dv);   // the same price against the standard price: the model's
+  fcgCalc(r, std, pcRef, d, ship, D, I, fee, dv, val);
   r.fcPx = r.fcB != null ? r.fcB : px != null ? px : null;   // the one price paid (typed, or the most to pay at the % under)
   r.fcDc = pcRef != null && r.fcPx != null ? 1 - (r.fcPx + ship) / pcRef : null;   // PriceCharting's % under at the same dollars (shown only)
   r.fcShip = ship; r.fcU = rec.pur == null ? null : rec.pur; r.fcQ = rec.pur === 1 ? 1 : 0;
@@ -149,8 +151,8 @@ function fcpSummary(F) {
 const fcrRankCell = r => fcgLineCell(r.fcG, r.fcF, r.fcPct);   // the Line column (the header keeps its key, fcPct: it sorts by the tie-breaker)
 function fcrRow(r, pl) {
   const x = fcgCells(r, Object.assign({}, fcgInputs(), {ship: r.fcShip})), rec = r.rec, id = esc(rec.id), pur = rec.pur;
-  const dv = r.fcD == null ? '' : Math.round(r.fcD * 1000) / 10, pv = r.fcPx == null ? '' : r.fcPx.toFixed(2);
-  const dCell = '<td class="num"><input type="number" class="fcr-d" data-id="' + id + '" min="-100" max="95" step="0.1" value="' + dv + '" title="' + esc((pl ? 'The % under Card Ladder’s standard price you paid.' : 'What the vendor will take, as % under Card Ladder’s standard price.') + ' Type it and the price follows; type a price and this follows. Chance, the order and the green rows follow this one.') + '"></td>';
+  const dv = r.fcDv == null ? '' : Math.round(r.fcDv * 1000) / 10, pv = r.fcPx == null ? '' : r.fcPx.toFixed(2);
+  const dCell = '<td class="num"><input type="number" class="fcr-d" data-id="' + id + '" min="-100" max="95" step="0.1" value="' + dv + '" title="' + esc((pl ? 'The % under Card Ladder’s value you paid' : 'What the vendor will take, as % under Card Ladder’s value') + (r.fcVal != null ? ' (' + fmtMoneyPlain(r.fcVal) + ')' : '') + '. Type it and the price follows; type a price and this follows.' + (r.fcD != null && r.fcS != null ? ' That price is ' + (Math.round(r.fcD * 1000) / 10) + '% under the standard price of ' + fmtMoneyPlain(r.fcS) + ' - what the Chance, the order and the green rows go by.' : '')) + '"></td>';
   const cl = r.fcDc == null ? '<span class="dim">PC -</span>' : '<span class="dim" title="' + esc('The same price against PriceCharting’s price of ' + fmtMoneyPlain(r.fcSc) + ' (shown only; the chance uses Card Ladder’s)') + '">PC ' + (Math.round(r.fcDc * 1000) / 10) + '% under</span>';
   const pxCell = '<td class="num fcr-pxc"><span class="fcr-pxw"><span class="unit">$</span><input type="number" class="fcr-px" data-id="' + id + '" min="0" step="0.01" value="' + pv + '" title="' + esc(pl ? 'What you paid the vendor. Change it and the % under follows.' : 'The vendor’s price: type it and the % under (CL) follows - as do the chance, the order and the green rows. The most to pay at your % under, until you type one.') + '"></span>' + cl + '</td>';
   const puCell = '<td><span class="fcr-pu"><button type="button" class="yes' + (pur === 1 ? ' on' : '') + '" data-id="' + id + '" data-v="1" title="' + (pur === 1 ? 'Bought - click to undo' : 'You bought it at this price: the money comes off the capital and it goes to Purchases') + '">Yes</button><button type="button" class="no' + (pur === 0 ? ' on' : '') + '" data-id="' + id + '" data-v="0" title="' + (pur === 0 ? 'Not bought - click to undo' : 'The vendor wants more: not bought - the row goes to the bottom and its money to the next row') + '">No</button></span></td>';
@@ -189,14 +191,14 @@ function fcrEnsureSamples() {
   const I = fcgInputs(), pool = fcgRows().filter(r => r.fcP != null && r.fcB > 0 && r.fcS != null && r.fcB <= Math.max(50, I.cap * I.share));   // slabs the plan could buy
   if (pool.length < 60) return;
   const pick = new Set(); while (pick.size < 50) pick.add(Math.floor(Math.random() * pool.length));
-  const now = Date.now(), d0 = (+FCG_IN.rdisc || 14.1) / 100;
+  const now = Date.now(), d0 = (+FCG_IN.rdisc || 10) / 100;
   const recs = [...pick].map((i, j) => ({id: 's' + now.toString(36) + j, c: pool[i][0], gk: pool[i][50], d: d0, pur: null, smp: 1, t: now, b: pool[i].fcB}));
   const ten = new Set(); while (ten.size < 10) ten.add(Math.floor(Math.random() * recs.length));
   const yes = [...ten].sort((a, b) => recs[a].b - recs[b].b).slice(0, 5);   // five of ten at random, the cheaper half: the capital keeps room for green rows
   recs.forEach(x => { delete x.b; });
-  const ds = [0.141, 0.15, 0.17, 0.2, 0.2];
-  yes.forEach((i, j) => { const rec = recs[i], base = fcrMap().get(rec.c + '|' + rec.gk), [std, pcRef] = fcgStd(base); rec.d = ds[j];
-    Object.assign(rec, {pur: 1, std, stdc: pcRef, sb: 'cl', ship: I.ship, paid: r2(fcgBuy(std, rec.d, I.ship)), pt: now}); });
+  const ds = [0.1, 0.09, 0.08, 0.06, 0.05];
+  yes.forEach((i, j) => { const rec = recs[i], base = fcrMap().get(rec.c + '|' + rec.gk), [std, pcRef] = fcgStd(base), val = fcgVal(base, std); rec.d = ds[j];
+    Object.assign(rec, {pur: 1, std, stdc: pcRef, sb: 'cl', val, ship: I.ship, paid: r2(fcgBuy(val, rec.d, I.ship)), pt: now}); });
   FCR.recs = recs; fcrSave();
 }
 // Yes / No, and the row's % under
@@ -206,28 +208,28 @@ function fcrSetPur(id, v) {
   if (rec.pur === 1 && rec.paid != null) rec.px = rec.paid;   // leaving Yes: the price paid stays the row's price
   rec.pur = nv;
   if (nv === 1) {
-    const base = fcrMap().get(rec.c + '|' + rec.gk), I = fcgInputs(), [std, pcRef] = base ? fcgStd(base) : [null, null];
-    const paid = rec.px != null ? rec.px : std != null ? r2(fcgBuy(std, rec.d, I.ship)) : null;
-    Object.assign(rec, {std, stdc: pcRef, sb: 'cl', ship: I.ship, paid, pt: Date.now()});
-    if (std && paid != null) rec.d = Math.round((1 - (paid + I.ship) / std) * 100000) / 100000;
-  } else { delete rec.std; delete rec.stdc; delete rec.sb; delete rec.ship; delete rec.paid; delete rec.pt; }
+    const base = fcrMap().get(rec.c + '|' + rec.gk), I = fcgInputs(), [std, pcRef] = base ? fcgStd(base) : [null, null], val = base ? fcgVal(base, std) : null;
+    const paid = rec.px != null ? rec.px : val != null ? r2(fcgBuy(val, rec.d, I.ship)) : null;
+    Object.assign(rec, {std, stdc: pcRef, sb: 'cl', val, ship: I.ship, paid, pt: Date.now()});
+    if (val && paid != null) rec.d = Math.round((1 - (paid + I.ship) / val) * 100000) / 100000;
+  } else { delete rec.std; delete rec.stdc; delete rec.sb; delete rec.val; delete rec.ship; delete rec.paid; delete rec.pt; }
   fcrSave(); fcrApplyAll();
 }
 function fcrSetD(id, pct) {                               // a % typed: it is kept, the price follows
   const rec = fcrRec(id); if (!rec || isNaN(pct)) return;
   rec.d = Math.round(Math.min(95, Math.max(-100, pct)) * 10) / 1000;
   delete rec.px;
-  if (rec.pur === 1 && rec.std !== undefined) { const b0 = fcrFrozen(rec)[0]; if (b0 != null) rec.paid = r2(fcgBuy(b0, rec.d, rec.ship)); }
+  if (rec.pur === 1 && rec.std !== undefined) { const b0 = rec.val > 0 ? rec.val : fcrFrozen(rec)[0]; if (b0 != null) rec.paid = r2(fcgBuy(b0, rec.d, rec.ship)); }
   fcrSave(); fcrApplyAll();
 }
 function fcrSetPx(id, v) {                                // a price typed: it is kept, the % under follows
   const rec = fcrRec(id); if (!rec || isNaN(v) || v < 0) return;
   const p = r2(v);
   if (rec.pur === 1 && rec.std !== undefined) {
-    rec.paid = p; const b0 = fcrFrozen(rec)[0];
+    rec.paid = p; const b0 = rec.val > 0 ? rec.val : fcrFrozen(rec)[0];
     if (b0) rec.d = Math.round((1 - (p + rec.ship) / b0) * 100000) / 100000;
   } else {
-    rec.px = p; const base = fcrMap().get(rec.c + '|' + rec.gk), b0 = base ? fcgStd(base)[0] : null;
+    rec.px = p; const base = fcrMap().get(rec.c + '|' + rec.gk), b0 = base ? fcgVal(base, fcgStd(base)[0]) : null;
     if (b0) rec.d = Math.round((1 - (p + fcgInputs().ship) / b0) * 100000) / 100000;
   }
   fcrSave(); fcrApplyAll();
@@ -251,7 +253,7 @@ $('fcr-main').addEventListener('click', e => {
   if (e.target.closest('#fcr-nosmp')) { FCR.recs = (FCR.recs || []).filter(x => !x.smp); fcrSave(); fcrApplyAll(); return; }
   if (e.target.closest('#fcr-smpback')) {                // 2026-11-04, Brett: "i accisdently remove the samples. please put them back"
     const kept = (FCR.recs || []).filter(x => !x.smp); FCR.recs = null; fcrEnsureSamples();
-    if (FCR.recs) { FCR.recs.forEach(x => { if (x.smp && x.pur !== 1) x.d = 0.141; }); FCR.recs = kept.concat(FCR.recs); } else FCR.recs = kept;
+    if (FCR.recs) { FCR.recs.forEach(x => { if (x.smp && x.pur !== 1) x.d = (+FCG_IN.rdisc || 10) / 100; }); FCR.recs = kept.concat(FCR.recs); } else FCR.recs = kept;
     fcrSave(); fcrApplyAll(); return;
   }
 });
@@ -297,7 +299,7 @@ async function fcpRecord() {
   // a slab's 9th figure: its line's code today (fcgSigOf: cell, flags, tie-breaker) - the dip rank x 1000 in a record made before the model of 2026-11-23 (told apart by the record's model)
   const slabs = rows.map(r => [r[0], r[50], Math.round(r.fcD * 1000), r2(r.fcS), r2(r.fcSc), r2(r.fcPx), r.fcP == null ? null : Math.round(r.fcP * 10), r2(r.fcN), r.fcV == null ? null : r.fcV]);
   const spent = r2(rows.reduce((s, r) => s + (r.fcPx || 0), 0)), id = nextT(), n = Math.max(1, Math.ceil(slabs.length / FCP_PART));
-  const head = {h: I.h, cap: I.cap, disc: Math.round(((+FCG_IN.rdisc || 14.1) / 100) * 10000) / 10000, ship: I.ship, fee, month: D ? D.month : '', reg: D ? fcgLevel(D) : '', spent, model: D ? D.model : '', smp: rows.some(r => r.rec.smp) ? 1 : 0, holds, rng: Math.round(I.rng * 100)};   // rng: Range covers the holds' ranges were drawn at (2026-12-10; a record without it: 10% to 90%)
+  const head = {h: I.h, cap: I.cap, disc: Math.round(((+FCG_IN.rdisc || 10) / 100) * 10000) / 10000, ship: I.ship, fee, month: D ? D.month : '', reg: D ? fcgLevel(D) : '', spent, model: D ? D.model : '', smp: rows.some(r => r.rec.smp) ? 1 : 0, holds, rng: Math.round(I.rng * 100)};   // rng: Range covers the holds' ranges were drawn at (2026-12-10; a record without it: 10% to 90%)
   say('Sending…');
   try {
     for (let k = 0; k < n; k++) await alSend(Object.assign({type: 'gplan', t: k ? nextT() : id, id, k, n, s: slabs.slice(k * FCP_PART, (k + 1) * FCP_PART)}, k ? {} : head));
@@ -323,26 +325,29 @@ const FCR_PRICE_MD = pl => [
   pl ? '> What you paid the vendor for the slab. It is linked to the % Under Paid (CL) box: change one and the other follows.'
      : '> The vendor’s price for the slab: type it, or the % Under (CL), and the other follows - and so do the Chance, the order and the green rows.',
   '## How the two boxes are linked',
-  '`Buy price = CL standard × (1 − % under) − shipping`',
-  '`% under = 1 − (price + shipping) ÷ CL standard`',
-  'The CL standard is the middle of Card Ladder’s recent sales of the grade (30 days, else 60 or 90; 3 sales at least). The shipping is taken off the price because you pay it again as the label when the slab sells, so it cancels out of the profit.',
+  '`Buy price = CL value × (1 − % under) − shipping`',
+  '`% under = 1 − (price + shipping) ÷ CL value`',
+  'The CL value is Card Ladder’s own value for the grade - the number a vendor prices from (where it gives none, the standard price stands in). The shipping is taken off the price because you pay it again as the label when the slab sells, so it cancels out of the profit.',
+  '## What the Chance goes by',
+  'The model is built on the CL standard: the middle of Card Ladder’s recent sales of the grade (30 days, else 60 or 90; 3 sales at least). The price is put against it, and the Chance, the Net, the ROI, the order and the green rows are read there - hover the % box for that figure. A value under the recent sales makes the slab cheaper than its % under says; a value above them, dearer.',
   '## Which one is kept',
-  '- **A price you type stays as typed** ($49.50 stays $49.50 when Card Ladder’s price moves; its % under follows).',
-  '- **A % you type stays as typed** (its price follows Card Ladder’s price).',
-  pl ? '- A bought slab keeps the standard prices of the moment you marked it Yes.' : '- Until you type either, the row starts at the plan pane’s % under (14.1% by default) and the price is the most to pay at it.',
+  '- **A price you type stays as typed** ($49.50 stays $49.50 when Card Ladder’s value moves; its % under follows).',
+  '- **A % you type stays as typed** (its price follows Card Ladder’s value).',
+  pl ? '- A bought slab keeps the value and the standard prices of the moment you marked it Yes (one bought before 2026-12-22 has its % against the standard price).' : '- Until you type either, the row starts at the plan pane’s % under (10% by default) and the price is the most to pay at it.',
   '## Example',
-  'CL standard $65.00, the vendor says $49.50, shipping $5.20:',
-  '`% under = 1 − (49.50 + 5.20) ÷ 65.00 = 15.8%`',
-  'The vendor says “20% under” instead (meaning Card Ladder’s price):',
-  '`price = 65.00 × (1 − 0.20) − 5.20 = $46.80`',
+  'CL value $65.00, the vendor says $53.30, shipping $5.20:',
+  '`% under = 1 − (53.30 + 5.20) ÷ 65.00 = 10.0%`',
+  'The vendor says “8% under” instead (meaning Card Ladder’s value):',
+  '`price = 65.00 × (1 − 0.08) − 5.20 = $54.60`',
+  'If the CL standard of that slab is $70.00, the $53.30 is 16.4% under it - and that is what its Chance is read at.',
   '## PriceCharting’s line',
   'Under the price: the same dollars against PriceCharting’s price of the slab (here $60.00 → 8.8% under). It is for reference only: the Chance, the order and the green rows use Card Ladder’s.',
   '## Keep in mind',
   '- A vendor’s “% off” is usually off their sticker price: type the dollar price it comes to.',
-  '- A price above the standard gives a negative % under; allowed, and the Chance drops.',
+  '- A price above the value gives a negative % under; allowed, and the Chance drops.',
   '- A slab Card Ladder does not price yet (not read, or fewer than 3 sales in 90 days) has no standard: its price counts against the capital, but it gets no Chance.',
   pl ? '- A change here changes the capital left on Recording, so its green rows re-plan.' : '- Saved with the row in this browser; a refresh keeps it.'].join('\n');
-const fcrNowFees = () => 'shipping <b>' + fmtMoneyPlain(fcgInputs().ship) + '</b> (the plan pane) · eBay’s fee <b>' + (fcgFee() * 100).toFixed(1) + '%</b> · new rows start at <b>' + (+FCG_IN.rdisc || 14.1) + '%</b> under';
+const fcrNowFees = () => 'shipping <b>' + fmtMoneyPlain(fcgInputs().ship) + '</b> (the plan pane) · eBay’s fee <b>' + (fcgFee() * 100).toFixed(1) + '%</b> · new rows start at <b>' + (+FCG_IN.rdisc || 10) + '%</b> under Card Ladder’s value';
 Object.assign(HELP, {
   fcr_rank: {t: 'Line', md: 1, m: [
     '> What the model reads in this slab’s line - its card at its grade on Card Ladder - today. The Chance follows it (with the market’s level and your Hold).',
