@@ -2228,6 +2228,7 @@ def fast_tick(state, cat, counters):
     try:
         cert_ebay.sync(state, allowance)                     # the phone's eBay check: its calls booked, its answers kept
         cert_ebay.selftest(v)
+        cert_ebay.samples(v)
     except Exception as e:
         log(f"eBay check: {type(e).__name__} in the tick")
     # THE FAST PATH (2026-12-21, scans.py): the scans have a thread of their own - the phone's scan messages, scans.csv,

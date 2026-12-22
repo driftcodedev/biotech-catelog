@@ -56,6 +56,8 @@ KEEP_RECS = 1500                 # answers kept (today's and yesterday's)
 MSG_MAX_AGE_S = 3600             # an ask older than this (the collector was down) is not looked up any more
 SELFTEST = 1                     # selftest(): the number of the run wanted (made once, counts only in the log)
 
+SAMPLES = 1                      # samples(): the number of the run wanted
+
 DRY_RUN = False
 SEARCH, ITEM = "/buy/browse/v1/item_summary/search", "/buy/browse/v1/item/"
 EVERY = "buyingOptions:{FIXED_PRICE|AUCTION|BEST_OFFER}"
@@ -424,7 +426,8 @@ def rev():
 def live(v):
     """scan.bin's part: today's count and the answers kept."""
     e = v.get("ebay_ck") or {}
-    return {"d": e.get("day", ""), "n": e.get("used", 0), "r": list((e.get("recs") or {}).values())}
+    return {"d": e.get("day", ""), "n": e.get("used", 0), "r": list((e.get("recs") or {}).values()),
+            "samples": v.get("ebay_samples_r") or []}
 
 
 # ---------------- a check of the check, on real listings ----------------
@@ -480,3 +483,45 @@ def _selftest():
             f"{med(reads)} listings read (most {max(reads or [0])})")
     except (Exception, SystemExit) as e:
         log("eBay check: the self-test stopped (" + re.sub(r"\d{6,}", "#", type(e).__name__ + " " + str(e))[:160] + ")")
+
+
+# ---------------- slabs to try the check with ----------------
+_samp = {"rows": None}
+
+
+def samples(v):
+    """Real slabs listed on eBay right now, for Brett to try his scanner on ("Give me some codes to scan", 2026-12-22): up to
+    five of each grader, some the quick search finds and some it does not. They go into scan.bin (encrypted), never the log."""
+    if _samp["rows"] is not None:
+        v["ebay_samples_r"], _samp["rows"] = _samp["rows"], None
+        with LOCK:
+            _S["rev"] += 1
+    if DRY_RUN or v.get("ebay_samples") == SAMPLES or (_S["left"] or 0) < 250:
+        return
+    v["ebay_samples"] = SAMPLES
+    threading.Thread(target=_samples, daemon=True, name="ebay-check-samples").start()
+
+
+def _samples():
+    rows = []
+    try:
+        for g in ("psa", "cgc"):
+            j = _call(SEARCH, {"q": "pokemon charizard " + g + " -japanese -korean -chinese", "category_ids": es.CATEGORY_CCG_SINGLES, "limit": "60",
+                               "filter": "conditionIds:{2750},price:[100..1500],priceCurrency:USD,itemLocationCountry:US,buyingOptions:{FIXED_PRICE}"}, count=False)
+            yes = no = 0
+            for iid in _ids(j)[:16]:
+                if yes + no >= 5:
+                    break
+                it = _call(ITEM + iid, {}, count=False)
+                c = cert_of(it)
+                if not c or not CERT_RE[g].match(c) or any(r["c"] == c for r in rows):
+                    continue
+                q = bool(quick(c, count=False))
+                if (yes if q else no) >= 3:
+                    continue
+                yes, no = yes + q, no + (not q)
+                rows.append(dict(facts(it), g=g, c=c, ti=str(it.get("title") or "")[:90], q=int(q)))
+    except (Exception, SystemExit) as e:
+        log(f"eBay check: picking sample slabs stopped ({type(e).__name__})")
+    _samp["rows"] = rows
+    log(f"eBay check: {len(rows)} sample slabs picked for a try-out ({sum(r['q'] for r in rows)} the quick search finds)")
