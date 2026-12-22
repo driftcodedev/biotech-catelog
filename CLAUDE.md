@@ -6399,6 +6399,51 @@ and the site password once), and the old screen's two other jobs kept as small b
   CGC-cert lookup to find those cards' CGC pages was offered and Brett declined ("I don't think it's necessary") - the model's
   CGC kinds are far under his minimums anyway (10% under, 3 months, amber: CGC newer eras 34% / -10.6%, older 50% / +0.5%).
 
+- A BUYER WITHIN A WEEK, WITHIN A MONTH: THE PHONE'S "WILL IT SELL?" CARD (2026-12-22, g106; phone app g45, sw.js ssc-v66).
+  Brett, of the research above (E175-E177): "Yeah, we could do within a week and then also within a month ... maybe show a mock";
+  of the mock shown in chat (a slab's sheet with two figures, a Quick / Fair / Slow tag, the typical wait and a line on the
+  eBay copies ahead): "we don't need to add the min chance of buyer within a week box to the plan. But yeah, I do like this,
+  the way that you have it set up ... We'll add that to the mobile app. Please proceed." So: THE PHONE ONLY, no minimum box;
+  the website keeps its two columns (Buyer within hold, eBay copies at or under) - offered again, not built.
+  THE TABLE (graded_forecast.py: _month_ends, _wk_line inside _prep's loop, week_table -> P["wk"] -> doc.fc.wk in graded.bin
+  and fc.wk in app/data.bin, graded_site.app_doc; +8 s in _prep, 3 KB): every month from 2022-01 in which a line had a price
+  then (Pn: the middle of the month's sales, 3+, else of two or three months') of $50 or more and whose 60 days after the
+  month's end are on file (the page was read that much later); one line per Card Ladder page and grade; the BUYERS = that
+  line's sales at Pn or more in the 60 days after the month's end. Per case: how many within 7 days, within 30, and the day
+  of the 1st .. 4th. By the line's sales in the month (WK_LM: 0, 1-2, 3, 4, 5, 6-9, 10-19, 20-49, 50+) and in the 12 months
+  to it (WK_YR: under 12, 12-23, 24-47, 48-95, 96+): cells "<i>|<y>" = [cases, [share with 1 .. 4 buyers within a week x
+  1000], [the same within a month], [the middle day of the k-th buyer, 61 = later or never]]; "<i>|*" = every year together.
+  A cell under min_n 30 cases is not read: the nearest year group of the same month's sales, the lower one first (on the
+  day only "no sales in the month, 96+ in the year", 5 cases). On 2026-12-22 (every matched card: 416,590 cases on 88,564
+  lines), a first buyer within a week / within a month, and the middle wait: 3 sales in the month - 13% / 39% at under 12 a
+  year, 20% / 56% at 12-23, 30% / 70% at 24-47, 40% / 81% (10 days) at 48-95, 47% / 86% at 96+; 6-9 sales - 51% / 90% (7
+  days) at 48-95, 61% / 94% at 96+; 10-19 - 63% / 95% and 75% / 98%; 20-49 at 96+ - 91% / 99% (2 days); 50+ - 97% / 99%. The
+  SECOND buyer (one copy ahead) for 6-9 sales at 48-95 a year: 21% / 75%, 16 days. They agree with E175, which pooled 48+
+  a year and used the month's median where this uses Pn; the year's sales matter about as much as the month's, which the
+  mock (month only) did not show.
+  THE PHONE (page/app/app.js): sellCard(sl, x) follows pricesCard on a slab's sheet and on a card's (Cards tab); the Prices
+  card lost its two rows "Buyer within N mo" and "eBay copies at or under" (sellKv, stOf gone; fc.st is still in data.bin
+  for the website's column and for an app not yet updated). wkCell(fc, sales last month, sales a year) picks the cell;
+  wkAhead(x) = the copies ahead: row[12][0], the copies listed on eBay at or under the slab's Card Ladder price at the
+  collector's last sweep - NONE when the cheapest of them (row[12][2]) is above what the slab is expected to sell for
+  (x.go, a marked or value-pulled slab); a slab the sweep does not follow (under $100, titles it cannot tell apart) is
+  figured as if none were listed, and the card says so; wkOf reads buyer k + 1 (3 or more copies = the 4th, "read these as
+  the best case"). The card: the tag (Quick = a week buyer in 70%+ of cases, Fair 40-69%, Slow under 40%), two tiles
+  "Buyer within a week" / "Buyer within a month" with a bar each, "Typical wait about N days" (over 60 days when the
+  middle case had none), the eBay line (wkAheadLine), and "Of N past months of lines like it: 6-9 Card Ladder sales in the
+  month, 48-95 in the 12 months to it" (+ "the nearest group with enough cases" when another year group was read). Card
+  data from before this build: "The week and month figures come with the next update of the card data on this phone." A
+  sample slab has no card. WHAT IT IS NOT (told to Brett): a buyer of SOME copy at the line's price, so an upper bound
+  for his own; it assumes cheaper copies sell first; it is measured against the price then, not the lower going price of
+  a marked slab (so slightly cautious there); the eBay count is the sweep's (about 4 in 10 listings read, no auctions).
+  At Brett's minimums a 3-sale month with 48-95 a year reads 40% - "Slow" by a hair.
+  Tests: fraud/site/g106_t1.js on a local build with the table (18 checks: the table's shape and that every cell falls
+  with the buyer number and a month holds at least a week; every priced line against the rule written out again; slabs
+  with none / one / two / five copies ahead, the cheapest copy above the going price, a slab under $100, a thin cell, 60
+  sales in the month; the eBay count changing; a card's sheet; old card data; a sample slab); g105_t1 / t2, g103_t1 and
+  g101_t1 pass on the new app. STILL OFFERED, NOT BUILT: the two figures as website columns; Min sales last month 10 / 20;
+  the recommended slabs by past loss odds; days listed beside the eBay copies.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
