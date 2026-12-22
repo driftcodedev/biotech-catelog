@@ -6090,6 +6090,47 @@ and the site password once), and the old screen's two other jobs kept as small b
   could not be proved twice; Brett was given the question for the reader's chat. NOT BUILT (offered): a label on the
   phone for name-only matches whose words were not all read.
 
+- **HISTORY'S FORECASTING REPLAY WENT INTO "HOW THE MODEL DID" (2026-12-22, g99; phone app g39 / ssc-v60).** Brett:
+  "having the history and forecasting replay is a little bit redundant. I wonder if we should remove the forecasting
+  replay ... there are some components that we should probably transfer ... the slabs with a buyer at or above their
+  price. And your slabs together checked ... we should just specify the number of months ... 82 out of 100 months
+  profited"; the middle slab: "you can move that over too". GRADED ONLY: raw History keeps its own Replay (raw
+  Forecasting has no such box). (1) History (#fhg) has three windows, rec / sc / sl, and opens on Recorded Purchases (a
+  stored 'rp' counts as 'rec'); #fhg-rp, #fhg-cards, #fhg-note, tables.fhg, fhgCards, fhgRowsData, fhgNote, fhgPaint and
+  the help fhg_replay are gone. (2) THE RUN STAYS in graded_fh.js: graded_hist.bin -> FHG.doc (also read by Pre-Sales
+  Spotcheck and the cards' months), fhgRows / fhgCell / fhgRun -> FHG.cells, fhgRow / fhgDetail; only fcgCheckPaint
+  draws it now. (3) The box (#fcg-check, FCK, fckStats) in two groups. "Your slabs together, month by month": Your
+  slabs together, checked = months with a result whose average basket made money ("20 of 24 months profited"; under it
+  the share of all baskets, 200 a month, beside the plan's chance) / Predicted -> actual / Months at or above their low
+  end. "The slabs, one by one": Chance of profit, checked / The middle slab, checked / Slabs at or above their own low
+  end / Slabs with a buyer at or above their price. The figures are the Replay's own (g99_t1.js holds the old
+  arithmetic against the new boxes). (4) The last N months has no cap at 60: FCK.n = 'all' (the All N button, or a
+  number past the file) grows with the file; the month list sorts by its columns; its words wrap so Predicted and
+  Actual both fit beside the pane; closed, the line beside the name shows only while the run on file is this plan's.
+  (5) The phone's card (hmdRun / hmdHtml) has the same two groups and boxes, and the test holds the two equal on one
+  plan. WHY MONTHS BEAT SLABS (asked by Brett, in the ?): winners average +35%, losers -9.5% (2-month hold, his
+  settings of that day: 26 months with a result, 22 in which practically every basket profited, 3 in which none did,
+  1 between; 83% of slabs win in a winning month, 38% in a losing one).
+- **IS A SLAB FOUND ON EBAY BY ITS CERT NUMBER? THE TRIAL (2026-12-22, cert_trial() in collector.py; nothing on the
+  phone is built).** Brett wants on a slab's sheet whether that cert is on eBay, with store, asking price and link - to
+  catch a vendor who denies having a store, and to buy at the price he asks there - "automatic for every scan", by the
+  cert, not by a store name. Run 1 read the item specifics (the wrong place). RUN 2 (01:07-01:29 UTC; 120 graded
+  Pokemon listings, $50-$5,000, US; PSA and CGC, half newly listed, half in eBay's own order): eBay keeps the number in
+  the CONDITION DESCRIPTORS ("Certification Number", beside "Professional Grader" and "Grade") - 99 of 120 listings
+  carry it (PSA 55 of 60, CGC 44 of 60). A SEARCH FOR THE NUMBER BRINGS THE LISTING BACK ON 44 OF THOSE 99: 33 plainly,
+  11 more with searchInDescription (17 also wrote it in the description). PSA 27 of 55, CGC 17 of 44; newly listed 21
+  of 55, eBay's own order 23 of 44. So of the slabs that ARE on eBay, the cert search alone finds about 37% (44 of
+  120). A hit is alone in 27 of 33 plain hits (up to 12 listings came back: compare the number before showing one). The
+  item-specific filter is ignored (37.9 million back). getItem shows the number on 99 of 120, so THE SURE ROUTE is: search
+  the card and grade, open its listings (a call each), compare the numbers - too dear for every scan (a busy card has
+  hundreds of copies, and the collector's own work uses nearly all of the day's 5,000 calls), right for one slab on a tap. Proposed to Brett:
+  the cert search automatic on every scan and typed cert, "Look harder" on a tap; a miss says "not found by cert", never
+  "not on eBay". Also told him: 14.1% is the SELLER's fee (a $200 ask leaves him about $167 after fee and shipping), not
+  a tax a buyer pays; TCGplayer has no cert to search. He dropped the "last sold" line (vendors do not buy on eBay).
+  PSA READS WITHOUT A SPEC: the reader's chat confirmed that a cert "not in any set" has no spec number on its page
+  (nothing to fix there). OFFERED, NOT BUILT: the ✓ from PSA's list of similar sales (another slab of the same card
+  already on file under the card) - it would cover three of the five test slabs.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
