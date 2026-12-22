@@ -63,7 +63,7 @@ const READS_STORE = 'ssc-reads', SHOW_N = 'ssc-show-n', SYNC_STORE = 'ssc-sync',
 const DEFAULTS = {show: 'Saturday Card Show', capital: 10000, hold: 3, under: 14.1, ship: 5.2, bar: 55, slabs: 10, minSales: 3, minSales12: 48, minRoi: 15, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false, kmode: 'min', kinds: 0};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10); slabs: Slabs to buy (2026-12-21: it took the place of share - At most per slab, % - and minNet)
 // How the model did (the Buys tab's card, 2026-12-10; its code is at the end of the file): open or not, the months, the replay
 const HMD_OPEN = 'ssc-hmd-open', HMD_N = 'ssc-hmd-n';
-const HMD = {on: !!LS.get(HMD_OPEN, false), n: Math.min(60, Math.max(3, +LS.get(HMD_N, 30) || 30)), doc: null, st: 'idle', err: '', key: '', res: null, open: new Set()};
+const HMD = {on: !!LS.get(HMD_OPEN, false), n: Math.max(3, +LS.get(HMD_N, 30) || 30), doc: null, st: 'idle', err: '', key: '', res: null, open: new Set()};
 
 /* ---------------- small helpers ---------------- */
 function money(v) { if (v == null || !isFinite(v)) return '-'; const a = Math.abs(v); const s = a >= 100 ? Math.round(a).toLocaleString('en-US') : a.toFixed(2); return (v < 0 ? '-$' : '$') + s; }
@@ -988,7 +988,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g38';
+const APP_VERSION = 'g39';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -3079,7 +3079,7 @@ document.addEventListener('change', e => {
   const sl = UI.sheet ? S.slabs[UI.sheet] : null;
   if (k === 'pct' && sl) { el.value = (Math.round(calc(sl).d * 1000) / 10).toFixed(1); paintSheetNumbers(); }
   else if (k.startsWith('set:')) { renderTop(); renderTabs(); }
-  else if (k === 'hmdN') { const n = Math.round(parseFloat(el.value)); HMD.n = Math.min(60, Math.max(3, isFinite(n) ? n : 30)); LS.set(HMD_N, HMD.n); render(); }
+  else if (k === 'hmdN') { const n = Math.round(parseFloat(el.value)); HMD.n = Math.min(HMD.doc ? HMD.doc.months.length : 600, Math.max(3, isFinite(n) ? n : 30)); LS.set(HMD_N, HMD.n); render(); }
   else if (k.startsWith('num:') && SET_LIM[k.slice(4)]) { el.value = setTxt(k.slice(4)); renderTop(); renderTabs(); }   // left the box: the number as kept
 });
 document.addEventListener('keydown', e => {
@@ -3139,7 +3139,7 @@ function hmdRows(doc, mi, h, P) {
     if (P.minR > 0 && !(en / (buy + P.ship) >= P.minR - 1e-9)) continue;
     const y = c[4 + h - 1];
     rows.push({cid: c[0], li: c[1], std, buy, en, t, pct: (v & 1023) === 1023 ? -1 : (v & 1023) / 1000, p: Math.min(cap, 1 - cdf(qd, t, be)),
-               lo: netOf(std, hmdQ(t, 1 - P.c), P.disc), hi: netOf(std, hmdQ(t, P.c), P.disc), y: y == null ? null : y / (doc.yscale || 1000)});
+               lo: netOf(std, hmdQ(t, 1 - P.c), P.disc), hi: netOf(std, hmdQ(t, P.c), P.disc), y: y == null ? null : y / (doc.yscale || 1000), s: c.length > 12 ? c[12] : null});
   }
   const byChance = (a, b) => Math.round(b.p * 100) - Math.round(a.p * 100) || b.pct - a.pct || b.std - a.std;
   rows.sort(P.order === 'chance' ? byChance : (a, b) => Math.round(b.en / (b.buy + P.ship) * 1000) - Math.round(a.en / (a.buy + P.ship) * 1000) || byChance(a, b));   // buy order: for the list only - the baskets are bought as found
@@ -3186,16 +3186,19 @@ function hmdRun() {                                      // the last N months at
              minR: kHand() ? 0 : Math.max(0, +s.minRoi || 0) / 100, minS: Math.max(0, +s.minSales || 0), minS12: Math.max(0, +s.minSales12 || 0), gate: !!s.gate, order: s.order === 'chance' ? 'chance' : 'money', c: rngC()};
   const key = JSON.stringify(P) + '|' + h + '|' + HMD.n + '|' + doc.t;
   if (HMD.key === key && HMD.res) return HMD.res;
-  const M = doc.months.length, N = Math.min(HMD.n, M), o = {N, h, P, rows: [], red: 0, none: 0, pend: 0, k: 0, at: 0, above: 0, slabs: 0, sAt: 0, prof: 0, pSum: 0, pr: 0, ar: 0, first: 0, won: 0, pp: 0, kp: 0, bn: 0};
+  const M = doc.months.length, N = Math.min(HMD.n, M), o = {N, h, P, rows: [], red: 0, none: 0, pend: 0, k: 0, at: 0, above: 0, slabs: 0, sAt: 0, prof: 0, pSum: 0, pr: 0, ar: 0, first: 0, won: 0, pp: 0, kp: 0, bn: 0, mWon: 0, smid: 0, pmid: 0, by: 0, bnn: 0};
   for (let mi = M - 1; mi >= M - N; mi--) {
     const c = hmdCell(doc, mi, h, P), row = Object.assign({mi, m: doc.months[mi], lv: (doc.lv || [])[mi], first: !!(doc.first && doc.first[mi])}, c);
     o.rows.push(row);
     if (!row.n) { if (c.gated) o.red++; else o.none++; continue; }
+    for (const r of row.rows) { const x = r.s; if (x == null) continue; if (x > 0 && x <= h) { o.by++; o.bnn++; } else if ((x > 0 && x > h) || (x <= 0 && -x >= h)) o.bnn++; }   // a buyer at or above the price within the hold (the website's fhSold)
     if (mi + 1 + h > M - 1) { row.pend = true; row.act = null; o.pend++; continue; }
     if (row.act == null) { row.noprice = true; continue; }
     o.k++; if (row.first) o.first++; if (row.lo != null && row.act >= row.lo) o.at++; if (row.hi != null && row.act >= row.hi) o.above++;
     o.pr += row.out ? row.exp / row.out : 0; o.ar += row.roi || 0; o.bn += row.bn;
     if (row.p != null) { o.kp++; o.pp += row.p; o.won += row.won; }
+    if (row.act > 0) o.mWon++;                             // the month's slabs together made a profit (its average basket)
+    { const L = row.rows.filter(r => r.y != null), q = L.map(r => netOf(r.std, r.y, P.disc) / (r.buy + P.ship)).sort((a, b) => a - b); if (L.length) { o.smid += q[Math.floor((q.length - 1) / 2)]; o.pmid += L.reduce((a, r) => a + r.en / (r.buy + P.ship), 0) / L.length; } }   // the middle slab beside the predicted middle
     for (const r of row.rows) { if (r.y == null) continue; const real = netOf(r.std, r.y, P.disc); o.slabs++; o.pSum += r.p; if (real > 0) o.prof++; if (real >= r.lo) o.sAt++; }
   }
   HMD.key = key; HMD.res = o;
@@ -3221,14 +3224,18 @@ function hmdHtml() {
           ((doc.lines || [])[p.li] ? rtMini(p.cid, doc.lines[p.li], (c ? c[0] : 'card ' + p.cid) + ' · ' + gl(p.li)) : '') + '</div>'; }).join('') + '</div>' : '') + '</div>';
   }).join('');
   return '<div class="card stack hmd" style="gap:10px">' + head +
-    '<div class="frow" style="border:0;padding:0"><span>The last</span><span style="display:flex;align-items:center;gap:6px"><input class="input" style="width:72px;text-align:right" type="text" inputmode="numeric" value="' + HMD.n + '" data-in="hmdN" aria-label="Months"> months</span></div>' +
-    '<div class="kpis hmdk">' + kp('Plans at or above the low end', o.k ? o.at + ' of ' + o.k : '-', o.k ? sh(o.at, o.k) + ' of the months with a result · ' + o.above + ' above the top' : 'no month with a result') +
-    kp('Slabs at or above their low end', o.slabs ? nf(o.sAt) + ' of ' + nf(o.slabs) : '-', o.slabs ? sh(o.sAt, o.slabs) + ' of the slabs that qualified (about ' + c100 + '% expected)' : '') +
-    kp('Chance of profit, checked', o.slabs ? sh(o.prof, o.slabs) + ' made a profit' : '-', o.slabs ? 'the model said ' + Math.round(o.pSum / o.slabs * 100) + '% on average' : '') +
-    kp('Your slabs together, checked', o.kp ? Math.round(o.won / o.kp * 100) + '% of baskets profited' : '-', o.kp ? 'the plan’s chance showed ' + Math.round(o.pp / o.kp * 100) + '% (' + Math.round(o.bn / o.k) + ' slabs a basket)' : '') +
-    kp('Predicted → actual ROI', o.k ? pctS(o.pr / o.k, 1) + ' → ' + pctS(o.ar / o.k, 1) : '-', 'the average month') + '</div>' +
+    '<div class="frow" style="border:0;padding:0"><span>The last</span><span style="display:flex;align-items:center;gap:6px"><input class="input" style="width:72px;text-align:right" type="text" inputmode="numeric" value="' + Math.min(HMD.n, doc.months.length) + '" data-in="hmdN" aria-label="Months"> months</span></div>' +
+    '<div class="label">Your slabs together, month by month</div><div class="kpis hmdk">' +   // two groups since 2026-12-22 (g99), as the website's: its Forecasting Replay went and its boxes came here
+    kp('Your slabs together, checked', o.k ? o.mWon + ' of ' + o.k + ' months profited' : '-', o.k ? sh(o.mWon, o.k) + ' of the months with a result' + (o.kp ? ' · ' + Math.round(o.won / o.kp * 100) + '% of all baskets; the plan’s chance showed ' + Math.round(o.pp / o.kp * 100) + '% (about ' + Math.round(o.bn / o.k) + ' slabs a basket)' : '') : 'no month with a result') +
+    kp('Predicted → actual ROI', o.k ? pctS(o.pr / o.k, 1) + ' → ' + pctS(o.ar / o.k, 1) : '-', 'the average month') +
+    kp('Months at or above their low end', o.k ? o.at + ' of ' + o.k : '-', o.k ? sh(o.at, o.k) + ' of the months with a result · ' + o.above + ' above the top' : '') + '</div>' +
+    '<div class="label">The slabs, one by one</div><div class="kpis hmdk">' +
+    kp('Chance of profit, checked', o.slabs ? sh(o.prof, o.slabs) + ' made a profit' : '-', o.slabs ? 'the model said ' + Math.round(o.pSum / o.slabs * 100) + '% on average for ' + nf(o.slabs) + ' slabs' : '') +
+    kp('The middle slab, checked', o.k ? pctS(o.smid / o.k, 1) : '-', o.k ? 'its ROI, the average month; predicted ' + pctS(o.pmid / o.k, 1) : '') +
+    kp('At or above their own low end', o.slabs ? sh(o.sAt, o.slabs) : '-', o.slabs ? nf(o.sAt) + ' of ' + nf(o.slabs) + ' (about ' + c100 + '% expected)' : '') +
+    kp('A buyer at or above their price', o.bnn ? sh(o.by, o.bnn) : '-', o.bnn ? nf(o.by) + ' of ' + nf(o.bnn) + ' within the hold' : '') + '</div>' +
     '<p class="note" style="margin:0">Your plan on Show as it is now (' + (+S.settings.hold ? o.h + '-month hold' : '1-month hold: No hold has nothing to look back on') + ', ' + slabsN() + ' slabs to buy, range covers ' + c100 + '%), every grade, $50–$5,000, one copy a slab: each month every slab that passed your plan, knowing only what was known then; 200 baskets of them bought as found the month after (a random order, until the money is gone), sold the hold later. A month’s actual is the average basket, with an unlucky and a lucky one beside it; its prediction the slabs’ middle outcomes added up. ' +
-    [o.red ? o.red + ' red month' + (o.red > 1 ? 's' : '') + ' (no plan)' : '', o.none ? o.none + ' with nothing that cleared your plan' : '', o.pend ? o.pend + ' still holding' : '', o.first ? o.first + ' marked * used the whole period’s odds (hindsight)' : ''].filter(Boolean).join(' · ') + '. The market levels and rules were chosen on these months: read it as an upper bound. The same months as the website’s History.</p>' +
+    [o.red ? o.red + ' red month' + (o.red > 1 ? 's' : '') + ' (no plan)' : '', o.none ? o.none + ' with nothing that cleared your plan' : '', o.pend ? o.pend + ' still holding' : '', o.first ? o.first + ' marked * used the whole period’s odds (hindsight)' : ''].filter(Boolean).join(' · ') + '. The market levels and rules were chosen on these months: read it as an upper bound. The same months as the website’s How the model did.</p>' +
     '<div class="hmdlist">' + rows + '</div></div>';
 }
 

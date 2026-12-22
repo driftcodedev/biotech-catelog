@@ -723,7 +723,7 @@
     <h3>What to buy<button class="help" data-h="fcg_picks">?</button></h3>
     <div id="fcg-summary" class="al-now"></div>
     <details class="fcg-check" id="fcg-check"><summary>How the model did<button class="help" data-h="fcg_check">?</button><span class="dim fcg-check-sum" id="fcg-check-sum"></span></summary>
-      <div class="fcg-check-ctl"><label>The last <input type="number" id="fcg-check-n" min="3" max="60" step="1" value="30"> months</label><span class="dim" id="fcg-check-run"></span></div>
+      <div class="fcg-check-ctl"><label>The last <input type="number" id="fcg-check-n" min="3" step="1" value="30"> months</label><button type="button" class="linkbtn" id="fcg-check-all" title="Every month on file" hidden>All</button><span class="dim" id="fcg-check-run"></span></div>
       <div id="fcg-check-body"></div>
     </details>
     <div class="gmode fcg-gmode" id="fcg-gmode"><button type="button" class="gm2" id="fcg-gm-grades" title="Which grades and graders to list (this page's own ticks)">Grading <span id="fcg-gm-gn"></span> &#9662;</button><span class="gterms" id="fcg-gm-terms" hidden></span></div>
@@ -840,21 +840,10 @@
   </div>
   <div class="al-card fcg-main" id="fhg-main">
     <button type="button" class="actbtn fc-unfold fcg-unfold" id="fhg-unfold" hidden title="Show the inputs again">&#9656; Inputs</button>
-    <div id="fhg" class="fh" data-win="rp">
-  <!-- History's three windows (2026-11-05, Brett: "instead of have 3 separate panes, we can give them three separate windows") -->
-  <div class="fhg-wins" id="fhg-wins"><button type="button" class="fvchip on" data-w="rp" title="Graded Forecasting's plan run on every month since 2022, with only what was known then">Forecasting Replay</button><button type="button" class="fvchip" data-w="rec" title="The purchases you recorded on Purchases (Record Purchases), scored when each hold is up">Recorded Purchases<span class="n" id="nfhr">0</span></button><button type="button" class="fvchip" data-w="sc" title="The green rows you sent from Forecasting or Recording, each slab looked back on with the model, month by month since 2022">Pre-Sales Spotcheck<span class="n" id="nfhs">0</span></button><button type="button" class="fvchip" data-w="sl" title="Will it sell? Each month’s Forecasting list, followed: did buyers pay the list’s price or more on Card Ladder, and did the copies listed on eBay sell">Sell check<span class="n" id="nfhl">0</span></button></div>
+    <div id="fhg" class="fh" data-win="rec">
+  <!-- History's three windows (2026-11-05, Brett: "instead of have 3 separate panes, we can give them three separate windows"; Forecasting Replay went on 2026-12-22: How the model did, above Forecasting's list, shows the same run) -->
+  <div class="fhg-wins" id="fhg-wins"><button type="button" class="fvchip on" data-w="rec" title="The purchases you recorded on Purchases (Record Purchases), scored when each hold is up">Recorded Purchases<span class="n" id="nfhr">0</span></button><button type="button" class="fvchip" data-w="sc" title="The green rows you sent from Forecasting or Recording, each slab looked back on with the model, month by month since 2022">Pre-Sales Spotcheck<span class="n" id="nfhs">0</span></button><button type="button" class="fvchip" data-w="sl" title="Will it sell? Each month’s Forecasting list, followed: did buyers pay the list’s price or more on Card Ladder, and did the copies listed on eBay sell">Sell check<span class="n" id="nfhl">0</span></button></div>
   <div class="fhg-holdbar" id="fhg-hold"></div>
-  <div class="dim fhg-note" id="fhg-note"></div>
-  <div id="fhg-cards"></div>
-  <div id="fhg-rp">
-  <h3>Forecasting Replay<button class="help" data-h="fhg_replay">?</button></h3>
-  <div class="controls fhg-ctl"><input type="search" id="q-fhg" hidden><select id="set-fhg" hidden><option value=""></option></select><span class="count" id="count-fhg"></span><span class="dim" id="fhg-run"></span></div>
-  <div class="ranges" id="ranges-fhg"><button class="reset" id="reset-fhg" hidden>Reset filters</button></div>
-  <div class="wrap fhg-wrap"><table class="wide fhgt">
-  <thead><tr class="grp"><th colspan="2"></th><th colspan="2" class="band">Predicted</th><th colspan="2" class="band">Actual</th></tr><tr><th class="rn" title="Row number in the current sort">Row</th><th data-k="m">Month<span class="s">⇅</span></th><th data-k="pn" class="num" title="the plan's predicted net that month: its slabs' average outcomes added up, after eBay's fee and the shipping; under it, the plan's range (Range covers in Your plan)">Net<span class="s">⇅</span></th><th data-k="pr" class="num" title="the predicted net on the money spent; under it, the range on the same money">ROI<span class="s">⇅</span></th><th data-k="an" class="num" title="what the slabs made when the hold was up, at Card Ladder's price then, after eBay's fee and the shipping; above the top, in range, or below the low end">Net<span class="s">⇅</span></th><th data-k="ar" class="num" title="the actual net on the money spent">ROI<span class="s">⇅</span></th></tr></thead>
-  <tbody id="rows-fhg"></tbody></table></div>
-  <button class="more" id="more-fhg" hidden>Show more</button>
-  </div>
   <div id="fhg-rec">
   <h3>Recorded Purchases<button class="help" data-h="fhg_recorded">?</button></h3>
   <div id="fhr-cards"></div>

@@ -716,12 +716,11 @@ tr.fcr-smp td.fcr-nm::after { content:'sample'; display:inline-block; margin-lef
 input.fcr-d { font:inherit; font-size:12px; width:58px; padding:3px 5px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); text-align:right; }
 .fcr-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:2px 0 8px; }
 /* Forecast History > Graded cards */
-#fhg .fhg-note { margin:6px 0 2px; font-size:12px; }
 #fhg .fc-stats { grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); }
 #fhg .controls, #fhg .ranges { padding-left:0; padding-right:0; }
 #fhg table td, #fhg table th { white-space:nowrap; }
 #fhg table td.fhg-none { white-space:nowrap; }
-#fhg tr.fhg-row, #fhg tr.fhr-row { cursor:pointer; }
+#fhg tr.fhr-row { cursor:pointer; }
 #fhg tr.open > td { font-weight:600; }
 #fhg td.fhr-on { background:rgba(34,197,94,.13); }
 #fhg th.fhr-on { background:rgba(34,197,94,.22); }
@@ -787,9 +786,8 @@ input.fcr-px:focus, input.fcr-d:focus { border-color:var(--link); outline:none; 
 .fcg-spotw { display:inline-flex; align-items:center; gap:2px; margin-left:6px; }
 #p-fc.gm-pl .fcg-spotw, #p-fc.gm-hi .fcg-spotw { display:none; }
 .fcg-spot:disabled { opacity:.5; cursor:wait; }
-/* History's three windows (2026-11-05): Forecasting Replay / Recorded Purchases / Pre-Sales Spotcheck */
+/* History's three windows (2026-11-05): Recorded Purchases / Pre-Sales Spotcheck / Sell check (the Replay went 2026-12-22) */
 .fhg-wins { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:2px 0 8px; }
-#fhg:not([data-win="rp"]) #fhg-rp, #fhg:not([data-win="rp"]) #fhg-note, #fhg:not([data-win="rp"]) #fhg-cards,
 #fhg:not([data-win="rec"]) #fhg-rec, #fhg:not([data-win="sc"]) #fhg-sc, #fhg:not([data-win="sl"]) #fhg-sl { display:none !important; }
 /* History > Sell check (2026-12-19) and the "Will it sell?" columns */
 .fcg-stlow { opacity:.75; }
@@ -933,7 +931,13 @@ html.shell, html.shell body { background:var(--bg); }
 .fcg-check .fc-stats { grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); }
 .fcg-check .fc-stats .stat .v { font-size:16px; }
 .fcg-check .fck-note { font-size:12px; margin:6px 0 8px; }
-.fcg-check .fck-wrap { max-height:440px; overflow:auto; }
+.fcg-check .fck-wrap { max-height:max(440px, 62vh); overflow:auto; }
+.fcg-check .fck-h { margin:10px 0 0; font-size:12.5px; font-weight:600; color:var(--muted); }
+.fcg-check .fck-h + .fc-stats { margin-top:4px; }
+.fcg-check table.fck-t { width:100%; }
+.fcg-check .fck-t > tbody > tr.fck-row > td:first-child { white-space:normal; min-width:230px; }   /* the month's words wrap, so Predicted and Actual both fit beside the plan pane */
+.fcg-check .fck-t th[data-fcks] { cursor:pointer; user-select:none; }
+.fcg-check .fck-t th .s { color:var(--muted); font-weight:400; margin-left:4px; font-size:11px; }
 .fcg-check .fck-t thead th { position:sticky; top:0; z-index:1; }
 .fcg-check .fck-t tr.grp th { position:static; }
 .fcg-check .fck-t tr.fck-has { cursor:pointer; }

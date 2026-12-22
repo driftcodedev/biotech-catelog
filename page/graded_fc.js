@@ -573,7 +573,7 @@ function fcgMeta() {
   const md = typeof fcgMode === 'function' ? fcgMode() : 'fc';
   m.textContent = md === 'rc' ? 'Forecast · graded cards (PSA and CGC) · Recording: the slabs you recorded at a card show, best to buy first - green: buy it with the capital left; Yes: you bought it at your price; No: the vendor wanted more (it goes to the bottom)'
     : md === 'pl' ? 'Forecast · graded cards (PSA and CGC) · Purchases: the slabs you bought (marked Yes on Recording), what you paid and what they are expected to make; Record Purchases keeps them on History'
-    : md === 'hi' ? 'Forecast · graded cards (PSA and CGC) · History: Forecasting Replay (the plan run on every month since 2022 with only what was known then), Recorded Purchases, and Pre-Sales Spotcheck (the green rows you sent, looked back)'
+    : md === 'hi' ? 'Forecast · graded cards (PSA and CGC) · History: Recorded Purchases, Pre-Sales Spotcheck (the green rows you sent, looked back) and Sell check. How the plan did in the past months is on Forecasting: How the model did'
     : 'Forecast · graded cards (PSA and CGC) · which slabs to buy at a vendor and sell on eBay, every slab Card Ladder prices assumed for sale; the Chance of profit follows the market’s level (green / amber / red), the kind of line and the hold' + (D ? ' · ' + D.model : '');
 }
 // the cells
@@ -828,7 +828,7 @@ fcgColsSeed('fcg'); fcgColsApply('fcg');
 const fcgMode = () => ['rc', 'pl', 'hi'].includes(NAV.gm) ? NAV.gm : 'fc';
 function fcgDiscPaint() {                                  // the % under box: Forecasting's own, Recording's starting %, none on Planning
   const m = fcgMode(); $('fcg-disc').value = m === 'rc' ? FCG_IN.rdisc : FCG_IN.disc;
-  $('fcg-disc-note').textContent = m === 'rc' ? 'Recording: the % a newly recorded slab starts at - each row has its own % Under box (what the vendor will take). Forecasting keeps its own % under.' : m === 'hi' ? 'History: the replay runs these boxes, with Forecasting’s % under (the same box as on Forecasting).' : '';
+  $('fcg-disc-note').textContent = m === 'rc' ? 'Recording: the % a newly recorded slab starts at - each row has its own % Under box (what the vendor will take). Forecasting keeps its own % under.' : m === 'hi' ? 'History reads Hold for and Range covers here; what was bought keeps the price and % under it was recorded with.' : '';
 }
 function fcgInputsPaint() {
   const I = FCG_IN;
@@ -854,7 +854,7 @@ function fcgChanged() {
   fcgGsetSoon();
   fcgSlabsPaint();
   fcgRegime(); if (GR.doc) { tables.fcg.apply(); if (typeof fcrApplyAll === 'function') fcrApplyAll(); }
-  if (m === 'hi' && typeof fhgRender === 'function') fhgRender();   // History: the replay follows the pane
+  if (m === 'hi' && typeof fhgRender === 'function') fhgRender();   // History: its hold and ranges follow the pane
 }
 $('fcg-side').addEventListener('change', e => { if (e.target.closest('input, select')) fcgChanged(); });
 $('fcg-side').addEventListener('input', e => { if (e.target.type === 'number') { clearTimeout(FCG.tm); FCG.tm = setTimeout(fcgChanged, 400); } });
@@ -1190,7 +1190,7 @@ Object.assign(HELP, {
     '## What it means',
     'The shared part makes slabs rise and fall together, like a real market: when it sours most picks lose at once. So more slabs raise this chance only up to about ten, and it is not simply higher than each slab’s own chance. What more slabs still do is narrow the range.',
     '## Keep in mind',
-    '- The 70% market share was set on History (2026-12-21): with the raw tab’s 50% the plan’s low end sat too high - baskets made at least it in 68% of the 2-month months where 90% was promised; with 70%, 79% (3 months: 81% and 88%). History’s boxes show how it holds.',
+    '- The 70% market share was set on History (2026-12-21): with the raw tab’s 50% the plan’s low end sat too high - baskets made at least it in 68% of the 2-month months where 90% was promised; with 70%, 79% (3 months: 81% and 88%). How the model did shows how it holds.',
     '- The draws start from the same seed every time, so the same settings always give the same number - but any change to the list of slabs reshuffles them, and the range’s ends can move by a few percent for that reason alone.',
     '- A draw reads the percentiles as they are, so a few slabs in a draw land far above their middle (now and then above +170%). That is why the range’s top end sits much further from the Predicted net profit than its low end does.',
     '- Chance of profit (this slab) is the column; this is the whole plan.'].join('\n'),
@@ -1239,11 +1239,11 @@ Object.assign(HELP, {
     '## Where it acts',
     '- **Forecasting:** lists only the slabs that clear it; the plan buys among them.',
     '- **Recording:** keeps every row you scanned, but gives money only to the ones that clear it.',
-    '- **History › Forecasting Replay:** month by month - a slab counts in a past month only if it sold that many times in that month. A Charizard with 10 sales in January can be bought in January’s plan and left out in November’s, with 9.',
+    '- **How the model did:** month by month - a slab counts in a past month only if it sold that many times in that month. A Charizard with 10 sales in January can be bought in January’s plan and left out in November’s, with 9.',
     '- **The phone app** has the same box (Show tab: Min sales last mo); Sync from phone / Sync from website copy it.',
     '## Why use it',
     '- A line with few sales has a noisy monthly price, so its reading (extended, still falling) means less, and a slab of it may take longer to sell.',
-    '- The replay only ever picks lines with 3+ sales in the month (it needs their price), so 1 to 3 changes nothing there.',
+    '- How the model did only ever picks lines with 3+ sales in the month (it needs their price), so 1 to 3 changes nothing there.',
     '- **Why 3, not 5:** with 48 or more sales in the last 12 months (the box below), last month’s count hardly mattered - lines with 1 to 5 sales last month found a buyer at their going price within 30 days 84-88% of the time (2022-2026). 3 is the number of sales the standard price itself needs to rest on last month alone.'].join('\n'),
     now: () => { const I = fcgInputs(); return I.minsales > 0 ? 'now: ' + I.minsales + '+ sales last month' : 'now: no minimum'; }},
   fcg_minsales12: {t: 'Min Card Ladder sales in the last 12 months', md: 1, m: [
@@ -1258,7 +1258,7 @@ Object.assign(HELP, {
     '| 96 or more | 94% | 98% | 99% |',
     'The same split held in the falling market of 2022.',
     '## Where it acts',
-    '- **Forecasting:** lists only the slabs that clear it; **Recording:** keeps every row but gives money only to those; **History › Forecasting Replay:** month by month, the 12 months to that month.',
+    '- **Forecasting:** lists only the slabs that clear it; **Recording:** keeps every row but gives money only to those; **How the model did:** month by month, the 12 months to that month.',
     '- The **Buyer within hold** column shows the share for each slab’s own sales; the README’s “Will it sell?” page has the rest.'].join('\n'),
     now: () => { const I = fcgInputs(); return I.minsales12 > 0 ? 'now: ' + I.minsales12 + '+ sales in the last 12 months' : 'now: no minimum'; }},
   fcg_st: {t: 'Buyer within hold', md: 1, m: [
@@ -1294,7 +1294,7 @@ Object.assign(HELP, {
     '## Where it acts',
     '- **Forecasting** lists only the slabs of the kinds that are on; the plan buys among them, in Buy first’s order.',
     '- **Recording** keeps every row you scanned, but gives money only to the slabs that qualify.',
-    '- **History › Forecasting Replay** and **How the model did** buy only them in each past month - By minimums with the odds as they were known that month, By hand the ticked kinds as each line read that month.',
+    '- **How the model did** buys only them in each past month - By minimums with the odds as they were known that month, By hand the ticked kinds as each line read that month.',
     '- **The phone app** has the same pop-up (Show tab); Sync from phone / Sync from website carry the mode, the ticks and the two minimums.',
     '## How the plan spends',
     '1. **Order the slabs that qualify** best to buy first, as Buy first in Your plan says: **Most money** - the predicted return on the money each takes, then the Chance of profit, the tie-breaker, the higher price; or **Best chance of profit**.',
@@ -1352,7 +1352,7 @@ Object.assign(HELP, {
     '## When they differ',
     'They part when a kind of line with a lower chance is predicted a higher return: Most money buys it first, Best chance of profit buys the surer kind first. With a capital that buys every slab that clears the bar, the two orders buy the same slabs.',
     '## Where it acts',
-    '- Forecasting (the green rows and Best to Buy), Recording (the green rows), Purchases’ Best to Buy, History’s replay (each past month’s plan) and How the model did - so you can see which order did better.',
+    '- Forecasting (the green rows and Best to Buy), Recording (the green rows), Purchases’ Best to Buy and the order How the model did lists each past month’s slabs in (its baskets are bought as found, so the order hardly moves its figures).',
     '- The phone app has the same choice (Show tab); Sync from phone / Sync from website copy it.',
     '- Kept through a refresh in this browser.'].join('\n'),
     now: () => 'now: <b>' + (fcgInputs().order === 'chance' ? 'Best chance of profit' : 'Most money') + '</b>'},
@@ -1370,7 +1370,7 @@ Object.assign(HELP, {
     '## Where it acts',
     '- Under every Net and ROI on Forecasting, Recording and Purchases, the plan’s Likely range, History’s predicted ranges, How the model did (at or above the low end) and the phone app.',
     '- It does not change what is bought: the chance bar does.',
-    '- The steps are 5% because History’s replay keeps its grids in 5% steps.'].join('\n'),
+    '- The steps are 5% because the past months’ odds are kept in 5% steps.'].join('\n'),
     now: () => { const I = fcgInputs(); return 'now: <b>' + Math.round(I.rng * 100) + '%</b> - ' + esc(fcgRngWord(I.rng)); }},
   fcg_sync: {t: 'Sync from phone', md: 1, m: [
     '> Copies the phone app’s Your Plan into these boxes, so this page plans with the same numbers the phone used at the show.',
