@@ -290,3 +290,18 @@ button.rvb:disabled,button.tbtn:disabled{opacity:.4;cursor:default}
 .sbfig:first-child{border-top:0}
 .sbfig b{font:700 16px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .sbfig b.kup{color:var(--grt)}.sbfig b.kdn{color:var(--rdt)}
+/* the Cards tab (2026-12-22, g42) and Card Ladder's picture on a sheet */
+.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.crow{padding:8px 12px 8px 8px}
+.cthumb{flex:none;width:44px;height:66px;border-radius:6px;background:#1A2029;overflow:hidden;display:block}
+.cthumb img{width:100%;height:100%;object-fit:contain;display:block}
+.gtags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.gtag{font:600 11px Inter,sans-serif;padding:2px 6px;border-radius:6px;background:#232B36;color:var(--mu);white-space:nowrap}
+.gtag.ok{background:rgba(61,214,140,.18);color:var(--grt)}
+select.input{padding:0 8px;min-width:0;flex:1}
+.addstrip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 8px 14px;border-radius:12px;background:rgba(90,169,255,.14);color:var(--blt);font-weight:600;font-size:14px}
+.cpw{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.cardpic{background:none;border:0;padding:0;cursor:pointer;display:block;max-width:100%}
+.cardpic img{display:block;width:124px;height:200px;object-fit:contain;border-radius:8px}
+.cpw.big .cardpic{width:100%}
+.cpw.big .cardpic img{width:100%;height:70vh}

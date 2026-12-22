@@ -186,7 +186,10 @@ if (!LS.get('ssc-under10', 0)) {
 S.marks = S.marks || {};
 let UI = {tab: 'tables', openTable: null, sheet: null, view: 'slab', rec: false, recMini: false, recTable: null, recStart: 0,
   feed: [], feedN: 0, dup: null, draftVendor: '', sort: 'best', q: '', pickGk: null, confirmNew: false, sending: false, recMsg: null, addCert: '', camErr: null,
-  test: false, scanMsg: null, tpol: false, tdist: '', tnote: '', find: ''};
+  test: false, scanMsg: null, tpol: false, tdist: '', tnote: '', find: '',
+  card: null, cardSl: null, cardAdd: null, cardPick: false, picBig: false, cq: '', cmode: 'buy', cgr: '', cgd: '', cshow: 60, ctop: 0};   // the Cards tab (g42)
+// the slab whose sheet is open: one on a table, or the Cards tab's card (on no table, saved nowhere)
+const openSl = () => UI.card ? UI.cardSl : UI.sheet ? S.slabs[UI.sheet] : null;
 let SAVE_T = 0;
 function save() { clearTimeout(SAVE_T); SAVE_T = setTimeout(() => LS.set(STATE_STORE, S), 150); }
 const slabsArr = () => Object.values(S.slabs);
@@ -441,7 +444,7 @@ function calc(sl) {
     const a = sl.auth || {};
     Object.assign(x, {grader: (sl.grader || '').toUpperCase(), gk: sl.gk || null, known: !!c,
       name: c ? c[0] : a.subject ? titleCase(a.subject) : (sl.grader || '').toUpperCase() + ' ' + sl.cert,
-      sub: c ? (c[1] + (c[2] ? ' #' + c[2] : '')) : a.brand ? titleCase(a.brand) + (a.num ? ' #' + a.num : '')
+      sub: c ? (c[1] + (c[2] ? ' #' + String(c[2]).replace(/\/none$/, '') : '')) : a.brand ? titleCase(a.brand) + (a.num ? ' #' + a.num : '')
         : sl.look === 'queued' || sl.look === 'looking' ? 'Looking it up with PSA…' : 'Tap to find the card',
       std: r ? r[2] : null, win: r && r[3] ? r[3] + ' days' : null, n: r ? r[4] : null, n12: r ? r[5] : null, conf: r ? r[6] : null,
       sold: r ? r[7] : null, pc: r ? r[8] : null, soldPC: r ? r[9] : null, clv: r ? r[10] : null, card: c, row: r, img: c ? c[7] : null, down: pgk !== sl.gk ? pgk : null,
@@ -747,7 +750,7 @@ function readsApply() {                                   // each real slab with
     } else if (ok && mine && rd.gk && sl.cid === rd.cid && sl.gk !== rd.gk) { sl.gk = rd.gk; ch = true; }   // your card, the grader's grade
     else if (!ok && sl.rdWhy !== (rd.why || 'no card')) { sl.rdWhy = rd.why || 'no card'; ch = true; }
   }
-  if (ch) save();
+  if (ch) { save(); mergeNamed(); }                       // (a slab added by name whose own slab has now been read: one slab)
   return ch;
 }
 // Slabs still shown as links, scanned lately: their reads are on the way (the cert pages take a few minutes to be read)
@@ -830,7 +833,7 @@ async function recordScans(name) {
     await sendParts(head, slabs, 40);
     LS.set(SHOW_N, showNext());
     const known = slabs.filter(x => x[0] != null).length;
-    UI.scanRecMsg = ['ok', 'Recorded “' + head.name + '”: ' + real.length + ' slab' + (real.length > 1 ? 's' : '') + (known < real.length ? ' (' + known + ' named so far - the rest are named on the website as their cert pages are read)' : '') + '. It shows on the website under History › Pre-Sales Spotcheck in a minute or two.'];
+    UI.scanRecMsg = ['ok', 'Recorded “' + head.name + '”: ' + real.length + ' slab' + (real.length > 1 ? 's' : '') + (known < real.length ? ' (' + known + ' named so far - the rest are named on the website as their cert pages are read)' : '') + '.' + namedOut() + ' It shows on the website under History › Pre-Sales Spotcheck in a minute or two.'];
   } catch (e) { const w = await sendWhy(e); UI.scanRecMsg = ['warn', w ? 'The set was not recorded: ' + w + '.' : 'Could not reach the collector (' + (e.message || e) + '). The set was not recorded - try again when you have signal.']; }
   UI.sending = false; render();
 }
@@ -1005,7 +1008,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g41';
+const APP_VERSION = 'g42';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -1948,7 +1951,7 @@ async function pumpLookups() {
     for (;;) {
       const sl = slabsArr().find(x => !x.demo && x.look === 'queued');
       if (!sl) break;
-      await lookup(sl); save();
+      await lookup(sl); save(); mergeNamed();
       if (UI.rec) recDraw(); else render();
     }
   } finally { LQ = false; }
@@ -1995,6 +1998,7 @@ const ICON = {
   back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   x: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   scan: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 9v6M10 9v6M13 9v6M16 9v6"/></svg>',
+  cards: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="6" width="12" height="15" rx="2"/><path d="M5 17.5A2 2 0 0 1 4 16V5a2 2 0 0 1 2-2h9"/></svg>',
   tables: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><rect x="3" y="12" width="18" height="5" rx="1.5"/><path d="M7 20h10"/></svg>',
   buys: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>',
   show: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>'
@@ -2013,11 +2017,11 @@ function rowHtml(o, P, withTable) {
   else if (isSus && sl.st !== 'declined') { tag = 'Suspect price'; tc = 't-check'; }
   const t = withTable ? tableOf(sl.t) || {} : null, s = S.settings;
   const ask = sl.vp != null ? 'Vendor ' + money(sl.vp) : sl.vd != null ? 'Vendor ' + sl.vd.toFixed(1) + '% under' : 'At your ' + s.under.toFixed(1) + '%';
-  const line2 = x.std == null ? (identified(sl) ? 'No Card Ladder price' + (x.pc != null ? ' · PC ' + money(x.pc) : '') : x.known || sl.auth ? (sl.grader || '').toUpperCase() + ' ' + sl.cert : '')
+  const line2 = x.std == null ? (identified(sl) ? 'No Card Ladder price' + (x.pc != null ? ' · PC ' + money(x.pc) : '') : x.known || sl.auth ? (sl.grader || '').toUpperCase() + (sl.cert ? ' ' + sl.cert : '') : '')
     : (withTable ? 'Table ' + (t.n || '?') + ' · ' : '') + ask + ' · pay ' + money(x.pay) + (x.down ? ' · priced as ' + gkLabel(x.down) + ' ↓' : '');
   return '<button class="row' + (inPlan ? ' buy' : '') + (sl.st === 'declined' ? ' gone' : '') + (few && !inPlan ? ' few' : '') + '" data-a="open" data-id="' + esc(sl.id) + '">' +
     badge(x) + '<span class="rmain"><span class="rname">' + esc(x.name) + '</span><span class="rsub">' + esc(x.sub) + '</span><span class="rsub">' + esc(line2) +
-    (isSus ? ' · suspect price' : few && x.std != null ? ' · ' + (x.sold || 0) + ' sold last mo' : '') + '</span>' + (soldHint(sl) ? '<span class="rsub">' + esc(soldHint(sl)) + '</span>' : '') + '</span>' +
+    (isSus ? ' · suspect price' : few && x.std != null ? ' · ' + (x.sold || 0) + ' sold last mo' : '') + '</span>' + (sl.byName ? '<span class="rsub">added by name</span>' : soldHint(sl) ? '<span class="rsub">' + esc(soldHint(sl)) + '</span>' : '') + '</span>' +
     '<span class="rside"><span class="' + pillCls(x) + '">' + (x.chance == null ? '-' : pctS(x.chance)) + '</span>' +
     '<span style="font-weight:600">' + (x.std == null ? '' : money(x.std)) + '</span><span style="display:flex;gap:4px;justify-content:flex-end">' + (ebFound(sl) ? '<span class="tag" style="background:rgba(66,133,244,.2);color:var(--blt)">eBay</span>' : '') + '<span class="tag ' + tc + '">' + esc(tag) + '</span></span></span></button>';
 }
@@ -2028,13 +2032,15 @@ function renderTop() {
 }
 function renderTabs() {
   const P = plan(), n = P.chosen.length, on = k => 'tab' + (UI.tab === k ? ' on' : '');
-  // THREE TABS (2026-12-19, Brett: "scans is a little bit redundant, because if I go to tables and click new table, then it
+  // CARDS (2026-12-22, g42; Brett: "On the left of Tables, I would like to add an additional tab called Cards"): see THE CARDS TAB.
+  // THREE TABS BEFORE IT (2026-12-19, Brett: "scans is a little bit redundant, because if I go to tables and click new table, then it
   // just goes to the scans ... we could remove the scans thing"): Tables · Buys · Show. The camera's screen (scanHtml) is
   // still there, without a tab: it shows while a table is recorded and while a video is read (under Tables), and in Test
   // mode (under Show, where its button is).
   const cam = UI.tab === 'scan', lit = (k, yes) => 'tab' + (yes ? ' on' : '');
-  $('tabs').style.gridTemplateColumns = 'repeat(3,minmax(0,1fr))';
+  $('tabs').style.gridTemplateColumns = 'repeat(4,minmax(0,1fr))';
   $('tabs').innerHTML =
+    '<button class="' + on('cards') + '" data-a="tab" data-v="cards">' + ICON.cards + 'Cards</button>' +
     '<button class="' + lit('tables', UI.tab === 'tables' || (cam && !UI.test)) + '" data-a="tab" data-v="tables">' + ICON.tables + 'Tables</button>' +
     '<button class="' + on('plan') + '" data-a="tab" data-v="plan">' + ICON.buys + 'Buys' + (n ? '<span class="count">' + n + '</span>' : '') + '</button>' +
     '<button class="' + lit('show', UI.tab === 'show' || (cam && UI.test)) + '" data-a="tab" data-v="show">' + ICON.show + 'Show</button>';
@@ -2049,21 +2055,23 @@ function drawErrHtml(e, what) {
     '<div class="small" style="margin-top:6px;word-break:break-word">' + esc(String((e && e.message) || e)) + ' · app ' + APP_VERSION + (at ? '<br>' + esc(at.slice(0, 400)) : '') + '</div>' +
     '<button class="btn sm" style="margin-top:8px" data-a="appreload">Reload</button></div>';
 }
-function mainHtml() { return UI.tab === 'scan' ? scanHtml() : UI.tab === 'tables' ? (UI.openTable ? tableHtml() : tablesHtml()) : UI.tab === 'plan' ? planHtml() : showHtml(); }
+function mainHtml() { return UI.tab === 'scan' ? scanHtml() : UI.tab === 'tables' ? (UI.openTable ? tableHtml() : tablesHtml()) : UI.tab === 'plan' ? planHtml() : UI.tab === 'cards' ? cardsHtml() : showHtml(); }
 function render() {
   if (UI.tab === 'scan' && !(UI.rec || VREAD.on || UI.test)) UI.tab = 'tables';   // the camera's screen has no tab: nothing under way = Tables
   const m = $('main');
   let bad = null, ok = true;
   try { renderTop(); renderTabs(); } catch (e) { bad = e; }
-  try { m.innerHTML = (bad ? '<div class="stack">' + drawErrHtml(bad, 'The top of the screen') + '</div>' : '') + mainHtml() +
-    (UI.rec && UI.recMini && UI.tab !== 'scan' ? '<div id="mini-gap" style="height:150px"></div>' : ''); }      // (room to scroll the last rows clear of the small camera window)
+  const cs = UI.tab === 'cards' ? cardsSig() : '';           // the Cards list as it stands: a slab read meanwhile must not reload its pictures or take the search box's keyboard
+  if (!bad && cs && m.dataset.cards === cs && $('cards-body')) { /* nothing it shows has changed */ }
+  else try { m.dataset.cards = ''; m.innerHTML = (bad ? '<div class="stack">' + drawErrHtml(bad, 'The top of the screen') + '</div>' : '') + mainHtml() +
+    (UI.rec && UI.recMini && UI.tab !== 'scan' ? '<div id="mini-gap" style="height:150px"></div>' : ''); if (cs) { m.dataset.cards = cardsSig(); cardsPics(); } }      // (room to scroll the last rows clear of the small camera window)
   catch (e) { ok = false; m.innerHTML = '<div class="stack">' + drawErrHtml(e, 'This screen') + '</div>'; }
   if (ok && UI.tab === 'scan') {
     const vf = $('vf'), el = VREAD.on && VREAD.el ? VREAD.el : VIDEO;
     if (vf && !vf.contains(el)) { vf.prepend(el); if (el === VIDEO && SCAN.stream) VIDEO.play().catch(() => {}); }
     try { paintScan(); } catch (e) { toast('The scan screen could not be drawn in full: ' + String((e && e.message) || e)); }
   }
-  try { renderSheet(); } catch (e) { UI.sheet = null; try { renderSheet(); } catch (x) {} toast('That slab could not be shown: ' + String((e && e.message) || e)); }
+  try { renderSheet(); } catch (e) { UI.sheet = null; UI.card = null; try { renderSheet(); } catch (x) {} toast('That slab could not be shown: ' + String((e && e.message) || e)); }
   try { renderOverlay(); } catch (e) { toast('A pop-up could not be shown: ' + String((e && e.message) || e)); }
   try { paintRecBar(); } catch (e) { /* the strip is drawn again within a second */ }
 }
@@ -2086,7 +2094,7 @@ function paintRecBar() {                     // the red strip under the top line
 }
 function miniCover() {                       // a slab's sheet, a pop-up or the Review would lie under the small camera window: the app puts the window away meanwhile
   if (!NATIVE) return;
-  const v = UI.rec && UI.recMini ? (UI.sheet || UI.modal || RV.open ? 1 : 0) : -1;
+  const v = UI.rec && UI.recMini ? (UI.sheet || UI.card || UI.modal || RV.open ? 1 : 0) : -1;
   if (v === SCAN.miniCover) return;
   SCAN.miniCover = v;
   if (v >= 0) nativePost({cmd: 'miniHide', on: !!v});
@@ -2113,7 +2121,7 @@ function liveDraw(ms) { if (!LIVE_DRAW.t) LIVE_DRAW.t = setTimeout(liveDrawNow, 
 function liveDrawNow() {
   LIVE_DRAW.t = null;
   if (UI.tab === 'scan') return;
-  if ((LIVE_DRAW.down && Date.now() - LIVE_DRAW.down < 8000) || UI.modal || UI.sheet || RV.open || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) { if (UI.rec) liveDraw(500); return; }
+  if ((LIVE_DRAW.down && Date.now() - LIVE_DRAW.down < 8000) || UI.modal || UI.sheet || UI.card || RV.open || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) { if (UI.rec) liveDraw(500); return; }
   const m = $('main'), keyOf = el => (el.dataset.a || '') + '|' + el.dataset.id; let key = null, top = 0;
   if (m && m.scrollTop > 8) { const mt = m.getBoundingClientRect().top; for (const el of m.querySelectorAll('[data-id]')) { const r = el.getBoundingClientRect(); if (r.bottom > mt + 4) { key = keyOf(el); top = r.top; break; } } }
   render();
@@ -2333,6 +2341,7 @@ function tableHtml() {
     '<div class="seg" role="group" aria-label="Sort">' + [['best', 'Best first'], ['price', 'Price'], ['scan', 'As scanned']].map(p => '<button class="' + (k === p[0] ? 'on' : '') + '" data-a="sort" data-v="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>' +
     os.map(o => rowHtml(o, P, false)).join('') +
     (UI.rec || VREAD.on ? '' : '<button class="btn" data-a="scanmore">Scan more at this table</button>') +
+    (D ? '<button class="btn" data-a="addname" id="add-name">Add a card by name</button>' : '') +
     '<div class="card stack" style="gap:8px"><span class="label">Add a slab by its cert number</span><div style="display:flex;gap:8px"><input class="input" inputmode="numeric" placeholder="PSA 8-9 digits, CGC 10" value="' + esc(UI.addCert) + '" data-in="addCert"><button class="btn" data-a="addcert">Add</button></div></div></div>';
 }
 function planHtml() {
@@ -2580,7 +2589,7 @@ function renderModal() {                                  // Record scans' name 
   }
   const nameBox = '<label class="field"><span class="label">Show name</span><input class="input" type="text" id="recname" maxlength="80" enterkeyhint="send" value="' + esc(m.name) + '" data-in="recname"></label>';
   const body = m.kind === 'recscans'
-    ? '<h2 class="h2">Record scans</h2><p class="note" style="margin:0">' + slabsArr().filter(sl => !sl.demo && sl.cert).length + ' slabs of this show so far go to the website (History › Pre-Sales Spotcheck), with your plan, under this name.</p>' +
+    ? '<h2 class="h2">Record scans</h2><p class="note" style="margin:0">' + slabsArr().filter(sl => !sl.demo && sl.cert).length + ' slabs of this show so far go to the website (History › Pre-Sales Spotcheck), with your plan, under this name.' + namedOut() + '</p>' +
       nameBox + '<div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-a="modalno">Cancel</button><button class="btn primary" style="flex:1" data-a="recscansgo">Record</button></div>'
     : m.kind === 'recpur'
     ? '<h2 class="h2">Record purchases</h2><p class="note" style="margin:0">' + slabsArr().filter(sl => sl.st === 'bought' && !sl.demo && !sl.rec).length + ' slab' + (slabsArr().filter(sl => sl.st === 'bought' && !sl.demo && !sl.rec).length === 1 ? '' : 's') + ' you bought go to the website (History › Recorded Purchases), with what you paid and your plan, under this name.</p>' +
@@ -2598,25 +2607,26 @@ function renderModal() {                                  // Record scans' name 
 }
 function renderSheet() {
   renderModal();
-  const sl = UI.sheet ? S.slabs[UI.sheet] : null, box = $('sheet');
+  const sl = openSl(), box = $('sheet');
   if (!sl) { box.innerHTML = ''; return; }
-  const x = calc(sl), t = tableOf(sl.t) || {};
+  const x = calc(sl), t = tableOf(sl.t) || {}, oldPic = $('cardpicw');
   const head = '<div class="grab"></div><div class="shead">' + badge(x) +
     '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="font:600 18px \'Space Grotesk\',Inter,sans-serif">' + esc(x.name) + '</span>' +
-    '<span class="rsub">' + esc(x.sub) + (x.gk ? ' · ' + esc(gkLabel(x.gk)) : '') + '</span><span class="rsub">Table ' + (t.n || '?') + (t.vendor ? ' · ' + esc(t.vendor) : '') + ' · read ' + hhmm(sl.at) + ' · ' + esc((sl.grader || x.grader || '').toUpperCase() + ' ' + sl.cert) + '</span></div>' +
+    '<span class="rsub">' + esc(x.sub) + (x.gk ? ' · ' + esc(gkLabel(x.gk)) : '') + '</span><span class="rsub">' + (sl.virt ? 'Not on a table yet' : 'Table ' + (t.n || '?') + (t.vendor ? ' · ' + esc(t.vendor) : '') + (sl.cert ? ' · read ' + hhmm(sl.at) + ' · ' + esc((sl.grader || x.grader || '').toUpperCase() + ' ' + sl.cert) : ' · added by name ' + hhmm(sl.at))) + '</span></div>' +
     '<button class="xbtn" data-a="close" aria-label="Close">' + ICON.x + '</button></div>';
-  const body = UI.view === 'review' ? reviewHtml(sl, x) : UI.view === 'search' ? searchHtml(sl, x) : slabHtml(sl, x);
+  const body = sl.virt ? cardSheetHtml(sl, x) : UI.view === 'review' ? reviewHtml(sl, x) : UI.view === 'search' ? searchHtml(sl, x) : slabHtml(sl, x);
   const ob = $('sbody'), keep = ob && box.dataset.sl === sl.id + '|' + UI.view ? ob.scrollTop : 0;
   box.dataset.sl = sl.id + '|' + UI.view;
   // (opened while a table is recorded: the sheet covers the red strip, so it says itself that the recording goes on)
   const recLine = UI.rec && UI.recMini ? '<div id="sheet-rec" style="flex:none;display:flex;align-items:center;gap:8px;padding:6px 16px;background:#3A1518;color:var(--rdt);font:600 13px Inter,sans-serif"><span class="recdot" style="background:var(--rd);flex:none"></span><span>Still recording · <span class="rec-live">' + esc(recText()) + '</span></span></div>' : '';
   box.innerHTML = '<div class="sheetwrap" data-a="closebg"><div class="sheet" role="dialog" aria-label="Slab">' + head + recLine + '<div class="sbody" id="sbody">' + body + '</div></div></div>';
+  const pic = $('cardpicw'); if (pic && oldPic && pic.dataset.u === oldPic.dataset.u) pic.replaceWith(oldPic);   // the same picture stays: a redraw does not load it again
   if (keep) { const nb = $('sbody'); if (nb) nb.scrollTop = keep; }
 }
 function kpisHtml(x) {
   return '<div class="kpi"><div class="label">CL price</div><div class="v">' + money(x.std) + '</div><div class="s">' + (x.std == null ? 'no Card Ladder price' : (x.down ? gkLabel(x.down) + ' ↓ (its own line is thin) · ' : '') + (x.n || '?') + ' sales, ' + (x.win || '30 days')) + '</div></div>' +
     '<div class="kpi"><div class="label">Chance of profit</div><div class="v" style="color:' + (x.chance == null ? 'var(--mu)' : x.chance >= 0.6 ? 'var(--grt)' : x.chance >= S.settings.bar / 100 ? 'var(--blt)' : 'var(--mu)') + '">' + (x.chance == null ? '-' : pctS(x.chance)) + '</div><div class="s">' + S.settings.hold + '-month hold</div></div>' +
-    '<div class="kpi"><div class="label">You pay</div><div class="v">' + money(x.pay) + '</div><div class="s">' + (x.std == null ? '' : (x.dv * 100).toFixed(1) + '% under ' + (x.onVal ? 'CL value' : 'CL price')) + '</div></div>';
+    '<div class="kpi"><div class="label">You pay</div><div class="v">' + money(x.pay) + '</div><div class="s">' + (x.std == null ? '' : Math.abs(x.dv * 100).toFixed(1) + '% ' + (x.dv < -5e-4 ? 'over ' : 'under ') + (x.onVal ? 'CL value' : 'CL price')) + '</div></div>';
 }
 // under the vendor's price: the value the % is taken off, and the same price against the CL price (what the odds are read at)
 function valLine(x) {
@@ -2650,8 +2660,27 @@ function chipsHtml(x) {
   const cur = Math.round(x.dv * 1000) / 10, s = S.settings;
   return [10, 11, 12, 13, 14, 15, 18, 20].map(p => '<button class="chipbtn' + (Math.abs(cur - p) < 0.05 ? ' on' : '') + (Math.abs(s.under - p) < 0.05 ? ' mine' : '') + '" data-a="pct" data-v="' + p + '">' + p + '%</button>').join('');
 }
+// what the vendor asks (a % under or a price) and what comes of it: on a slab's sheet, and as a what-if on a card's (g42)
+function priceCard(sl, x, foot) {
+  const mode = sl.mode || 'pct', cur = Math.round(x.dv * 1000) / 10;
+  return x.std == null ? '' : '<div class="card stack" style="gap:12px"><div class="spread" style="align-items:center"><span class="label">The vendor’s price</span><div class="seg" style="width:150px" role="group" aria-label="Price as">' +
+      '<button class="' + (mode === 'pct' ? 'on' : '') + '" data-a="mode" data-v="pct">% under</button><button class="' + (mode === 'usd' ? 'on' : '') + '" data-a="mode" data-v="usd">$ price</button></div></div>' +
+      (mode === 'pct' ? '<div class="stepper"><button class="stepbtn" data-a="pctstep" data-d="-0.5" aria-label="Half a percent less">−</button><div class="stepval"><div class="pctwrap"><input class="pctin" type="text" inputmode="decimal" value="' + cur.toFixed(1) + '" data-in="pct" data-ch="pct" aria-label="Percent under the Card Ladder price"><span class="pctsign">%</span></div><div class="small muted">under CL value · tap to type</div></div><button class="stepbtn" data-a="pctstep" data-d="0.5" aria-label="Half a percent more">+</button></div>' +
+        '<div class="chips" id="sh-chips">' + chipsHtml(x) + '</div>'
+        : '<label class="field"><span class="small muted">What the vendor will take</span><input class="input" style="height:56px;font:700 26px \'Space Grotesk\',Inter,sans-serif" type="text" inputmode="decimal" placeholder="' + esc(money(x.val * (1 - S.settings.under / 100) - numSet('ship'))) + '" value="' + esc(sl.vpTxt != null ? sl.vpTxt : sl.vp != null ? sl.vp : '') + '" data-in="usd"></label>') +
+      '<div class="small muted" id="sh-val">' + esc(valLine(x)) + '</div>' +
+      '<div class="result" id="sh-result">' + resultHtml(x) + '</div>' + foot + '</div>';
+}
+function pricesCard(sl, x) {
+  const gap = x.clv && x.std ? x.clv / x.std - 1 : 0;
+  return '<div class="card"><div class="label" style="margin-bottom:4px">Prices</div>' +
+    '<div class="kv"><span class="k">Card Ladder price</span><span class="v">' + money(x.std) + (x.std != null ? ' <span class="muted small">(' + (x.n || '?') + ' sales, ' + esc(x.win || '30 days') + ')</span>' : '') + '</span></div>' +
+    '<div class="kv"><span class="k">Card Ladder value</span><span class="v">' + money(x.clv) + (x.conf ? ' (confidence ' + x.conf + '/5)' : '') + (Math.abs(gap) >= 0.25 ? '<span class="flag">≠ CLV</span>' : '') + '</span></div>' +
+    '<div class="kv"><span class="k">PriceCharting (reference)</span><span class="v">' + money(x.pc) + '</span></div>' +
+    '<div class="kv"><span class="k">Sold last month</span><span class="v">CL ' + (x.sold == null ? '-' : x.sold) + ' · PC ' + (x.soldPC == null ? '-' : x.soldPC) + '</span></div>' +
+    (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder sales a year</span><span class="v">' + x.n12 + '</span></div>' : '') + sellKv(sl, x) + '</div>';
+}
 function slabHtml(sl, x) {
-  const mode = sl.mode || 'pct', cur = Math.round(x.dv * 1000) / 10, gap = x.clv && x.std ? x.clv / x.std - 1 : 0;
   let idbox = '';
   if (!sl.demo && sl.look !== 'ok') {
     if (sl.look === 'queued' || sl.look === 'looking') idbox = '<div class="note">Looking this slab up with PSA…</div>';
@@ -2669,21 +2698,10 @@ function slabHtml(sl, x) {
     idbox += '<div class="small muted" id="sh-nu" style="margin:-2px 2px 0">' + (sl.nu === 1 ? '✓ The name and ' + esc(G) + '’s own card number both point to this card.'
       : '✓ Matched by ' + esc(G) + '’s own card number for this card.') + '</div>';
   }
-  return idbox + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' + ebBox(sl) +
-    (x.std == null ? '' : '<div class="card stack" style="gap:12px"><div class="spread" style="align-items:center"><span class="label">The vendor’s price</span><div class="seg" style="width:150px" role="group" aria-label="Price as">' +
-      '<button class="' + (mode === 'pct' ? 'on' : '') + '" data-a="mode" data-v="pct">% under</button><button class="' + (mode === 'usd' ? 'on' : '') + '" data-a="mode" data-v="usd">$ price</button></div></div>' +
-      (mode === 'pct' ? '<div class="stepper"><button class="stepbtn" data-a="pctstep" data-d="-0.5" aria-label="Half a percent less">−</button><div class="stepval"><div class="pctwrap"><input class="pctin" type="text" inputmode="decimal" value="' + cur.toFixed(1) + '" data-in="pct" data-ch="pct" aria-label="Percent under the Card Ladder price"><span class="pctsign">%</span></div><div class="small muted">under CL value · tap to type</div></div><button class="stepbtn" data-a="pctstep" data-d="0.5" aria-label="Half a percent more">+</button></div>' +
-        '<div class="chips" id="sh-chips">' + chipsHtml(x) + '</div>'
-        : '<label class="field"><span class="small muted">What the vendor will take</span><input class="input" style="height:56px;font:700 26px \'Space Grotesk\',Inter,sans-serif" type="text" inputmode="decimal" placeholder="' + esc(money(x.val * (1 - S.settings.under / 100) - numSet('ship'))) + '" value="' + esc(sl.vpTxt != null ? sl.vpTxt : sl.vp != null ? sl.vp : '') + '" data-in="usd"></label>') +
-      '<div class="small muted" id="sh-val">' + esc(valLine(x)) + '</div>' +
-      '<div class="result" id="sh-result">' + resultHtml(x) + '</div><div class="status" role="group" aria-label="Status">' + status + '</div>' +
-      '<div class="spread" style="align-items:center"><span class="small muted" id="sh-plan">' + esc(planLine(sl, x)) + '</span>' + (x.hasVendor ? '<button class="linkbtn" data-a="resetask">Back to my ask</button>' : '') + '</div></div>') +
-    '<div class="card"><div class="label" style="margin-bottom:4px">Prices</div>' +
-    '<div class="kv"><span class="k">Card Ladder price</span><span class="v">' + money(x.std) + (x.std != null ? ' <span class="muted small">(' + (x.n || '?') + ' sales, ' + esc(x.win || '30 days') + ')</span>' : '') + '</span></div>' +
-    '<div class="kv"><span class="k">Card Ladder value</span><span class="v">' + money(x.clv) + (x.conf ? ' (confidence ' + x.conf + '/5)' : '') + (Math.abs(gap) >= 0.25 ? '<span class="flag">≠ CLV</span>' : '') + '</span></div>' +
-    '<div class="kv"><span class="k">PriceCharting (reference)</span><span class="v">' + money(x.pc) + '</span></div>' +
-    '<div class="kv"><span class="k">Sold last month</span><span class="v">CL ' + (x.sold == null ? '-' : x.sold) + ' · PC ' + (x.soldPC == null ? '-' : x.soldPC) + '</span></div>' +
-    (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder sales a year</span><span class="v">' + x.n12 + '</span></div>' : '') + sellKv(sl, x) + '</div>' +
+  return picHtml(sl, x) + idbox + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' + ebBox(sl) +
+    priceCard(sl, x, '<div class="status" role="group" aria-label="Status">' + status + '</div>' +
+      '<div class="spread" style="align-items:center"><span class="small muted" id="sh-plan">' + esc(planLine(sl, x)) + '</span>' + (x.hasVendor ? '<button class="linkbtn" data-a="resetask">Back to my ask</button>' : '') + '</div>') +
+    pricesCard(sl, x) +
     (!sl.demo && identified(sl) ? nativeReviewHtml(sl, x) : '') +   // (Review itself is at the top of the sheet, beside Trend: rtBarHtml)
     realCard(sl, x) + graderCard(sl) + pkCard(sl, x) + csCard(sl, x) + lineCard(sl, x) +
     '<button class="linkbtn" style="color:var(--rdt);align-self:flex-start" data-a="remove">Remove this slab from the table</button>';
@@ -2898,21 +2916,21 @@ function renderOverlay() {
 function setSlab(id, fn) { const sl = S.slabs[id]; if (!sl) return; fn(sl); save(); render(); }
 function setPct(sl, v) { sl.vd = Math.max(0, Math.min(60, Math.round(v * 10) / 10)); sl.vp = null; sl.vpTxt = null; if (sl.st === 'new') sl.st = 'asked'; }
 function paintSheetNumbers() {                // while typing: the numbers only, never the box being typed in
-  const sl = S.slabs[UI.sheet]; if (!sl) return;
+  const sl = openSl(); if (!sl) return;
   const x = calc(sl);
   if ($('sh-kpis')) $('sh-kpis').innerHTML = kpisHtml(x);
   if ($('sh-result')) $('sh-result').innerHTML = resultHtml(x);
   if ($('sh-val')) $('sh-val').textContent = valLine(x);
   if ($('sh-chips')) $('sh-chips').innerHTML = chipsHtml(x);
-  if ($('sh-plan')) $('sh-plan').textContent = planLine(sl, x);
+  if ($('sh-plan')) { const el = $('sh-plan'); if (sl.virt) { const w = whyNot(x); el.textContent = cardVerdict(w); el.style.color = w ? '' : 'var(--grt)'; } else el.textContent = planLine(sl, x); }
   renderTop(); renderTabs();
 }
 // what cannot be done while a table is recorded says so (the page can be browsed meanwhile: sscNativeIn.mini)
 function recBusy() { const t = UI.rec ? tableOf(UI.recTable) : null; toast(VREAD.on ? 'Stop reading the video first.' : 'Tap Done on Table ' + (t ? t.n : '') + ' first - it is still being recorded.'); }
 async function act(a, ds, el) {
-  const sl = UI.sheet ? S.slabs[UI.sheet] : null, s = S.settings;
+  const sl = openSl(), s = S.settings;
   switch (a) {
-    case 'tab': if (VREAD.on || (UI.rec && !UI.recMini)) return toast(VREAD.on ? 'Stop reading the video first.' : 'Stop recording first.'); UI.test = false; UI.tab = ds.v; UI.openTable = null; break;
+    case 'tab': if (VREAD.on || (UI.rec && !UI.recMini)) return toast(VREAD.on ? 'Stop reading the video first.' : 'Stop recording first.'); UI.test = false; cardsLeave(ds.v); UI.tab = ds.v; UI.openTable = null; break;
     case 'recfull': if (!UI.rec) return; UI.recMini = false; nativePost({cmd: 'scanFull'}); break;   // the strip's Camera: the app's camera screen is full again (the page stays where it is, under it)
     case 'recdone': if (UI.rec) stopRec(); return;                                                    // the strip's Done = the camera screen's
     case 'newtable': if (UI.rec || VREAD.on) return; UI.test = false; return startRec(null);   // Tables' New table: recording at once
@@ -2946,12 +2964,24 @@ async function act(a, ds, el) {
       if (UI.rec && UI.tab !== 'scan') render();          // (browsing while another table is recorded: the box is emptied and the slab listed now, not at the next quiet moment)
       return;
     }
-    case 'open': UI.sheet = ds.id; UI.view = 'slab'; UI.q = ''; UI.pickGk = null; break;
-    case 'close': UI.sheet = null; break;
-    case 'closebg': if (el && el.classList && el.classList.contains('sheetwrap')) UI.sheet = null; else return; break;
+    case 'open': UI.sheet = ds.id; UI.card = null; UI.picBig = false; UI.view = 'slab'; UI.q = ''; UI.pickGk = null; break;
+    case 'close': UI.sheet = null; UI.card = null; break;
+    case 'pic': { UI.picBig = !UI.picBig; const b = $('cardpicw'); if (b) b.classList.toggle('big', UI.picBig); return; }   // the card's picture, big in place and small again
+    // ---- the Cards tab (g42)
+    case 'card': cardOpen(+ds.cid); break;
+    case 'cardgk': if (UI.card) { cardSet(UI.card.cid, ds.v); UI.cardPick = false; } break;
+    case 'cmode': UI.cmode = ds.v === 'all' ? 'all' : 'buy'; UI.cshow = 60; break;
+    case 'cclear': UI.cq = ''; UI.cshow = 60; break;
+    case 'cmore': return cardsMore();
+    case 'cardpick': UI.cardPick = true; break;
+    case 'cardadd': return cardAddTo(ds.id);
+    case 'addname': if (!D || !tableOf(UI.openTable)) return; UI.cardAdd = UI.openTable; UI.cprev = UI.cmode; UI.cmode = 'all'; UI.cq = ''; UI.cshow = 60; UI.ctop = 0; UI.tab = 'cards'; UI.openTable = null;
+      render(); $('main').scrollTop = 0; { const b = $('cards-q'); if (b) b.focus(); } return;
+    case 'cardcancel': { const t = UI.cardAdd; cardsLeave('tables'); UI.tab = 'tables'; UI.openTable = tableOf(t) ? t : null; break; }
+    case 'closebg': if (el && el.classList && el.classList.contains('sheetwrap')) { UI.sheet = null; UI.card = null; } else return; break;
     case 'view': UI.view = ds.v; break;
     case 'mode': if (sl) { sl.mode = ds.v; save(); } break;
-    case 'pctstep': if (sl) { setPct(sl, Math.round(calc(sl).d * 1000) / 10 + parseFloat(ds.d)); save(); } break;
+    case 'pctstep': if (sl) { setPct(sl, Math.round(calc(sl).dv * 1000) / 10 + parseFloat(ds.d)); save(); } break;
     case 'pct': if (sl) { setPct(sl, parseFloat(ds.v)); save(); } break;
     case 'resetask': if (sl) { sl.vd = null; sl.vp = null; sl.vpTxt = null; save(); } break;
     case 'pkok': if (sl) { const x = calc(sl); if (susOf(sl, x)) sl.pkOk = {s: x.std, c: x.pk[1].map(q => q[0]).join(','), t: Date.now()}; else delete sl.pkOk; save(); } break;   // a suspect price counted anyway / left out again
@@ -2967,8 +2997,8 @@ async function act(a, ds, el) {
     case 'rvclose': return rvHide(false);
     case 'search': UI.view = 'search'; UI.q = UI.q || (sl && sl.auth ? norm(sl.auth.subject + ' ' + sl.auth.num) : ''); UI.pickGk = sl ? sl.gk : null; break;
     case 'pickgk': UI.pickGk = ds.v; break;
-    case 'pickcid': if (sl) { sl.cid = +ds.v; sl.gk = UI.pickGk || sl.gk; sl.look = sl.gk ? 'ok' : 'manual'; sl.how = 'manual'; sl.lookWhy = sl.gk ? null : 'nf'; sl.cands = null; UI.view = sl.gk ? 'slab' : 'search'; save(); if (!sl.gk) toast('Pick the grade too.'); } break;
-    case 'confirm': if (sl) { sl.look = 'ok'; sl.how = 'confirmed'; save(); UI.view = 'slab'; } break;
+    case 'pickcid': if (sl) { sl.cid = +ds.v; sl.gk = UI.pickGk || sl.gk; sl.look = sl.gk ? 'ok' : 'manual'; sl.how = 'manual'; sl.lookWhy = sl.gk ? null : 'nf'; sl.cands = null; UI.view = sl.gk ? 'slab' : 'search'; save(); if (!sl.gk) toast('Pick the grade too.'); else mergeNamed(); } break;
+    case 'confirm': if (sl) { sl.look = 'ok'; sl.how = 'confirmed'; save(); UI.view = 'slab'; mergeNamed(); } break;
     case 'mark': if (sl && sl.cid != null) return sendMark(sl.cid, +ds.v); return;
     case 'record': if (UI.sending) return; if (!purchasesReady()) break; UI.recMsg = null; UI.modal = {kind: 'recpur', name: recName()}; break;   // the pop-up first (Show's name)
     case 'recpurgo': { const nm = ((($('recname') || {}).value) || '').trim() || recName(); UI.modal = null; render(); return recordPurchases(nm); }
@@ -2985,7 +3015,7 @@ async function act(a, ds, el) {
       const k = t.grader + ':' + t.cert, rd = READS.map.get(k), all = (t.look === 'ok' && t.cid != null ? [t.cid] : []).concat(t.alt || []);
       t.alt = all.filter(c => c !== cid); t.cid = cid; t.gk = (rd && rd.gk) || t.gk; t.look = t.gk ? 'ok' : 'manual'; t.how = 'pick'; t.rdWhy = null; t.cands = null; t.lookWhy = t.gk ? null : 'nf';
       if (rd) { READS.map.set(k, Object.assign({}, rd, {cid, how: 'pick', why: '', alt: t.alt})); readsSave(); }   // (until the collector's own word comes)
-      save(); render();
+      save(); mergeNamed(); render();
       try { await alSend({type: 'npick', t: nextT(), g: t.grader, c: t.cert, cid}); toast('Remembered for this name.'); }
       catch (e) { const w = await sendWhy(e); toast(w ? 'Chosen on this phone, not sent: ' + w + '.' : 'Chosen on this phone (no signal: not remembered for the next slab yet).'); }
       return;
@@ -3080,7 +3110,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   const el = e.target, k = el.dataset && el.dataset.in; if (!k) return;
-  const sl = UI.sheet ? S.slabs[UI.sheet] : null, v = el.value;
+  const sl = openSl(), v = el.value;
   if (k === 'draftVendor') UI.draftVendor = v;
   else if (k === 'tableVendor') { const t = tableOf(UI.openTable); if (t) { t.vendor = v; save(); } }
   else if (k === 'tableEbay') { const t = tableOf(UI.openTable); if (t) { t.ebay = v.trim().replace(/^@/, ''); save(); } }
@@ -3088,6 +3118,7 @@ document.addEventListener('input', e => {
   else if (k.startsWith('tcgf:')) { const t = tableOf(UI.openTable); if (t) { t.tcgf = t.tcgf || {}; t.tcgf[k.slice(5)] = v; save(); UI.tcgErr = ''; const er = $('tcg-err'); if (er) er.remove(); } }
   else if (k === 'addCert') UI.addCert = v;
   else if (k === 'find') { UI.find = v; const b = $('tables-body'), x = $('find-x'); if (b) { try { b.innerHTML = tablesBodyHtml(plan()); } catch (e) { b.innerHTML = '<div class="stack">' + drawErrHtml(e, 'The search') + '</div>'; } } if (x) x.hidden = !v; }
+  else if (k === 'cq') { UI.cq = v; UI.cshow = 60; cardsPaint(); const x = $('cards-x'); if (x) x.hidden = !v; }
   else if (k === 'tdist') UI.tdist = v;
   else if (k === 'tnote') UI.tnote = v;
   else if (k === 'psaTok') { /* read on Save */ }
@@ -3105,8 +3136,9 @@ document.addEventListener('change', e => {
   const el = e.target;
   if (el && el.id === 'vid-in') { const f = el.files && el.files[0]; el.value = ''; if (f) readVideo(f); return; }
   const k = el.dataset && el.dataset.in; if (!k) return;
-  const sl = UI.sheet ? S.slabs[UI.sheet] : null;
-  if (k === 'pct' && sl) { el.value = (Math.round(calc(sl).d * 1000) / 10).toFixed(1); paintSheetNumbers(); }
+  const sl = openSl();
+  if (k === 'pct' && sl) { el.value = (Math.round(calc(sl).dv * 1000) / 10).toFixed(1); paintSheetNumbers(); }
+  else if (k === 'cgr' || k === 'cgd') { UI[k] = el.value; UI.cshow = 60; cardsPaint(); }
   else if (k.startsWith('set:')) { renderTop(); renderTabs(); }
   else if (k === 'hmdN') { const n = Math.round(parseFloat(el.value)); HMD.n = Math.min(HMD.doc ? HMD.doc.months.length : 600, Math.max(3, isFinite(n) ? n : 30)); LS.set(HMD_N, HMD.n); render(); }
   else if (k.startsWith('num:') && SET_LIM[k.slice(4)]) { el.value = setTxt(k.slice(4)); renderTop(); renderTabs(); }   // left the box: the number as kept
@@ -3115,6 +3147,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || !e.target) return;
   if (e.target.id === 'pw') act('dounlock', {});
   else if (e.target.id === 'recname' && UI.modal) { e.preventDefault(); act(UI.modal.kind === 'recpur' ? 'recpurgo' : 'recscansgo', {}); }   // Enter = Record
+  else if (e.target.id === 'cards-q') { e.preventDefault(); e.target.blur(); }                       // Enter = the keyboard away, the list in view
   else if (/^num:/.test((e.target.dataset && e.target.dataset.in) || '')) { e.preventDefault(); e.target.blur(); }                       // Enter = done typing
   else if (e.target.dataset && e.target.dataset.in === 'tableTcg') { e.preventDefault(); e.target.blur(); const a = $('tcg-go'); if (a) a.click(); }      // Enter = Check: the store opens
 });
@@ -3605,8 +3638,8 @@ function ebShowHtml() {
     [['off', 'Off'], ['quick', 'Quick only'], ['buys', 'Quick + buys']].map(([v, w]) => '<button class="' + (m === v ? 'on' : '') + '" data-a="ebmode" data-v="' + v + '">' + w + '</button>').join('') + '</div>' +
     '<span class="muted small" id="eb-n">' + esc(ebLine()) + '</span></div>';
 }
-function ebBox(sl) {                                       // the sheet's line
-  if (sl.demo) return '';
+function ebBox(sl) {                                       // the sheet's line (none for a slab added by name: the check is by its cert)
+  if (sl.demo || !sl.cert) return '';
   const r = ebRec(sl), k = ebKey(sl), on = ebMode() !== 'off', old = r && r.d !== ebDay(), wait = EBW.wait.has(k);
   if (!r && !on) return '';
   const box = (t, more) => '<div class="card stack" id="sh-ebay" style="gap:6px"><div class="spread" style="align-items:center;gap:10px"><span class="small">' + t + '</span>' +
@@ -3625,3 +3658,220 @@ function ebBox(sl) {                                       // the sheet's line
     : 'Not found by its cert: ' + r.n + ' listing' + (r.n === 1 ? '' : 's') + ' of this card and grade read' + (r.k ? ', ' + r.k + ' of them state' + (r.k === 1 ? 's' : '') + ' no cert' : '') + (r.x === 2 ? ' (eBay has more than were looked through)' : '') + '.');
   return box(EB.lim === ebDay() ? 'Not checked: today’s automatic eBay lookups are used up.' : 'Not checked on eBay' + (old ? ' today' : '') + '.');
 }
+
+/* ---------------- THE CARDS TAB (2026-12-22, g42) ----------------
+   Brett: "On the left of Tables, I would like to add an additional tab called Cards ... all of the cards that I could potentially
+   buy in accordance to the parameters that I set in the Shows tab"; "as I wait for my scanner to scan, I can go to this cards tab
+   and maybe type in a card that I see on the table"; "the option to add it to one of our specific tables"; "towards the very
+   top, I see a single image of what the card looks like". Built from the mock he tried in the chat.
+   ONE ROW PER CARD, its grades as tags (green = could be bought). COULD BUY = the Buys' own rule (plan()) read at your ask,
+   without what only a table can decide: the money left, the most one slab may take, a slab's status (whyNot). Words typed
+   search every card, buy or not. A card's sheet is a slab's sheet for a slab on no table (UI.cardSl; saved nowhere): pick the
+   grade, try a price, Review, Trend, and add it to a table. */
+const CARDS = {d: null, n: 0, key: '', list: [], by: new Map(), grades: [], res: null, ms: 0, io: null};
+const PIC_BAD = new Map();                                 // pictures that did not load: not asked for again for a minute
+// Card Ladder's picture in the site's short form -> its address (graded.js GR_CL_IMG)
+const clImg = (s, size) => !s || typeof s !== 'string' ? '' : s.startsWith('fb:') ? 'https://firebasestorage.googleapis.com/v0/b/cardladder-71d53.appspot.com/o/' + s.slice(3) + '?alt=media'
+  : s.startsWith('eb:') ? 'https://i.ebayimg.com/images/g/' + s.slice(3) + '/s-l' + size + '.jpg' : /^u:https?:/.test(s) ? s.slice(2) : '';
+const picOk = u => u && !(Date.now() - (PIC_BAD.get(u) || 0) < 60000);
+function picBad(im) { PIC_BAD.set(im.getAttribute('src') || '', Date.now()); const w = im.closest('#cardpicw'); (w || im).remove(); }
+window.addEventListener('online', () => PIC_BAD.clear());
+function picHtml(sl, x) {                                  // first thing on a sheet: what the card looks like
+  const u = sl.demo || !x.card ? '' : clImg(x.card[7], 500); if (!picOk(u)) return '';
+  return '<div class="cpw' + (UI.picBig ? ' big' : '') + '" id="cardpicw" data-u="' + esc(u) + '"><button class="cardpic" data-a="pic" aria-label="Card Ladder’s picture of this card: tap to make it bigger or smaller"><img src="' + esc(u) + '" alt="" referrerpolicy="no-referrer" onerror="picBad(this)"></button>' +
+    '<span class="note">Card Ladder’s picture - it may show another grade.</span></div>';
+}
+// why a grade could not be bought at this price ('' = it could): plan()'s tests in plan()'s order (a test holds the two together)
+function whyNot(x) {
+  const s = S.settings, hand = kHand(), bar = hand ? 0 : Math.min(capOf(D && D.fc), s.bar / 100), minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0), minR = hand ? 0 : Math.max(0, +s.minRoi || 0) / 100;
+  if (x.std == null) return 'no Card Ladder price';
+  if (!(x.pay > 0)) return 'nothing is left to pay after the shipping';
+  if (x.chance == null) return (x.flags || 0) & 256 ? 'no chance is given: its era has run beyond anything in the history' : 'the model gives no chance for this grade';
+  if (x.chance < bar) { const c = pctS(x.chance); return 'chance ' + (c === pctS(bar) ? pctS(x.chance, 1) : c) + ' is under your ' + s.bar + '% minimum (Show > Kinds)'; }
+  if (susOf(x.sl, x)) return 'suspect price (see below)';
+  if ((x.sold || 0) < minS) return 'only ' + (x.sold || 0) + ' Card Ladder sale' + (x.sold === 1 ? '' : 's') + ' last month (your min is ' + s.minSales + ')';
+  if (minS12 > 0 && (x.n12 || 0) < minS12) return 'only ' + (x.n12 || 0) + ' Card Ladder sale' + (x.n12 === 1 ? '' : 's') + ' in the last 12 months (your min is ' + s.minSales12 + ' a year)';
+  if (hand && !(x.cell != null && (kMask() >> x.cell) & 1)) return 'its kind (' + (cellWord(x.cell) || 'not read') + ') is not ticked in Kinds (Show)';
+  if (hand && x.dv != null && x.dv < (+s.under || 0) / 100 - 5e-4) return 'the price is ' + (x.dv * 100).toFixed(1) + '% under; your ask is ' + (+s.under).toFixed(1) + '% (kinds picked by hand)';
+  if (minR > 0 && !(x.roi != null && x.roi >= minR - 1e-9)) return 'predicted ' + (x.roi == null ? 'ROI -' : pctS(x.roi, 1) + ' ROI') + ' is under your ' + (Math.round(minR * 1000) / 10) + '% minimum (Show > Kinds)';
+  if (s.gate && marketDown()) return 'the market is red and your gate is on (Show)';
+  return '';
+}
+const cardVerdict = w => w ? 'Not a buy: ' + w : 'Could buy at your settings';
+const cardSlab = (cid, gk) => ({id: '~card', virt: 1, cid, gk, grader: String(gk).split('|')[0], cert: '', look: 'ok', how: 'name', st: 'new', mode: 'pct', vd: null, vp: null, at: Date.now()});
+// the plain reasons, read off the row itself: most grades stop here and are never priced (a half grade may be priced one grade down, so never here)
+function rowOut(r, gk, minS, minS12) {
+  if (lowerGk(gk)) return false;
+  if ((r[7] || 0) < minS || (minS12 > 0 && (r[5] || 0) < minS12) || (r[11] && r[11][0] >= 2)) return true;
+  const fc = D.fc, li = fc && fc.sig ? IDX.lines.indexOf(gk) : -1;
+  return li < 0 || (fc.sig[String(r[0])] || {})[li] == null;
+}
+const cardsKey = () => { const s = S.settings; return JSON.stringify([s.under, s.hold, s.bar, s.minRoi, s.minSales, s.minSales12, s.kmode, s.kinds, s.gate, s.order, numSet('ship')]); };
+const foldTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Buy first, as on Show (plan()'s order): the return on the money, or the chance of profit
+const gByChance = (a, b) => (Math.round(b.ch * 100) - Math.round(a.ch * 100)) || ((b.pct || 0) - (a.pct || 0)) || ((b.std || 0) - (a.std || 0));
+const gOrder = () => S.settings.order === 'chance' ? gByChance : (a, b) => (b.ret - a.ret) || gByChance(a, b);
+function cardsBuild() {
+  if (!D) return;
+  const key = cardsKey(); if (CARDS.d === D && CARDS.key === key) return;
+  const t0 = performance.now();
+  if (CARDS.d !== D) {                                     // once per card data: each card's priced grades, its words, its place by name
+    const by = new Map();
+    for (const r of D.rows) if (r[2] != null) { let o = by.get(r[0]); if (!o) by.set(r[0], o = {cid: r[0], rows: [], gs: []}); o.rows.push(r); }
+    for (const c of IDX.list) {
+      const o = by.get(c.cid); if (!o) continue;
+      const k = D.cards[String(c.cid)], hay = v => { const t = foldTxt(v); return ' ' + norm(t) + (/['’]/.test(t) ? ' ' + norm(t.replace(/['’]/g, '')) : '') + ' '; };
+      o.num = c.num; o.name = k[0]; o.hay = hay(k[0] + ' ' + k[1]); o.lab = hay(k[0] + ' ' + k[1] + ' ' + k[6]);   // (lab: with Card Ladder's own label)
+      o.rows.sort((a, b) => a[1] - b[1]);
+    }
+    CARDS.list = [...by.values()].filter(o => o.hay);
+    const col = new Intl.Collator('en', {numeric: true, sensitivity: 'base'});
+    CARDS.list.slice().sort((a, b) => col.compare(a.name, b.name)).forEach((o, i) => { o.at = i; });
+    CARDS.by = by;
+    const val = k => parseFloat(k.slice(1).replace('_', '.')) + (/perfect/.test(k) ? 0.3 : /pristine/.test(k) ? 0.2 : 0);
+    CARDS.grades = [...new Set(CARDS.list.flatMap(o => o.rows.map(r => D.gk[r[1]].split('|')[1])))].sort((a, b) => val(b) - val(a));
+    CARDS.d = D; CARDS.n++;
+  }
+  const s = S.settings, minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0);
+  for (const o of CARDS.list) o.gs = o.rows.map(r => {
+    const gk = D.gk[r[1]]; if (rowOut(r, gk, minS, minS12)) return {gk, ok: false};
+    const x = calc(cardSlab(o.cid, gk)); if (whyNot(x)) return {gk, ok: false};
+    return {gk, ok: true, ch: x.chance, pay: x.pay, std: x.std, pct: x.pct, ret: x.net != null && x.std > 0 && x.d < 1 ? Math.round(x.net / (x.std * (1 - x.d)) * 1000) : -1e9};
+  });
+  CARDS.key = key; CARDS.res = null; CARDS.ms = Math.round(performance.now() - t0);
+}
+const gradePass = gk => { const [g, k] = gk.split('|'); return (!UI.cgr || g === UI.cgr) && (!UI.cgd || k === UI.cgd); };
+// the words typed: letters match the start of a word, "4/102" and "#215" the card's number, "sabrinas" also Sabrina's
+function cardWords(q) {
+  return String(q || '').trim().split(/\s+/).filter(Boolean).flatMap(t => /^#?[a-z]*\d+[a-z]*\/\S*$/i.test(t) || /^#\w+$/.test(t) ? [{n: numNorm(t.replace(/^#/, ''))}]
+    : norm(foldTxt(t).replace(/['’]/g, '')).split(' ').filter(Boolean).map(w => ({w: ' ' + w, n: numNorm(w)})));
+}
+function cardsList() {                                     // the cards to show: [{o, gs, buys}], the best to buy first, then the rest by name
+  cardsBuild();
+  const sig = JSON.stringify([CARDS.n, CARDS.key, UI.cq, UI.cmode, UI.cgr, UI.cgd]);
+  if (CARDS.res && CARDS.res.sig === sig) return CARDS.res;
+  // its name, set and number first; Card Ladder's label only when they find nothing ("charizard" is not every card of a Charizard box)
+  const ws = cardWords(UI.cq), ord = gOrder(), L = [], hit = k => CARDS.list.filter(o => ws.every(q => (q.w && o[k].includes(q.w)) || o.num === q.n)); let nb = 0, ng = 0, from = CARDS.list;
+  if (ws.length) { from = hit('hay'); if (!from.length) from = hit('lab'); }
+  for (const o of from) {
+    const gs = UI.cgr || UI.cgd ? o.gs.filter(g => gradePass(g.gk)) : o.gs; if (!gs.length) continue;
+    const buys = gs.filter(g => g.ok); if (!buys.length && !ws.length && UI.cmode !== 'all') continue;
+    if (buys.length > 1) buys.sort(ord);
+    if (buys.length) { nb++; ng += buys.length; }
+    L.push({o, gs, buys});
+  }
+  L.sort((a, b) => a.buys.length && b.buys.length ? ord(a.buys[0], b.buys[0]) || a.o.at - b.o.at : (b.buys.length ? 1 : 0) - (a.buys.length ? 1 : 0) || a.o.at - b.o.at);
+  return CARDS.res = {sig, L, nb, ng, words: ws.length > 0};
+}
+const cardsSig = () => JSON.stringify([D ? DSTATE : 'none:' + DSTATE, CARDS.d === D ? CARDS.n : -1, cardsKey(), UI.cq, UI.cmode, UI.cgr, UI.cgd, UI.cshow, UI.cardAdd, !!(UI.rec && UI.recMini), marketDown()]);
+const cardSub = c => c[1] + (c[2] && !/\/none$/.test(c[2]) ? ' · ' + c[2] : '');
+function cardRow(q) {
+  const c = D.cards[String(q.o.cid)], u = clImg(c[7], 225), tags = q.gs.filter(g => g.ok).concat(q.gs.filter(g => !g.ok)), n = q.buys.length;
+  return '<button class="row crow' + (n ? '' : ' few') + '" data-a="card" data-cid="' + q.o.cid + '"><span class="cthumb">' + (picOk(u) ? '<img data-src="' + esc(u) + '" alt="" referrerpolicy="no-referrer" onerror="picBad(this)">' : '') + '</span>' +
+    '<span class="rmain"><span class="rname">' + esc(c[0]) + '</span><span class="rsub">' + esc(cardSub(c)) + '</span><span class="gtags">' + tags.slice(0, 6).map(g => '<span class="gtag' + (g.ok ? ' ok' : '') + '">' + esc(gkLabel(g.gk)) + '</span>').join('') + (tags.length > 6 ? '<span class="gtag">+' + (tags.length - 6) + '</span>' : '') + '</span></span>' +
+    '<span class="rside">' + (n ? '<span class="' + pillCls({chance: Math.max(...q.buys.map(g => g.ch))}) + '">' + pctS(Math.max(...q.buys.map(g => g.ch))) + '</span><span class="small">from ' + money(Math.min(...q.buys.map(g => g.pay))) + '</span>' : '<span class="small muted">not a buy</span>') + '</span></button>';
+}
+const cardsMoreBtn = (n, all) => n < all ? '<button class="btn" data-a="cmore" id="cards-more">Show ' + Math.min(60, all - n) + ' more (' + (all - n).toLocaleString('en-US') + ' left)</button>' : '';
+function cardsBodyHtml() {
+  const R = cardsList(), N = v => v.toLocaleString('en-US'), at = ' to buy at ' + (+(+S.settings.under || 0).toFixed(1)) + '% under CL value', red = S.settings.gate && marketDown();
+  const line = !R.words && UI.cmode !== 'all' ? N(R.nb) + ' card' + (R.nb === 1 ? '' : 's') + ' · ' + N(R.ng) + ' grade' + (R.ng === 1 ? '' : 's') + at
+    : N(R.L.length) + ' card' + (R.L.length === 1 ? '' : 's') + (R.words ? ' found' : '') + ' · ' + N(R.nb) + (R.nb === 1 ? '' : ' of them') + ' (' + N(R.ng) + ' grade' + (R.ng === 1 ? '' : 's') + ')' + at;
+  let none = '';
+  if (!R.L.length) {
+    if (R.words) { const ws = cardWords(UI.cq), k = IDX.list.filter(c => ws.every(q => (q.w && c.hay.includes(q.w)) || c.num === q.n)).length;
+      none = 'No card matches “' + esc(UI.cq.trim()) + '”' + (UI.cgr || UI.cgd ? ' at this grade' : '') + '.' + (k ? ' ' + N(k) + ' in the data ' + (k === 1 ? 'has' : 'have') + ' no Card Ladder price' + (UI.cgr || UI.cgd ? ' there' : '') + ' yet.' : ' Try fewer words or the card’s number.'); }
+    else none = red ? 'The market is red and your gate is on (Show), so nothing counts as a buy.' : 'Nothing could be bought at your settings' + (UI.cgr || UI.cgd ? ' at this grade' : '') + '. Loosen them on Show, or tap All cards.';
+  }
+  return '<span class="small muted" id="cards-n">' + line + (red && R.L.length ? ' - the market is red and your gate is on' : '') + '</span>' + (none ? '<div class="empty">' + none + '</div>' : R.L.slice(0, UI.cshow).map(cardRow).join('') + cardsMoreBtn(UI.cshow, R.L.length));
+}
+function cardsHtml() {
+  const head = '<div class="spread"><h1 class="h1">Cards</h1>';
+  if (!D) return '<div class="stack">' + head + '</div><div class="empty">' + (DSTATE === 'loading' ? 'Loading your cards…' : 'Unlock on the Show tab to see your cards.') + '</div></div>';
+  cardsBuild();
+  const T = UI.cardAdd ? tableOf(UI.cardAdd) : null, val = k => /pristine/.test(k) ? '10 Pristine' : /perfect/.test(k) ? '10 Perfect' : k.slice(1).replace('_', '.');
+  const opts = (list, cur) => list.map(q => '<option value="' + q[0] + '"' + (q[0] === cur ? ' selected' : '') + '>' + q[1] + '</option>').join('');
+  return '<div class="stack">' + (T ? '<div class="addstrip" id="card-strip"><span>Adding to Table ' + T.n + ': find the card</span><button class="btn sm" data-a="cardcancel">Cancel</button></div>' : '') +
+    head + '<span class="muted small">' + CARDS.list.length.toLocaleString('en-US') + ' with a Card Ladder price</span></div>' +
+    '<div style="display:flex;gap:8px"><input class="input" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Search name, set or number" value="' + esc(UI.cq) + '" data-in="cq" aria-label="Search every card" id="cards-q">' +
+      '<button class="btn" style="flex:none" data-a="cclear" id="cards-x"' + (UI.cq ? '' : ' hidden') + ' aria-label="Clear the search">✕</button></div>' +
+    '<div class="seg" role="group" aria-label="Which cards">' + [['buy', 'Could buy'], ['all', 'All cards']].map(p => '<button class="' + (UI.cmode === p[0] ? 'on' : '') + '" data-a="cmode" data-v="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>' +
+    '<div style="display:flex;gap:8px"><select class="input" data-in="cgr" aria-label="Grader">' + opts([['', 'Any grader'], ['psa', 'PSA'], ['cgc', 'CGC']], UI.cgr) + '</select><select class="input" data-in="cgd" aria-label="Grade">' + opts([['', 'Any grade']].concat(CARDS.grades.map(k => [k, val(k)])), UI.cgd) + '</select></div>' +
+    '<div class="stack" id="cards-body" style="gap:10px">' + cardsBodyHtml() + '</div></div>';
+}
+function cardsPaint() {                                    // the list only, never the box being typed in
+  const b = $('cards-body'); if (!b) return;
+  try { b.innerHTML = cardsBodyHtml(); $('main').dataset.cards = cardsSig(); cardsPics(); } catch (e) { b.innerHTML = '<div class="stack">' + drawErrHtml(e, 'The card list') + '</div>'; }
+}
+function cardsMore() {                                     // 60 more under the ones there (which keep their pictures)
+  const b = $('cards-more'), R = cardsList(); if (!b) return;
+  const from = UI.cshow; UI.cshow += 60;
+  b.outerHTML = R.L.slice(from, UI.cshow).map(cardRow).join('') + cardsMoreBtn(UI.cshow, R.L.length);
+  $('main').dataset.cards = cardsSig(); cardsPics();
+}
+// A ROW'S PICTURE IS ASKED FOR ONLY ONCE THE ROW HAS STOOD ON THE SCREEN A MOMENT: Card Ladder's pictures come in one size, the
+// full one, and a show hall's signal is weak (the browser's own lazy loading fetches several screens ahead)
+function cardsPics() {
+  const m = $('main'), L = m ? [...m.querySelectorAll('.cthumb img[data-src]')] : [], load = im => { im.src = im.dataset.src; im.removeAttribute('data-src'); };
+  if (!('IntersectionObserver' in window)) return L.forEach(load);
+  if (CARDS.io) CARDS.io.disconnect();
+  CARDS.io = new IntersectionObserver(es => es.forEach(e => { const im = e.target; clearTimeout(im.wait); if (e.isIntersecting) im.wait = setTimeout(() => { if (im.dataset.src && im.isConnected) { CARDS.io.unobserve(im); load(im); } }, 180); }), {root: m, rootMargin: '60px 0px'});
+  L.forEach(im => CARDS.io.observe(im));
+}
+function cardsLeave(to) {                                  // another tab, Cancel, or the card added: no longer adding to a table; the list keeps its place
+  const m = $('main'), from = UI.tab;
+  if (from === 'cards' && to !== 'cards') { UI.ctop = UI.cardAdd ? 0 : m.scrollTop; setTimeout(() => { if (UI.tab !== 'cards') m.scrollTop = 0; }, 0); }
+  if (to === 'cards' && from !== 'cards') setTimeout(() => { if (UI.tab === 'cards') m.scrollTop = UI.ctop; }, 0);
+  if (UI.cardAdd && !(from === 'cards' && to === 'cards')) { UI.cardAdd = null; UI.cmode = UI.cprev || 'buy'; UI.cq = ''; UI.cshow = 60; }
+}
+
+/* ---------------- a card's sheet, and onto a table ---------------- */
+function cardSet(cid, gk) { UI.card = {cid, gk}; UI.cardSl = cardSlab(cid, gk); }
+function cardOpen(cid) {                                   // on its best grade to buy, else its first grade that passes the two selects
+  cardsBuild();
+  const o = CARDS.by.get(cid); if (!o || !o.gs.length) return;
+  const gs = o.gs.filter(g => gradePass(g.gk)), b = gs.filter(g => g.ok).sort(gOrder())[0] || gs[0] || o.gs[0];
+  cardSet(cid, b.gk); Object.assign(UI, {sheet: null, view: 'slab', cardPick: false, picBig: false, q: '', pickGk: null});
+}
+function cardSheetHtml(sl, x) {
+  const o = CARDS.by.get(sl.cid), w = whyNot(x), T = UI.cardAdd ? tableOf(UI.cardAdd) : null, lab = esc(gkLabel(sl.gk));
+  const add = T ? '<button class="btn primary" data-a="cardadd" data-id="' + esc(T.id) + '" id="card-add">Add ' + lab + ' to Table ' + T.n + '</button>'
+    : UI.cardPick ? '<div class="card stack" style="gap:8px" id="card-to"><span class="label">Add ' + lab + ' to</span>' + tablesSorted().reverse().map(t => '<button class="btn" data-a="cardadd" data-id="' + esc(t.id) + '">Table ' + t.n + (t.vendor ? ' · ' + esc(t.vendor) : '') + '</button>').join('') + '<button class="btn" data-a="cardadd" data-id="new">New table</button></div>'
+    : '<button class="btn primary" data-a="cardpick" id="card-add">Add to a table</button>';
+  return picHtml(sl, x) + '<div class="stack" style="gap:6px"><span class="label">Grade · ✓ could be bought at your ask</span><div class="gradepick" id="card-gks">' +
+      ((o && o.gs) || []).map(g => '<button class="' + (g.gk === sl.gk ? 'on' : '') + '" data-a="cardgk" data-v="' + g.gk + '">' + esc(gkLabel(g.gk)) + (g.ok ? ' ✓' : '') + '</button>').join('') + '</div></div>' +
+    rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
+    priceCard(sl, x, '<div class="spread" style="align-items:center"><span class="small muted" id="sh-plan"' + (w ? '' : ' style="color:var(--grt)"') + '>' + esc(cardVerdict(w)) + '</span>' + (x.hasVendor ? '<button class="linkbtn" data-a="resetask">Back to my ask</button>' : '') + '</div>') +
+    add + pricesCard(sl, x) + pkCard(sl, x) + lineCard(sl, x);
+}
+function cardAddTo(id) {                                   // the slab on the table: no cert, so no scans.csv, no cert page and no eBay check
+  const c = UI.cardSl, back = !!UI.cardAdd; if (!UI.card || !c) return;
+  const tid = id === 'new' ? newTable() : id, T = tableOf(tid); if (!T) return;
+  const sl = {id: 's' + (S.seq++) + '-' + Date.now().toString(36), t: tid, grader: c.grader, cert: '', at: Date.now(), look: 'ok', how: 'name', byName: 1, mode: c.mode, vd: c.vd, vp: c.vp, st: c.st, cid: c.cid, gk: c.gk};
+  if (c.vpTxt != null) sl.vpTxt = c.vpTxt; if (c.pkOk) sl.pkOk = c.pkOk;
+  S.slabs[sl.id] = sl; save();
+  const one = mergeNamed(true).some(q => q.b === sl.id), nm = (D.cards[String(c.cid)] || [''])[0];
+  UI.card = null; UI.cardPick = false;
+  if (back) { cardsLeave('tables'); UI.tab = 'tables'; UI.openTable = tid; }
+  render();
+  if (back) setTimeout(() => { const r = [...document.querySelectorAll('#main .row')].find(q => q.dataset.id === sl.id); if (r) r.scrollIntoView({block: 'center'}); }, 30);   // the table, at the slab just added
+  toast(one ? 'Table ' + T.n + ' already has this slab from the scanner, so it is kept as one.' : 'Added to Table ' + T.n + ': ' + nm + ' · ' + gkLabel(c.gk) + '.');
+}
+// ONE SLAB, NOT TWO: a card added by name whose slab the scanner then reads on the same table becomes that slab - with its cert,
+// and the price and status given by name. One scanned slab takes one added by name (a second copy stays a second slab).
+function mergeNamed(quiet) {
+  const out = [], all = slabsArr();
+  for (const b of all.filter(q => q.byName && !q.rec).sort((p, q) => p.at - q.at)) {
+    const a = all.find(q => !q.demo && q.cert && q.t === b.t && q.look === 'ok' && q.cid === b.cid && q.gk === b.gk && !q.tookName && !q.rec && q.st !== 'bought' && q.st !== 'declined');
+    if (!a) continue;
+    if (a.vd == null && a.vp == null) { a.vd = b.vd; a.vp = b.vp; a.mode = b.mode; if (b.vpTxt != null) a.vpTxt = b.vpTxt; }
+    if (a.st === 'new') a.st = b.st;
+    if (!a.pkOk && b.pkOk) a.pkOk = b.pkOk;
+    a.tookName = 1; delete S.slabs[b.id]; if (UI.sheet === b.id) UI.sheet = a.id;
+    out.push({a: a.id, b: b.id});
+    if (!quiet) toast('Table ' + ((tableOf(a.t) || {}).n || '?') + ': the ' + ((D && D.cards[String(a.cid)]) || ['card'])[0] + ' you added by name is now the scanned slab.');
+  }
+  if (out.length) save();
+  return out;
+}
+// Record scans takes slabs with a cert only (the website follows each by it): how many are left out
+function namedOut() { const n = slabsArr().filter(sl => sl.byName).length; return n ? ' ' + n + ' slab' + (n === 1 ? '' : 's') + ' added by name (no cert number) ' + (n === 1 ? 'is' : 'are') + ' left out.' : ''; }
