@@ -6512,6 +6512,22 @@ and the site password once), and the old screen's two other jobs kept as small b
   cards 23%, CGC newer eras 35%, CGC older eras 53%, the newer-era PSA lines that fail a rule 54%; those alone would read
   46% - recommended 20.
 
+- SHOW CLEANED UP; THE CARD DATA REFRESHES BY ITSELF (2026-12-22, g109; phone app g47, sw.js ssc-v68). Brett circled the parts on
+  screenshots and approved the list. GONE from the phone's Show tab: the note under the four figures, the long "Chance of
+  profit = ..." paragraph, the Beep switch (the scanner is always silent; the beep code went), the Look slabs up switch and
+  the phone's own PSA API code (a slab is named by the reader's read of its cert page, as it was with the switch off), the
+  Card data box and Refresh, the CGC and scans.csv notes, App tools & updates (the app's first screen is still there: Back
+  from the scanner, and the "Build N is ready" bar), Lock, the two paragraphs at the bottom. Old beep / lookup / rng
+  settings are deleted at start. CHANGED: Bad month / Good month are "Bad result (1 in 10)" / "Good result (1 in 10)" (the
+  figures are for the whole hold), each with its % of all the money put in (slabs + eBay shipping, as Typical result).
+  ADDED: dataTick - every minute on view, on coming back to the app and on signal back, once the data was read 3 h ago
+  (DATA_OLD_MS), data.bin is asked for again; the same ETag = not read, asked an hour later; a new one is swapped in with
+  certsales.bin only while nothing is scanned, typed or open on top (dataIdle), the scroll kept; no signal = the old copy
+  stays; a start that failed is tried every minute. Warnings only when something is wrong, at the TOP of Show: locked (with
+  Unlock), data not loaded (with Try again), N scanned slabs waiting to be sent (SCAN_STUCK: the last send failed, or
+  locked); #sb-why under the four figures only for a missing figure's reason or a bought slab without a price. The foot is
+  one grey line (#app-ver): "Card data Dec 22 · g47 · build 20". Test: fraud/site/g109_t1.js (26 checks).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get

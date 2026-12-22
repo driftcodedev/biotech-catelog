@@ -1,0 +1,462 @@
+diff --git a/page/app/app.css b/page/app/app.css
+index 58e45879..86576e86 100644
+--- a/page/app/app.css
++++ b/page/app/app.css
+@@ -115,6 +115,7 @@ a{color:var(--blt)}
+ .kpi{background:var(--s1);border:1px solid var(--ln2);border-radius:12px;padding:10px;min-width:0}
+ .kpi .v{font:700 20px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums;margin-top:3px;white-space:nowrap}
+ .kpi .s{font-size:11px;color:var(--mu);margin-top:2px}
++#scans-line:empty{display:none}
+ .kpis.two{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.two .kpi{display:flex;flex-direction:column}.kpis.two .label{letter-spacing:.02em}.kpis.two .wbar{margin-top:auto}.kpis.two .v{margin-bottom:8px}
+ .wbar{height:4px;border-radius:2px;background:var(--ln);margin-top:8px;overflow:hidden}.wbar i{display:block;height:4px;border-radius:2px;background:var(--mu)}
+ .stepper{display:flex;align-items:center;gap:10px}
+diff --git a/page/app/app.js b/page/app/app.js
+index fba0c559..b0eeeeab 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -15,7 +15,7 @@
+    is found by name until the Card Hedge step. Record Purchases sends a 'gplan' to the collector, as the website's button.
+    The scanner upgrade (2026-11-09; Brett: depth, angles, glare, glass cases, "the barcodes are just automatically picked
+    up during the recording"): the camera at the most it gives (4K where it can), every frame read at full size in a worker
+-   (scan-worker.js), the main or the 3x telephoto lens, boxes on what was read, a beep, the screen kept awake; a video
++   (scan-worker.js), the main or the 3x telephoto lens, boxes on what was read, the screen kept awake; a video
+    from the Camera app read frame by frame; Test mode (nothing saved, looked up or sent; every code with its detail in
+    camera dots per bar). g13 (2026-11-10, the last build of the scanner, after Brett's seven test files): the barcodes
+    are FOUND in the frame first, whichever way round they lie, and each is read from its own lines by two readers
+@@ -57,10 +57,10 @@ const FEE = 0.1325 * 1.065;                 // eBay's final value fee with the b
+ const FC_RHO = 0.7, FC_P_CAP = 0.85;        // the website's basket: the market's share of a slab's swings (0.7 since 2026-12-21, g92, as the website's FCG_RHO: at 0.5 a plan's low end
+                                             // held in too few of History's months; card-data research E169 / E170); no chance above 85% (95% until the model of 2026-11-23)
+ const capOf = fc => (fc && fc.cap) || FC_P_CAP;
+-const KEY_STORE = 'ssc-key', STATE_STORE = 'ssc-state-1', PSA_TOKEN = 'ssc-psa-token', PSA_DAY = 'ssc-psa-day', PSA_MAX = 100;
++const KEY_STORE = 'ssc-key', STATE_STORE = 'ssc-state-1';
+ const SCANQ = 'ssc-scan-q', SCANN = 'ssc-scan-n';   // cert links waiting for the collector / sent so far (scans.csv)
+ const READS_STORE = 'ssc-reads', SHOW_N = 'ssc-show-n', SYNC_STORE = 'ssc-sync', GSET_DAY = 'ssc-gset-day';   // the reads of the scans; shows recorded; Sync from website; the plan sent today (2026-11-14)
+-const DEFAULTS = {ebay: 'off', show: 'Saturday Card Show', capital: 10000, hold: 3, under: 10, ship: 5.2, bar: 55, slabs: 10, minSales: 3, minSales12: 48, minRoi: 15, gate: true, order: 'money', rng: 90, beep: true, lens: 'main', lookup: false, kmode: 'min', kinds: 0};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10); slabs: Slabs to buy (2026-12-21: it took the place of share - At most per slab, % - and minNet)
++const DEFAULTS = {ebay: 'off', show: 'Saturday Card Show', capital: 10000, hold: 3, under: 10, ship: 5.2, bar: 55, slabs: 10, minSales: 3, minSales12: 48, minRoi: 15, gate: true, order: 'money', lens: 'main', kmode: 'min', kinds: 0};   // order: Buy first (money | chance); rng: Range covers, % (2026-12-10); slabs: Slabs to buy (2026-12-21: it took the place of share - At most per slab, % - and minNet)
+ // How the model did (the Buys tab's card, 2026-12-10; its code is at the end of the file): open or not, the months, the replay
+ const HMD_OPEN = 'ssc-hmd-open', HMD_N = 'ssc-hmd-n';
+ const HMD = {on: !!LS.get(HMD_OPEN, false), n: Math.max(3, +LS.get(HMD_N, 30) || 30), doc: null, st: 'idle', err: '', key: '', res: null, open: new Set()};
+@@ -152,6 +152,7 @@ function demoState() {
+ }
+ let S = LS.get(STATE_STORE, null) || demoState();
+ S.settings = Object.assign({}, DEFAULTS, S.settings || {});
++for (const k of ['beep', 'lookup', 'rng']) delete S.settings[k];   // switches Show no longer has (g46, g47)
+ // THE CHANCE BAR STARTS AT 55% (2026-12-19, Brett: "i want it defaulted to 55 as the built in starting on mobile app and website"; the
+ // research behind it: card-data research E152). A phone keeps its settings, so the new start is put in once; yours to change after.
+ if (!LS.get('ssc-bar55', 0)) {
+@@ -211,6 +212,7 @@ async function decryptGz(buf, keyHex) {
+ }
+ async function fetchData() {
+   const res = await fetch('data.bin', {cache: 'no-cache'});
++  DATA.got = dataTag(res);
+   if (!res.ok) throw new Error('the card data is not on the site yet (HTTP ' + res.status + ')');
+   return new Uint8Array(await res.arrayBuffer());
+ }
+@@ -226,21 +228,52 @@ function buildIdx(d) {
+   }
+   return {row, spec, list, lines: d.fc ? d.fc.lines : []};
+ }
++/* THE CARD DATA KEEPS ITSELF FRESH (g47, 2026-12-22; Brett: "do we need the refresh card data option? I mean, isn't this site
++   automatically being updated?"). It was read once, at the app's start, so an app left open overnight kept yesterday's prices;
++   Show's Refresh button is gone. dataTick (every minute while the app is on view, on coming back to it, on signal back) asks
++   for a newer copy once the one here was read DATA_OLD_MS ago; the same file (its ETag) is not read again, and is asked for
++   an hour later. Only while nothing is being scanned, typed or open on top - the swap redraws the screen - and quietly: with
++   no signal the copy here stays and it is tried again. After a start that failed it tries every minute. */
++const DATA = {at: 0, tag: '', got: '', tried: 0, busy: false}, DATA_OLD_MS = 3 * 3600000, DATA_AGAIN_MS = 5 * 60000;
++const dataTag = res => res.headers.get('etag') || res.headers.get('last-modified') || '';
++const dataIdle = () => !document.hidden && !UI.rec && !VREAD.on && !UI.test && !UI.modal && !UI.sheet && !UI.card && !UI.unlock && !RV.open && !(LIVE_DRAW.down && Date.now() - LIVE_DRAW.down < 8000) &&
++  !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
++async function dataTick() {
++  const now = Date.now();
++  if (!KEY || DATA.busy || DSTATE === 'loading' || DSTATE === 'locked') return false;
++  if (D ? now - DATA.at < DATA_OLD_MS || now - DATA.tried < DATA_AGAIN_MS : now - DATA.tried < 55000) return false;
++  if (!dataIdle()) return false;
++  DATA.busy = true; DATA.tried = now;
++  const key = KEY;
++  try {
++    const buf = await fetchData(), tag = DATA.got;
++    if (D && tag && tag === DATA.tag) { DATA.at = Date.now() - DATA_OLD_MS + 3600000; return false; }
++    const doc = await decryptGz(buf, key);
++    let cs = null; try { const r = await fetch('certsales.bin', {cache: 'no-cache'}); if (r.ok) cs = await decryptGz(new Uint8Array(await r.arrayBuffer()), key); } catch (e) {}
++    if (KEY !== key || !dataIdle()) { DATA.tried = 0; return false; }   // something was opened meanwhile: again at the next quiet minute
++    D = doc; IDX = buildIdx(doc); DSTATE = 'ok'; DERR = ''; DATA.at = Date.now(); DATA.tag = tag; KST.key = '';
++    if (cs && cs.certs) CS = cs;
++    slabsArr().forEach(sl => { if (!sl.demo && (sl.look === 'wait' || (sl.look === 'manual' && sl.lookWhy === 'lock'))) sl.look = 'queued'; });
++    try { readsApply(); } catch (e) {}
++    const m = $('main'), top = m ? m.scrollTop : 0; if (m) m.dataset.cards = '';
++    render(); if (m) m.scrollTop = top;
++    return true;
++  } catch (e) { return false; } finally { DATA.busy = false; }
++}
+ async function loadData(keyHex) {
+   DSTATE = 'loading'; DERR = ''; renderTop();
+   try {
+     const buf = await fetchData();
+     let doc;
+     try { doc = await decryptGz(buf, keyHex); } catch (e) { DSTATE = 'locked'; DERR = 'That password did not open the card data.'; KEY = null; LS.del(KEY_STORE); return false; }
+-    D = doc; IDX = buildIdx(doc); DSTATE = 'ok'; KEY = keyHex; LS.set(KEY_STORE, keyHex);
++    D = doc; IDX = buildIdx(doc); DSTATE = 'ok'; KEY = keyHex; LS.set(KEY_STORE, keyHex); DATA.at = Date.now(); DATA.tag = DATA.got; KST.key = '';
+     loadCertSales(keyHex);
+     slabsArr().forEach(sl => { if (!sl.demo && (sl.look === 'wait' || (sl.look === 'manual' && sl.lookWhy === 'lock'))) sl.look = 'queued'; });
+-    pumpLookups();
+     scheduleScanSend(1500);                  // cert links read while locked go out now
+     setTimeout(tcgFlush, 2500);              // and TCGplayer store checks made while locked
+     setTimeout(() => { readsApply(); readsTick(true); if (LS.get(GSET_DAY, '') !== todayStr()) gsetSoon(true); }, 800);   // the reads of the scans; the plan for the website's Sync
+     return true;
+-  } catch (e) { DSTATE = 'err'; DERR = String(e.message || e); return false; } finally { render(); }
++  } catch (e) { DSTATE = 'err'; DERR = String(e.message || e); DATA.tried = Date.now(); return false; } finally { render(); }
+ }
+ 
+ /* THIS EXACT SLAB'S SALES (certsales.bin, 2026-12-09; step 2 of the price checks - Brett: "do everything that you think is
+@@ -448,7 +481,7 @@ function calc(sl) {
+     Object.assign(x, {grader: (sl.grader || '').toUpperCase(), gk: sl.gk || null, known: !!c,
+       name: c ? c[0] : a.subject ? titleCase(a.subject) : (sl.grader || '').toUpperCase() + ' ' + sl.cert,
+       sub: c ? (c[1] + (c[2] ? ' #' + String(c[2]).replace(/\/none$/, '') : '')) : a.brand ? titleCase(a.brand) + (a.num ? ' #' + a.num : '')
+-        : sl.look === 'queued' || sl.look === 'looking' ? 'Looking it up with PSA…' : 'Tap to find the card',
++        : sl.look === 'queued' || sl.look === 'looking' ? 'Waiting for its cert page…' : 'Tap to find the card',
+       std: r ? r[2] : null, win: r && r[3] ? r[3] + ' days' : null, n: r ? r[4] : null, n12: r ? r[5] : null, conf: r ? r[6] : null,
+       sold: r ? r[7] : null, pc: r ? r[8] : null, soldPC: r ? r[9] : null, clv: r ? r[10] : null, card: c, row: r, img: c ? c[7] : null, down: pgk !== sl.gk ? pgk : null,
+       pk: r && r[11] ? r[11] : null});   // pk: the price check [tier, signs] of the line it is priced on (the website's Suspect prices, 2026-12-09)
+@@ -933,11 +966,11 @@ async function sendMark(cid, v) {
+ const scanLink = (g, c) => g === 'cgc' ? 'https://www.cgccards.com/certlookup/' + c + '/' : 'https://www.psacard.com/cert/' + c + '/psa';   // (scans.csv's own links)
+ // LINKS ONLY (g15b, 2026-11-11; Brett: "use the record button and scan the codes. Duplicates obviously shouldn't be
+ // recorded ... I don't want these scans to be the things to be read yet ... just show the links and they're hyperlinked,
+-// the same format, and then they just go into scans.csv. I'll open scans.csv and verify that they are correct"): while
+-// Show's "Look slabs up" is off - the default - a slab read is not looked up (no PSA call, no card, no price); its table
+-// lists it as its cert link, scans.csv's link with the cert as its text, and it goes to scans.csv as every slab does.
+-// Turning lookups on looks the waiting ones up. A cert is read once per show (a second read at any table is a duplicate).
+-const linkOnly = sl => !sl.demo && !S.settings.lookup && sl.look === 'queued';
++// the same format, and then they just go into scans.csv. I'll open scans.csv and verify that they are correct"): a slab
++// read is listed on its table as its cert link, scans.csv's link with the cert as its text, until the reader has read its
++// cert page (readsApply names it then). The phone asks PSA nothing itself: Show's "Look slabs up" switch and its PSA API
++// code went on 2026-12-22 (g47). A cert is read once per show (a second read at any table is a duplicate).
++const linkOnly = sl => !sl.demo && sl.look === 'queued';
+ const scanWaiting = sl => { const q = LS.get(SCANQ, []), from = q.map(isClr).lastIndexOf(true) + 1; return q.slice(from).some(x => x[0] === sl.grader && x[1] === sl.cert); };
+ function linkRowHtml(sl) {
+   const w = scanWaiting(sl);
+@@ -947,7 +980,7 @@ function linkRowHtml(sl) {
+     (sl.rdWhy === 'several' && (sl.alt || []).length ? '<button class="btn sm primary" style="flex-basis:100%" data-a="npick" data-id="' + esc(sl.id) + '">Choose the card (' + sl.alt.length + ')</button>' : '') +
+     (soldHint(sl) ? '<span class="small" style="flex-basis:100%">' + esc(soldHint(sl)) + '</span>' : '') + '</div>';
+ }
+-let SCAN_SEND_T = 0, SCAN_SENDING = false;
++let SCAN_SEND_T = 0, SCAN_SENDING = false, SCAN_STUCK = false;   // stuck: the last try to send found no way out (g47: Show says so then, and only then)
+ // Start a new show puts ['__clear__', t] in the queue (2026-11-14): sendScans sends what came before it, then the erase
+ // ({type: 'scan_clear'}), then what came after - so the last show's slabs can never land in the new show's scans.csv
+ const isClr = x => x[0] === '__clear__';
+@@ -982,16 +1015,16 @@ async function sendScans() {
+       LS.set(SCANQ, (() => { const now = LS.get(SCANQ, []); let n = part.length; return now.filter(x => !(n > 0 && !isClr(x) && part.some(y => y[0] === x[0] && y[1] === x[1]) && n--)); })());
+       LS.set(SCANN, (+LS.get(SCANN, 0) || 0) + part.length);
+     }
+-  } catch (e) { scheduleScanSend(30000); }    // no signal: again in half a minute
++    SCAN_STUCK = false;
++  } catch (e) { SCAN_STUCK = true; scheduleScanSend(30000); }    // no signal: again in half a minute
+   SCAN_SENDING = false;
+   const el = $('scans-line'); if (el) el.innerHTML = scansLine();
+   // (a table's link list says which went: drawn again, unless a box on it is being typed in)
+   if (UI.rec) recDraw(); else if (UI.tab === 'tables' && UI.openTable && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) render();
+ }
+-function scansLine() {
+-  const q = LS.get(SCANQ, []).filter(x => !isClr(x)).length, n = +LS.get(SCANN, 0) || 0;
+-  return '<b>scans.csv</b> (card-data, data/scans): ' + n.toLocaleString() + ' cert link' + (n === 1 ? '' : 's') + ' sent from this phone' +
+-    (q ? ' · ' + q + ' waiting' + (KEY ? ' for signal' : ' - unlock to send them') : '') + '.';
++function scansLine() {                       // Show's word on cert links that cannot leave the phone; '' while all is well
++  const q = LS.get(SCANQ, []).filter(x => !isClr(x)).length; if (!q || (KEY && !SCAN_STUCK)) return '';
++  return '<div class="warnbox">' + q.toLocaleString() + ' scanned slab' + (q === 1 ? ' is' : 's are') + ' waiting to be sent - ' + (KEY ? 'no signal. ' + (q === 1 ? 'It goes' : 'They go') + ' out by ' + (q === 1 ? 'itself' : 'themselves') + ' when it is back.' : 'unlock to send ' + (q === 1 ? 'it.' : 'them.')) + '</div>';
+ }
+ 
+ /* ---------------- scanning (camera frames -> zxing -> certs) ---------------- */
+@@ -1045,7 +1078,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g46';
++const APP_VERSION = 'g47';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -1305,18 +1338,6 @@ async function wakeOn() {                    // a sweep has no taps: keep the sc
+   try { if ('wakeLock' in navigator && !SCAN.wake) { SCAN.wake = await navigator.wakeLock.request('screen'); SCAN.wake.addEventListener('release', () => { SCAN.wake = null; }); } } catch (e) {}
+ }
+ function wakeOff() { try { if (SCAN.wake) SCAN.wake.release(); } catch (e) {} SCAN.wake = null; }
+-function audioOn() {                         // made on the tap that starts recording, so iOS lets it sound
+-  if (!S.settings.beep) return;
+-  try { if (!SCAN.audio) SCAN.audio = new (window.AudioContext || window.webkitAudioContext)(); if (SCAN.audio.state === 'suspended') SCAN.audio.resume(); } catch (e) {}
+-}
+-function beep() {
+-  const A = SCAN.audio; if (!S.settings.beep || !A) return;
+-  try {
+-    const o = A.createOscillator(), g = A.createGain(), t = A.currentTime;
+-    o.frequency.value = 1320; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+-    o.connect(g); g.connect(A.destination); o.start(t); o.stop(t + 0.1);
+-  } catch (e) {}
+-}
+ // WHICH FRAMES ARE READ (g14, from Brett's seven test files: a phone held still gives frames of very different
+ // sharpness - a hand trembles, the focus hunts - and in every test the blurrier half of the frames gave about half as
+ // many codes as the sharper half: 12 against 23 at 9 inches, 5 against 11 at 13). A reader takes a third of a second
+@@ -1471,7 +1492,7 @@ function testRead(r, cls, w, h) {
+   if (!e.ok && now_ok) {
+     e.ok = true; e.first = secs; e.okMs = ms;
+     const at = SHEET_OF.get(r.text); if (at) TEST.sheetN.set(at[0], (TEST.sheetN.get(at[0]) || 0) + 1);
+-    beep(); setTimeout(paintScan, 0);
++    setTimeout(paintScan, 0);
+   }
+   return e;
+ }
+@@ -1785,9 +1806,7 @@ function addScan(grader, cert, opts) {
+   queueScan(grader, cert);                   // -> scans.csv
+   ebScan(sl);                                // is it on eBay? (only with Show's Check eBay switch on)
+   UI.feed = [{sid}].concat(UI.feed).slice(0, 6); UI.feedN++; UI.dup = null;
+-  if (live) beep();
+   if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
+-  pumpLookups();
+   if (busy) recDraw(); else render();
+   return sl;
+ }
+@@ -1839,7 +1858,7 @@ async function startRec(tableId) {
+   Object.assign(UI, {rec: true, recMini: false, recTable: id, recStart: now, feed: [], dup: null, tab: 'scan', openTable: null, camErr: null});
+   SCAN.miniCover = -1;
+   SCAN.lastHit = SCAN.lastNew = performance.now(); SCAN.cntSeen = -1; SCAN.glare = 0; SCAN.bestPx = 0; SCAN.revived = 0; SCAN.reviving = false;
+-  audioOn(); wakeOn();
++  wakeOn();
+   render();
+   if (NATIVE && !UI.test) {                    // the iPhone app films and reads; each slab it counts comes back through sscNativeIn.read
+     const t = tableOf(id);
+@@ -1950,16 +1969,8 @@ async function readVideo(file) {
+   finishTable(tid, err ? 'Video: ' + (err.message || err) : 'No PSA or CGC barcode was read in ' + name + '. Try Test mode on it to see what the reader picks up.');
+ }
+ 
+-/* ---------------- looking a slab up (PSA's API from this phone; CGC by name for now) ---------------- */
+-function psaDay() { const d = new Date().toISOString().slice(0, 10), v = LS.get(PSA_DAY, null); return v && v.day === d ? v : {day: d, n: 0, stop: 0}; }
+-const psaLeft = () => { const v = psaDay(); return v.stop ? 0 : Math.max(0, PSA_MAX - v.n); };
+-function psaGk(grade, desc) {
+-  const g = String(grade || '').trim(), m = /(\d+(?:\.5)?)\s*$/.exec(g) || /\b(\d+(?:\.5)?)\b/.exec(g) || /\b(\d+(?:\.5)?)\b/.exec(String(desc || ''));
+-  if (!m) return null;
+-  const k = 'psa|g' + m[1].replace('.', '_');
+-  return D && D.gk.includes(k) ? k : null;
+-}
+-function guessCards(a) {                     // no spec match: the card number, then the name's words, then the set's
++/* ---------------- a card by its words ---------------- */
++function guessCards(a) {                     // the card number, then the name's words, then the set's
+   if (!IDX) return [];
+   const num = numNorm(a.num), words = norm(a.subject).split(' ').filter(w => w.length > 1 && !['the', 'of', 'and'].includes(w));
+   const setw = norm(a.brand).split(' ').filter(w => w.length > 2 && !['pokemon', 'japanese', 'english', 'promo', 'black', 'star'].includes(w));
+@@ -1973,51 +1984,6 @@ function guessCards(a) {                     // no spec match: the card number,
+   }
+   return out.sort((x, y) => y[1] - x[1]).map(x => x[0]);
+ }
+-function resolveCard(sl) {
+-  const a = sl.auth || {};
+-  const bySpec = a.spec != null && a.spec !== '' ? (IDX.spec.get(String(a.spec)) || []) : [];
+-  if (bySpec.length === 1) { sl.cid = bySpec[0]; sl.look = 'ok'; sl.how = 'spec'; sl.cands = null; return; }
+-  const cands = bySpec.length ? bySpec : guessCards(a);
+-  if (cands.length) { sl.cands = cands.slice(0, 8); sl.cid = cands[0]; sl.look = 'check'; sl.how = bySpec.length ? 'spec' : 'guess'; return; }
+-  sl.look = 'manual'; sl.lookWhy = 'nf'; sl.cid = null;
+-}
+-let LQ = false;
+-async function pumpLookups() {
+-  if (LQ || !S.settings.lookup) return; LQ = true;   // (links only: nothing is looked up)
+-  try {
+-    for (;;) {
+-      const sl = slabsArr().find(x => !x.demo && x.look === 'queued');
+-      if (!sl) break;
+-      await lookup(sl); save(); mergeNamed();
+-      if (UI.rec) recDraw(); else render();
+-    }
+-  } finally { LQ = false; }
+-}
+-async function lookup(sl) {
+-  if (!D) { sl.look = 'manual'; sl.lookWhy = 'lock'; return; }
+-  if (sl.grader !== 'psa') { sl.look = 'manual'; sl.lookWhy = 'cgc'; return; }
+-  const tok = LS.get(PSA_TOKEN, '');
+-  if (!tok) { sl.look = 'manual'; sl.lookWhy = 'token'; return; }
+-  if (psaLeft() <= 0) { sl.look = 'manual'; sl.lookWhy = 'quota'; return; }
+-  sl.look = 'looking';
+-  let res, status = 0;
+-  try {
+-    const r = await fetch('https://api.psacard.com/publicapi/cert/GetByCertNumber/' + encodeURIComponent(sl.cert), {headers: {Authorization: 'bearer ' + tok}});
+-    status = r.status;
+-    const v = psaDay(); v.n++; if (r.status === 429) v.stop = 1; LS.set(PSA_DAY, v);
+-    if (r.status === 429) { sl.look = 'manual'; sl.lookWhy = 'quota'; return; }
+-    if (r.status === 401 || r.status === 403 || r.status === 500) { sl.look = 'manual'; sl.lookWhy = 'badtoken'; return; }
+-    if (!r.ok) throw new Error('PSA answered ' + r.status);
+-    res = await r.json();
+-  } catch (e) { sl.look = 'queued'; sl.lookTry = (sl.lookTry || 0) + 1; if (sl.lookTry >= 3) { sl.look = 'manual'; sl.lookWhy = 'net'; } else await new Promise(r => setTimeout(r, 4000)); return; }
+-  const p = res && res.PSACert;
+-  if (!p || !p.CertNumber) { sl.look = 'manual'; sl.lookWhy = 'psanf'; return; }
+-  sl.auth = {src: 'psa', year: p.Year || '', brand: p.Brand || '', subject: p.Subject || '', num: p.CardNumber || '', variety: p.Variety || '',
+-    grade: p.CardGrade || '', gdesc: p.GradeDescription || '', spec: p.SpecID != null ? String(p.SpecID) : '', pop: p.TotalPopulation, popHi: p.PopulationHigher, label: p.LabelType || ''};
+-  sl.gk = psaGk(p.CardGrade, p.GradeDescription);
+-  resolveCard(sl);
+-  void status;
+-}
+ const WHY = {
+   lock: 'Unlock the app (Show tab) to look slabs up.',
+   cgc: 'CGC slabs are looked up through Card Hedge, which is not connected yet - find the card by name.',
+@@ -2446,7 +2412,7 @@ function miniBox(k, lab) {
+    THE FOUR FIGURES are for those slabs: (1) and (2) each with its own kind and price, (3) at the ask, of the kinds that are
+    on (Show > Kinds) in the mix those kinds sold in last month. Up to 2,000 draws; in each, 70% of a slab's swing is the market's (shared by all) and 30% its own
+    (FC_RHO), and a slab still to go has its kind drawn anew. Chance your N slabs profit together = the draws that end above
+-   zero (never above the chance's cap, 85%); Typical result = the slabs' middle outcomes added up; Bad month / Good month =
++   zero (never above the chance's cap, 85%); Typical result = the slabs' middle outcomes added up; Bad result / Good result =
+    the 10% and 90% points of the draws. Everything follows Show's boxes and the Bought marks: no button to press. */
+ const slabsN = () => Math.max(1, Math.min(999, Math.round(+S.settings.slabs) || 10));
+ // THE RECOMMENDED LEAST AND THE COUNT BY MONEY (g46, 2026-12-22, card-data research E178; Brett: "if I select ... a kind with a
+@@ -2530,23 +2496,20 @@ function slabsBody() {
+   const tot = !o.known ? '' : '<p class="note sbtot' + (under ? ' sbwarn' : '') + '" style="margin:0" id="sb-tot">That makes about ' + (o.m >= 1000 ? nf(o.known) + ' + 1,000 or more' : nf(o.total)) + ' slab' + (o.total === 1 ? '' : 's') + ' in all at these prices' +
+     (byMoney ? '; by money they count as ' + e1.toFixed(1) : '') +
+     (under ? ' - under the recommended ' + nf(o.rec) + '.' + fix : (o.total < N ? ' - fewer than the ' + nf(N) + ' you set' : '') + '.') + '</p>';
+-  const why = o.cnt ? '' : o.locked ? 'Unlock the card data (below) to see these figures.' : o.gated ? 'The market is red and the gate is on: nothing to buy now.' : o.noKinds ? 'No kind is on (Kinds, above): nothing to buy.' : !(o.left > 0) ? 'No money left.' : 'Nothing to work these out from yet.';
+-  const roi = o.cnt && o.out > 0 ? ' <span class="small muted">' + (o.mid >= 0 ? '+' : '−') + pctS(Math.abs(o.mid / o.out), 1) + '</span>' : '';
++  const why = o.cnt ? '' : o.locked ? 'Unlock the card data (above) to see these figures.' : o.gated ? 'The market is red and the gate is on: nothing to buy now.' : o.noKinds ? 'No kind is on (Kinds, above): nothing to buy.' : !(o.left > 0) ? 'No money left.' : 'Nothing to work these out from yet.';
++  const roi = v => o.cnt && o.out > 0 ? ' <span class="small muted">' + (v >= 0 ? '+' : '−') + pctS(Math.abs(v / o.out), 1) + '</span>' : '';   // of all the money put in: the slabs and the eBay shipping (g47: on the bad and the good result too)
+   const fig = (lab, v, cls) => '<div class="sbfig"><span>' + lab + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b></div>';
+   const tone = v => v > 0 ? 'kup' : v < 0 ? 'kdn' : '';
+   const notes = [o.cnt && o.mGo < o.m ? (o.gated ? 'The market is red and the gate is on, so nothing more is counted.' : o.noKinds ? 'No kind is on (Kinds, above), so nothing more is counted.' : o.locked ? 'Unlock the card data to count the slabs still to come.' : '') : '',
+     o.skip ? o.skip + ' bought slab' + (o.skip > 1 ? 's have' : ' has') + ' no price or no odds on file and ' + (o.skip > 1 ? 'are' : 'is') + ' not in these figures (the money is counted).' : ''].filter(Boolean);
+-  const parts = [o.nB ? 'the ' + nf(o.nB) + ' you bought' : '', o.nC ? 'the ' + nf(o.nC) + ' in your buys' : '', o.mGo ? (o.known ? 'about ' + more + ' more like them' : nf(o.mGo) + ' slabs') + ' of the kinds that are on, at your ' + (+s.under || 0).toFixed(1) + '% ask' : ''].filter(Boolean);
+-  const forWhat = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || '';
+   return '<p class="note sbrec' + (few ? ' sbwarn' : '') + '" style="margin:0" id="sb-rec">Recommended: at least ' + nf(o.rec) + (o.low ? ' (your kinds’ chance is ' + pctS(o.kc) + ', under ' + Math.round(KLOW * 100) + '%: riskier kinds need about double)' : '') + (few ? ' - fewer adds risk' : '') + ' · no slab over ' + money(o.per) + ' (twice the average)</p>' +
+     '<p class="sbprog">' + prog + '</p>' + tot +
+     '<div class="sbfigs">' +
+     fig('Chance your ' + (o.cnt ? nf(o.cnt) : nf(N)) + ((o.cnt || N) === 1 ? ' slab profits' : ' slabs profit together'), o.cnt ? pctS(o.p) : '-', '') +
+-    fig('Typical result', o.cnt ? signed(o.mid) + roi : '-', o.cnt ? tone(o.mid) : '') +
+-    fig('Bad month (1 in 10)', o.cnt ? signed(o.bad) : '-', o.cnt ? tone(o.bad) : '') +
+-    fig('Good month (1 in 10)', o.cnt ? signed(o.good) : '-', o.cnt ? tone(o.good) : '') + '</div>' +
+-    '<p class="note" style="margin:0">' + (why || 'For ' + forWhat + ', ' + (s.hold ? 'held ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') : 'with no hold') + '. Typical = the middle outcomes added up; a bad or a good month is the 1 in 10 at either end.' + (byMoney ? ' Counted by money, a slab that takes a big share weighs more: ten slabs with one taking 30% of the money spread the risk like seven equal ones.' : '')) +
+-    (notes.length ? ' ' + notes.join(' ') : '') + '</p>';
++    fig('Typical result', o.cnt ? signed(o.mid) + roi(o.mid) : '-', o.cnt ? tone(o.mid) : '') +
++    fig('Bad result (1 in 10)', o.cnt ? signed(o.bad) + roi(o.bad) : '-', o.cnt ? tone(o.bad) : '') +
++    fig('Good result (1 in 10)', o.cnt ? signed(o.good) + roi(o.good) : '-', o.cnt ? tone(o.good) : '') + '</div>' +
++    (why || notes.length ? '<p class="note sbwarn" style="margin:0" id="sb-why">' + [why].concat(notes).filter(Boolean).join(' ') + '</p>' : '');   // only when something is missing (g47, Brett: "we could remove this part as well")
+ }
+ const slabsHtml = () => '<div class="sbuy">' + miniBox('slabs', 'Slabs to buy') + '<div class="sbbody" id="sbuy">' + slabsBody() + '</div></div>';
+ function slabsPaint() { const el = document.getElementById('sbuy'); if (el) el.innerHTML = slabsBody(); }   // while typing: the figures only, never the box being typed in
+@@ -2595,9 +2558,15 @@ function showHtml() {
+   // leave the pluses and minus signs ... kind of like how I did with capital"): each of these four is a box you can type in,
+   // between its − and +; a typed number is kept within the box's limits (SET_LIM) as you type, and shown tidied when you leave it
+   const s = S.settings, mini = miniBox;
+-  const dataLine = DSTATE === 'ok' ? 'Card data from ' + esc(D.built) + ': ' + Object.keys(D.cards).length.toLocaleString() + ' cards' + (D.fc ? ', odds of ' + esc(D.fc.month) + ', market ' + (levelOf(D.fc) || (D.fc.regime && D.fc.regime.up ? 'rising' : 'falling')) : ', no odds in this build') + '.'
+-    : DSTATE === 'loading' ? 'Loading the card data…' : DSTATE === 'err' ? 'Could not load the card data: ' + esc(DERR) : 'Locked: sample show only.';
+-  return '<div class="stack" style="gap:6px"><h1 class="h1" style="margin-bottom:8px">Show</h1>' +
++  // THE FOOT OF SHOW (g47, 2026-12-22; Brett circled it all red: "we could probably remove this part"; of the grey line: "we can keep
++  // the small gray line"): what stood there - the card data's box and Refresh, the CGC and scans.csv notes, App tools & updates,
++  // Lock, three paragraphs, the beep and look-up switches - went. A box at the TOP says when something is wrong (locked, no
++  // card data, slabs that cannot be sent); the grey line at the bottom says how fresh the data is and which build this is.
++  const day = D && /^\d{4}-(\d\d)-(\d\d)/.exec(String(D.built || '')), MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
++  const foot = [DSTATE === 'loading' ? 'Loading the card data…' : day ? 'Card data ' + MON[+day[1] - 1] + ' ' + +day[2] : 'No card data', APP_VERSION, ANDROID_BUILD ? 'build ' + ANDROID_BUILD : ''].filter(Boolean).join(' · ');
++  const wrong = DSTATE === 'err' ? '<div class="warnbox" id="data-warn">Could not load the card data: ' + esc(DERR) + '</div><button class="btn" data-a="reload">Try again</button>'
++    : DSTATE === 'locked' ? '<div class="warnbox" id="data-warn">Locked: real slabs have no prices until you unlock.</div><button class="btn primary" data-a="unlock">Unlock with your site password</button>' : '';
++  return '<div class="stack" style="gap:6px"><h1 class="h1" style="margin-bottom:8px">Show</h1>' + wrong + '<div id="scans-line">' + scansLine() + '</div>' +
+     '<label class="field"><span class="label">Show name</span><input class="input" type="text" value="' + esc(s.show) + '" data-in="set:show"></label>' +
+     '<div class="frow" style="margin-top:8px"><span>Capital</span><input class="input" style="width:140px;text-align:right" type="text" inputmode="decimal" value="' + esc(s.capital) + '" data-in="set:capital" aria-label="Capital"></div>' +
+     '<div class="field" style="padding:12px 0;border-bottom:1px solid #222A35"><span>Hold before selling</span><div class="seg" role="group" aria-label="Hold in months">' +
+@@ -2610,24 +2579,12 @@ function showHtml() {
+     [['money', 'Most money'], ['chance', 'Best chance of profit']].map(([v, w]) => '<button class="' + ((s.order === 'chance' ? 'chance' : 'money') === v ? 'on' : '') + '" data-a="order" data-v="' + v + '">' + w + '</button>').join('') + '</div></div>' +
+     '<div style="display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid #222A35"><button class="btn" data-a="syncweb">Sync from website</button>' +
+     (UI.syncMsg ? '<div class="' + (UI.syncMsg[0] === 'ok' ? 'okbox' : UI.syncMsg[0] === 'warn' ? 'warnbox' : 'note') + '">' + esc(UI.syncMsg[1]) + '</div>' : syncNote()) + '</div>' +
+-    '<div class="frow"><span>Beep for each new slab read</span><button class="btn" style="min-width:76px" data-a="beep">' + (s.beep ? 'On' : 'Off') + '</button></div>' +
+-    '<div class="frow"><span>Look slabs up (PSA, card, prices)</span><button class="btn" style="min-width:76px" data-a="lookup">' + (s.lookup ? 'On' : 'Off') + '</button></div>' +
+-    (s.lookup ? '' : '<p class="note" style="margin:0">Off: a slab read is only listed as its cert link and sent to scans.csv.</p>') + ebShowHtml() +
+-    '<p class="note">Chance of profit = how often slabs like it made money (broke even or better) over your hold, bought at that price, after eBay’s fee (14.11%) and shipping - the website’s Recording math. Your ask and every % under are taken off Card Ladder’s value, the number a vendor prices from; the chance then goes by where that price sits against the CL price (the middle of the recent sales), so a slab whose value is under its recent sales is cheaper than its % says. Kinds picks which kinds of line the plan buys - by two minimums (chance of profit and ROI) or by hand - and shows how many slabs of each sold last month. The plan spends on the slabs that qualify, in Buy first’s order (Most money: the best predicted return first; Best chance of profit: the surest first), up to your capital. Predicted net and ROI are the middle outcome of slabs like it (half did better, half worse), with the slab’s own range under it: 1 in 10 such slabs landed under the low end and 1 in 10 above the top (a win) - every slab of one kind shows the same %. Slabs to buy is about how many slabs you mean to spread the capital over: no slab may take more than twice the average. Once you have bought or picked slabs, it counts what the money really buys - the slabs you bought, the ones in your buys, and as many more as the money left buys at the price you have been paying - and its four figures are for those. Min sales last mo keeps slabs that sold fewer times on Card Ladder last month out of your buys.</p>' +
+-    '<h2 class="h2" style="margin-top:14px">Card data</h2>' +
+-    '<div class="' + (DSTATE === 'ok' ? 'okbox' : DSTATE === 'err' ? 'warnbox' : 'note') + '">' + dataLine + '</div>' +
+-    (DSTATE === 'ok' ? '<button class="btn" data-a="reload">Refresh the card data</button>' : '<button class="btn primary" data-a="unlock">Unlock with your site password</button>') +
+-    '<p class="note">CGC slabs: found by name for now (Card Hedge comes next, through your collector).</p>' +
+-    '<div class="note" id="scans-line" style="font-size:13px">' + scansLine() + '</div>' +
++    ebShowHtml() +
+     '<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">' +
+     '<button class="btn" data-a="test">Test mode</button>' +
+-    (ANDROID_BUILD >= 19 ? '<button class="btn" data-a="apptools">App tools &amp; updates</button>' : '') +
+     '<button class="btn" data-a="demo">Load the sample show (3 tables)</button>' +
+-    '<button class="btn danger" data-a="newshow">Start a new show</button>' +
+-    (DSTATE === 'ok' ? '<button class="linkbtn" style="align-self:flex-start" data-a="lock">Lock: forget the password on this phone</button>' : '') + '</div>' +
+-    '<p class="note" style="margin-top:10px">Your tables, asks and prices stay on this phone. What leaves it: each real slab’s cert link (to scans.csv), the eBay check’s questions while it is on, Record purchases and Review answers. Sample slabs and Test mode are never sent. Sample slabs have invented prices.</p>' +
+-    '<p class="note" id="app-ver" style="margin-top:0">Test mode: the scanner’s own test recordings - nothing is saved to your show.' + (ANDROID_BUILD >= 19 ? ' App tools &amp; updates: the app’s first page (its update, Send the scanner’s data, the camera report).' : '') +
+-    ' This page is ' + APP_VERSION + (ANDROID_BUILD ? ', the app build ' + ANDROID_BUILD : '') + '.</p></div>';
++    '<button class="btn danger" data-a="newshow">Start a new show</button></div>' +
++    '<p class="note" id="app-ver" style="margin:10px 0 0">' + esc(foot) + '</p></div>';
+ }
+ 
+ /* ---- the slab panel, Review and Find the card ---- */
+@@ -2755,7 +2712,7 @@ function pricesCard(sl, x) {
+ function slabHtml(sl, x) {
+   let idbox = '';
+   if (!sl.demo && sl.look !== 'ok') {
+-    if (sl.look === 'queued' || sl.look === 'looking') idbox = '<div class="note">Looking this slab up with PSA…</div>';
++    if (sl.look === 'queued' || sl.look === 'looking') idbox = '<div class="note">Waiting for its cert page to be read…</div>';
+     else if (sl.look === 'check') idbox = '<div class="warnbox">' + (sl.how === 'spec' ? 'PSA’s spec fits ' + (sl.cands || []).length + ' catalog cards; this is the first.' : 'Best guess from PSA’s label (card number and name) - not a spec match.') + ' Confirm it below, or find the right one.</div>';
+     else idbox = '<div class="warnbox">' + esc(WHY[sl.lookWhy] || 'Not identified yet.') + '</div><button class="btn primary" data-a="search">Find the card</button>';
+   }
+@@ -3051,7 +3008,6 @@ async function act(a, ds, el) {
+     case 'rec': if (VREAD.on) { VREAD.stop = true; return; } if (UI.rec) return stopRec(); return startRec(null);
+     case 'test': if (UI.rec || VREAD.on) return recBusy(); if (NATIVE) return nativePost({cmd: 'test'}); UI.test = true; UI.tab = 'scan'; UI.openTable = null; UI.scanMsg = null; UI.camErr = null; break;   // Show's Test mode
+     case 'testoff': if (UI.rec || VREAD.on) return; UI.test = false; UI.tab = 'show'; UI.camErr = null; break;
+-    case 'apptools': if (UI.rec || VREAD.on) return recBusy(); if (ANDROID_BUILD >= 19) nativePost({cmd: 'tools'}); return;                 // the Android app's first screen
+     case 'testclear': testClear(); TEST.zip = null; TEST.zipSeq++; UI.reportText = null; return paintScan();
+     case 'testsave': return saveTestData();
+     case 'testsaveparts': return saveTestData(true);
+@@ -3065,7 +3021,6 @@ async function act(a, ds, el) {
+     case 'testcopy': return copyReport();
+     case 'lens': return setLens(ds.v);
+     case 'light': return setTorch(!SCAN.torch);
+-    case 'beep': s.beep = !s.beep; save(); if (s.beep) { audioOn(); beep(); } break;
+     case 'table': UI.openTable = ds.id; break;
+     case 'back': UI.openTable = null; break;
+     case 'sort': UI.sort = ds.v; break;
+@@ -3160,7 +3115,6 @@ async function act(a, ds, el) {
+     case 'chk': if (sl) { sl.chk = sl.chk || {}; if (sl.chk[ds.v]) delete sl.chk[ds.v]; else sl.chk[ds.v] = 1; save(); } break;
+     case 'hmd': HMD.on = !HMD.on; LS.set(HMD_OPEN, HMD.on); if (HMD.on && !HMD.doc) hmdLoad(); break;
+     case 'hmdm': if (HMD.open.has(ds.v)) HMD.open.delete(ds.v); else HMD.open.add(ds.v); break;
+-    case 'lookup': s.lookup = !s.lookup; save(); if (s.lookup) pumpLookups(); break;
+     case 'kinds': UI.modal = {kind: 'kinds'}; KST.note = ''; break;
+     case 'kmode': {                                       // By minimums <-> By hand: by hand starts from the kinds the minimums picked
+       const st = kindStats();
+@@ -3182,9 +3136,6 @@ async function act(a, ds, el) {
+       const nv = cur + d * step;
+       s[k] = setClamp(k, nv); save(); planChanged(k); break;
+     }
+-    case 'savetok': { const v = (document.querySelector('[data-in="psaTok"]') || {}).value || ''; if (!v.trim()) return toast('Paste the token first.'); LS.set(PSA_TOKEN, v.trim()); const d = psaDay(); d.stop = 0; LS.set(PSA_DAY, d);
+-      slabsArr().forEach(x => { if (!x.demo && x.look === 'manual' && ['token', 'badtoken'].includes(x.lookWhy)) x.look = 'queued'; }); pumpLookups(); toast('PSA token saved on this phone.'); break; }
+-    case 'deltok': LS.del(PSA_TOKEN); toast('PSA token removed.'); break;
+     case 'reload': if (KEY) { loadData(KEY); return; } break;
+     case 'appreload': clearTimeout(SAVE_T); LS.set(STATE_STORE, S); location.reload(); return;   // the box of a screen that could not be drawn
+     case 'unlock': UI.unlock = true; DERR = ''; break;
+@@ -3196,7 +3147,6 @@ async function act(a, ds, el) {
+       UI.unlocking = false; if (ok) { UI.unlock = false; LS.set('ssc-seen', 1); toast('Unlocked - real slabs are priced now.'); }
+       break;
+     }
+-    case 'lock': KEY = null; D = null; IDX = null; DSTATE = 'locked'; LS.del(KEY_STORE); toast('Locked. Your scans stay on this phone.'); break;
+     case 'demo': { if (UI.rec || VREAD.on) return recBusy(); const d = demoState(); d.settings = S.settings; d.marks = S.marks; Object.values(S.slabs).filter(x => !x.demo).forEach(x => { d.slabs[x.id] = x; });
+       S.tables.filter(t => !t.id.startsWith('d')).forEach(t => { t.n += 3; d.tables.push(t); }); S = d; save(); UI.tab = 'tables'; UI.openTable = null; break; }
+     case 'newshow': if (UI.rec || VREAD.on) return recBusy(); UI.modal = {kind: 'newshow'}; break;
+@@ -3233,7 +3183,6 @@ document.addEventListener('input', e => {
+   else if (k === 'cq') { UI.cq = v; UI.cshow = 60; cardsPaint(); const x = $('cards-x'); if (x) x.hidden = !v; }
+   else if (k === 'tdist') UI.tdist = v;
+   else if (k === 'tnote') UI.tnote = v;
+-  else if (k === 'psaTok') { /* read on Save */ }
+   else if (k === 'q') { UI.q = v; const r = $('results'); if (r) r.innerHTML = resultsHtml(v, UI.pickGk || (sl && sl.gk)); }
+   else if (k.startsWith('set:')) { const f = k.slice(4); S.settings[f] = f === 'show' ? v : v; save(); renderTop(); renderTabs(); if (f !== 'show') { planChanged(f); slabsPaint(); } }
+   else if (k.startsWith('num:')) { const f = k.slice(4), n = parseFloat(String(v).replace(/[%$\s]/g, '').replace(',', '.')); if (SET_LIM[f] && isFinite(n)) { S.settings[f] = setClamp(f, n); save(); renderTop(); renderTabs(); planChanged(f); slabsPaint(); if (UI.modal && UI.modal.kind === 'kinds') { KST.note = ''; kindsFill(); } } }
+@@ -3640,6 +3589,9 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
+ scheduleScanSend(4000);                      // cert links left over from last time
+ setTimeout(() => tcgFlush(), 5000);          // TCGplayer store checks the collector has not had yet
+ window.addEventListener('online', () => scheduleScanSend(1000));
++setInterval(dataTick, 60000);                // the card data keeps itself fresh
++document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(dataTick, 1200); });
++window.addEventListener('online', () => setTimeout(dataTick, 2500));
+ window.addEventListener('online', () => setTimeout(tcgFlush, 1500));
+ // back from the background while recording: iOS ends the camera there, so it is opened again
+ document.addEventListener('visibilitychange', async () => {
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 22cd7b9d..c2480927 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -2,7 +2,7 @@
+    opens it at once. The app's own files: the copy on the phone first, a newer one fetched behind it for the next start.
+    The card data (data.bin) and the slabs' own sales (certsales.bin): the network when it answers within 6 seconds, else
+    the copy on the phone. */
+-const CACHE = 'ssc-v67';
++const CACHE = 'ssc-v68';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
