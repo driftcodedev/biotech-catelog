@@ -6362,6 +6362,16 @@ and the site password once), and the old screen's two other jobs kept as small b
   the Cards tab, the sample show); g101_t1 and g103_t1 brought in line with the rule (g103's picture check counts distinct
   pictures: a redraw after a settings change asks for the same ones again). Older suites: only the failures they had before,
   plus three checks that asserted the old rule (g92_t1's "nothing can be bought", g92_t2 / g93_t2's basket built without x.go).
+  LIVE 19:15 UTC Dec 22 (the patch applied 19:01, commit 7a379fd1; checked from a Chrome tab on the real data): the phone's
+  files are the tested ones (app.js blob 188edbe8, app.css 39779455, sw.js c24e6445); all 23,524 listed rows follow the rule
+  written out again (going price, buy price, net); 3,802 rows tagged suspect are in the list, 287 are kept out - and the
+  phone's data.bin holds the same 287 (its row[11] shapes all good; signs ak 5, aw 18, rl 753 among them). By minimums (55% /
+  15% / 3 / 48, 10% under): at 3 months 1,481 buys before -> 1,461 now (241 suspects in, 261 of the old buys out, 40 kept
+  out - as estimated), at 2 months 1,185 -> 1,101. Brett's own pane that day was BY HAND (3 kinds ticked, 2 months, $20,000):
+  697 slabs qualify, 79 of them suspects that were kept out before - by hand the kind and the % under decide what qualifies,
+  so there the going price only moves the Chance / Net / ROI shown and the buy order. NOT RUN ON A PHONE, and not in his
+  Chrome's copy of the app either: that copy is locked and holds an old table of scans - unlocking it could send them to the
+  collector. Next patch g106; next phone g45 / ssc-v66.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
