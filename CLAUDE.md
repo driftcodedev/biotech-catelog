@@ -6450,6 +6450,16 @@ and the site password once), and the old screen's two other jobs kept as small b
   month in 91%; the sweep's eBay count is known for 2,934 of them and puts 0 copies ahead on 4,017 (the unswept counted as
   0), 1 on 410, 2 on 106, 3 or more on 130.
 
+- BUYER WITHIN A WEEK / WITHIN A MONTH ON THE WEBSITE (2026-12-22, g107; Brett, of the card above: "You can apply it to the website
+  as well"). Forecasting, Recording and Purchases (graded): two columns, data-k fcBW and fcBM, after Sold in place of Buyer
+  within hold; makeTable's inserted {v: 'week'} at 11 (fcg) / 13 (fcr, fcp) carries saved orders and widths over. Week cell:
+  the % with Quick / Fair / Slow under it; month cell: the % with the typical wait; both hovers give the group, the cases and
+  the eBay copies ahead. graded_fc.js fcgWkCell / fcgWkAhead / fcgWeek mirror the phone's wkCell / wkAhead / wkOf - KEEP THE
+  TWO IN STEP (fraud/site/g107_t1.js compares them line by line: 3,019 lines, 0 to 3+ copies ahead, none apart). Each has a
+  filter chip; one ? (fcg_st) explains both. r.fcST (within the hold, doc.fc.st) has no column any more but is still worked
+  out: the month's watch list to the collector carries it and History > Sell check's "Expected" is that figure. README "Will
+  it sell?" and the minimums' help reworded. The phone app is unchanged (g45).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
