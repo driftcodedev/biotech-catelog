@@ -131,6 +131,10 @@ COST_CONFIRM, COST_BOOK, COST_KW = 1, 1, 1
 # ---------------- one-off trial: can a filtered search stand in for reading item specifics one by one? ----------------
 TRIAL_RUNS = 0                   # how many times aspect_trial() runs (0 = off; it ran on 2026-10-04, see CLAUDE.md)
 TRIAL_EVERY_S = 12 * 3600
+CERT_TRIAL_RUN = 1               # cert_trial(): the number of the run wanted (0 = off; a run is made once, then it stops by itself)
+CERT_TRIAL_GROUP = 30            # graded listings read per group (PSA / CGC x newly listed / eBay's own order)
+CERT_TRIAL_STEP = 8              # listings a cycle (each: one lookup and up to three searches)
+CERT_TRIAL_FILTERS = 20          # of them, how many also try eBay's item-specific filter
 TRIAL_CLAIMS = [("Finish", "Reverse Holo", "reverse"), ("Features", "1st Edition", "1st"),
                 ("Card Size", "Oversized", "jumbo"), ("Language", "Japanese", "japanese")]
 
@@ -852,6 +856,126 @@ def aspect_trial(state, cat):
         log(f"Aspect trial: {name} = {value}: {j.get('total')} listings ({len(items)} read); {in_title} say '{word}' in "
             f"the title; {len(tracked)} are tracked here, {other_row} of them under a row that is not {value}; "
             f"lookups agree on {agree} of {checked}")
+
+
+def cert_digits(grader, text):
+    """A slab's cert number as its grader writes it, found in a text: PSA 8 or 9 digits, CGC 10 (or 13 from 1401)."""
+    rx = r"(?<!\d)(\d{8,9})(?!\d)" if grader == "psa" else r"(?<!\d)(1401\d{9}|\d{10})(?!\d)"
+    m = re.search(rx, str(text or ""))
+    return m.group(1) if m else ""
+
+
+def cert_trial(state):
+    """IS A SLAB FOUND ON EBAY BY ITS CERT NUMBER? (2026-12-22, Brett: on a slab's sheet in the phone app "something
+    that tells me whether or not that cert number for that card is on eBay ... the link ... the asking price"; he
+    wants it by the cert alone, for every scan; "running a trial would be best".) eBay's documentation does not say
+    whether a keyword search looks inside the "Certification Number" item specific, so this measures it, with
+    eBay's own search API and nothing else, and changes nothing: it reads CERT_TRIAL_GROUP graded Pokemon listings
+    of PSA and of CGC, newly listed and in eBay's own order ($50-$5,000, US), looks each one up once (where is its
+    cert number: the item specifics, the title, the description, nowhere), then searches eBay for that number -
+    plainly; if that misses, with descriptions included; and for the first CERT_TRIAL_FILTERS with eBay's
+    item-specific filter - and counts how often the listing itself comes back. About 450 calls, a few listings a
+    cycle, outside the token bucket. The log gets counts only: no seller, no item, no cert number."""
+    v = state.setdefault("vps", {})
+    tr = v.get("cert_trial") or {}
+    if tr.get("run") != CERT_TRIAL_RUN:
+        tr = v["cert_trial"] = {"run": CERT_TRIAL_RUN, "todo": None, "rows": [], "fails": 0, "errs": {}, "done": False}
+    if tr["done"]:
+        return
+    path = "/buy/browse/v1/item_summary/search"
+    if tr["todo"] is None:                                   # the listings to read
+        todo, seen = [], set()
+        for grader in ("psa", "cgc"):
+            for sort in ("newlyListed", ""):
+                q = {"q": f"pokemon {grader}", "category_ids": es.CATEGORY_CCG_SINGLES, "limit": "60",
+                     "filter": "conditionIds:{2750},price:[50..5000],priceCurrency:USD,itemLocationCountry:US"}
+                if sort:
+                    q["sort"] = sort
+                got = 0
+                for x in es.api_get(state, path, q).get("itemSummaries") or []:
+                    iid = x.get("itemId")
+                    if not iid or iid in seen or grader not in str(x.get("title", "")).lower().split() or got >= CERT_TRIAL_GROUP:
+                        continue
+                    seen.add(iid)
+                    got += 1
+                    todo.append([iid, grader, "new" if sort else "best", str(x.get("title", ""))[:120]])
+        tr["todo"] = todo
+        log(f"Cert trial: started - {len(todo)} graded Pokemon listings to read "
+            f"({sum(1 for x in todo if x[1] == 'psa')} PSA, {sum(1 for x in todo if x[1] == 'cgc')} CGC)")
+        return
+
+    def search(q, iid, key):                                 # -> (the listing came back, how many listings came back)
+        try:
+            j = es.api_get(state, path, dict(q, limit="50"))
+        except Exception as e:                               # a filter eBay refuses: counted, the trial goes on
+            tr["errs"][key] = str(e)[:160]
+            return None, None
+        return any(x.get("itemId") == iid for x in j.get("itemSummaries") or []), int(j.get("total") or 0)
+
+    for iid, grader, group, title in tr["todo"][:CERT_TRIAL_STEP]:
+        row = {"g": grader, "grp": group, "w": "gone"}
+        it = es.api_get(state, f"/buy/browse/v1/item/{iid}", {}, ok_404=True)
+        if it:
+            asp = {str(a.get("name", "")).lower(): str(a.get("value", "")) for a in it.get("localizedAspects") or []}
+            in_asp = next((re.sub(r"\D", "", val) for k, val in asp.items() if "certification number" in k or k in ("cert number", "certification #")), "")
+            if not 7 <= len(in_asp) <= 13:
+                in_asp = ""
+            text = re.sub(r"<[^>]+>", " ", str(it.get("description") or "")) + " " + str(it.get("shortDescription") or "")
+            in_title, in_desc = cert_digits(grader, it.get("title") or title), ""
+            m = re.search(r"cert[a-z .:#]{0,24}(\d[\d ]{6,14}\d)", text, re.I)
+            if m:
+                in_desc = cert_digits(grader, m.group(1).replace(" ", ""))
+            cert = in_asp or in_title or in_desc
+            row.update(w="specifics" if in_asp else "title" if in_title else "description" if in_desc else "nowhere",
+                       t=int(bool(cert and cert in re.sub(r"\D", " ", str(it.get("title") or "")).split())),
+                       d=int(bool(cert and cert in re.sub(r"\D", " ", text).split())),
+                       auc=int("AUCTION" in (it.get("buyingOptions") or [])))
+            if cert:
+                row["h1"], row["n1"] = search({"q": cert}, iid, "plain")
+                if not row["h1"]:
+                    row["h2"], row["n2"] = search({"q": cert, "filter": "searchInDescription:true"}, iid, "descriptions")
+                if in_asp and sum(1 for r in tr["rows"] if "h3" in r) < CERT_TRIAL_FILTERS:
+                    row["h3"], row["n3"] = search({"category_ids": es.CATEGORY_CCG_SINGLES, "aspect_filter":
+                                                   f"categoryId:{es.CATEGORY_CCG_SINGLES},Certification Number:{{{cert}}}"}, iid, "filter")
+        tr["rows"].append(row)
+    tr["todo"] = tr["todo"][CERT_TRIAL_STEP:]
+    if tr["todo"]:
+        return
+    tr["done"] = True
+    R = [r for r in tr["rows"] if r["w"] != "gone"]
+    for grader in ("psa", "cgc", ""):
+        G = [r for r in R if not grader or r["g"] == grader]
+        C = [r for r in G if r["w"] != "nowhere"]
+        where = ", ".join(f"{sum(1 for r in G if r['w'] == k)} in {k}" if k != "nowhere" else f"{sum(1 for r in G if r['w'] == k)} nowhere"
+                          for k in ("specifics", "title", "description", "nowhere"))
+        h1 = sum(1 for r in C if r.get("h1"))
+        h2 = sum(1 for r in C if r.get("h2"))
+        log(f"Cert trial: {(grader or 'all').upper()} - {len(G)} listings read; the cert number: {where} "
+            f"(also in the title {sum(r.get('t', 0) for r in G)}, also in the description {sum(r.get('d', 0) for r in G)}). "
+            f"Searching eBay for the number brings the listing back: plainly {h1} of {len(C)}; with descriptions "
+            f"{h2} more of the {len(C) - h1} it missed; either way {h1 + h2} of {len(C)}")
+        for k in ("specifics", "title", "description"):
+            K = [r for r in C if r["w"] == k]
+            if K:
+                log(f"Cert trial:   {(grader or 'all').upper()} number found in the {k}: plainly {sum(1 for r in K if r.get('h1'))} of {len(K)}, "
+                    f"with descriptions {sum(1 for r in K if r.get('h2'))} more")
+    C = [r for r in R if r["w"] != "nowhere"]
+    for grp in ("new", "best"):
+        K = [r for r in C if r["grp"] == grp]
+        log(f"Cert trial: {'newly listed' if grp == 'new' else 'in eBay own order'} - found {sum(1 for r in K if r.get('h1') or r.get('h2'))} of {len(K)} "
+            f"with a number; auctions among them {sum(r.get('auc', 0) for r in K)}")
+    n1 = sorted(r["n1"] for r in C if r.get("h1") and r.get("n1") is not None)
+    miss = [r for r in C if not r.get("h1") and r.get("n1") is not None]
+    log(f"Cert trial: a plain search that finds the listing returns {n1[0] if n1 else '-'} to {n1[-1] if n1 else '-'} listing(s), "
+        f"median {n1[len(n1) // 2] if n1 else '-'} ({sum(1 for x in n1 if x == 1)} of {len(n1)} return it alone); "
+        f"one that misses returns nothing in {sum(1 for r in miss if not r['n1'])} of {len(miss)}")
+    F = [r for r in R if "h3" in r]
+    n3 = sorted(r["n3"] for r in F if r.get("n3") is not None)
+    log(f"Cert trial: eBay's item-specific filter (Certification Number) - the listing came back in {sum(1 for r in F if r.get('h3'))} of {len(F)}; "
+        f"listings returned {n3[0] if n3 else '-'} to {n3[-1] if n3 else '-'} (thousands = the filter was ignored)")
+    if tr["errs"]:
+        log("Cert trial: eBay refused - " + "; ".join(f"{k}: {e}" for k, e in tr["errs"].items()))
+    log(f"Cert trial: finished ({sum(1 for r in tr['rows'] if r['w'] == 'gone')} listing(s) had ended before the lookup)")
 
 
 ALERT_TZ = "America/New_York"    # quiet hours are in Brett's local time
@@ -4282,6 +4406,15 @@ def cycle(state, cat, sched, counters):
             aspect_trial(state, cat)
         except Exception as e:
             log(f"Aspect trial: stopped ({e})")
+    ctr = v.get("cert_trial") or {}
+    if not DRY_RUN and CERT_TRIAL_RUN and remaining > 600 and (ctr.get("run") != CERT_TRIAL_RUN
+                                                                or (not ctr.get("done") and ctr.get("fails", 0) < 5)):
+        try:
+            cert_trial(state)
+        except Exception as e:
+            if v.get("cert_trial"):
+                v["cert_trial"]["fails"] = v["cert_trial"].get("fails", 0) + 1
+            log(f"Cert trial: a step failed ({str(e)[:160]})")
     # 3. optional work, paid for with tokens, in this order:
     #    a. identity lookups for listings that clear the gate (rare, and they decide a hit)
     #    b. window re-reads - they are what notices a listing has gone. When one is due and the bucket cannot pay for
