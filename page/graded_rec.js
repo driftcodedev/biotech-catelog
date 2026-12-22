@@ -163,7 +163,7 @@ function fcrRedraw(t, id) {                               // the QTY column and 
   if (t.sortKey === 'fcQ') t.view.sort((a, b) => (a.fcQ - b.fcQ) * t.sortDir);
   const n = t.shown; $('rows-' + id).innerHTML = ''; t.shown = 0; t.renderMore(Math.max(PAGE, n));
 }
-const FCR_INS = kind => (kind === 'pl' ? [{v: 'noplus', at: 2, n: -1}] : [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 12, n: 2}]).concat([{v: 'trend', at: 4, n: 1}, {v: 'sell', at: 12, n: 2}]);   // Recording: Best to Buy / Best Chance after Chance (2026-11-05); Trend after Review (2026-12-19); Buyer within hold / eBay copies after Sold (2026-12-19)
+const FCR_INS = kind => (kind === 'pl' ? [{v: 'noplus', at: 2, n: -1}] : [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 12, n: 2}]).concat([{v: 'trend', at: 4, n: 1}, {v: 'sell', at: 12, n: 2}, {v: 'week', at: 13, n: 1}]);   // Recording: Best to Buy / Best Chance after Chance (2026-11-05); Trend after Review (2026-12-19); Buyer within hold / eBay copies after Sold (2026-12-19)
 const FCR_CFG = (id, kind) => ({rows: () => fcrRows(kind), noun: kind === 'pl' ? 'bought slabs' : 'recorded slabs', ranges: FCG_RANGES, labels: FCG_LABELS, defaults: {}, root: '#' + id + '-main', onCols: h => fcgColsTake(id, h),
   inserted: FCR_INS(kind),
   name: kind === 'pl' ? 'Forecast · graded purchases' : 'Forecast · graded recording',

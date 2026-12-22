@@ -791,7 +791,8 @@ input.fcr-px:focus, input.fcr-d:focus { border-color:var(--link); outline:none; 
 .fhg-wins { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:2px 0 8px; }
 #fhg:not([data-win="rec"]) #fhg-rec, #fhg:not([data-win="sc"]) #fhg-sc, #fhg:not([data-win="sl"]) #fhg-sl { display:none !important; }
 /* History > Sell check (2026-12-19) and the "Will it sell?" columns */
-.fcg-stlow { opacity:.75; }
+.fcg-wkQ .fcg-rng { color:var(--up); }
+.fcg-wkS { color:var(--muted); }
 .fhl-t td, .fhl-t th { vertical-align:top; }
 .fhl-t tr.fhl-m { cursor:pointer; }
 .fhl-t tr.fhl-m:hover td { background:var(--hover); }

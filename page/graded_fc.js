@@ -411,7 +411,7 @@ function fcgCalc(r, std, pcRef, d, ship, D, I, fee, dv, val) {   // d: under the
 }
 /* WILL IT SELL? (2026-12-19, Brett: "one of the things that concerns me is buying $20,000 worth of cards, putting them on eBay, and
    then not getting any sales on eBay"). Two figures beside each slab's sales:
-   BUYER WITHIN HOLD (r.fcST, %): of past lines like it - the same sales last month (0, 1-2, 3-4, 5-9, 10-19, 20+) and in the 12
+   BUYER WITHIN HOLD (r.fcST, %; no column of its own since 2026-12-22, see fcgWeek): of past lines like it - the same sales last month (0, 1-2, 3-4, 5-9, 10-19, 20+) and in the 12
    months to it (under 12, 12-23, 24-47, 48-95, 96+), in a month at the same market level - the share that had a buyer pay their
    going price or more within the hold (graded_forecast.sell_table, doc.fc.st: 2022 on, a month at a time; No hold reads 1
    month). A level's cell needs st.min_n cases, else every month together. r.fcSTn = the cases, r.fcSTw = which cell.
@@ -433,15 +433,7 @@ function fcgSell(r, std, D, I) {
   r.fcST = c ? Math.round(c[0] * 1000) / 10 : null; r.fcSTn = c ? c[1] : 0; r.fcSTw = c ? c[2] : null;
   const a = r.ak || null;
   r.fcAK = a ? a[0] : null; r.fcAKn = a ? a[1] : null; r.fcAKc = a ? a[2] : null; r.fcAKt = a ? a[4] : null; r.fcAKm = a ? !!a[5] : false;
-}
-const FCG_LM_WORD = ['no sales', '1-2 sales', '3-4 sales', '5-9 sales', '10-19 sales', '20+ sales'], FCG_YR_WORD = ['under 12', '12-23', '24-47', '48-95', '96 or more'];
-function fcgStCellHtml(r, I) {
-  if (r.fcST == null) return '<td class="num"><span class="dim" title="' + esc(r.fcS == null ? 'No Card Ladder price for this grade' : 'Not in this build of the graded data yet - it comes with the next build') + '">-</span></td>';
-  const D = fcgDoc(), h = Math.max(1, I.h || 0), lv = fcgLevel(D), lm = fcgBucket(r[37], FCG_ST_LM), yr = fcgBucket(r[81], FCG_ST_YR);
-  const tip = 'Buyer within hold: of ' + Number(r.fcSTn).toLocaleString('en-US') + ' past cases of lines like this one - ' + FCG_LM_WORD[lm] + ' on Card Ladder in the month, ' + FCG_YR_WORD[yr] + ' in the 12 months to it' +
-    (r.fcSTw === 'level' ? ', in ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month' : ' (every month together: too few ' + lv + ' months of its own)') + ' - ' + r.fcST.toFixed(0) + '% had a buyer pay their going price or more within ' +
-    (I.h ? I.h + ' month' + (I.h > 1 ? 's' : '') : '1 month (No hold reads one)') + ' (Card Ladder’s sales, 2022 on). Here: ' + (r[37] == null ? '-' : r[37]) + ' sales last month, ' + (r[81] == null ? '-' : r[81]) + ' in the last 12 months. A buyer of SOME copy at that price - not of yours: an upper bound; your price, photos and feedback decide the rest.';
-  return '<td class="num' + (r.fcST < 80 ? ' fcg-stlow' : '') + '" title="' + esc(tip) + '">' + r.fcST.toFixed(0) + '%</td>';
+  fcgWeek(r, std, D);
 }
 function fcgAkCellHtml(r) {
   if (r.fcS == null) return '<td class="num"><span class="dim">-</span></td>';
@@ -450,6 +442,48 @@ function fcgAkCellHtml(r) {
   const tip = 'Copies of this slab listed on eBay (fixed price, US) at or under its going price of ' + fmtMoneyPlain(r.fcS) + ' at the collector’s last sweep' + (when ? ' (' + when + ')' : '') + ': ' + r.fcAK + (r.fcAKm ? ' or more' : '') +
     '. Up to 1.3x the price: ' + r.fcAKn + (r.fcAKc != null ? '; the cheapest ' + fmtMoneyPlain(r.fcAKc) : '') + '. Each copy listed at or under the price is a seller ahead of you; few copies and steady sales = a slab that should go. The sweep reads about 4 in 10 listings as a card and grade, and no auctions: a floor, not a full count.';
   return '<td class="num" title="' + esc(tip) + '">' + (r.fcAK ? '<b>' + r.fcAK + (r.fcAKm ? '+' : '') + '</b>' : '0') + '<span class="fcg-rng">' + r.fcAKn + ' up to 1.3x</span></td>';
+}
+/* A BUYER WITHIN A WEEK / WITHIN A MONTH (2026-12-22, g107; Brett, of the phone's Will it sell card: "You can apply it to the
+   website as well"). Two columns in place of Buyer within hold: r.fcBW / r.fcBM (%), r.fcBD the middle wait in days, from
+   doc.fc.wk (graded_forecast.week_table), read exactly as the phone app reads it (wkCell / wkAhead / wkOf in page/app/app.js -
+   keep the two in step): the line's sales last month and in the year pick the cell; the copies on eBay at or under the
+   price (r.ak) are buyers ahead of yours, so buyer k + 1 is read - none ahead when the cheapest is above what the slab is
+   expected to sell for (r.fcGo). r.fcST (within the hold) is still worked out: the month's list to the collector carries
+   it, and History > Sell check scores it. */
+const FCG_WK_LM = [0, 1, 3, 4, 5, 6, 10, 20, 50], FCG_WK_YR = [0, 12, 24, 48, 96];
+const FCG_WK_LMW = ['no', '1-2', '3', '4', '5', '6-9', '10-19', '20-49', '50 or more'], FCG_WK_YRW = ['under 12', '12-23', '24-47', '48-95', '96 or more'];
+function fcgWkCell(D, lm, yr) {                            // -> [cell, year group read (-1: every year), sales group] or null
+  const wk = D && D.wk; if (!wk || !wk.cells || lm == null) return null;
+  const Y = wk.yr || FCG_WK_YR, i = fcgBucket(lm, wk.lm || FCG_WK_LM), min = wk.min_n || 30, ok = c => c && c[0] >= min && c[1] && c[2] && c[3];
+  if (yr != null) { const y = fcgBucket(yr, Y);
+    for (let d = 0; d < Y.length; d++) for (const q of d ? [y - d, y + d] : [y]) if (q >= 0 && q < Y.length && ok(wk.cells[i + '|' + q])) return [wk.cells[i + '|' + q], q, i]; }
+  return ok(wk.cells[i + '|*']) ? [wk.cells[i + '|*'], -1, i] : null;
+}
+function fcgWkAhead(r) {                                   // copies on eBay ahead of yours: {k, known, over (the cheapest is above the going price)}
+  const a = r.ak; if (!a) return {k: 0, known: false};
+  if (a[0] > 0 && r.fcGo != null && r.fcS > 0 && r.fcGo < r.fcS * 0.9995 && a[2] != null && a[2] > r.fcGo) return {k: 0, known: true, over: true};
+  return {k: a[0] || 0, known: true};
+}
+function fcgWeek(r, std, D) {
+  const c = std != null ? fcgWkCell(D, r[37], r[81]) : null, h = fcgWkAhead(r), k = Math.min(3, h.k);
+  r.fcBW = c ? c[0][1][k] / 10 : null; r.fcBM = c ? c[0][2][k] / 10 : null; r.fcBD = c ? c[0][3][k] : null; r.fcBc = c; r.fcBh = h;
+}
+const fcgWkWord = w => w >= 70 ? 'Quick' : w >= 40 ? 'Fair' : 'Slow';
+function fcgWkTip(r) {
+  const c = r.fcBc, h = r.fcBh, a = r.ak, after = (fcgDoc().wk || {}).after || 60, at = fmtMoneyPlain(r.fcS);
+  return 'Of ' + c[0][0].toLocaleString('en-US') + ' past months of lines like it (' + FCG_WK_LMW[c[2]] + ' Card Ladder sales in the month' + (c[1] >= 0 ? ', ' + FCG_WK_YRW[c[1]] + ' in the 12 months to it' : '') + '): a buyer at its price or more within a week in ' +
+    Math.round(r.fcBW) + '%, within a month in ' + Math.round(r.fcBM) + '%; typical wait ' + (r.fcBD > after ? 'over ' + after + ' days' : 'about ' + r.fcBD + ' day' + (r.fcBD === 1 ? '' : 's') + (h.k >= 3 ? ' or more' : '')) + '. ' +
+    (!h.known ? 'eBay copies are not followed for this slab' + (r.fcS < 100 ? ' (under $100)' : '') + ': figured as if none is listed at or under its price.'
+      : h.over ? 'The cheapest copy on eBay is ' + fmtMoneyPlain(a[2]) + ', above the ' + fmtMoneyPlain(r.fcGo) + ' it is expected to sell for: the next buyer is yours.'
+      : !h.k ? 'No copy on eBay at or under ' + at + ': the next buyer at that price is yours.'
+      : h.k + (h.k === 1 ? ' copy on eBay is' : ' copies on eBay are') + ' at or under ' + at + ' and likely go first: yours waits for the ' + (h.k >= 3 ? '4th buyer or later (read it as the best case).' : h.k === 1 ? '2nd buyer.' : '3rd buyer.')) +
+    ' A buyer of some copy, not necessarily yours.';
+}
+function fcgWkCells(r) {                                   // the two cells
+  if (r.fcBW == null) { const t = '<td class="num"><span class="dim" title="' + esc(r.fcS == null ? 'No Card Ladder price for this grade' : 'Not in this build of the graded data yet - it comes with the next build') + '">-</span></td>'; return t + t; }
+  const tip = esc(fcgWkTip(r)), w = fcgWkWord(r.fcBW), after = (fcgDoc().wk || {}).after || 60;
+  return '<td class="num fcg-wk' + w[0] + '" title="' + tip + '">' + Math.round(r.fcBW) + '%<span class="fcg-rng">' + w + '</span></td>' +
+    '<td class="num" title="' + tip + '">' + Math.round(r.fcBM) + '%<span class="fcg-rng">' + (r.fcBD > after ? 'over ' + after : '~' + r.fcBD) + ' day' + (r.fcBD === 1 ? '' : 's') + '</span></td>';
 }
 const fcgOrder = (a, b) => (b.fcP == null ? -1 : Math.round(b.fcP)) - (a.fcP == null ? -1 : Math.round(a.fcP)) || (b.fcPct || 0) - (a.fcPct || 0) || (b.fcS || 0) - (a.fcS || 0);   // the raw tab's buy order: chance to the whole percent, then its rank, then price
 /* THE GRADED BUY ORDER IS THE MONEY (2026-12-08, Brett: "is the forecast sorted by chance ... I would prefer to have it sorted by
@@ -680,7 +714,7 @@ function fcgCells(r, I) {
     buy: fcg1(fcgM(r.fcB) + (onVal ? '<span class="fcg-rng">CLV ' + fcgM(r.fcVal) + '</span>' : ''), buyTip, r),
     sold: fcg2(r[37] == null ? '<span class="dim">-</span>' : fmtInt(r[37]), pcSold, 'Card Ladder’s sales of this grade last month' + (r[81] != null ? ' (' + fmtInt(r[81]) + ' in the 12 months to its read)' : ''), 'PriceCharting’s recorded sales of this grade and grader last month' + (r[76] ? ' (an estimate: its list of sales does not reach back to the start of the month)' : '') + ' - reference', r),
     chance: fcgChanceCell(r, I),
-    st: fcgStCellHtml(r, I), ak: fcgAkCellHtml(r),
+    st: fcgWkCells(r), ak: fcgAkCellHtml(r),
     bb: r.fcBB == null ? '<td class="num"><span class="dim" title="No chance, so no place in the buy order">-</span></td>'
       : '<td class="num" title="' + esc('Best to Buy: number ' + r.fcBB + ' in the buy order - ' + (I.order === 'chance' ? 'Buy first is on Best chance of profit: the Chance of profit (to the whole percent, ' + Math.round(r.fcP) + '% here) first, then the tie-breaker (the card’s other grades rose more than this one, a clean month of sales), then the higher price' : 'Buy first is on Most money: the predicted return on the money it takes first (Net ÷ the price plus the shipping: ' + (fcgMoney(r) == null ? '-' : fcgPct(fcgMoney(r))) + '), then the Chance of profit (to the whole percent), then the tie-breaker (the card’s other grades rose more than this one, a clean month of sales), then the higher price') + '. The order the plan spends in; the green rows are the ones the money reaches.') + '"><b>' + r.fcBB + '</b></td>',
     bc: r.fcBC == null ? '<td class="num"><span class="dim" title="No chance, so no place">-</span></td>'
@@ -871,9 +905,9 @@ function fcgColsSeed(id) {                                 // the first time: th
 // the copied headers' ? buttons (help.js bound the page's own before these existed)
 $('fcg').addEventListener('click', e => { const hb = e.target.closest('th.pcx button.help, .al-now button.help, .fcg-spotw button.help'); if (hb) { e.stopPropagation(); e.preventDefault(); openHelp(hb.dataset.h); } }, true);
 // the table: the PriceCharting tab's machinery (eyes, highlight, names, drag, Columns…, Filters…)
-const FCG_RANGES = ['fcS', 'fcSc', 'fcB', 16, 37, 'fcP', 'fcN', 'fcR', 'fcST', 'fcAK'];
-const FCG_LABELS = {fcS: 'Standard CL $', fcSc: 'PC price $ (reference)', fcB: 'Buy price $', 16: 'Sold PC (last mo)', 37: 'Sold CL (last mo)', fcP: 'Chance of profit %', fcN: 'Net $', fcR: 'ROI %', fcST: 'Buyer within hold %', fcAK: 'eBay copies at or under'};
-const FCG_INS = [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 10, n: 2}, {v: 'trend', at: 4, n: 1}, {v: 'sell', at: 10, n: 2}];   // the + column went, Best to Buy / Best Chance came after Chance (2026-11-05), Trend after Review (2026-12-19), Buyer within hold / eBay copies after Sold (2026-12-19)
+const FCG_RANGES = ['fcS', 'fcSc', 'fcB', 16, 37, 'fcP', 'fcN', 'fcR', 'fcBW', 'fcBM', 'fcAK'];
+const FCG_LABELS = {fcS: 'Standard CL $', fcSc: 'PC price $ (reference)', fcB: 'Buy price $', 16: 'Sold PC (last mo)', 37: 'Sold CL (last mo)', fcP: 'Chance of profit %', fcN: 'Net $', fcR: 'ROI %', fcBW: 'Buyer within a week %', fcBM: 'Buyer within a month %', fcAK: 'eBay copies at or under'};
+const FCG_INS = [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 10, n: 2}, {v: 'trend', at: 4, n: 1}, {v: 'sell', at: 10, n: 2}, {v: 'week', at: 11, n: 1}];   // the + column went, Best to Buy / Best Chance came after Chance (2026-11-05), Trend after Review (2026-12-19), Buyer within hold / eBay copies after Sold (2026-12-19)
 fcgAddPcHeads('#fcg-main', 'fcg', FCG_INS);
 tables.fcg = makeTable('fcg', {rows: () => fcgRows(), noun: 'graded rows', ranges: FCG_RANGES, labels: FCG_LABELS, defaults: {}, root: '#fcg-main', name: 'Forecast · graded', onCols: h => fcgColsTake('fcg', h), inserted: FCG_INS,   // saved order / widths / highlights move with the columns added (FCG_INS)
   fav: {s: 'pc', k: r => r[0], c: r => r[0]}, key: r => r[0] + '|' + r[50],
@@ -1346,20 +1380,21 @@ Object.assign(HELP, {
     'The same split held in the falling market of 2022.',
     '## Where it acts',
     '- **Forecasting:** lists only the slabs that clear it; **Recording:** keeps every row but gives money only to those; **How the model did:** month by month, the 12 months to that month.',
-    '- The **Buyer within hold** column shows the share for each slab’s own sales; the README’s “Will it sell?” page has the rest.'].join('\n'),
+    '- The **Buyer within a week** and **Buyer within a month** columns show the share for each slab’s own sales; the README’s “Will it sell?” page has the rest.'].join('\n'),
     now: () => { const I = fcgInputs(); return I.minsales12 > 0 ? 'now: ' + I.minsales12 + '+ sales in the last 12 months' : 'now: no minimum'; }},
-  fcg_st: {t: 'Buyer within hold', md: 1, m: [
-    '> Of past slabs like this one, the share that had a buyer pay their going price or more within your hold. “Like this one” = the same Card Ladder sales last month (none, 1-2, 3-4, 5-9, 10-19, 20+) and in the 12 months to it (under 12, 12-23, 24-47, 48-95, 96+), in a month at the same market level (green, amber, red).',
-    '## How it is measured',
-    '1. Every Card Ladder line (a card at one grade) in every month since 2022, priced $50 or more: its going price that month = the middle of its sales.',
-    '2. Did ANY sale of that card and grade in the months after reach that price or more? Within 1, 2 ... 6 months.',
-    '3. Pooled by the two sales counts and the market level of the month: the share that did. A level needs 200 cases of a kind, else every month together.',
+  fcg_st: {t: 'Buyer within a week / within a month', md: 1, m: [
+    '> How often past slabs like this one had a buyer at their price or more within 7 days, and within 30. The phone app’s “Will it sell?” card shows the same two figures.',
+    '## How it is worked out',
+    '1. Every Card Ladder line (a card at one grade) in every month since 2022, priced $50 or more: its price that month = the middle of its sales.',
+    '2. How many sales at that price or more came in the 7 and the 30 days after the month’s end.',
+    '3. Grouped by the line’s sales that month (0, 1-2, 3, 4, 5, 6-9, 10-19, 20-49, 50+) and in the 12 months to it (under 12, 12-23, 24-47, 48-95, 96+). Your slab reads the group its own two counts fall in.',
+    '4. **Copies ahead of yours:** each copy listed on eBay at or under the price is taken to sell first. With none, you need the next buyer; with one, the second buyer; three or more reads the fourth, as a best case.',
     '## How to read it',
-    '- **90% and up:** buyers at this price come along steadily; a copy at the going price has sold within the hold nearly every time.',
-    '- **Under 80% (shown dimmer):** thin demand at this price - a slab may sit, or sell lower.',
-    '- It is a buyer of **some** copy, not of yours: an upper bound. Your price against the other copies (the next column), your photos and feedback decide the rest.',
-    '- No hold in Your plan reads 1 month. The Chance of profit is a separate question (the price moving); this is only whether the price finds a buyer.'].join('\n'),
-    now: () => { const I = fcgInputs(); return 'now: within ' + Math.max(1, I.h) + ' month' + (Math.max(1, I.h) > 1 ? 's' : '') + ', market ' + fcgLevel(fcgDoc()); }},
+    '- Under the week figure: **Quick** = 70% or more, **Fair** = 40-69%, **Slow** = under 40%. Under the month figure: the typical wait in days.',
+    '- It is a buyer of **some** copy, not of yours: an upper bound. Your photos, feedback and price decide the rest.',
+    '- Slabs under $100, or not swept on eBay, are figured as if no copy were ahead; the hover says so.',
+    '- They do not change with your hold, and they decide nothing in the plan. The Chance of profit is a separate question.'].join('\n'),
+    now: () => { const w = fcgDoc() && fcgDoc().wk; return w ? 'measured on ' + Number(w.n).toLocaleString('en-US') + ' past months of Card Ladder lines' : 'comes with the next build of the graded data'; }},
   fcg_ak: {t: 'eBay copies at or under', md: 1, m: [
     '> How many copies of this slab (same card, same grade, same grader) are listed on eBay at or under its going price right now - the sellers ahead of you if you list at that price. Under it: the copies listed up to 1.3x the price.',
     '## Where it comes from',
@@ -1368,7 +1403,7 @@ Object.assign(HELP, {
     '- It keeps the cheapest 8 copies of a line (40 on a line of the month’s Forecasting list): **8+** means all 8 kept are at or under the price.',
     '- **-** = a line the sweep does not walk: priced under $100, or a card whose titles cannot be told apart from another card’s.',
     '## How to read it',
-    '- **0** with steady sales (Buyer within hold 90%+): buyers come and nobody is cheaper - the best case.',
+    '- **0** with steady sales (Buyer within a month 90%+): buyers come and nobody is cheaper - the best case.',
     '- **Many** copies at or under the price against few sales a month: a queue. At 5 sales a month and 10 copies under you, the queue alone is two months.'].join('\n'),
     now: () => 'the sweep of ' + (((FCG.rows || []).find(r => r.fcAKt) || {}).fcAKt ? new Date(FCG.rows.find(r => r.fcAKt).fcAKt * 1000).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : 'none yet')},
   fcg_kinds: {t: 'Kinds', md: 1, m: [
