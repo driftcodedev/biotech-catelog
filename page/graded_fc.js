@@ -260,14 +260,50 @@ const fcgMinWord = I => [I.minroi > 0 ? 'a predicted ROI of at least ' + (Math.r
    (fcg-priceok: 'card|grade' -> {t, s: the standard then, c: its signs then}) and it holds only while the case is the same -
    a new sign, or a standard 15% away from what it was, takes the slab out again. */
 const FCG_OK = grLS('fcg-priceok', {}) || {};
-const FCG_SUS = {on: false, v: 0};                          // on: the Suspect prices list is showing; v: bumped when a slab is put back / taken out
+const FCG_SUS = {on: false, v: 0};                          // on: the Kept out list is showing; v: bumped when a price is counted as it is / marked again
 const fcgPk = r => r.pk || null;
 function fcgPkOk(r) {                                       // put back by hand, and still the case it was then
   const p = fcgPk(r), o = p && FCG_OK[r[0] + '|' + r[50]]; if (!o) return false;
   const had = new Set(String(o.c || '').split(','));
   return p[1].every(q => had.has(q[0])) && (!o.s || !r[79] || Math.abs(r[79] / o.s - 1) <= 0.15);
 }
-const fcgSus = r => { const p = fcgPk(r); return !!(p && p[0] >= 2 && !fcgPkOk(r)); };          // out of the recommendations
+/* A SUSPECT PRICE IS A MARK, AND THE SLAB IS ASSUMED TO SELL FOR LESS: THE GOING PRICE (2026-12-22, g105; card-data research
+   E173, E174, notes/16 and 17). Brett, once the buy price hung on Card Ladder's value: "cards that have a super low card ladder
+   value, but very high card ladder price is something that we could maybe exploit ... i would like to have it marked, but not
+   kept out of buys"; "yes please build". The price check had been tested for a slab bought under the PRICE; bought under the
+   VALUE its lines were good buys once a lower selling price was assumed (2023 to mid 2026: +26% typical, 81% made money, 6.7%
+   lost 20%+, against +22% / 78% / 6.7% with them kept out - better in each year). So:
+   - THE GOING PRICE (fcgGoing; a row's fcGo) is what a slab is assumed to sell for today. The Chance, the Net and the ROI are
+     read against it (fcDg = the % the buy price is under it), not against the standard price. The buy price does not change.
+       no mark:                          the standard price moved a quarter of the way to the value, where the value is lower
+       recent sales are lower (nl l2 lb fl): the same, then 8% off
+       a few high sales (an fh h2 ra rw):    halfway - three quarters when the value is under 0.4 of the price - then 5% off
+     "Of the way" is on the ratio: std x (value / std) ^ w. A value at or above the price moves nothing up.
+   - A SUSPECT (tier 2: a strong sign, or two weaker ones) IS TAGGED AND STAYS IN THE RECOMMENDATIONS (fcgSusMark), unless one
+     of its signs is one the history cannot test - copies unsold on eBay under the price (ak aw), the same slab sold again for
+     less (cr rl): that one is kept out as before (fcgSus), behind the Kept out button.
+   - "Looks fine" in a tag's pop-up (FCG_OK, this browser) counts the price as it is: no mark's cut, and back in if kept out.
+   The phone app has the same rule (app.js goingOf / markOf / susOf). History's replay and How the model did have no past
+   values or signs: they buy and sell at each month's price as before. */
+const FCG_HI = new Set(['an', 'fh', 'h2', 'ra', 'rw']), FCG_LO = new Set(['nl', 'l2', 'lb', 'fl']), FCG_NOHIST = new Set(['ak', 'aw', 'cr', 'rl']);
+const fcgSusMark = r => { const p = fcgPk(r); return !!(p && p[0] >= 2 && !fcgPkOk(r)); };       // tagged "suspect": a strong sign, or two weaker ones
+const fcgSus = r => fcgSusMark(r) && fcgPk(r)[1].some(q => FCG_NOHIST.has(q[0]));               // out of the recommendations: a suspect with a sign the history cannot test
+const fcgMark = r => { const p = fcgPk(r); return !p || fcgPkOk(r) ? '' : p[1].some(q => FCG_HI.has(q[0])) ? 'hi' : p[1].some(q => FCG_LO.has(q[0])) ? 'lo' : ''; };
+function fcgGoing(std, val, mark) {                         // the price a slab is assumed to sell for today
+  if (!(std > 0)) return std;
+  const vs = val > 0 ? val / std : 1, w = mark === 'hi' ? (vs < 0.4 ? 0.75 : 0.5) : 0.25;
+  return std * (vs < 1 ? Math.pow(vs, w) : 1) * (mark === 'lo' ? 0.92 : mark === 'hi' ? 0.95 : 1);
+}
+// the going price in a sentence (a tooltip, the pop-up)
+function fcgGoWhy(std, val, mark, go) {
+  if (std == null || go == null) return '';
+  const low = val > 0 && val < std, way = mark === 'hi' ? (val / std < 0.4 ? 'three quarters of the way' : 'halfway') : 'a quarter of the way';
+  const cut = mark === 'lo' ? '8% off for its mark (the recent sales are lower)' : mark === 'hi' ? '5% off for its mark (a few high sales may be holding the price up)' : '';
+  return 'Going price ' + fmtMoneyPlain(go) + ' - what the Chance, the Net and the ROI assume the slab sells for today: the standard price ' + fmtMoneyPlain(std) +
+    (low ? ' moved ' + way + ' to Card Ladder’s value ' + fmtMoneyPlain(val) + (cut ? ', then ' + cut : '') + '. Slabs whose value sat under their price later sold between the two, nearer the price.' : cut ? ', ' + cut + '.' : ' as it is (the value is not under it).');
+}
+// (shown from 2% under the standard price: a smaller step is in the tooltips only)
+const fcgGoTag = r => r.fcGo != null && r.fcS > 0 && r.fcGo < r.fcS * 0.98 ? ' <span class="fcg-go" title="' + esc(fcgGoWhy(r.fcS, r.fcVal, r.fcMk, r.fcGo)) + '">sells ~' + fmtMoneyPlain(r.fcGo) + '</span>' : '';
 const fcgWarn = r => { const p = fcgPk(r); return !!(p && p[0] === 1); };                        // one weaker sign: shown, still recommended
 const FCG_KIND_WORD = ['auction', 'best offer', 'fixed price', 'sale'];
 function fcgSignWords(r) {                                  // each sign in a sentence, with its figures
@@ -287,12 +323,18 @@ function fcgSignWords(r) {                                  // each sign in a se
     : [q[0], '']);
 }
 const FCG_STRONG = new Set(['nl', 'l2', 'an', 'ra', 'ak', 'cr']);   // cl_sales.py STRONG_SIGNS
-// the tag under a row's standard price: "suspect" (out of the recommendations), "check" (a warning), "put back" (yours)
+// the tag under a row's standard price: "suspect" (marked: a lower selling price), "kept out" (out of the recommendations), "check"
+// (a warning), "price ok" / "put back" (you said it looks fine)
 function fcgPkTag(r) {
   const p = fcgPk(r); if (!p) return '';
   const k = r[0] + '|' + esc(r[50]), w = fcgSignWords(r).map(x => x[0]).join(' · ');
-  const cls = fcgSus(r) ? 'sus' : p[0] >= 2 ? 'ok' : 'warn', word = fcgSus(r) ? 'suspect' : p[0] >= 2 ? 'put back' : 'check';
-  return ' <button type="button" class="fcg-pk ' + cls + '" data-pk="' + k + '" title="' + esc((fcgSus(r) ? 'Suspect price - kept out of the recommendations: ' : p[0] >= 2 ? 'You put this slab back (it had: ' : 'A warning only - still recommended: ') + w + (p[0] >= 2 && !fcgSus(r) ? ')' : '') + '. Click for the sales behind it.') + '">' + word + '</button>';
+  const ok = fcgPkOk(r), out = fcgSus(r), sus = fcgSusMark(r), mk = fcgMark(r), hold = p[0] >= 2 && p[1].some(q => FCG_NOHIST.has(q[0]));
+  const cls = ok ? 'ok' : sus ? 'sus' : 'warn', word = ok ? (hold ? 'put back' : 'price ok') : out ? 'kept out' : sus ? 'suspect' : 'check';
+  const tip = ok ? 'You said this price looks fine, so it counts as it is (it had: ' + w + ')'
+    : out ? 'Suspect price - kept out of the recommendations (a sign the history cannot test yet): ' + w
+    : sus ? 'Suspect price - still recommended' + (mk ? ', at a lower selling price (see “sells ~” below)' : '') + ': ' + w
+    : mk ? 'A warning - still recommended, at a slightly lower selling price: ' + w : 'A warning only - still recommended: ' + w;
+  return ' <button type="button" class="fcg-pk ' + cls + '" data-pk="' + k + '" title="' + esc(tip + '. Click for the sales behind it.') + '">' + word + '</button>';
 }
 // how old the price is: the days since Card Ladder's page was last read (the standard is as of that day)
 function fcgReadAge(r) { const d = (r[80] || [])[2]; if (!d) return null; const t = Date.parse(d + 'T12:00:00Z'); return isNaN(t) ? null : Math.max(0, Math.floor((Date.now() - t) / 864e5)); }
@@ -300,10 +342,14 @@ function fcgOldTag(r) { const a = fcgReadAge(r); return a != null && a >= 14 ? '
 function fcgPkOpen(key) {                                   // the pop-up behind a tag: the reasons, the sales, put it back / take it out
   const i = key.indexOf('|'), cid = +key.slice(0, i), gk = key.slice(i + 1), r = GR.rows.find(x => x[0] === cid && x[50] === gk), p = r && fcgPk(r);
   if (!p) return;
-  const c = ((GR.doc && GR.doc.cards) || {})[String(cid)] || {}, sw = r[80] || [], sus = fcgSus(r), back = p[0] >= 2 && !sus, age = fcgReadAge(r);
-  $('btitle').textContent = (sus ? 'Suspect price' : back ? 'Put back by you' : 'Price warning') + ' · ' + r[1] + ' · ' + r[25];
+  const c = ((GR.doc && GR.doc.cards) || {})[String(cid)] || {}, sw = r[80] || [], age = fcgReadAge(r);
+  const ok = fcgPkOk(r), out = fcgSus(r), sus = fcgSusMark(r), mk = fcgMark(r), val = fcgVal(r, r[79]), go = fcgGoing(r[79], val, mk);   // (g105: a suspect is a mark; only a sign the history cannot test keeps a slab out)
+  $('btitle').textContent = (ok ? 'Price counted as it is' : out ? 'Suspect price - kept out' : sus ? 'Suspect price' : 'Price warning') + ' · ' + r[1] + ' · ' + r[25];
   $('bsub').innerHTML = 'Standard price <b>' + fmtMoneyPlain(r[79]) + '</b>: the middle of Card Ladder’s ' + (sw[1] || '') + ' sales in the ' + (sw[0] || 30) + ' days to its read' + (sw[2] ? ' on ' + grDay(sw[2]) + (age ? ' (' + age + ' days ago)' : '') : '') + '. ' +
-    (sus ? 'This slab is <b>kept out of the recommendations</b>: not listed on Forecasting, no money on Recording, not bought on the phone.' : back ? 'You put it back into the recommendations.' : 'One weaker sign: it stays in the recommendations.');
+    (ok ? 'You said it looks fine: it counts as it is.'
+      : out ? 'This slab is <b>kept out of the recommendations</b>: not listed on Forecasting, no money on Recording, not bought on the phone.'
+      : (sus ? 'It <b>stays in the recommendations</b>' : 'One weaker sign: it stays in the recommendations') + (mk ? ', but it is assumed to sell for <b>' + fmtMoneyPlain(go) + '</b>, not ' + fmtMoneyPlain(r[79]) + '.' : '.')) +
+    (!ok && mk ? ' <span class="dim">' + esc(fcgGoWhy(r[79], val, mk, go)) + '</span>' : '');
   // the cert number read off a sale's photo (cl_certs.js): the slab's own number - the same number twice is the same slab
   const ncert = {}, certUrl = n => gk.startsWith('cgc') ? 'https://www.cgccards.com/certlookup/' + n + '/' : 'https://www.psacard.com/cert/' + n + '/psa';
   const seenL = new Set();                                  // two sales under ONE listing (several copies, one photo) are not one slab twice
@@ -317,16 +363,18 @@ function fcgPkOpen(key) {                                   // the pop-up behind
   const askSign = p[1].some(q => q[0] === 'ak' || q[0] === 'aw'), askOnly = askSign && p[1].every(q => q[0] === 'ak' || q[0] === 'aw');
   $('bbody').innerHTML = '<div class="fcg-pkbox"><h3>Why</h3><ul>' + fcgSignWords(r).map((x, j) => '<li><b>' + esc(x[0]) + '</b>' + (FCG_STRONG.has(p[1][j][0]) ? '' : ' <span class="dim">(a weaker sign)</span>') + ': ' + esc(x[1]) + '</li>').join('') + '</ul>' +
     '<p class="dim">' + (askOnly ? 'This sign is new: eBay’s listings are collected only since December 2026, so there is no history yet to test it on. Its ground is the logic alone - open the listings below before trusting it.'
-      : p[0] >= 2 ? 'In 259,000 past cases, slabs taken out by these signs fell 25% or more within 2-4 months in 18-21% of cases, against 3-7% for slabs with no sign, and ended under their price about twice as often.' : 'One weaker sign: in the past such slabs fell 25% or more in 7-9% of cases, against 3-7% for slabs with none.') + ' A sign is a suspicion, not proof: look at the sales.</p>' +
+      : p[0] >= 2 ? 'In 259,000 past cases, slabs with these signs fell 25% or more within 2-4 months in 18-21% of cases, against 3-7% for slabs with no sign, and ended under their price about twice as often. Bought under Card Ladder’s value they were still good buys once a lower selling price was assumed - which is what the going price does.' : 'One weaker sign: in the past such slabs fell 25% or more in 7-9% of cases, against 3-7% for slabs with none.') + ' A sign is a suspicion, not proof: look at the sales.</p>' +
     (askSign ? asksHtml : '') +
     '<h3>The sales behind the price <span class="dim">(newest first' + ((p[2] || []).length >= 24 ? ', the newest 24' : '') + ')</span></h3>' +
     '<table class="fcg-pks"><thead><tr><th>Sold</th><th>Price</th><th>vs the standard</th><th>How</th><th>Check it</th><th>Slab (cert)</th></tr></thead><tbody>' + sales + '</tbody></table>' +
     (askSign ? '' : asksHtml) +
     '<p>' + (c.pid ? '<a href="' + esc(grClUrl(c.pid)) + '" target="_blank" rel="noopener">Open the card on Card Ladder</a> to see each sale and its photos. ' : '') + 'On an eBay listing, look at the photos (is it the same slab as another sale?) and, for an auction, the bid history (new accounts with little feedback bidding on one seller’s items are a red flag). The cert number is the slab’s own number, read off the sale’s photo where it could be: the same number on two sales is the same slab.</p>' +
-    (p[0] >= 2 ? '<p><button type="button" class="actbtn" id="fcg-pk-do">' + (sus ? 'Looks fine - put it back' : 'Take it out again') + '</button> <span class="dim">' + (sus ? 'Returns this slab to the recommendations in this browser. It goes out again by itself if a new sign appears or its price moves 15%.' : 'Back to the Suspect prices list.') + '</span></p>' : '') + '</div>';
+    (ok || out || mk ? '<p><button type="button" class="actbtn" id="fcg-pk-do">' + (ok ? 'Undo - mark it again' : out ? 'Looks fine - put it back' : 'Looks fine - count the price as it is') + '</button> <span class="dim">' +
+      (ok ? 'The mark and what it does come back.' : out ? 'Returns this slab to the recommendations in this browser, at its price as it is. It goes out again by itself if a new sign appears or its price moves 15%.'
+        : 'Drops the mark’s lower selling price for this slab in this browser. The mark comes back by itself if a new sign appears or its price moves 15%.') + '</span></p>' : '') + '</div>';
   const b = $('fcg-pk-do');
   if (b) b.addEventListener('click', () => {
-    if (sus) FCG_OK[key] = {t: Date.now(), s: r[79], c: p[1].map(q => q[0]).join(',')}; else delete FCG_OK[key];
+    if (!ok) FCG_OK[key] = {t: Date.now(), s: r[79], c: p[1].map(q => q[0]).join(',')}; else delete FCG_OK[key];
     grSave('fcg-priceok', FCG_OK); FCG_SUS.v++; $('bov').classList.remove('open'); fcgSusRedraw();
   });
   $('bov').classList.add('open');
@@ -341,14 +389,17 @@ const fcgStd = r => [r[75] === 'read' && r[79] != null ? r[79] : null, r[67] != 
 function fcgCalc(r, std, pcRef, d, ship, D, I, fee, dv, val) {   // d: under the standard price (the model's); dv, val: the % under Card Ladder's value, and that value
   r.fcVal = val != null ? val : fcgVal(r, std);
   r.fcDv = dv != null ? dv : std > 0 && r.fcVal > 0 ? 1 - std * (1 - d) / r.fcVal : d;
+  // THE GOING PRICE (g105): what the slab is assumed to sell for today; dg = the % the buy price is under it. Outlay = std x (1 - d) = go x (1 - dg)
+  const mk = fcgMark(r), go = std != null ? fcgGoing(std, r.fcVal, mk) : null, dg = go == null || go === std || !(go > 0) ? d : 1 - std * (1 - d) / go;
+  r.fcMk = mk; r.fcGo = go; r.fcDg = dg;
   const sg = D ? fcgSig(D, r) : null, g = sg ? sg.g : null;
-  const t = D && std != null ? (I.h === 0 ? fcgHold0(D) : !(sg && sg.f & FCG_F.beyond) ? fcgTab(D, I.h, g) : null) : null, ch = t ? fcgChance3(D, t, fcgBreak(d, fee)) : null;   // beyond the history: no odds (no hold needs none)
+  const t = D && std != null ? (I.h === 0 ? fcgHold0(D) : !(sg && sg.f & FCG_F.beyond) ? fcgTab(D, I.h, g) : null) : null, ch = t ? fcgChance3(D, t, fcgBreak(dg, fee)) : null;   // beyond the history: no odds (no hold needs none)
   r.fcS = std; r.fcSc = pcRef; r.fcD = d; r.fcB = fcgBuy(std, d, ship);
   r.fcPct = sg ? sg.tb : null; r.fcG = g; r.fcF = sg ? sg.f : 0; r.fcV = sg ? sg.v : null; r.fcT = t; r.fcQ = 0;   // fcPct: the tie-breaker (it was the dip rank); fcV: the line's code as filed
   r.fcP = ch ? Math.round(ch[0] * 1000) / 10 : null; r.fcPl = ch ? Math.round(ch[1] * 100) : null; r.fcPh = ch ? Math.round(ch[2] * 100) : null;
   const mid = t ? fcgMid(D, t) : null, rg = t ? fcgRng(D, t, I.rng || 0.9) : null;   // the slab's own range (2026-12-10)
-  r.fcN = t ? fcgNet(std, mid, d, fee) : null;
-  r.fcNl = rg ? fcgNet(std, rg[0], d, fee) : null; r.fcNh = rg ? fcgNet(std, rg[1], d, fee) : null;
+  r.fcN = t ? fcgNet(go, mid, dg, fee) : null;
+  r.fcNl = rg ? fcgNet(go, rg[0], dg, fee) : null; r.fcNh = rg ? fcgNet(go, rg[1], dg, fee) : null;
   // ROI ON ALL THE MONEY (2026-12-08, g62; Brett: "yes" to "count the $5.20 in the ROI"): Net / (the buy price + the shipping) =
   // Net / (std x (1 - % under)). It was Net / the buy price, which left the shipping out and flattered the cheap slabs (a $50
   // slab 24.1% under showed 15% where the money returns 13%). The ROI column, the minimum ROI, the plan's ROI.
@@ -433,7 +484,7 @@ function fcgRows() {
     if (r[48]) continue;
     const [std, pcRef] = fcgStd(r);                           // no Card Ladder price: not on Forecasting (no PriceCharting fallback)
     if (std == null || std < I.pmin || std > I.pmax) continue;
-    const sus = fcgSus(r);                                    // a suspect price: listed only behind the Suspect prices button
+    const sus = fcgSus(r);                                    // kept out (a suspect with a sign the history cannot test): listed only behind the Kept out button
     if (sus) nsus++;
     if (sus !== FCG_SUS.on) continue;
     out.push(fcgCalc(r, std, pcRef, fcgUnderStd(fcgVal(r, std), std, I.disc), I.ship, D, I, fee, I.disc));   // the pane's % under is under Card Ladder's value (g101)
@@ -489,7 +540,7 @@ function fcgMonteCarlo(D, picks, I, fee, n = 2000, tab, rho = FC_RHO) {
   const gauss = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
   const Phi = z => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; };
   const wm = Math.sqrt(rho), wo = Math.sqrt(1 - rho), tot = new Float64Array(n);
-  const T = tab || (r => r.fcT), P = picks.map(r => [r.fcQ, r.fcS, T(r), r.fcD != null ? r.fcD : I.disc]).filter(x => x[2] && x[1] != null);
+  const T = tab || (r => r.fcT), P = picks.map(r => r.fcGo != null ? [r.fcQ, r.fcGo, T(r), r.fcDg] : [r.fcQ, r.fcS, T(r), r.fcD != null ? r.fcD : I.disc]).filter(x => x[2] && x[1] != null);
   for (let k = 0; k < n; k++) { const zm = gauss(); let s = 0; for (const [q, std, t, d] of P) { const u = Math.min(0.9995, Math.max(0.0005, Phi(wm * zm + wo * gauss()))); s += q * fcgNet(std, fcgDraw(D, t, u), d, fee); } tot[k] = s; }
   const a = Array.from(tot).sort((x, y) => x - y), at = p => a[Math.min(n - 1, Math.floor(p * n))], c = I && I.rng > 0.5 ? I.rng : 0.9;   // the range's ends: Range covers (graded, 2026-12-10); the raw tab 10% to 90%
   return {lo: at(1 - c), med: at(0.5), hi: at(c), mean: a.reduce((s, v) => s + v, 0) / n, p: Math.min(D.cap || FC_P_CAP, a.filter(v => v > 0).length / n)};
@@ -514,7 +565,7 @@ const FCG_RHO = 0.7;
 const fcgTogether = n => 'Chance your ' + (n || 0) + (n === 1 ? ' slab profits' : ' slabs profit together');
 function fcgBasket(D, picks, I, fee, n, tab) {
   const mc = fcgMonteCarlo(D, picks, I, fee, n, tab, FCG_RHO); if (!mc) return mc;
-  const T = tab || (r => r.fcT), P = picks.map(r => [r.fcQ, r.fcS, T(r), r.fcD != null ? r.fcD : I.disc]).filter(x => x[2] && x[1] != null);
+  const T = tab || (r => r.fcT), P = picks.map(r => r.fcGo != null ? [r.fcQ, r.fcGo, T(r), r.fcDg] : [r.fcQ, r.fcS, T(r), r.fcD != null ? r.fcD : I.disc]).filter(x => x[2] && x[1] != null);
   if (P.every(x => x[2].q || x[2].h0)) {
     // THE PLAN'S TOTAL IS THE MIDDLES ADDED UP (2026-12-21, g92): each slab's middle outcome, the Net column itself. From
     // 2026-12-10 (g72) to then the slabs' AVERAGE outcomes were added up (the kind's mean return, clipped to -80% .. +170%):
@@ -533,13 +584,13 @@ function fcgSummary() {
   const D = fcgDoc(), I = FCG.I || fcgInputs(), mc = FCG.mc, unit = fcgUnit(I.h);
   if (!GR.doc) { box.innerHTML = GR.err ? '<span class="warn">' + esc(GR.err) + '</span>' : 'Loading the graded data…'; return; }
   if (!D) { box.innerHTML = '<p>The graded model is not in this build of the graded data yet' + (GR.doc.fc && GR.doc.fc.err ? ' (' + esc(GR.doc.fc.err) + ')' : '') + ' - it is made with the site build each morning. The rows below have their prices; Chance, Net and ROI fill in with it.</p>'; return; }
-  if (FCG_SUS.on) { box.innerHTML = '<p><b>' + (FCG.nsus || 0).toLocaleString('en-US') + ' slab' + (FCG.nsus === 1 ? ' is' : 's are') + ' kept out of the recommendations for a suspect price</b> (within your price range). Each shows why under its standard price - click the red tag for the sales behind it, and “Looks fine - put it back” there returns a slab. No money is planned on this list; click <b>Suspect prices</b> again to go back to the recommendations.<button class="help" data-h="fcg_sus">?</button></p>'; return; }
+  if (FCG_SUS.on) { box.innerHTML = '<p><b>' + (FCG.nsus || 0).toLocaleString('en-US') + ' slab' + (FCG.nsus === 1 ? ' is' : 's are') + ' kept out of the recommendations</b> (within your price range): a suspect price with a sign the history cannot test yet - copies sitting unsold on eBay under the price, or the same slab sold again for less. Each shows why under its standard price - click the red tag for the sales behind it, and “Looks fine - put it back” there returns a slab. No money is planned on this list; click <b>Kept out</b> again to go back to the recommendations. Every other suspect price is in the recommendations, tagged, at a lower selling price.<button class="help" data-h="fcg_sus">?</button></p>'; return; }
   const n = FCG.picks.length, copies = FCG.picks.reduce((s, r) => s + r.fcQ, 0);
   let s = '';
   if (FCG.gated) s = '<p><b>Nothing to buy: the graded market is red</b> (its index is ' + fcgPct(D.level.vs12) + ' against the average of its 12 months before) and “Buy only when the market is green or amber” is on. ' + (FCG.elig ? FCG.elig + ' slab' + (FCG.elig > 1 ? 's' : '') + ' would qualify anyway - the list is in buy order; switch it off to see the plan.' : '') + '</p>';
   else if (!n && FCG.dear) s = '<p><b>Nothing to buy: every slab that qualifies costs more than ' + fcgCapWord(I) + '</b> - no single slab may take more. Lower <b>Slabs to buy</b>, or raise the capital.</p>';
   else if (!n) s = '<p><b>' + (I.kmode === 'hand' ? 'No slab of the kinds you ticked is on view' : 'No slab clears your minimums') + '</b> (' + fcgKindsWord(I) + (fcgMinOn(I) ? ', ' + fcgMinWord(I) : '') + ', ' + fcgDiscWord(I.disc) + ' under, ' + (I.h ? 'a ' + I.h + '-month hold' : 'no hold') + ') among the rows on view. ' + (I.kmode === 'hand' ? 'Tick more kinds' : 'Lower the minimums') + ' in <button type="button" class="linkbtn fcg-kinds-open">Kinds…</button>, buy deeper under, or hold longer.</p>';
-  else s = '<p>Spend <b>' + fmtMoneyPlain(FCG.spent) + '</b> of ' + fmtMoneyPlain(I.cap) + ' on <b>' + n + ' slab' + (n > 1 ? 's' : '') + '</b> (' + copies + (copies === 1 ? ' copy' : ' copies') + ', ' + fcgOrderWord(I) + '), each bought ' + fcgDiscWord(I.disc) + ' under Card Ladder’s value, less the shipping, ' + (I.h ? 'hold ' + unit + ', sell on eBay at Card Ladder’s price then' : 'sold on eBay the same day at Card Ladder’s price (no hold: no price move)') + '. Every listed slab is assumed for sale; the green rows are the buys.</p>';
+  else s = '<p>Spend <b>' + fmtMoneyPlain(FCG.spent) + '</b> of ' + fmtMoneyPlain(I.cap) + ' on <b>' + n + ' slab' + (n > 1 ? 's' : '') + '</b> (' + copies + (copies === 1 ? ' copy' : ' copies') + ', ' + fcgOrderWord(I) + '), each bought ' + fcgDiscWord(I.disc) + ' under Card Ladder’s value, less the shipping, ' + (I.h ? 'hold ' + unit + ', sell on eBay at the going price then' : 'sold on eBay the same day at its going price (no hold: no price move)') + '. Every listed slab is assumed for sale; the green rows are the buys.</p>';
   if (!FCG.gated && FCG.dear && n) s += '<p class="dim">' + FCG.dear.toLocaleString('en-US') + ' slab' + (FCG.dear === 1 ? '' : 's') + ' that qualif' + (FCG.dear === 1 ? 'ies' : 'y') + ' cost' + (FCG.dear === 1 ? 's' : '') + ' more than ' + fcgCapWord(I) + ' and get' + (FCG.dear === 1 ? 's' : '') + ' no money - no single slab may take more than twice the average.' + (FCG.spent < I.cap * 0.9 ? ' That is why ' + fmtMoneyPlain(I.cap - FCG.spent) + ' is left unspent; a lower Slabs to buy lets them in.' : '') + '</p>';
   if (!FCG.gated && n && FCG.dup) s += '<p class="dim">' + FCG.dup + (FCG.dup === 1 ? ' listed row is' : ' listed rows are') + ' a second PriceCharting name for a Card Ladder line already in the plan (= under QTY): the line is one slab and is bought once.</p>';
   s += '<div class="stats fc-stats">' +
@@ -615,8 +666,9 @@ function fcgCells(r, I) {
   const pcFrom = (r[67] != null ? 'PriceCharting’s price of this grade today' : 'PriceCharting’s price of this grade last month (none today)') + (pcDown ? ' - rounded down (↓): PriceCharting has no price of its own for this half grade, so the whole grade below’s' : '') + ' - shown for reference; the chance and the money use Card Ladder’s';
   const sw = r[80] || [], clFrom = 'The standard price: the middle (Hodges-Lehmann) of Card Ladder’s ' + (sw[1] || '') + ' sales of this grade in the ' + (sw[0] || 30) + ' days to the card’s Card Ladder read' + (sw[2] ? ' (' + grDay(sw[2]) + ')' : '') + '. ' + (r[68] != null ? 'Card Ladder’s value: ' + fmtMoneyPlain(r[68]) + (r[82] ? ' (confidence ' + r[82] + ' of 5)' : '') + '.' : 'No Card Ladder value for it.');
   const onVal = r[68] > 0 && r.fcVal === r[68];
+  const dg = r.fcDg != null ? r.fcDg : d, cut = r.fcGo != null && r.fcS > 0 && r.fcGo < r.fcS * 0.9995;   // the going price is under the standard price
   const buyTip = (onVal ? 'Card Ladder’s value ' + fmtMoneyPlain(r.fcVal) : 'Card Ladder’s standard price (it gives no value for this grade)') + ' x (1 - ' + fcgDiscWord(r.fcDv != null ? r.fcDv : d) + ') - ' + fmtMoneyPlain(I.ship) + ' shipping: the most to pay the vendor.' +
-    (onVal && r.fcS != null ? ' Against the standard price of ' + fmtMoneyPlain(r.fcS) + ' (the middle of the recent sales) that is ' + fcgDiscWord(d) + ' under - what the Chance, the Net and the ROI are read at.' : '');
+    ((onVal || cut) && r.fcS != null ? ' Against the ' + (cut ? 'going price of ' + fmtMoneyPlain(r.fcGo) + ' (what it is assumed to sell for today: the standard price ' + fmtMoneyPlain(r.fcS) + ', lowered - hover “sells ~” under it)' : 'standard price of ' + fmtMoneyPlain(r.fcS) + ' (the middle of the recent sales)') + ' that is ' + fcgDiscWord(dg) + ' under - what the Chance, the Net and the ROI are read at.' : '');
   const pcSold = r[76] && r[16] != null ? '~' + fmtInt(r[16]) : r[16] == null && (r[69] || [])[2] === 'not_read' ? '<span class="dim">not read</span>' : r[16] == null ? '<span class="dim">-</span>' : fmtInt(r[16]);
   return {flag: '<td class="gflc">' + (r[42] ? '<button class="gflag on" data-k="' + k + '" title="' + esc('Your flag: ' + r[42] + '. Click to change it or take it off.') + '">⚑ ' + esc(r[42]) + '</button>' : '<button class="gflag" data-k="' + k + '" title="Flag this row with a reason - the same flags as the PriceCharting tab’s graded rows">⚐</button>') + '</td>',
     review: (!c.pid ? '<td><span class="dim" title="Review puts PriceCharting’s card beside Card Ladder’s - this card has no Card Ladder card yet">-</span></td>'
@@ -624,7 +676,7 @@ function fcgCells(r, I) {
     trend: '<td><button class="tbtn gtbtn" data-k="' + k + '" title="This slab month by month: Card Ladder’s price and sales of the grade, PriceCharting’s beside them">Trend</button></td>',
     name: '<td class="fcr-nm">' + esc(r[1]) + '<br><span class="dim">' + esc(String(r[2] || '').replace(/^Pokemon /, '')) + (r[3] ? ' · #' + esc(r[3]) : '') + '</span></td>',
     grade: '<td><b>' + esc(r[25]) + '</b></td>',
-    std: fcg2(fcgM(r.fcS) + fcgClv(r) + fcgPkTag(r) + fcgOldTag(r), fcgM(r.fcSc) + (pcDown && r.fcSc != null ? '<sup class="gdown">↓</sup>' : ''), clFrom, pcFrom, r),
+    std: fcg2(fcgM(r.fcS) + fcgClv(r) + fcgPkTag(r) + fcgGoTag(r) + fcgOldTag(r), fcgM(r.fcSc) + (pcDown && r.fcSc != null ? '<sup class="gdown">↓</sup>' : ''), clFrom, pcFrom, r),
     buy: fcg1(fcgM(r.fcB) + (onVal ? '<span class="fcg-rng">CLV ' + fcgM(r.fcVal) + '</span>' : ''), buyTip, r),
     sold: fcg2(r[37] == null ? '<span class="dim">-</span>' : fmtInt(r[37]), pcSold, 'Card Ladder’s sales of this grade last month' + (r[81] != null ? ' (' + fmtInt(r[81]) + ' in the 12 months to its read)' : ''), 'PriceCharting’s recorded sales of this grade and grader last month' + (r[76] ? ' (an estimate: its list of sales does not reach back to the start of the month)' : '') + ' - reference', r),
     chance: fcgChanceCell(r, I),
@@ -634,7 +686,7 @@ function fcgCells(r, I) {
     bc: r.fcBC == null ? '<td class="num"><span class="dim" title="No chance, so no place">-</span></td>'
       : '<td class="num" title="' + esc('Best Chance: place ' + r.fcBC + ' by Chance alone' + (r.fcBCn > 1 ? ', shared by ' + r.fcBCn + ' slabs at ' + Math.round(r.fcP) + '% (the model sees them as equally good)' : '')) + '">' + r.fcBC + (r.fcBCn > 1 ? '<span class="dim">=</span>' : '') + '</td>',
     qty: '<td class="num">' + (r.fcQ ? '<b>' + r.fcQ + '</b>' : r.fcDup ? '<span class="dim" title="' + esc('The same Card Ladder line as ' + (r.fcDup[1] || 'another row') + ' (two PriceCharting names on one Card Ladder page, the same grade): one slab, counted once' + (r.fcDup.fcQ > 0 ? ' - that row holds the buy' : '')) + '">=</span>' : '<span class="dim">—</span>') + '</td>',
-    net: fcg1(r.fcN == null ? '<span class="dim">-</span>' : fcgMoneyS(r.fcN) + fcgRngS(r.fcNl, r.fcNh, fcgMoneyS), 'Predicted net per copy: Card Ladder’s standard x ((1 + the middle return of lines like it at this market level) x (1 - eBay’s fee) - (1 - ' + fcgDiscWord(d) + ')), after eBay’s fee and the shipping. The middle: half of such lines did better, half worse.' + fcgRngTip(r.fcNl, r.fcNh, fcMoney2, I), r),
+    net: fcg1(r.fcN == null ? '<span class="dim">-</span>' : fcgMoneyS(r.fcN) + fcgRngS(r.fcNl, r.fcNh, fcgMoneyS), 'Predicted net per copy: ' + (cut ? 'the going price ' + fmtMoneyPlain(r.fcGo) : 'Card Ladder’s standard') + ' x ((1 + the middle return of lines like it at this market level) x (1 - eBay’s fee) - (1 - ' + fcgDiscWord(dg) + ')), after eBay’s fee and the shipping. The middle: half of such lines did better, half worse.' + fcgRngTip(r.fcNl, r.fcNh, fcMoney2, I), r),
     roi: fcg1(r.fcR == null ? '<span class="dim">-</span>' : fcgPct(r.fcR / 100) + fcgRngS(r.fcRl, r.fcRh, v => fcgPct(v / 100)), 'Net ÷ (buy price + shipping): the return on all the money the slab takes, over the hold, at the middle outcome of lines like it.' + fcgRngTip(r.fcRl, r.fcRh, v => fcgPct(v / 100), I), r)};
 }
 // the slab's own range, under the Net and the ROI (2026-12-10; Range covers in Your plan)
@@ -659,23 +711,24 @@ const fcgExtTip = g => 'Extended: its price is up 16%+ on last month, or 28%+ ab
   (fcgKindNewer(g) ? 'In Modern and Contemporary such lines made clearly less over the next 3 months; it is one of the three rules, so it is already in the Chance.' : fcgKindOlder(g) ? 'In the older eras this has not separated good buys from bad, so it does not change the Chance; shown as a warning.' : 'Shown as a warning; it does not change this line’s Chance.') +
   ' “Extended” means not now, not never: the effect was gone three months after the flag.';
 function fcgChanceCell(r, I) {
-  const D = fcgDoc(), d = r.fcD != null ? r.fcD : I.disc;
+  const D = fcgDoc(), d = r.fcDg != null ? r.fcDg : r.fcD != null ? r.fcD : I.disc, cut = r.fcGo != null && r.fcS > 0 && r.fcGo < r.fcS * 0.9995;   // d: under the going price (g105)
   if (D && r.fcS != null && (r.fcF || 0) & FCG_F.beyond) return '<td class="num"><span class="fcg-warn" title="' + esc('No Chance: this line’s era has risen more in 3 months than any era did in the months the odds were measured on (' + fcgBeyondWord(D) + '). The past has no case like it, so the model gives no figure. It comes back by itself once the run cools.') + '">beyond history</span></td>';
   if (r.fcP == null || !D) return '<td class="num"><span class="dim" title="' + esc(r.fcS == null ? 'No Card Ladder standard price for this grade: fewer than 3 sales in the 90 days to the card’s read' : 'No score for this line in this build of the graded data') + '">no score</span></td>';
-  if (r.fcT && r.fcT.h0) return '<td class="num fcg-ch" title="' + esc('No hold: sold on eBay at Card Ladder’s price the day it is bought, so no price move. Bought ' + fcgDiscWord(d) + ' under, it nets ' + fcMoney2(r.fcN) + ' after eBay’s fee and the shipping (' + fcgPct(r.fcR / 100) + ' on the money it takes): ' + (r.fcP >= 100 ? 'a profit for certain, so 100%.' : 'no profit, so 0%.') + ' The 85% cap is for forecasts.') + '">' + r.fcP.toFixed(0) + '%<span class="fcg-rng">no hold</span></td>';
+  if (r.fcT && r.fcT.h0) return '<td class="num fcg-ch" title="' + esc('No hold: sold on eBay at its going price the day it is bought, so no price move. Bought ' + fcgDiscWord(d) + ' under' + (cut ? ' the going price of ' + fmtMoneyPlain(r.fcGo) : '') + ', it nets ' + fcMoney2(r.fcN) + ' after eBay’s fee and the shipping (' + fcgPct(r.fcR / 100) + ' on the money it takes): ' + (r.fcP >= 100 ? 'a profit for certain, so 100%.' : 'no profit, so 0%.') + ' The 85% cap is for forecasts.') + '">' + r.fcP.toFixed(0) + '%<span class="fcg-rng">no hold</span></td>';
   const lv = fcgLevel(D), t = r.fcT, own = D.tables[I.h + '|' + lv + '|' + r.fcG] === t, fw = fcgFlagWords(r.fcF || 0), cap = Math.round(fcgCap(D) * 100);
   const tip = 'Chance of profit. This line: ' + (fcgCellLong(r.fcG) || 'not placed') + (fw.length ? ' - ' + fw.join('; ') : '') + '. How often such lines made money (broke even or better) over ' + I.h + ' month' + (I.h > 1 ? 's' : '') + ' after ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month, 2022 on (' +
-    Number(t.n).toLocaleString('en-US') + ' cases in ' + t.nm + ' months' + (own ? '' : ': too few of its own kind, so this level’s seasoned PSA lines together') + '), bought the month after ' + fcgDiscWord(d) + ' under: ' + r.fcP.toFixed(0) + '%' + (Math.round(r.fcP) >= cap ? ' (the most shown)' : '') + '.';   // the chance's own range (the months drawn again) went 2026-12-11: How the model did is the check on the chances
+    Number(t.n).toLocaleString('en-US') + ' cases in ' + t.nm + ' months' + (own ? '' : ': too few of its own kind, so this level’s seasoned PSA lines together') + '), bought the month after ' + fcgDiscWord(d) + ' under' + (cut ? ' (here: under the going price of ' + fmtMoneyPlain(r.fcGo) + ', not the standard ' + fmtMoneyPlain(r.fcS) + ')' : '') + ': ' + r.fcP.toFixed(0) + '%' + (Math.round(r.fcP) >= cap ? ' (the most shown)' : '') + '.';   // the chance's own range (the months drawn again) went 2026-12-11: How the model did is the check on the chances
   return '<td class="num fcg-ch" title="' + esc(tip) + '">' + r.fcP.toFixed(0) + '%' + ((r.fcF || 0) & FCG_F.ext ? '<span class="fcg-warn" title="' + esc(fcgExtTip(r.fcG)) + '">extended</span>' : '') + '</td>';
 }
 /* THE MONTH'S LIST TO THE COLLECTOR (2026-12-19, "Will it sell?" - Brett: "Maybe we can have the collector prioritize all of the
    cards that are in the forecasting list for a given month or for the current month. And therefore the collector's priorities will
    change every subsequent month ... see how many of them sold at or above my selling price, as well as how many did not"). Once a
    day, and again when the hold changes, the page sends the slabs that clear Your plan - the bar, the price band, the minimums
-   (ROI, net, sales last month and in 12 months), the Grading ticks and the filter buttons; no suspect price, no line beyond the
+   (ROI, net, sales last month and in 12 months), the Grading ticks and the filter buttons; no slab kept out, no line beyond the
    history -, best to buy first, the first FCG_WATCH_N (one per Card Ladder line). The collector keeps each month's list (a line
    keeps the price and figures of its FIRST day on it), follows its copies on eBay, has its cards read first on Card Ladder each
-   night, and History › Sell check scores it. Not from a page without the key, nor while the Suspect prices list shows. */
+   night, and History › Sell check scores it - at the slab's GOING price since g105 (2026-12-22), the price it is expected to
+   sell at. Not from a page without the key, nor while the Kept out list shows. */
 const FCG_WATCH_N = 400, FCG_WATCH_PART = 40;
 function fcgWatchList(I) {
   const out = [], seen = new Set();
@@ -683,7 +736,7 @@ function fcgWatchList(I) {
     if (out.length >= FCG_WATCH_N) break;
     if (r.fcP == null || r.fcS == null || r.fcP < I.minp * 100 - 1e-9 || !fcgRowMinOk(r, I) || ((r.fcF || 0) & FCG_F.beyond) || fcgSus(r) || !grPass(r, GF.fc)) continue;
     const lk = fcgLineKey(r); if (seen.has(lk)) continue; seen.add(lk);
-    out.push([r[0], r[24], r[50], Math.round(r.fcS * 100) / 100, Math.round(r.fcP * 10), r[37] || 0, r[81] || 0, r.fcST == null ? null : Math.round(r.fcST * 10), r.fcBB || 0]);
+    out.push([r[0], r[24], r[50], Math.round((r.fcGo != null ? r.fcGo : r.fcS) * 100) / 100, Math.round(r.fcP * 10), r[37] || 0, r[81] || 0, r.fcST == null ? null : Math.round(r.fcST * 10), r.fcBB || 0]);
   }
   return out;
 }
@@ -725,9 +778,10 @@ $('fcg-gmode').insertAdjacentHTML('afterbegin', '<button type="button" class="gm
   if ((F || GF.pc) === GF.fc && b && box && !box.hidden) { box.insertBefore(b, box.firstChild); if (sw) b.after(sw); }
   return out;
 }; }
-// Suspect prices (2026-12-09): the button beside Only Hits - on = the Forecasting table lists the slabs kept out for a
-// suspect price (and only those; nothing is planned on them), off = they are not listed. Forecasting only.
-$('fcg-hits').insertAdjacentHTML('afterend', '<button type="button" class="gm2 gtb fcg-susb" id="fcg-susb" title="Slabs whose Card Ladder price shows a tested warning sign (the newest sales lower, sales well under the price, priced above a better grade, a grade that rose alone - or two weaker signs) are kept out of the recommendations. On = list them, each with its reasons; off = back to the recommendations.">Suspect prices <span class="dim" id="fcg-sus-n"></span></button>');
+// Kept out (it was "Suspect prices", 2026-12-09, until g105): the button beside Only Hits - on = the Forecasting table lists
+// the slabs kept out (a suspect price with a sign the history cannot test; and only those: nothing is planned on them),
+// off = they are not listed. Forecasting only. The other suspect prices are in the list itself, tagged.
+$('fcg-hits').insertAdjacentHTML('afterend', '<button type="button" class="gm2 gtb fcg-susb" id="fcg-susb" title="A suspect price is tagged and stays in the recommendations at a lower selling price - unless one of its signs is one the history cannot test yet (copies sitting unsold on eBay under the price, the same slab sold again for less): those slabs are kept out. On = list them, each with its reasons; off = back to the recommendations.">Kept out <span class="dim" id="fcg-sus-n"></span></button>');
 { const pt2 = grPaintTerms; grPaintTerms = function (F) {  // kept out of the buttons' redraw, like Only Hits; it sits right after it
   const b = $('fcg-susb'), box = $('fcg-gm-terms'), h = $('fcg-hits');
   if (b && box && box.contains(b)) box.parentNode.insertBefore(b, box);
@@ -823,7 +877,7 @@ const FCG_INS = [{v: 'noplus', at: 2, n: -1}, {v: 'best', at: 10, n: 2}, {v: 'tr
 fcgAddPcHeads('#fcg-main', 'fcg', FCG_INS);
 tables.fcg = makeTable('fcg', {rows: () => fcgRows(), noun: 'graded rows', ranges: FCG_RANGES, labels: FCG_LABELS, defaults: {}, root: '#fcg-main', name: 'Forecast · graded', onCols: h => fcgColsTake('fcg', h), inserted: FCG_INS,   // saved order / widths / highlights move with the columns added (FCG_INS)
   fav: {s: 'pc', k: r => r[0], c: r => r[0]}, key: r => r[0] + '|' + r[50],
-  extra: r => grPass(r, GF.fc) && (FCG_SUS.on || !FCG.I || fcgListOk(r, FCG.I)),   // Forecasting lists only the slabs of the kinds that are on, that clear the other minimums (the Suspect prices list shows every one)
+  extra: r => grPass(r, GF.fc) && (FCG_SUS.on || !FCG.I || fcgListOk(r, FCG.I)),   // Forecasting lists only the slabs of the kinds that are on, that clear the other minimums (the Kept out list shows every one)
   rowClass: r => r.fcQ ? 'fcg-buy' : FCG_SUS.on ? 'fcg-susrow' : grWrong(r) ? 'grwrong' : grUnsure(r) ? 'grunsure' : '',
   hay: r => [r[1], r[2], r[3], r[25], r[29], r[30], r[53], r[54]].filter(Boolean).join(' '),
   row: fcgRow,
@@ -831,7 +885,7 @@ tables.fcg = makeTable('fcg', {rows: () => fcgRows(), noun: 'graded rows', range
     if (!FCG.I) return;
     fcgAllocate(t.view);
     fcgWatchSoon();
-    if (FCG_SUS.on) { $('fcg-hits').classList.toggle('on', FCG_HITS.on); $('fcg-hits-n').textContent = '(0)'; $('count-fcg').textContent = t.view.length.toLocaleString('en-US') + ' of ' + FCG.rows.length.toLocaleString('en-US') + ' suspect prices'; }
+    if (FCG_SUS.on) { $('fcg-hits').classList.toggle('on', FCG_HITS.on); $('fcg-hits-n').textContent = '(0)'; $('count-fcg').textContent = t.view.length.toLocaleString('en-US') + ' of ' + FCG.rows.length.toLocaleString('en-US') + ' slabs kept out'; }
     else fcgHitsView(t, 'fcg', FCG.rows.length, 'graded rows', r => r.fcQ > 0, FCG.picks.length);
     fcgSusPaint();
     if (t.sortKey === 'fcQ') t.view.sort((a, b) => (a.fcQ - b.fcQ) * t.sortDir);
@@ -928,8 +982,8 @@ if (grLS('fcg-gset-day', '') !== fcgToday()) setTimeout(() => fcgGsetSoon(true),
    - A kind's Chance and ROI: its odds table at the pane's hold and the market's level, for a slab bought at the pane's
      % under (Recording: its own) - what every slab of the kind shows on Forecasting.
    - Its slabs: Card Ladder's sales last month (r[37]) of its lines, counted once per Card Ladder line, among the lines in
-     your pool - a standard price inside Card price between, a grade ticked in Grading, your two sales minimums, no suspect
-     price. Lines beyond the history have no Chance and are not counted.
+     your pool - a standard price inside Card price between, a grade ticked in Grading, your two sales minimums, not kept
+     out for its price (fcgSus). Lines beyond the history have no Chance and are not counted.
    - BY MINIMUMS (the start: 55% and 15%): a kind is on when its Chance and its ROI clear both; each slab is still judged at
      its own price (Recording, the phone), as the bar and the minimum ROI always did.
    - BY HAND: the ticked kinds are on; a slab qualifies when its kind is ticked and its price is at the plan's % under or
@@ -1087,7 +1141,7 @@ fcgShow();
 Object.assign(HELP, {
   fcg_cap: {t: 'Capital to spend', f: 'the dollars the plan may spend at the vendor: the sum of the Buy prices of the slabs it buys', m: 'The plan buys in Best to Buy order (the best predicted return on the money first), no single slab over twice the average for your Slabs to buy, at most the copies per card, until the money runs out. Every listed slab is assumed for sale (a vendor\'s stock is not known in advance).', e: '$1,000 and 10 slabs to buy: at most $200 on any one slab.'},
   fcg_hold: {t: 'Hold for', f: 'no hold, or 1 to 6 months: how long you keep a slab before selling it on eBay', m: 'The odds are specific to the hold: how lines of the same kind did over exactly that many months after a month at today\'s market level, 2022 on. In the research a 3-month hold was the one that held up under harder prices; a 1-month flip did not. The market box shows every kind of line at this hold. No hold is a check, not a forecast: each slab is sold the day it is bought at Card Ladder\'s price, so it nets exactly what the % under leaves after eBay\'s fee and the shipping - $0 at 14.1% under, a 10% ROI at about 22% - and its chance is 100% or 0%. History has no no-hold view: with No hold here it shows 1 month.', e: 'Hold 6 months: the chances use what each kind of line did over six months.'},
-  fcg_disc: {t: '% Under Card Ladder’s Value', f: 'Buy price = Card Ladder\'s value x (1 - this) - the eBay Shipping Fee', m: 'How far under Card Ladder\'s value you pay the vendor - the number a vendor prices from (where Card Ladder gives no value for a grade, the standard price stands in). 10% by default: about the most a vendor gives at a show; a refresh brings it back to 10. The model is built on the standard price - the middle of the grade\'s recent sales - so each slab\'s buy price is put against that, and its Chance, Net and ROI are read there: a slab whose value sits under its recent sales is cheaper than this % says, one whose value sits above them is dearer (hover a Buy price for both figures). eBay\'s fee is 14.1%, so a slab bought 14.1% under its standard price whose price does not move nets $0. The market box\'s last column and the Kinds figures follow this box as if value and standard price were equal. History and How the model did buy at this % under each month\'s going price: Card Ladder\'s value of past months is not on file.', e: 'Value $190, standard $200, 10% under, $5.20 shipping: pay at most $165.80 - 14.5% under the standard price.'},
+  fcg_disc: {t: '% Under Card Ladder’s Value', f: 'Buy price = Card Ladder\'s value x (1 - this) - the eBay Shipping Fee', m: 'How far under Card Ladder\'s value you pay the vendor - the number a vendor prices from (where Card Ladder gives no value for a grade, the standard price stands in). 10% by default: about the most a vendor gives at a show; a refresh brings it back to 10. The model is built on the standard price - the middle of the grade\'s recent sales - so each slab\'s buy price is put against that, and its Chance, Net and ROI are read there: a slab whose value sits under its recent sales is cheaper than this % says, one whose value sits above them is dearer (hover a Buy price for both figures). Since 2026-12-22 the price a slab is assumed to sell for is its GOING price: the standard price moved a quarter of the way to the value where the value is lower, and a little lower again when the price carries a warning mark (the ? on Standard Price has the rule). eBay\'s fee is 14.1%, so a slab bought 14.1% under its standard price whose price does not move nets $0. The market box\'s last column and the Kinds figures follow this box as if value and standard price were equal. History and How the model did buy at this % under each month\'s going price: Card Ladder\'s value of past months is not on file.', e: 'Value $190, standard $200, 10% under, $5.20 shipping: pay at most $165.80 - 14.5% under the standard price.'},
   fcg_ship: {t: 'eBay Shipping Fee', f: 'what one sale costs to ship (label and supplies); $5.20 by default', m: 'Taken off the Buy price (what to pay the vendor) and paid again as the label when the slab sells, so it cancels out in Net: Net and Chance depend on the % under, the Buy price and ROI on the shipping too. The "Fees assumed" figure shows it.', e: 'Shipping $6 instead of $5.20: every Buy price drops 80 cents.'},
   fcg_price: {t: 'Card price between', f: 'only slabs whose standard price (Card Ladder\'s) is inside this range are listed', m: 'The band narrows the listing and the plan, on Forecasting, Recording and Purchases alike (a bought slab by the price it was bought at; its money stays spent). $50 to $5,000 by default.', e: '$100 to $1,000: the cheaper and the dearer slabs leave the list.'},
   fcg_slabs: {t: 'Slabs to buy', md: 1, m: [
@@ -1109,12 +1163,12 @@ Object.assign(HELP, {
   fcg_picks: {t: 'What to buy (graded)', f: 'every slab Card Ladder prices in your price band (each card at each PSA and CGC grade), assumed for sale, the best predicted return on the money first (among the slabs that clear your chance bar and minimums); the light green rows are the buys', m: 'The buttons above the table are the PriceCharting tab\'s (Grading, the word buttons, Flags, Unsure, PC Cert read, CL read, CL To PC Match), with settings of their own shared by Forecasting, Recording and Purchases (graded) - the search and the filter chips too; Filters… and Columns… and the headers work as on the other tabs; Columns… also lists every PriceCharting graded column but the eBay ones (off until you tick them), and which columns show is one choice for Forecasting, Recording, Purchases and the slab lists on History. The plan follows the rows on view: filter the list and the money goes to what is left. The summary\'s expected net is the green slabs\' Net added up; its range and chance are for the whole basket (a simulation that draws each slab\'s outcome from the history of its kind of line). A Card Ladder line is bought once: when two PriceCharting names are matched to one Card Ladder page, their rows at a grade show the same Card Ladder price - the second one stays on the list with = under QTY and gets no money.', e: 'Grading: PSA 10 only - the plan buys only PSA 10s.'},
   fcg_name: {t: 'PC Card Name', f: 'PriceCharting\'s name of the card, with its set and number under it', m: 'Not a link (Brett). Review compares it with Card Ladder\'s card; the prices are Card Ladder\'s page for it.', e: 'Umbreon VMAX #215 · Evolving Skies.'},
   fcg_grade: {t: 'Grade', f: 'the grader and grade of the row: one row per card per grade', m: 'Every PSA and CGC grade is its own line in the model, priced from Card Ladder\'s sales of that grade (CGC 10 Pristine and CGC 10 apart). A grade with fewer than 3 sales in the 90 days to the card\'s read has no standard price and is not listed.', e: 'PSA 9 and CGC 9 are two lines with their own prices and readings.'},
-  fcg_std: {t: 'Standard Price', f: 'CL: the middle (Hodges-Lehmann) of Card Ladder\'s sales of the grade in the 30 days to the card\'s read (60 or 90 days when there are fewer than 3); PC: PriceCharting\'s price of the grade - reference only', m: 'The price a slab is bought under and sold at, and the one the chance, Net and ROI use (decision 1, 2026-11-05: the same comps a vendor sees on Card Ladder). ≠CLV marks a slab whose Card Ladder value is 25% or more away from it (hover for the value): at its top confidence the value is just the last sale, so check the recent sales. Sorting and the filter chip use the CL figure.', e: 'CL $185.00 / PC $200.00.'},
-  fcg_buy: {t: 'Buy Price', f: 'Card Ladder\'s value x (1 - % under) - eBay Shipping Fee', m: 'The most to pay the vendor for the slab; CLV under it is Card Ladder\'s value, the number the vendor prices from. Hover it for the same price as a % under the standard price (what the Chance is read at).', e: 'Value $190, 10% under, $5.20: $165.80.'},
+  fcg_std: {t: 'Standard Price', f: 'CL: the middle (Hodges-Lehmann) of Card Ladder\'s sales of the grade in the 30 days to the card\'s read (60 or 90 days when there are fewer than 3); PC: PriceCharting\'s price of the grade - reference only', m: 'The middle of the slab\'s recent sales. The buy price is taken off Card Ladder\'s VALUE (the number a vendor goes by); what the slab is assumed to SELL for is its GOING PRICE, shown as "sells ~" under the standard price whenever it is lower (since 2026-12-22). The going price: with no mark, the standard price moved a quarter of the way to the value where the value is lower - slabs whose value sat under their price later sold between the two, nearer the price; with a "recent sales are lower" mark the same and 8% off; with a "few high sales" mark (above a better grade, rose alone, sales far above the rest) halfway to the value - three quarters when the value is under 40% of the price - and 5% off. A value at or above the price moves nothing up. The Chance, the Net and the ROI are read against the going price; the buy price does not change. Tested on 2023 to mid 2026 (slabs bought 10% under their last sale, sold 2-4 months later): +26% typical and 81% made money, against +22% and 78% with the suspect prices kept out and the price taken as it is - better in each year. A suspect price is therefore a red tag, not a block (click it for the sales; "Looks fine" there counts the price as it is). ≠CLV marks a slab whose Card Ladder value is 25% or more away from it (hover for the value): at its top confidence the value is just the last sale, so check the recent sales. Sorting and the filter chip use the CL figure.', e: 'CL $185.00 / PC $200.00.'},
+  fcg_buy: {t: 'Buy Price', f: 'Card Ladder\'s value x (1 - % under) - eBay Shipping Fee', m: 'The most to pay the vendor for the slab; CLV under it is Card Ladder\'s value, the number the vendor prices from. Hover it for the same price as a % under the going price (what the Chance is read at).', e: 'Value $190, 10% under, $5.20: $165.80.'},
   fcg_sold: {t: 'Sold (last month)', f: 'CL: Card Ladder\'s sales of the grade last month (hover: the 12 months to its read); PC: PriceCharting\'s recorded sales of the grade and grader last month - reference', m: 'How liquid the slab is - what you would sell against. A ~ marks PriceCharting\'s estimate (its list of sales does not reach back to the start of the month).', e: 'CL 12 / PC 9.'},
   fcg_hits: {t: 'Only Hits', f: 'on = only the green rows: the slabs the plan buys', m: 'One switch for Graded Forecasting and Recording (not on Purchases, where every row is bought). The plan is still worked out on every row the other filters and the boxes leave, best chance first; Only Hits then lists just its buys, and the count beside the search box says how many. The number on the button is the green rows at these settings.', e: '$1,000 at 14.1% under: Only Hits lists the 15 slabs the plan buys.'},
   fcg_qty: {t: 'QTY', f: 'how many copies the plan buys', m: 'Best to Buy order among the rows on view, only at or above your bar, never more than the copies per card or the most one slab may take (Slabs to buy), until the capital runs out; nothing while the market is red and the gate is on.', e: '1 on the first ten rows of a $1,000 plan.'},
-  fcg_net: {t: 'Net (the middle outcome, and the slab’s range)', f: 'predicted net per copy: Card Ladder\'s standard x ((1 + the middle return of lines like it) x (1 - eBay\'s fee) - (1 - % under)); under it, the slab\'s own range: the same with the return at the low and the top points of the kind\'s past returns (Range covers in Your plan)', m: 'The middle outcome of lines of the same kind over the hold after a month at today\'s market level - half did better, half worse - after eBay\'s fee, the shipping and what you paid. Every slab of one kind shows the same % - the forecast gives one prediction per kind of line (the research could not tell slabs of a kind apart), so the dollars differ only by price. The two numbers under it are THE SLAB\'S OWN RANGE (since 2026-12-10): where one slab of its kind landed in the past. With Range covers at 90% (Your plan), 1 in 10 landed under the low end, 8 in 10 inside and 1 in 10 above the top - and above the top is a win, not a miss, so 90% did at least the low end. Range covers 75% draws a narrower range that 75% did at least the bottom of. The range does not change what is bought (the chance bar does). The Predicted net profit tile adds the green slabs\' AVERAGE outcomes up: over many slabs the total lands near the sum of the averages, which a few big jumps lift above the sum of the middles. (From 2026-12-09 to 2026-12-10 the small figures were the confidence interval of the middle - how sure the middle was, not where a slab lands; before 2026-12-09 the Net was the average.)', e: 'CL $200, middle return +12% over 3 months, 14.1% under: +$20.61. Range covers 90%: the kind\'s 10% point -14%, its 90% point +51% -> −$24.07 to +$87.58.', now: () => { const I = fcgInputs(); return 'Range covers <b>' + Math.round(I.rng * 100) + '%</b>: ' + esc(fcgRngWord(I.rng)); }},
+  fcg_net: {t: 'Net (the middle outcome, and the slab’s range)', f: 'predicted net per copy: the going price (the standard price, lowered where Card Ladder\'s value is under it or the price carries a mark) x ((1 + the middle return of lines like it) x (1 - eBay\'s fee) - (1 - % under it)); under it, the slab\'s own range: the same with the return at the low and the top points of the kind\'s past returns (Range covers in Your plan)', m: 'The middle outcome of lines of the same kind over the hold after a month at today\'s market level - half did better, half worse - after eBay\'s fee, the shipping and what you paid. Every slab of one kind shows the same % - the forecast gives one prediction per kind of line (the research could not tell slabs of a kind apart), so the dollars differ only by price. The two numbers under it are THE SLAB\'S OWN RANGE (since 2026-12-10): where one slab of its kind landed in the past. With Range covers at 90% (Your plan), 1 in 10 landed under the low end, 8 in 10 inside and 1 in 10 above the top - and above the top is a win, not a miss, so 90% did at least the low end. Range covers 75% draws a narrower range that 75% did at least the bottom of. The range does not change what is bought (the chance bar does). The Predicted net profit tile adds the green slabs\' AVERAGE outcomes up: over many slabs the total lands near the sum of the averages, which a few big jumps lift above the sum of the middles. (From 2026-12-09 to 2026-12-10 the small figures were the confidence interval of the middle - how sure the middle was, not where a slab lands; before 2026-12-09 the Net was the average.)', e: 'CL $200, middle return +12% over 3 months, 14.1% under: +$20.61. Range covers 90%: the kind\'s 10% point -14%, its 90% point +51% -> −$24.07 to +$87.58.', now: () => { const I = fcgInputs(); return 'Range covers <b>' + Math.round(I.rng * 100) + '%</b>: ' + esc(fcgRngWord(I.rng)); }},
   fcg_roi: {t: 'ROI % (the middle outcome, and the slab’s range)', f: 'Net ÷ (Buy price + shipping), over the hold; under it, the slab\'s own range on the same money', m: 'What all the money the slab takes earns over the hold at the middle outcome of lines like it: the price you pay the vendor and the shipping you pay to send it on (since 2026-12-08; it was Net ÷ the buy price alone, which flattered the cheap slabs). At 14.1% under - the same as eBay\'s fee - the ROI is just the kind\'s middle move, whatever the slab costs. With no hold it is just what the % under leaves after eBay\'s fee and the shipping. Under it, the slab\'s own range (Range covers in Your plan): the low end and the top of the Net, on the same money. The minimum ROI and net in Your plan, and the Most money order, use the middle figure.', e: '+$20.61 on $166.60 paid and $5.20 shipping: +12.0%; range −14.0% to +51.0%.'}
 });
 /* ---- the laid-out ? popups (2026-11-05, Brett: "the question mark explanations for these should be more descriptive and
@@ -1214,43 +1268,59 @@ Object.assign(HELP, {
     now: () => { const m = fcgMode(), A = m === 'rc' ? FCR.res.rc : m === 'pl' ? FCR.res.pl : null, mc = A ? A.mc : FCG.mc, n = m === 'fc' ? (FCG.picks || []).length : A ? (m === 'rc' ? A.boughtV.length + A.green.length : A.view.length) : 0;
       if (!mc) return 'no slabs to count on this page at these settings';
       return n + ' slab' + (n === 1 ? '' : 's') + ': chance <b>' + Math.round(mc.p * 100) + '%</b> · predicted ' + fcMoney(mc.mean) + ' · likely ' + fcMoney(mc.lo) + ' to ' + fcMoney(mc.hi); }},
-  fcg_sus: {t: 'Suspect prices', md: 1, m: [
-    '> Slabs whose Card Ladder price shows a tested warning sign are kept out of the recommendations and listed here instead, each with its reasons. A sign is a suspicion, not proof.',
+  fcg_sus: {t: 'Suspect prices and Kept out', md: 1, m: [
+    '> A slab whose Card Ladder price shows a tested warning sign gets a red **suspect** tag and stays in the recommendations - at a lower selling price. Only a suspect with a sign the history cannot test yet is kept out, behind the **Kept out** button. A sign is a suspicion, not proof.',
+    '## What a mark does (since 2026-12-22)',
+    '- You pay off Card Ladder’s value; the Chance, the Net and the ROI go by what the slab is assumed to sell for - its **going price**, shown as “sells ~” under the standard price.',
+    '- **No mark:** the standard price moved a quarter of the way to the value, where the value is lower.',
+    '- **The recent sales are lower** (the newest sales lower, sales well under the price, one sale far below): the same, then 8% off.',
+    '- **A few high sales may hold the price up** (priced above a better grade, rose alone or more than the other grades, two prices at once, one sale far above): halfway to the value - three quarters when the value is under 40% of the price - then 5% off.',
+    '- So a marked slab has to be a deeper bargain to be a buy. The buy price itself does not change.',
+    '- **Kept out:** a suspect one of whose signs has no history to test - copies sitting unsold on eBay under the price, the same slab or cert sold again for less. Not listed, no money, as every suspect was before.',
+    '- **Looks fine** in a tag’s pop-up counts that slab’s price as it is, in this browser; the mark comes back by itself if a new sign appears or the price moves 15%.',
+    '## Why marked, not kept out',
+    '| Slabs bought 10% under their last sale, 2023 to mid 2026 | Typical ROI | Made money | Lost 20%+ |',
+    '| Suspects kept out, the price as it is (until 2026-12-22) | +22% | 78% | 6.7% |',
+    '| Suspects let in, the price as it is | +23% | 78% | 7.3% |',
+    '| Suspects marked, the going price (now) | +26% | 81% | 6.7% |',
+    '- A “buy” in that test: the money laid out is 17% or more under what the slab is expected to sell for. Better than keeping them out in each of 2023, 2024, 2025 and 2026.',
+    '- At the same depth of bargain a suspect still does worse than a clean slab (17-25% under the price: 58% made money against 74%), and later sells about a tenth lower - far lower where a few high sales hold the price up. That is what the going price takes off.',
+    '- The last sale stood in for Card Ladder’s value (past values are not on file), and the rule was chosen on the months it was tested on: read the figures as upper bounds.',
     '## Why',
     '- A seller can “sell” a slab to an account of their own a few times. Card Ladder and PriceCharting then show a price nobody really paid, and the slab is sold for real at that price.',
     '- A slab with few sales is the easiest to move this way: a handful of sales is the whole price.',
-    '## The signs that take a slab out (one is enough)',
+    '## The signs that make a slab suspect (one is enough)',
     '- **The newest sales are lower:** the two newest sales are 20% or more under the standard price.',
     '- **Sales well under the price:** with 3-9 sales behind the price, two or more of them are 30% or more under it.',
     '- **Priced above a better grade:** the standard is 5% or more above the next grade up of the same card and grader.',
     '- **Rose alone:** over the year the price rose 2.7 times more than the card’s other grades did.',
-    '## The weaker signs (one shows a “check” tag; two together take a slab out)',
-    '- **Two prices at once:** two or more sales, and a fifth of the sales behind the price, are 30% or more above it - the mark a few self-bought copies leave. With real sales under them the slab shows “sales well under the price” too, and goes out.',
+    '## The weaker signs (one shows a “check” tag; two together make a slab suspect)',
+    '- **Two prices at once:** two or more sales, and a fifth of the sales behind the price, are 30% or more above it - the mark a few self-bought copies leave. With real sales under them the slab shows “sales well under the price” too, and is suspect.',
     '- One sale far above the rest (2.5 times the price) or far below it, among 3-9 sales.',
     '- A busy line (10+ sales) with a tenth of its sales 30% under the price.',
     '- A rise 1.8-2.7 times the other grades’.',
     '- The same slab sold again for 15% less (the same photos in two sales, or the same cert number read off new photos from the same seller): the first sale did not hold, and it is left out of the price.',
     '- **Copies listed under the price:** two sellers have had a copy listed on eBay for a week or more at 25% or more under the price.',
-    '## One more sign that takes a slab out - not yet tested',
+    '## One more sign that makes a slab suspect - not yet tested, so it keeps the slab out',
     '- **Copies sit unsold under the price:** three or more sellers (with 50+ ratings, 98%+ positive) have had a copy of this card and grade listed on eBay at a fixed price for a week or more, 25% or more under the standard price - and at a level the slab itself sold at within the past year. A copy that cheap would have been bought if the price were real.',
     '- The listings are read from eBay about once a day, for slabs priced $100 and up, and shown in the pop-up with their links. They are collected only since December 2026, so this sign has no history to be tested on yet; a copy is filed every week so that it can be.',
     '## How they were tested',
     '| Slabs, 2023-2026 | Share of all | Fell 25%+ within 2-4 months | Ended under the price |',
     '| No sign | 81-85% | 3-7% | 19-32% |',
     '| A “check” tag | 10-13% | 7-9% | 31-38% |',
-    '| Taken out | 5-8% | 18-21% | 37-50% |',
+    '| Suspect | 5-8% | 18-21% | 37-50% |',
     '- 259,000 cases from 5.6 million Card Ladder sales: each line’s price at a month end against its sales 2-4 months later. The same picture in every year.',
-    '- A slab bought 14% under and sold on eBay makes nothing when the price ends under where it was, so “ended under the price” is the column that costs money.',
+    '- That test is of the PRICE: a slab bought 14% under its price and sold on eBay makes nothing when the price ends under where it was. Bought under Card Ladder’s value the buy price is often far lower - which is why the signs now lower the selling price assumed instead of taking the slab out.',
     '- Tested and left out, because they made no difference: one seller making most of the sales, no auctions among them, the same slab sold twice at the same price, and a single odd sale among many.',
     '- A sign counts differently by how many sales there are: two sales 30% above the middle say something among 5 sales and nothing among 280.',
-    '- More slabs than usual are out this autumn (about one in six): prices jumped in October and came back in November, so many lines hold two prices at once.',
+    '- More slabs than usual are suspect this autumn (about one in six): prices jumped in October and came back in November, so many lines hold two prices at once.',
     '- The signs were chosen on the same history they were tested on, so expect them to work somewhat less well from here.',
     '## Using the list',
-    '- **Suspect prices (n)** beside Only Hits lists them; click it again to go back. No money is ever planned on them - on Forecasting, Recording or the phone.',
-    '- Click a red **suspect** tag for the sales behind the price. **Looks fine - put it back** returns a slab to the recommendations in this browser; it goes out again by itself if a new sign appears or its price moves 15%.',
+    '- **Kept out (n)** beside Only Hits lists the slabs kept out; click it again to go back. No money is ever planned on them - on Forecasting, Recording or the phone.',
+    '- Click a red **suspect** or **kept out** tag (or an amber **check**) for the sales behind the price. **Looks fine** there counts the price as it is and returns a kept-out slab, in this browser; it is undone by itself if a new sign appears or the price moves 15%.',
     '- **N d old** under a price: Card Ladder’s page was last read that many days ago, and the price is as of that day.',
     '- Not covered: a price pushed up by real, paid sales of different slabs between accounts that leave none of these marks, and a fake or tampered slab. Look at the recent sales before paying for an expensive slab with few sales.'].join('\n'),
-    now: () => 'now: ' + (FCG.nsus || 0).toLocaleString('en-US') + ' slabs kept out within your price range'},
+    now: () => { const rows = FCG.rows || [], m = rows.filter(r => fcgSusMark(r)).length, c = rows.filter(r => r.fcGo != null && r.fcS > 0 && r.fcGo < r.fcS * 0.9995).length; return 'now, within your price range: ' + (FCG.nsus || 0).toLocaleString('en-US') + ' slabs kept out' + (FCG_SUS.on ? '' : ' · ' + m.toLocaleString('en-US') + ' tagged suspect in the list · ' + c.toLocaleString('en-US') + ' of its ' + rows.length.toLocaleString('en-US') + ' slabs assumed to sell under their standard price'); }},
   fcg_minsales: {t: 'Min Card Ladder sales last month', md: 1, m: [
     '> Only slabs whose grade sold at least this many times on Card Ladder last month. 3 by default, as on the phone (it was 5 until 2026-12-19); 0 = no minimum.',
     '## Where it acts',
@@ -1315,7 +1385,7 @@ Object.assign(HELP, {
     '- **The phone app** has the same pop-up (Show tab); Sync from phone / Sync from website carry the mode, the ticks and the two minimums.',
     '## How the plan spends',
     '1. **Order the slabs that qualify** best to buy first, as Buy first in Your plan says: **Most money** - the predicted return on the money each takes, then the Chance of profit, the tie-breaker, the higher price; or **Best chance of profit**.',
-    '2. **Skip** a predicted net under your minimum, fewer Card Ladder sales than your minimums, a suspect price, a line beyond the history.',
+    '2. **Skip** a predicted net under your minimum, fewer Card Ladder sales than your minimums, a slab kept out for its price, a line beyond the history.',
     '3. **Decide the copies** of each: the smallest of `(2 × capital ÷ slabs to buy) ÷ buy price`, `copies per card`, `money left ÷ buy price` - and on down the list until the money runs out.',
     '4. **The gate comes first:** in a red market with “Buy only when the market is green or amber” on, nothing is bought.',
     '## Keep in mind',
