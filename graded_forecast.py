@@ -67,7 +67,7 @@ the deepest dips did worse than the rest); the Chance is read from three things 
   (The paragraphs above this one describe the model before it - the dip rank -, which nothing runs any more; _prep
   still makes its Pn / buy / dev12 / pct, and the trend files keep the first two.)"""
 import os
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import numpy as np
 import pandas as pd
@@ -208,6 +208,7 @@ def _prep(cd, keep_ids=None, today=None, pages=None, link=None, meta=None, off=N
     T = cur - m0 + 1
     keys, rows_pn, rows_buy, rows_w, rows_n, rows_known, live = [], [], [], [], [], [], []
     rows_sd, rows_h, pgs, firsts, rows_mx = [], [], [], [], []
+    wk_cases, wk_seen, wk_ends, wk_j0 = [], set(), _month_ends(m0, T), _mi(CALIB_START) - m0      # a buyer within a week / a month
     for cid, pid in sorted(link.items()):
         P = byk.get(_page(pid))
         if not P or not P["read"]:
@@ -252,6 +253,11 @@ def _prep(cd, keep_ids=None, today=None, pages=None, link=None, meta=None, off=N
                         break
                 a = max(0, j - 2)
                 B3[j] = cl_sales.hl(pr[starts[a]:starts[j + 1]])
+            if (_page(pid), gk) not in wk_seen:                      # one line per Card Ladder page and grade
+                wk_seen.add((_page(pid), gk))
+                w = _wk_line(days, prices, Pn, N, wk_ends, read_day, wk_j0)
+                if w is not None:
+                    wk_cases.append(w)
             known = np.arange(T) <= last_j
             N[~known] = np.nan
             keys.append((cid, gk, read_m - m0))
@@ -315,7 +321,7 @@ def _prep(cd, keep_ids=None, today=None, pages=None, link=None, meta=None, off=N
                 breadth3=breadth3, fwd3=fwd3, nreg=nreg, m0=m0, T=T, j_last=j_last, j_start=j_start,
                 std_now=std_now, n12_now=n12_now, dev_now=dev_now, pct_now=pct_now,
                 SD=np.vstack(rows_sd), H=np.vstack(rows_h), MX=np.vstack(rows_mx), page=np.array(pgs, dtype=object), first_m=np.array(firsts, dtype=np.float64),
-                era=np.array(era, dtype=object), relm=np.array(relm, dtype=np.float64))
+                era=np.array(era, dtype=object), relm=np.array(relm, dtype=np.float64), wk=week_table(wk_cases))
 
 
 # ---------------- the model since 2026-11-23 (v3): the market's level, the line's cell, the hold ----------------
@@ -663,6 +669,92 @@ def _today(P, M):
     return out, [int(v) for v in n], nb
 
 
+# ---------------- A BUYER WITHIN A WEEK, WITHIN A MONTH (2026-12-22) ----------------
+# Brett: "I just find it hard to believe that out of these 7,000 cards, if I were to purchase one at a vendor show and sell it for
+# my going price on eBay, that I would get a sale within a month on all of them ... what I'm really looking for, to be honest
+# with you, is like a sale within a week"; then, of the mock: "we could do within a week and then also within a month". The
+# table below (sell_table) counts a buyer of SOME copy within the hold, a month at a time; this one counts DAYS, and HOW MANY
+# buyers - with k copies listed on eBay at or under the price, yours waits for buyer k + 1 (card-data research E175: at Brett's
+# minimums a line with 3 sales in the month had a buyer within a week in 42% of cases, with 50+ in 97%).
+WK_LM = (0, 1, 3, 4, 5, 6, 10, 20, 50)   # the line's sales that month: 0, 1-2, 3, 4, 5, 6-9, 10-19, 20-49, 50+
+WK_YR = (0, 12, 24, 48, 96)               # its sales in the 12 months to it (sell_table's)
+WK_DAYS = (7, 30)                         # within a week, within a month of the month's end
+WK_AFTER = 60                             # days after the month's end a case needs on file (the wait is counted this far)
+WK_K = 4                                  # the 1st .. 4th buyer (none, one, two, three or more copies ahead)
+WK_MIN_PRICE = 50.0                       # going prices from this up
+WK_MIN_N = 30                             # cases behind a cell, else the nearest year-bucket that has them (the page's rule)
+
+
+def _month_ends(m0, T):
+    """The last day (days since 2000-01-01) of each of the months m0 .. m0 + T - 1."""
+    out = np.empty(T, dtype=np.int64)
+    for j in range(T):
+        y, m = divmod(m0 + j + 1, 12)
+        out[j] = date(y, m + 1, 1).toordinal() - cl_sales.EPOCH_DAY - 1
+    return out
+
+
+def _wk_line(days, prices, Pn, N, ends, read_day, j0):
+    """One line's cases for week_table: every month j from j0 with a price then (Pn) of WK_MIN_PRICE or more whose WK_AFTER
+    days after the month's end are on file (the page was read that much later) -> rows [sales that month, sales in the 12
+    months to it, buyers at that price or more within 7 days of the month's end, within 30, the day of the 1st .. 4th such
+    buyer (WK_AFTER + 1 = none that soon)]. days / prices: every sale of the line, in time order."""
+    with np.errstate(invalid="ignore"):
+        J = np.flatnonzero(np.isfinite(Pn) & (Pn >= WK_MIN_PRICE))
+    J = J[(J >= j0) & (ends[J] + WK_AFTER <= read_day)]
+    if not len(J):
+        return None
+    Nz = np.nan_to_num(N, nan=0.0)
+    c12 = np.convolve(Nz, np.ones(12))[:len(Nz)]
+    a = np.searchsorted(days, ends[J], side="right")
+    b = np.searchsorted(days, ends[J] + WK_AFTER, side="right")
+    out = np.zeros((len(J), 4 + WK_K), dtype=np.int32)
+    out[:, 0], out[:, 1], out[:, 4:] = Nz[J], c12[J], WK_AFTER + 1
+    for i in np.flatnonzero(b > a):
+        dd = days[a[i]:b[i]][prices[a[i]:b[i]] >= Pn[J[i]]] - ends[J[i]]
+        if len(dd):
+            out[i, 2], out[i, 3] = (dd <= WK_DAYS[0]).sum(), (dd <= WK_DAYS[1]).sum()
+            k = min(WK_K, len(dd))
+            out[i, 4:4 + k] = dd[:k]
+    return out
+
+
+def week_table(cases):
+    """How often a line had k buyers at its price or more within a week and within a month, and the middle wait for the k-th:
+    every month from 2022-01 with a price then of $50+ (the month's sales, 3+, else two or three months'), the buyers in the
+    60 days after the month's end, one line per Card Ladder page and grade, pages read 60+ days after. By the line's sales
+    that month (WK_LM) and in the 12 months to it (WK_YR) -> {"lm", "yr", "days", "after", "min_price", "min_n", "n",
+    "cells": {"<i>|<y>": [cases, [k = 1..4 buyers within a week, x 1000], [the same within a month], [the middle day of the
+    k-th buyer, WK_AFTER + 1 = later or never]]}}; "<i>|*" = that month's sales whatever the year's. A cell with under
+    min_n cases is not read: the page takes the nearest year-bucket of the same month's sales that has them, the lower one
+    first (on 2026-12-22 only "no sales in the month, 96+ in the year": 5 cases). A buyer of SOME copy at that price: with k
+    copies listed at or under it, the page reads buyer k + 1."""
+    if not cases:
+        return None
+    A = np.concatenate(cases)
+    li = np.searchsorted(WK_LM, A[:, 0], side="right") - 1
+    yi = np.searchsorted(WK_YR, A[:, 1], side="right") - 1
+
+    def cell(sel):
+        X = A[sel]
+        if not len(X):
+            return None
+        return [int(len(X)), [int(round(float((X[:, 2] >= k).mean()) * 1000)) for k in range(1, WK_K + 1)],
+                [int(round(float((X[:, 3] >= k).mean()) * 1000)) for k in range(1, WK_K + 1)],
+                [int(np.median(X[:, 3 + k])) for k in range(1, WK_K + 1)]]
+    cells = {}
+    for i in range(len(WK_LM)):
+        c = cell(li == i)
+        if c:
+            cells[f"{i}|*"] = c
+        for y in range(len(WK_YR)):
+            c = cell((li == i) & (yi == y))
+            if c:
+                cells[f"{i}|{y}"] = c
+    return {"lm": list(WK_LM), "yr": list(WK_YR), "days": list(WK_DAYS), "after": WK_AFTER, "min_price": WK_MIN_PRICE,
+            "min_n": WK_MIN_N, "n": int(len(A)), "cells": cells}
+
+
 # ---------------- WILL IT SELL? (2026-12-19) ----------------
 # Brett: "one of the things that concerns me is buying $20,000 worth of cards, putting them on eBay, and then not getting any
 # sales on eBay ... Some of the cards in the list have only like 5 sales in the past month. Now that may just be because they're
@@ -753,7 +845,7 @@ def build(cd, keep_ids=None, today=None, pages=None, link=None, P=None, meta=Non
             "start": CALIB_START, "qs": QS, "lines": LINES, "cells": list(CELLS), "cell_names": CELL_NAMES, "groups": len(CELLS),
             "horizons": list(HORIZONS), "level": lv, "regime": R, "tables": tables, "sig": sig, "pct": {}, "cap": P_CAP,
             "n_cells": n_cells, "n_beyond": n_beyond, "n_lines": int(len(kd)), "n_ranked": int(sum(n_cells)), "n_cards": int(kd["card_id"].nunique()),
-            "uni_price": UNI_PRICE, "busy": BUSY_N, "floor": PRICE_MIN_N, "st": sell_table(P, M)}
+            "uni_price": UNI_PRICE, "busy": BUSY_N, "floor": PRICE_MIN_N, "st": sell_table(P, M), "wk": P.get("wk")}
 
 
 # ---------------- the replay (2026-11-04, Brett: the graded Forecast History - "known-at-the-time", all six holds) ----------------

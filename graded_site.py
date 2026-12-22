@@ -2125,7 +2125,7 @@ def app_doc(doc, pc):
     return {"v": 1, "built": doc.get("built"), "lastm": doc.get("lastm"), "gk": doc.get("gk"), "cards": cards, "rows": rows,
             "fc": {"model": fc.get("model"), "v": fc.get("v"), "month": fc.get("month"), "qs": fc.get("qs"), "lines": fc.get("lines"),
                    "regime": fc.get("regime"), "level": fc.get("level"), "cells": fc.get("cells"), "cap": fc.get("cap"),
-                   "tables": tabs, "sig": fc.get("sig") or {}, "pct": fc.get("pct") or {}, "st": fc.get("st")} if tabs else None}
+                   "tables": tabs, "sig": fc.get("sig") or {}, "pct": fc.get("pct") or {}, "st": fc.get("st"), "wk": fc.get("wk")} if tabs else None}
 
 
 def fc_meta(cd, cards, pc):
