@@ -6480,6 +6480,33 @@ and the site password once), and the old screen's two other jobs kept as small b
   (3) a line saying one month's buys lose together about 1 time in 4-5 (3 months) / 1 in 3 (2 months) and that buying
   over several months is what brings it down.
 
+- SLABS TO BUY BY RISK AND BY MONEY; NO RANGE COVERS ON THE PHONE (2026-12-22, g108; phone app g46, sw.js ssc-v67). Brett, of
+  the three proposals above: "We don't have to add that one line ... but everything else works. Please proceed with the
+  build" - so NOT the line about one month's buys losing together. BUILT, PHONE (page/app/app.js): (1) THE RECOMMENDED
+  LEAST: slabsRec(cap, low) = 20, not 10, when the kinds that are on have a chance under KLOW 55% - kindsChance(st): their
+  average, each kind weighed by the slabs it sold last month (the mix the box draws from); the old bounds stay (more when
+  the capital is too large for ten slabs under the band's top, never more than the capital buys at its bottom). The line
+  reads "Recommended: at least 20 (your kinds' chance is 48%, under 55%: riskier kinds need about double)". By minimums
+  with the bar at 55 it can never trigger; it does By hand or with a lower bar. (2) THE COUNT BY MONEY: effOf(A, Q, m,
+  each) = the money squared over the sum of each slab's money squared, over the slabs bought, the ones in the buys and the
+  m more the money left buys at the average paid (one $2,000 slab of $10,000 and four more like it count as 5; a $3,000
+  slab among eight of $500 with three more as 6.8 of 12). When that is under the recommended least the amber line says
+  how to mend it - needOf(A, Q, left, rec): the fewest further slabs, the money left split evenly, that bring the count
+  to rec ("To keep the spread of 10, split the $8,000 left over at least 11 more slabs (about $727 each or less)"), or "No
+  number of further slabs evens that out: one slab holds too much of the money" (from about 32% of the capital in one
+  slab), or that the money left is too little (under $50 a slab), or "Fewer adds risk" with nothing left. "; by money
+  they count as N" is said only when under the least or a fifth and more off the head count. The four figures and the
+  draws are as they were (shared part 0.7). (3) RANGE COVERS IS GONE FROM THE PHONE: rngC() is 0.9 whatever an older
+  setting says; the selector, its Sync key and its place in the plan sent to the website went (PLAN_KEYS, planOut - so the
+  website's Sync from phone leaves the website's own Range covers alone); a slab's range reads "1 in 10 did worse, 1 in 10
+  better". WEBSITE (page/graded_fc.js): the same recommended least - fcgKindsChance / fcgSlabsLow / fcgSlabsRec(I, low),
+  "recommended: at least 20 (riskier kinds)" with the why on hover and in the ? (fcg_slabs); fcgKindsPaint repaints it. The
+  website's Range covers and its plan are untouched. KEEP kindsChance / slabsRec (phone) AND fcgKindsChance / fcgSlabsRec
+  (website) IN STEP. Tests: fraud/site/g108_t1.js (phone, 22 checks: the selector gone and an older 70% not used, a
+  slab's range at the 10% and 90% points, the least for low / high / mixed kinds and a low bar, the arithmetic of effOf /
+  needOf, five bought-slab cases with their exact lines, the plan sent without rng, Sync from website ignoring one),
+  g108_t2.js (website, 7 checks); g105_t1 / t2, g103_t1, g101_t1, g106_t1, g107_t1 pass; g93_t2's one line reworded.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
