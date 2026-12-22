@@ -6373,6 +6373,32 @@ and the site password once), and the old screen's two other jobs kept as small b
   Chrome's copy of the app either: that copy is locked and holds an old table of scans - unlocking it could send them to the
   collector. Next patch g106; next phone g45 / ssc-v66.
 
+- A SALE WITHIN A WEEK, THE EBAY QUEUE, HOW MANY SLABS - RESEARCH ONLY, NOTHING BUILT (2026-12-22; card-data research E175,
+  E176, E177, notes/18). Brett, of How the model did's "slabs with a buyer at or above their price 100% (7,459 of 7,489)
+  within the hold": "I just find it hard to believe ... what I'm really looking for is a sale within a week ... if a card has a
+  minimum of 3 sales per month, am I guaranteed to sell it within a week?"; he wants "how many cards are on eBay currently
+  that are below our CL price that haven't sold, and for how long", and of the app's "recommended: at least 10" slabs: "it
+  says so regardless of capital and regardless of the other parameters ... there's likely a formula that people use for
+  stocks ... Please research and investigate". FOUND: (1) the 100% is a 2-3 month figure for SOME copy. With his minimums
+  (3+ sales last month, 48+ a year) a buyer at or above the going price within 7 / 14 / 30 days: 3 sales in the month 42 / 63
+  / 83%, 6-9 54 / 76 / 92%, 10-19 73 / 89 / 97%, 20-49 90 / 97 / 99%, 50+ 97%; two buyers within a week (one cheaper copy
+  listed) 14 / 24 / 44 / 75 / 92%; listing 5% under adds about 6 points to the week, 10% under about 11; the price band makes
+  no difference. Weighted by the day's lines: two slabs in three within a week, 93% within a month. (2) eBay (the sweep of Dec
+  21, PSA $100-5,000 at his minimums): no copy at or under the going price on about 80% of lines (51% at 50+ sales a month);
+  December's list: the 187 copies at or under the price still listed had been up a middle of 6 days, the copies above it 20
+  days; how long the ones under the price took to SELL needs more weeks of the Sell check (3 sold so far). (3) The stock
+  formula: basket variance = one position's x (rho + (1 - rho) / N) - capital is not in it, which is why 10 shows at every
+  capital. On the going-price plan's past buys the month's share of a slab's result is 0.04-0.16, so spreading works:
+  baskets that lost money 18% (1 slab), 8% (3), 4% (5), 1.2% (10), 0.2% (20). THE SITE'S 0.7 (FCG_RHO, E170) IS A
+  CORRECTION FOR ROSY ODDS, NOT A MEASURED CO-MOVEMENT: with it "Chance your N slabs profit together" hardly moves with N.
+  OFFERED, HIS CALL: a "buyer within a week" figure per slab (the table above + the copies listed under the price), Min
+  sales last month as the lever (10 for about 3 in 4, 20 for 9 in 10; 48% and 22% of the lines at his minimums remain), the
+  recommended-slabs line with what each number bought, the days-listed of the eBay copies. Also the same day (asked, no
+  build): a CGC slab of a card whose Card Ladder page is PSA-only (9,310 of 16,795 matched cards - psa-<spec> pages carry
+  no CGC sales; this is why a scanned CGC 9 Rayquaza #16 Holon Phantoms showed no trend) has no Card Ladder price; a nightly
+  CGC-cert lookup to find those cards' CGC pages was offered and Brett declined ("I don't think it's necessary") - the model's
+  CGC kinds are far under his minimums anyway (10% under, 3 months, amber: CGC newer eras 34% / -10.6%, older 50% / +0.5%).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
