@@ -6460,6 +6460,26 @@ and the site password once), and the old screen's two other jobs kept as small b
   out: the month's watch list to the collector carries it and History > Sell check's "Expected" is that figure. README "Will
   it sell?" and the minimums' help reworded. The phone app is unchanged (g45).
 
+- BASKET SIZE AND RISK - RESEARCH ONLY, NOTHING BUILT (2026-12-22; card-data research E178, notes/19). Brett: a riskier
+  (low-chance) kind should call for more slabs ("instead of saying buy at least 10, it says buy at least 15"); History's
+  baskets hold 40-some slabs while he may buy 10 ("play around with the basket size and see if those estimated ROIs still
+  hold"); and on the phone Range covers does not change the Slabs box's Bad month / Good month (1 in 10) - "I don't know why
+  it's even there ... Don't proceed with build yet." MEASURED on the replay of every matched card (26-27 green / amber
+  months 2024-2026, 10% under the price): for the plan's picks (chance 55%+, predicted ROI 15%+) at 3 months the baskets
+  that lost were 25% with 1 slab, 24% with 10, 21% with 40, the 1-in-10 bad result -15% / -9% / -12% - a month's slabs move
+  together, so the count trims the bad end up to about 10 and then stops. Low-chance slabs (45-55%) keep gaining to about
+  30 (39% -> 12-15% lost). The prediction is as good at 10 slabs as at 40 (typical miss 9.2 against 8.9 points). The app's
+  "Chance your N slabs profit together" staying flat with N (shared part 0.7) is true to that history (said 81-83%, did
+  77-80% at every N; rosy at 2 months: did 63-70%) - this CORRECTS what E176 / the note above said about 10 slabs cutting
+  the losing baskets to 1% (a different set of buys). What spreads the risk: time (N slabs a month for 6 months in a row:
+  0-3% of runs lost), eras (Vintage and the newer kinds' months correlate only 0.2-0.5), and money (one slab at 30% of
+  the money makes 10 count as 6.9). RANGE COVERS ON THE PHONE: it changes the range under a slab's Predicted net, the
+  ranges of the phone's How the model did and of a recorded plan; the Slabs box is fixed at 1 in 10 by design. PROPOSED TO
+  BRETT, WAITING: (1) remove the phone's Range covers and fix everything there at 1 in 10 (= 90%); (2) "recommended" counted
+  by money (what the slabs count as, how many more keep the spread of 10), about double for kinds under a 55% chance;
+  (3) a line saying one month's buys lose together about 1 time in 4-5 (3 months) / 1 in 3 (2 months) and that buying
+  over several months is what brings it down.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
