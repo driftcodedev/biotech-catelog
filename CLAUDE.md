@@ -6163,7 +6163,16 @@ and the site password once), and the old screen's two other jobs kept as small b
   store with no number stated can be shown as "same card and grade in this store, no cert stated". Look harder costs
   about 15 calls a slab (sometimes 60+), so it stays on a tap; a show day needs calls set aside (the collector uses
   nearly all 5,000). CAVEATS: small samples; sellers from the top of eBay's results; the store step is not measured.
-  CERT_TRIAL_RUN stays 3 (the run is done and makes no more calls).
+  RUN 4, THE TIMING (02:41 UTC, cert_trial4(), 46 calls in one step; Brett: "Before building, may you please share with
+  me how long the hard search takes if I were to click that button?"): from the droplet a 200-result search takes 0.9 s
+  (its next page 1.0 s); one listing read a median 0.43 s (0.37-0.52; 8 in a row 3.5 s); 16 listings read 4 at a time
+  4.0 s, 8 at a time 2.7 s - eBay let 8 run at once, none of 40 reads failed; a cert number on 31 of the 40; the short
+  form of a listing (fieldgroups=COMPACT) does NOT carry the number (0 of 4), so every read is a full one. LOOK HARDER
+  THEREFORE, reading 8 at a time: a typical slab (15 listings) about 3.5 s on the server, a busy card (60+) about 12 s,
+  the most seen (91) about 17 s - plus the trip to and from the phone (a second or two on the door's direct path, up to
+  15 s more if it waited for the collector's 15-second tick: build it on the direct path); one at a time it would be
+  7.5 / 29 / 41 s. Measured once, on one card, at 9:40 pm Eastern. Told to Brett: time is no reason to keep it on a tap -
+  the calls are (about 17 a slab, sometimes 60-90, of 5,000 a day). CERT_TRIAL_RUN stays 4 (done, no more calls).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
