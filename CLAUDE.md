@@ -6302,23 +6302,66 @@ and the site password once), and the old screen's two other jobs kept as small b
   that says Celebrations / 30th Celebration rules out every listing in another set. Found and fixed before any site build used
   that table. AFTER ANY CHANGE TO THE CERT PAGES OR THE NAME RULES compare card_words.csv with the version before: a name that
   kept its wording and changed its card is the thing to look at (10 of 40,000 that day, 8 of them wrong).
-- THE GOING PRICE - A PLAN OFFERED TO BRETT, NOT BUILT (2026-12-22; card-data research E173, E174, notes/16 and 17). Brett,
-  after the buy price moved to Card Ladder's value: "cards that have a super low card ladder value, but very high card ladder
-  price is something that we could maybe exploit"; of the price check, "i would like to have it marked, but not kept out of
-  buys"; "with 3 sales seen, it can be off by 20% ... I could potentially purchase a card that is 20% overpriced"; "quick
-  buttons we can use. 6, 8, 10, 12, 14"; "Please do not do the build yet ... devise the best plan". FOUND: the price check was
-  tested for a buy 14% under the PRICE; with the buy price on the value its lines, bought deep, were good buys (outlay 35%+
-  under the price: 83-89% made money), but at the same depth a suspect does worse than a clean line and later sells about a
-  tenth lower - far lower where a few high sales hold the price up. Three sales are not the weak spot (79% made money; the
-  price was 20%+ too high in 17% of them but the slab sold under 80% of the OUTLAY in 2.7%); the busiest lines are. THE PLAN:
-  (1) suspect = a mark, not out of the buys (site and phone); (2) chance, net and ROI go by a GOING PRICE = the price moved a
-  quarter of the way to the value where the value is lower; with a recent-sales-lower mark (nl l2 lb fl) the same and 8% off;
-  with a high-sale mark (an fh h2 ra rw) halfway - three quarters when the value is under 0.4 of the price - and 5% off; the
-  buy price itself unchanged; (3) signs with no history (ak aw cr rl) keep a suspect out as today, with the "count it" button;
-  (4) min sales stay 3 a month / 48 a year; (5) the phone's quick buttons 6, 8, 10, 12, 14%. History: +26% typical, 81% made
-  money, 6.7% lost 20%+ against +22% / 78% / 6.7% now. Live that day: 1,481 buys now, 1,461 under the plan (241 suspects in,
-  261 of today's out, 40 kept out). Page-only build when he says so (graded_fc.js / graded_rec.js fcgCalc's std -> the going
-  price for the odds, app.js calc(); the signs are on the rows: r.pk, row[11]); History's replay has no past values or signs.
+- THE GOING PRICE (2026-12-22, g105; phone app g44 / ssc-v65; card-data research E173, E174, notes/16 and 17). Brett, after the
+  buy price moved to Card Ladder's value: "cards that have a super low card ladder value, but very high card ladder price is
+  something that we could maybe exploit"; of the price check, "i would like to have it marked, but not kept out of buys"; "with 3
+  sales seen, it can be off by 20% ... I could potentially purchase a card that is 20% overpriced"; "quick buttons we can use. 6,
+  8, 10, 12, 14"; first "Please do not do the build yet ... devise the best plan", then, the plan explained with a dollar example
+  (you pay off the value, the resale estimate comes from the Hodges-Lehmann price): "yes please build". FOUND (E174: 145,616
+  line-months 2023-01..2026-07, the last sale of the month standing in for Card Ladder's value, a slab bought 10% under it and
+  sold at the median of months t+2..t+4): the price check had been tested for a buy 14% under the PRICE; bought under the VALUE
+  its lines were good buys when bought deep (outlay 35%+ under the price: 83-89% made money), but at the same depth a suspect
+  does worse than a clean line and later sells about a tenth lower - far lower where a few high sales hold the price up. Three
+  sales are not the weak spot (79% made money; the price was 20%+ too high in 17% of such buys - a too-high price is what makes
+  a slab look a bargain - but the slab sold under 80% of the OUTLAY in 2.7%); the busiest lines (20+ sales a month) are: +9%
+  typical, 62% made money. E173: with 3 sales the Hodges-Lehmann price misses by 4.7% typically and is 20%+ off in 5%; the last
+  sale alone (what Card Ladder's value mostly is) by 8-9% and 17-20%.
+  THE RULE, the same code on the site (graded_fc.js fcgGoing / fcgMark / fcgSusMark / fcgSus) and the phone (app.js goingOf /
+  markOf / susMark / susOf / pkOut):
+  - THE GOING PRICE = what a slab is assumed to sell for today. No mark: the price moved a quarter of the way to the value
+    where the value is lower. A recent-sales-lower mark (any of nl l2 lb fl, and no high one): the same, then 8% off. A
+    few-high-sales mark (any of an fh h2 ra rw): halfway - three quarters when the value is under 0.4 of the price - then 5%
+    off. "Of the way" is on the ratio: price x (value / price) ^ w, w = 0.25 / 0.5 / 0.75. A value at or above the price moves
+    nothing up; the 8% / 5% apply whatever the value. Any row with such a sign carries the mark, a one-sign "check" row too.
+    Examples: price $125, value $100, no mark -> $118.22; $125 / $112 with a low mark -> $111.89, with a high mark -> $112.41;
+    $100 / $30 with a high mark -> $38.51.
+  - WHAT YOU PAY DOES NOT CHANGE (value x (1 - % under) - shipping). The Chance, the Net and the ROI are read against the
+    going price: a row's fcGo, fcDg (the % the outlay is under it; outlay = std x (1 - fcD) = fcGo x (1 - fcDg)), fcMk ('' |
+    'lo' | 'hi'); the phone's x.go, x.dg, x.mark. fcS / fcD (x.std / x.d: the price and the % under it) stay what Record
+    Purchases, Record scans and the Spotcheck file. The baskets (fcgMonteCarlo / fcgBasket, the phone's basket and Slabs to buy)
+    draw each pick at its going price; a pick without one (the raw tab's, History's) at its price as before.
+  - A SUSPECT (tier 2) IS A RED TAG AND STAYS IN: listed on Forecasting, money on Recording, in the phone's buys and Cards list,
+    in the Kinds pool. Only a suspect one of whose signs has no history to test (ak aw: copies unsold on eBay under the price;
+    cr rl: the same cert / slab sold again for less) is KEPT OUT as every suspect was - the site's button beside Only Hits is
+    "Kept out (n)" (it was "Suspect prices"), the phone's row tag "Kept out".
+  - LOOKS FINE (the tag's pop-up on the site: FCG_OK in this browser; "Price looks fine - count it [as it is]" on the phone's
+    sheet: sl.pkOk) counts the price as it is: no mark's cut (the quarter of the way stays), and back in if kept out. It is now
+    offered on every row with a mark, not only on suspects; undone by itself on a new sign or a 15% move, or by the button
+    ("Undo - mark it again"). A card's sheet on the Cards tab has no such button (nothing of it is saved).
+  WHERE IT SHOWS. Site: "sells ~$X" under the standard price from 2% under it (a smaller step is in the tooltips only); the
+  Buy / Net / Chance tooltips name the going price; tags suspect (red) / check (amber) / kept out / price ok / put back; the
+  Standard Price ? has the rule, the Suspect prices ? ("Suspect prices and Kept out") the test. Phone: "Expected to sell for"
+  in a slab's Prices card with the reason under it, the line under the vendor's price ("expected to sell for about $X (CL price
+  $Y) - the chance goes by that"), " - suspect price" on a marked slab's row, a note on Buys counting the marked buys, and THE
+  QUICK BUTTONS ARE 6, 8, 10, 12, 14% (one row of five). The month's list to the collector (fcgWatchList) sends the going
+  price - what the slab is expected to sell at, so Sell check scores against that from the lines first listed after g105.
+  NOT CHANGED: min sales 3 a month / 48 a year; the price band and the phone's $50-$5,000 are still on the PRICE, so a slab
+  whose going price is under $50 can be listed (8 of 192 qualifying slabs on the test data); History's replay and How the model
+  did (no past values or signs: they buy and sell at each month's price); the Kinds figures and the market box (a slab whose
+  value equals its price).
+  THE TEST (E174): now-rule 31,748 buys, +21.9% typical, 78.3% made money, 6.7% lost 20%+; suspects in at the price as it is
+  36,933, +22.6%, 78.0%, 7.3%; the going price 28,697, +26.3%, 80.5%, 6.7% - better than the old rule in each of 2023-2026. Its
+  limits, told to Brett: the last sale stood in for the value; the rule was chosen on the months it was tested on; a vendor who
+  knows the recent sales may not sell at 10% under a low value, so fewer such slabs at a table than the list shows; the busiest
+  lines stay the weak group. SEEN ON THE TEST DATA: the top of Most money is now slabs whose value is far under their price,
+  and a line with three sales of $9.50, $14.28 and $1,700 (Grimsley's Move PSA 9: price $434.51, value $13) gets a going price
+  of $29.69 - still twice its true worth; the sales minimums keep such lines out of the buys, the rule alone does not.
+  TESTS: $S/fraud/site/g105_t1.js (49 checks: every Forecasting row against the rule written out again; tags, pop-up, Looks
+  fine and undo, Kept out, the Kinds pool, the watch list, Recording; the phone against the website line by line on 2,194
+  lines - going price, pay, chance, net, ROI; a slab of every case, its row, sheet, buttons, the Buys note, Record purchases,
+  the Cards tab, the sample show); g101_t1 and g103_t1 brought in line with the rule (g103's picture check counts distinct
+  pictures: a redraw after a settings change asks for the same ones again). Older suites: only the failures they had before,
+  plus three checks that asserted the old rule (g92_t1's "nothing can be bought", g92_t2 / g93_t2's basket built without x.go).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
