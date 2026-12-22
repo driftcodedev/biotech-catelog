@@ -6302,6 +6302,23 @@ and the site password once), and the old screen's two other jobs kept as small b
   that says Celebrations / 30th Celebration rules out every listing in another set. Found and fixed before any site build used
   that table. AFTER ANY CHANGE TO THE CERT PAGES OR THE NAME RULES compare card_words.csv with the version before: a name that
   kept its wording and changed its card is the thing to look at (10 of 40,000 that day, 8 of them wrong).
+- THE GOING PRICE - A PLAN OFFERED TO BRETT, NOT BUILT (2026-12-22; card-data research E173, E174, notes/16 and 17). Brett,
+  after the buy price moved to Card Ladder's value: "cards that have a super low card ladder value, but very high card ladder
+  price is something that we could maybe exploit"; of the price check, "i would like to have it marked, but not kept out of
+  buys"; "with 3 sales seen, it can be off by 20% ... I could potentially purchase a card that is 20% overpriced"; "quick
+  buttons we can use. 6, 8, 10, 12, 14"; "Please do not do the build yet ... devise the best plan". FOUND: the price check was
+  tested for a buy 14% under the PRICE; with the buy price on the value its lines, bought deep, were good buys (outlay 35%+
+  under the price: 83-89% made money), but at the same depth a suspect does worse than a clean line and later sells about a
+  tenth lower - far lower where a few high sales hold the price up. Three sales are not the weak spot (79% made money; the
+  price was 20%+ too high in 17% of them but the slab sold under 80% of the OUTLAY in 2.7%); the busiest lines are. THE PLAN:
+  (1) suspect = a mark, not out of the buys (site and phone); (2) chance, net and ROI go by a GOING PRICE = the price moved a
+  quarter of the way to the value where the value is lower; with a recent-sales-lower mark (nl l2 lb fl) the same and 8% off;
+  with a high-sale mark (an fh h2 ra rw) halfway - three quarters when the value is under 0.4 of the price - and 5% off; the
+  buy price itself unchanged; (3) signs with no history (ak aw cr rl) keep a suspect out as today, with the "count it" button;
+  (4) min sales stay 3 a month / 48 a year; (5) the phone's quick buttons 6, 8, 10, 12, 14%. History: +26% typical, 81% made
+  money, 6.7% lost 20%+ against +22% / 78% / 6.7% now. Live that day: 1,481 buys now, 1,461 under the plan (241 suspects in,
+  261 of today's out, 40 kept out). Page-only build when he says so (graded_fc.js / graded_rec.js fcgCalc's std -> the going
+  price for the odds, app.js calc(); the signs are on the rows: r.pk, row[11]); History's replay has no past values or signs.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
