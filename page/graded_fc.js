@@ -197,14 +197,26 @@ const fcgUnderStd = (val, std, dv) => std > 0 && val > 0 ? 1 - val * (1 - dv) / 
 // slab over twice the average, share = 2 / slabs (10 slabs = 20% of the capital, the old default), so every place that reads
 // I.share works as before. fcgSlabsRec: the recommended least - 10, more when the capital is so large that ten slabs would
 // each be over the price range's top; never more than the capital buys at the range's bottom.
-const fcgSlabsRec = I => Math.max(1, Math.min(Math.max(10, Math.ceil(I.cap / Math.max(1, I.pmax))), Math.floor(I.cap / Math.max(1, I.pmin)) || 1));
+// SINCE 2026-12-22 (g108, card-data research E178; Brett: a kind with a low chance "increases my risk, and ... the diversity of my
+// portfolio should be more expansive"): 20, not 10, when the kinds that are on have a chance under FCG_KLOW 55% - their
+// average, each kind weighed by the slabs it sold last month (fcgKindsChance; the phone app's kindsChance / slabsRec: keep the
+// two in step). On the history low-chance slabs kept gaining from more slabs to about 30; the plan's usual picks stopped at 10.
+const FCG_KLOW = 0.55;
+function fcgKindsChance(I) {                                // the chance (0..1) of the kinds that are on; null: none on, or no model yet
+  let st = null; try { st = GR.doc ? fcgKindStats(I) : null; } catch (e) { st = null; }
+  const on = st ? st.kinds.filter(k => k.on && k.chance != null) : []; if (!on.length) return null;
+  const w = on.reduce((a, k) => a + Math.max(0, k.sold || 0), 0);
+  return (w > 0 ? on.reduce((a, k) => a + Math.max(0, k.sold || 0) * k.chance, 0) / w : on.reduce((a, k) => a + k.chance, 0) / on.length) / 100;
+}
+const fcgSlabsLow = I => { const c = fcgKindsChance(I); return c != null && c < FCG_KLOW - 1e-9 ? c : null; };
+const fcgSlabsRec = (I, low) => Math.max(1, Math.min(Math.max((low === undefined ? fcgSlabsLow(I) : low) != null ? 20 : 10, Math.ceil(I.cap / Math.max(1, I.pmax))), Math.floor(I.cap / Math.max(1, I.pmin)) || 1));
 const fcgCapWord = I => fmtMoneyPlain(I.cap * I.share) + ' (twice the average for ' + I.slabs + ' slab' + (I.slabs === 1 ? '' : 's') + ')';
 function fcgSlabsPaint() {
   const el = $('fcg-slabs-rec'); if (!el) return;
-  const I = fcgInputs(), rec = fcgSlabsRec(I);
-  el.textContent = ' recommended: at least ' + rec + (I.slabs < rec ? ' - fewer adds risk' : '');
+  const I = fcgInputs(), low = fcgSlabsLow(I), rec = fcgSlabsRec(I, low);
+  el.textContent = ' recommended: at least ' + rec + (low != null ? ' (riskier kinds)' : '') + (I.slabs < rec ? ' - fewer adds risk' : '');
   el.classList.toggle('warn', I.slabs < rec);
-  el.title = 'No single slab over ' + fcgCapWord(I) + '. With ' + I.slabs + ' slabs the average is ' + fmtMoneyPlain(I.cap / I.slabs) + ' each.';
+  el.title = (low != null ? 'The kinds that are on have a chance of ' + Math.round(low * 100) + '%, under ' + Math.round(FCG_KLOW * 100) + '%: riskier kinds need about double the slabs. ' : '') + 'No single slab over ' + fcgCapWord(I) + '. With ' + I.slabs + ' slabs the average is ' + fmtMoneyPlain(I.cap / I.slabs) + ' each.';
 }
 function fcgInputs() {
   const n = (id, dflt) => { const v = parseFloat($(id).value); return isNaN(v) ? dflt : v; };
@@ -1066,6 +1078,7 @@ function fcgKindsPaint() {                                  // the pane's Kinds 
   if (n) n.textContent = (I.kmode === 'hand' ? 'Picked by hand' : 'By minimums: chance of profit ' + Math.round(I.kminp * 100) + '%, predicted ROI ' + (Math.round(I.kminroi * 1000) / 10) + '%') +
     (st ? ' · ' + fcgN(st.picked) + ' slab' + (st.picked === 1 ? '' : 's') + ' sold last month, ' + fcgShare(st.picked, st.pool) + ' of your pool' : '');
   if (fcgKindsShown()) fcgKindsDraw();
+  if (typeof fcgSlabsPaint === 'function') fcgSlabsPaint();   // the recommended least follows the kinds that are on (g108)
 }
 function fcgKindsShown() { return $('bov').classList.contains('open') && !!$('bbody').querySelector('.fcgk'); }
 function fcgKindsOpen() {
@@ -1184,6 +1197,7 @@ Object.assign(HELP, {
     '- **No single slab over twice the average.** `most per slab = 2 × capital ÷ slabs to buy`. With $20,000 and 10 slabs: $4,000 (what “20% of the capital” used to give). A dearer slab gets no money.',
     '- **It is a guide, not a count the plan must hit.** The plan still buys down its list until the money is gone; it may end with more slabs than this, or fewer.',
     '- **Recommended: at least 10** - more when the capital is so large that ten slabs would each be over your price range’s top.',
+    '- **At least 20 for riskier kinds:** when the kinds that are on have a chance of profit under 55% (their average, each kind weighed by the slabs it sold last month). On History, slabs with a 45-55% chance kept gaining from more slabs up to about 30 (baskets that lost: 39% with 1 slab, 26% with 10, 21% with 20, 12-15% with 30-40); the kinds a plan usually picks stopped at about 10.',
     '## Why about ten',
     'On History, baskets of one kind lost money 22% of the time with 1 slab, 17% with 3, 15% with 5 and 14% with 10; past ten the chance of a loss stops falling - what is left is the months when the whole market went the wrong way. More slabs still narrow how far the result swings with which ones you happened to buy (26 points with 10, 11 with 40).',
     '## Where the number shows',

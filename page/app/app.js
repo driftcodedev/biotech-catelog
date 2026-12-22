@@ -421,10 +421,13 @@ const netOf = (std, r, d) => std == null ? null : std * ((1 + r) * (1 - FEE) - (
 const midOf = (fc, t) => t == null ? null : t[6] ? (t[0] || 0) : draw(fc, t, 0.5);
 // THE SLAB'S OWN RANGE (2026-12-10, the website's graded_fc.js fcgRng; Brett: "the range should reflect the predictive math model",
 // "two numbers would be best"): under a slab's predicted net and ROI, where one slab of its kind landed - the low end at the
-// (1 - c) point of the kind's past returns, the top at the c point, c = Range covers on Show (90%: 1 in 10 landed under the low
-// end, 1 in 10 above the top - a win, not a miss). It replaces the confidence interval of the middle (2026-12-09).
-const RNG_OPTS = [60, 70, 75, 80, 85, 90, 95];   // 5% steps, as the website's (its History grids run in 5% steps)
-const rngC = () => RNG_OPTS.includes(+S.settings.rng) ? +S.settings.rng / 100 : 0.9;
+// (1 - c) point of the kind's past returns, the top at the c point, c = 90%: 1 in 10 landed under the low end, 1 in 10 above the
+// top - a win, not a miss. It replaces the confidence interval of the middle (2026-12-09).
+// NO RANGE COVERS ON THE PHONE (g46, 2026-12-22; Brett: "when I change between them, it doesn't even change the bad month 1 in
+// 10 and good month 1 in 10 ... we could probably just maintain the 1 in 10 ... and then just remove the range selection"):
+// every range here is the 1 in 10 at either end, as the Slabs box always was. The website keeps its own Range covers; the
+// phone neither sends one nor takes one in Sync (PLAN_KEYS, planOut).
+const rngC = () => 0.9;
 const rngOf = (fc, t, c) => !t || t[6] ? null : [draw(fc, t, 1 - c), draw(fc, t, c)];
 // one slab's figures: identity, prices, and its money at the vendor's price (or your ask)
 function calc(sl) {
@@ -877,10 +880,10 @@ async function recordScans(name) {
    Every change to Your Plan here goes to the collector ({type: 'gset', src: 'ph'}) for the website's Sync from phone; Sync
    from website copies the website's capital, hold, % under, shipping, bar, Slabs to buy and gate here. Those boxes keep the
    website's values until midnight, then go back to what they were; one you change by hand is yours again at once. */
-const PLAN_KEYS = ['capital', 'hold', 'under', 'ship', 'bar', 'slabs', 'gate', 'minRoi', 'minSales', 'minSales12', 'order', 'rng', 'kmode', 'kinds'];   // slabs: Slabs to buy (2026-12-21; share and minNet went)   // kmode / kinds: the Kinds pop-up's By minimums or By hand, and the ticked kinds (2026-12-20);   // minSales: the website has the box too since 2026-11-23; order / rng: Buy first and Range covers (2026-12-10)
+const PLAN_KEYS = ['capital', 'hold', 'under', 'ship', 'bar', 'slabs', 'gate', 'minRoi', 'minSales', 'minSales12', 'order', 'kmode', 'kinds'];   // slabs: Slabs to buy (2026-12-21; share and minNet went)   // kmode / kinds: the Kinds pop-up's By minimums or By hand, and the ticked kinds (2026-12-20);   // minSales: the website has the box too since 2026-11-23; order / rng: Buy first and Range covers (2026-12-10)
 const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 let GSET_T = 0;
-function planOut() { const s = S.settings; return {capital: numSet('capital'), hold: s.hold, under: s.under, ship: numSet('ship'), bar: s.bar, slabs: slabsN(), gate: !!s.gate, minSales: +s.minSales || 0, minSales12: +s.minSales12 || 0, minRoi: +s.minRoi || 0, order: s.order === 'chance' ? 'chance' : 'money', rng: Math.round(rngC() * 100), kmode: kHand() ? 'hand' : 'min', kinds: kMask()}; }
+function planOut() { const s = S.settings; return {capital: numSet('capital'), hold: s.hold, under: s.under, ship: numSet('ship'), bar: s.bar, slabs: slabsN(), gate: !!s.gate, minSales: +s.minSales || 0, minSales12: +s.minSales12 || 0, minRoi: +s.minRoi || 0, order: s.order === 'chance' ? 'chance' : 'money', kmode: kHand() ? 'hand' : 'min', kinds: kMask()}; }
 function gsetSoon(now) {
   clearTimeout(GSET_T);
   GSET_T = setTimeout(() => { if (!KEY) return; alSend({type: 'gset', t: nextT(), src: 'ph', v: planOut()}).then(() => LS.set(GSET_DAY, todayStr())).catch(() => {}); }, now ? 50 : 2000);
@@ -900,7 +903,7 @@ async function syncFromWebsite() {
   for (const k of PLAN_KEYS) {
     if (w.v[k] === undefined || w.v[k] === null) continue;
     if (!(k in prev)) prev[k] = s[k];
-    const v = k === 'gate' ? !!w.v[k] : k === 'order' ? (w.v[k] === 'chance' ? 'chance' : 'money') : k === 'rng' ? (RNG_OPTS.includes(+w.v[k]) ? +w.v[k] : 90) : k === 'kmode' ? (w.v[k] === 'hand' ? 'hand' : 'min') : k === 'kinds' ? (Math.round(+w.v[k]) || 0) & 8191 : k === 'slabs' ? Math.max(1, Math.min(999, Math.round(+w.v[k]) || 10)) : k === 'hold' ? Math.min(6, Math.max(0, Math.round(+w.v[k]))) : k === 'capital' || k === 'ship' ? String(+w.v[k]) : +w.v[k];
+    const v = k === 'gate' ? !!w.v[k] : k === 'order' ? (w.v[k] === 'chance' ? 'chance' : 'money') : k === 'kmode' ? (w.v[k] === 'hand' ? 'hand' : 'min') : k === 'kinds' ? (Math.round(+w.v[k]) || 0) & 8191 : k === 'slabs' ? Math.max(1, Math.min(999, Math.round(+w.v[k]) || 10)) : k === 'hold' ? Math.min(6, Math.max(0, Math.round(+w.v[k]))) : k === 'capital' || k === 'ship' ? String(+w.v[k]) : +w.v[k];
     s[k] = v; vals[k] = v;
   }
   LS.set(SYNC_STORE, {day: todayStr(), vals, prev, t: w.t}); save();
@@ -1042,7 +1045,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g45';
+const APP_VERSION = 'g46';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2416,7 +2419,7 @@ function planHtml() {
 function syncNote() {
   const sy = LS.get(SYNC_STORE, null);
   return sy && sy.day === todayStr() && Object.keys(sy.vals || {}).length ? '<p class="note" style="margin:0">' + Object.keys(sy.vals).length + ' box' + (Object.keys(sy.vals).length > 1 ? 'es have' : ' has') + ' the website’s values until midnight.</p>'
-    : '<p class="note" style="margin:0">Copies the website’s Your Plan here (capital, hold, % under, shipping, the kinds and their two minimums, Slabs to buy, min sales, gate, Buy first, Range covers) until midnight. Your own changes go to the website’s Sync from phone.</p>';
+    : '<p class="note" style="margin:0">Copies the website’s Your Plan here (capital, hold, % under, shipping, the kinds and their two minimums, Slabs to buy, min sales, gate, Buy first) until midnight. Your own changes go to the website’s Sync from phone.</p>';
 }
 // a box you can type in between its − and + (Show's steppers; the Kinds pop-up's two minimums)
 function miniBox(k, lab) {
@@ -2446,7 +2449,28 @@ function miniBox(k, lab) {
    zero (never above the chance's cap, 85%); Typical result = the slabs' middle outcomes added up; Bad month / Good month =
    the 10% and 90% points of the draws. Everything follows Show's boxes and the Bought marks: no button to press. */
 const slabsN = () => Math.max(1, Math.min(999, Math.round(+S.settings.slabs) || 10));
-const slabsRec = cap => Math.max(1, Math.min(Math.max(10, Math.ceil(cap / KBAND[1])), Math.floor(cap / KBAND[0]) || 1));
+// THE RECOMMENDED LEAST AND THE COUNT BY MONEY (g46, 2026-12-22, card-data research E178; Brett: "if I select ... a kind with a
+// low chance, then that increases my risk, and ... the diversity of my portfolio should be more expansive"; "if I spend $2,000
+// on a riskier card, and I'm left with $8,000 ... instead of saying buy at least 10, it says buy at least 15"):
+//  - the recommended least is 10, and 20 when the kinds that are on have a chance under KLOW 55% (their average, each kind
+//    weighed by the slabs it sold last month - the mix the box draws from): on the history low-chance slabs kept gaining from
+//    more slabs to about 30, the plan's usual picks stopped at about 10;
+//  - the slabs COUNT BY MONEY (effOf: the money squared over the sum of each slab's money squared - ten slabs with one taking
+//    30% of the money spread the risk like 6.9 equal ones). When that count is under the recommended least, the box says how
+//    many more slabs the money left has to be split over to bring it back (needOf), or that it cannot be.
+const KLOW = 0.55;
+function kindsChance(st) {                                 // the chance of the kinds that are on (null: none on / no odds)
+  const on = st ? st.kinds.filter(k => k.on && k.chance != null) : []; if (!on.length) return null;
+  const w = on.reduce((a, k) => a + Math.max(0, k.sold || 0), 0);
+  return w > 0 ? on.reduce((a, k) => a + Math.max(0, k.sold || 0) * k.chance, 0) / w : on.reduce((a, k) => a + k.chance, 0) / on.length;
+}
+const slabsRec = (cap, low) => Math.max(1, Math.min(Math.max(low ? 20 : 10, Math.ceil(cap / KBAND[1])), Math.floor(cap / KBAND[0]) || 1));
+const effOf = (A, Q, m, each) => { const T = A + m * each, q = Q + m * each * each; return T > 0 && q > 0 ? T * T / q : 0; };   // A: the money in the slabs so far, Q: its squares added up, m more at each
+function needOf(A, Q, left, rec) {                         // the fewest further slabs (the money left split evenly) that count as rec in all: [n, each] | [Infinity] | null (no money left)
+  if (!(left > 0)) return null;
+  const den = (A + left) * (A + left) / rec - Q; if (!(den > 0)) return [Infinity];
+  const n = Math.max(1, Math.ceil(left * left / den - 1e-9)); return left / n < KBAND[0] ? [Infinity, n] : [n, left / n];
+}
 function slabsStats() {
   const s = S.settings, fc = D && D.fc, cap = numSet('capital'), ship = numSet('ship'), N = slabsN(), ask = (+s.under || 0) / 100, h = +s.hold || 0;
   const P = plan(), B = [], Cn = [];
@@ -2468,7 +2492,9 @@ function slabsStats() {
   let W = on.map(k => k.sold), tw = W.reduce((a, v) => a + v, 0); if (!(tw > 0)) { W = on.map(() => 1); tw = on.length; }
   const G = m > 0 && !gated && on.length && ask < 1 ? on.map((k, i) => ({t: k.t, w: W[i] / tw})) : [];
   const mGo = G.length ? m : 0, stdGo = mGo ? (each + ship) / (1 - ask) : 0, R = B.concat(Cn), cnt = R.length + mGo;
-  const o = {N, rec: slabsRec(cap), cap, per, nb: got.length, spent, nc: P.chosen.length, cSum, left, known, m, each, mGo, nB: B.length, nC: Cn.length, cnt, total: known + m, skip, gated, locked: !fc, noKinds: !!fc && !on.length};
+  const kc = kindsChance(st), low = kc != null && kc < KLOW - 1e-9, rec = slabsRec(cap, low);
+  const Q = got.concat(P.chosen).reduce((a, q) => a + q.x.pay * q.x.pay, 0), eff = known ? effOf(spent + cSum, Q, m, each) : N;
+  const o = {N, rec, low, kc, eff, need: known && eff < rec - 0.05 ? needOf(spent + cSum, Q, left, rec) : null, cap, per, nb: got.length, spent, nc: P.chosen.length, cSum, left, known, m, each, mGo, nB: B.length, nC: Cn.length, cnt, total: known + m, skip, gated, locked: !fc, noKinds: !!fc && !on.length};
   if (!cnt) return o;
   o.mid = R.reduce((a, r) => a + r.mid, 0) + mGo * G.reduce((a, g) => a + g.w * netOf(stdGo, midOf(fc, g.t), ask), 0);
   o.out = R.reduce((a, r) => a + r.pay + ship, 0) + mGo * (each + ship);
@@ -2496,8 +2522,14 @@ function slabsBody() {
     : [o.nb ? 'Bought ' + nf(o.nb) + ' for ' + money(o.spent) : '', o.nc ? nf(o.nc) + ' in your buys for ' + money(o.cSum) : '', money(Math.max(0, o.left)) + ' left',
        o.m > 0 ? 'room for about ' + more + ' more at about ' + money(o.each) + ' each' : ''].filter(Boolean).join(' · ');
   // the count the money really makes: what you bought, what is in your buys, and what the rest buys at the price you have been paying
-  const tot = !o.known ? '' : '<p class="note sbtot' + (o.total < o.rec ? ' sbwarn' : '') + '" style="margin:0">That makes about ' + (o.m >= 1000 ? nf(o.known) + ' + 1,000 or more' : nf(o.total)) + ' slab' + (o.total === 1 ? '' : 's') + ' in all at these prices' +
-    (o.total < o.rec ? ' - under the recommended ' + nf(o.rec) + ': fewer adds risk' : o.total < N ? ' - fewer than the ' + nf(N) + ' you set' : '') + '.</p>';
+  // ... and what they count as by money: a slab that takes a big share of the money counts for more than one (g46)
+  const under = !!o.known && o.eff < o.rec - 0.05, e1 = Math.round(o.eff * 10) / 10, byMoney = !!o.known && o.m < 1000 && e1 <= o.total - 0.5 && (under || o.eff <= 0.8 * o.total);   // said when it matters: under the recommended least, or a fifth and more off the head count
+  const fix = !under ? '' : !o.need ? ' Fewer adds risk.'
+    : o.need[0] === Infinity ? (o.need[1] ? ' The ' + money(o.left) + ' left is too little to even that out.' : ' No number of further slabs evens that out: one slab holds too much of the money.')
+    : ' To keep the spread of ' + nf(o.rec) + ', split the ' + money(o.left) + ' left over at least ' + nf(o.need[0]) + ' more slab' + (o.need[0] === 1 ? '' : 's') + ' (about ' + money(o.need[1]) + ' each or less).';
+  const tot = !o.known ? '' : '<p class="note sbtot' + (under ? ' sbwarn' : '') + '" style="margin:0" id="sb-tot">That makes about ' + (o.m >= 1000 ? nf(o.known) + ' + 1,000 or more' : nf(o.total)) + ' slab' + (o.total === 1 ? '' : 's') + ' in all at these prices' +
+    (byMoney ? '; by money they count as ' + e1.toFixed(1) : '') +
+    (under ? ' - under the recommended ' + nf(o.rec) + '.' + fix : (o.total < N ? ' - fewer than the ' + nf(N) + ' you set' : '') + '.') + '</p>';
   const why = o.cnt ? '' : o.locked ? 'Unlock the card data (below) to see these figures.' : o.gated ? 'The market is red and the gate is on: nothing to buy now.' : o.noKinds ? 'No kind is on (Kinds, above): nothing to buy.' : !(o.left > 0) ? 'No money left.' : 'Nothing to work these out from yet.';
   const roi = o.cnt && o.out > 0 ? ' <span class="small muted">' + (o.mid >= 0 ? '+' : '−') + pctS(Math.abs(o.mid / o.out), 1) + '</span>' : '';
   const fig = (lab, v, cls) => '<div class="sbfig"><span>' + lab + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b></div>';
@@ -2506,14 +2538,14 @@ function slabsBody() {
     o.skip ? o.skip + ' bought slab' + (o.skip > 1 ? 's have' : ' has') + ' no price or no odds on file and ' + (o.skip > 1 ? 'are' : 'is') + ' not in these figures (the money is counted).' : ''].filter(Boolean);
   const parts = [o.nB ? 'the ' + nf(o.nB) + ' you bought' : '', o.nC ? 'the ' + nf(o.nC) + ' in your buys' : '', o.mGo ? (o.known ? 'about ' + more + ' more like them' : nf(o.mGo) + ' slabs') + ' of the kinds that are on, at your ' + (+s.under || 0).toFixed(1) + '% ask' : ''].filter(Boolean);
   const forWhat = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || '';
-  return '<p class="note sbrec' + (few ? ' sbwarn' : '') + '" style="margin:0">Recommended: at least ' + nf(o.rec) + (few ? ' - fewer adds risk' : '') + ' · no slab over ' + money(o.per) + ' (twice the average)</p>' +
+  return '<p class="note sbrec' + (few ? ' sbwarn' : '') + '" style="margin:0" id="sb-rec">Recommended: at least ' + nf(o.rec) + (o.low ? ' (your kinds’ chance is ' + pctS(o.kc) + ', under ' + Math.round(KLOW * 100) + '%: riskier kinds need about double)' : '') + (few ? ' - fewer adds risk' : '') + ' · no slab over ' + money(o.per) + ' (twice the average)</p>' +
     '<p class="sbprog">' + prog + '</p>' + tot +
     '<div class="sbfigs">' +
     fig('Chance your ' + (o.cnt ? nf(o.cnt) : nf(N)) + ((o.cnt || N) === 1 ? ' slab profits' : ' slabs profit together'), o.cnt ? pctS(o.p) : '-', '') +
     fig('Typical result', o.cnt ? signed(o.mid) + roi : '-', o.cnt ? tone(o.mid) : '') +
     fig('Bad month (1 in 10)', o.cnt ? signed(o.bad) : '-', o.cnt ? tone(o.bad) : '') +
     fig('Good month (1 in 10)', o.cnt ? signed(o.good) : '-', o.cnt ? tone(o.good) : '') + '</div>' +
-    '<p class="note" style="margin:0">' + (why || 'For ' + forWhat + ', ' + (s.hold ? 'held ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') : 'with no hold') + '. Typical = the middle outcomes added up; a bad or a good month is the 1 in 10 at either end.') +
+    '<p class="note" style="margin:0">' + (why || 'For ' + forWhat + ', ' + (s.hold ? 'held ' + s.hold + ' month' + (s.hold > 1 ? 's' : '') : 'with no hold') + '. Typical = the middle outcomes added up; a bad or a good month is the 1 in 10 at either end.' + (byMoney ? ' Counted by money, a slab that takes a big share weighs more: ten slabs with one taking 30% of the money spread the risk like seven equal ones.' : '')) +
     (notes.length ? ' ' + notes.join(' ') : '') + '</p>';
 }
 const slabsHtml = () => '<div class="sbuy">' + miniBox('slabs', 'Slabs to buy') + '<div class="sbbody" id="sbuy">' + slabsBody() + '</div></div>';
@@ -2576,14 +2608,12 @@ function showHtml() {
     '<div class="frow"><span>Buy only when the market is green or amber</span><button class="btn" style="min-width:76px" data-a="gate">' + (s.gate ? 'On' : 'Off') + '</button></div>' +
     '<div class="field" style="padding:12px 0;border-bottom:1px solid #222A35"><span>Buy first</span><div class="seg" role="group" aria-label="Buy first">' +
     [['money', 'Most money'], ['chance', 'Best chance of profit']].map(([v, w]) => '<button class="' + ((s.order === 'chance' ? 'chance' : 'money') === v ? 'on' : '') + '" data-a="order" data-v="' + v + '">' + w + '</button>').join('') + '</div></div>' +
-    '<div class="field" style="padding:12px 0;border-bottom:1px solid #222A35"><span>Range covers <span class="muted small">(this much did at least the low end)</span></span><div class="seg" role="group" aria-label="Range covers">' +
-    RNG_OPTS.map(v => '<button class="' + (Math.round(rngC() * 100) === v ? 'on' : '') + '" data-a="rng" data-v="' + v + '">' + v + '%</button>').join('') + '</div></div>' +
     '<div style="display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid #222A35"><button class="btn" data-a="syncweb">Sync from website</button>' +
     (UI.syncMsg ? '<div class="' + (UI.syncMsg[0] === 'ok' ? 'okbox' : UI.syncMsg[0] === 'warn' ? 'warnbox' : 'note') + '">' + esc(UI.syncMsg[1]) + '</div>' : syncNote()) + '</div>' +
     '<div class="frow"><span>Beep for each new slab read</span><button class="btn" style="min-width:76px" data-a="beep">' + (s.beep ? 'On' : 'Off') + '</button></div>' +
     '<div class="frow"><span>Look slabs up (PSA, card, prices)</span><button class="btn" style="min-width:76px" data-a="lookup">' + (s.lookup ? 'On' : 'Off') + '</button></div>' +
     (s.lookup ? '' : '<p class="note" style="margin:0">Off: a slab read is only listed as its cert link and sent to scans.csv.</p>') + ebShowHtml() +
-    '<p class="note">Chance of profit = how often slabs like it made money (broke even or better) over your hold, bought at that price, after eBay’s fee (14.11%) and shipping - the website’s Recording math. Your ask and every % under are taken off Card Ladder’s value, the number a vendor prices from; the chance then goes by where that price sits against the CL price (the middle of the recent sales), so a slab whose value is under its recent sales is cheaper than its % says. Kinds picks which kinds of line the plan buys - by two minimums (chance of profit and ROI) or by hand - and shows how many slabs of each sold last month. The plan spends on the slabs that qualify, in Buy first’s order (Most money: the best predicted return first; Best chance of profit: the surest first), up to your capital. Predicted net and ROI are the middle outcome of slabs like it (half did better, half worse), with the slab’s own range under it: at Range covers 90%, 1 in 10 such slabs landed under the low end and 1 in 10 above the top (a win) - every slab of one kind shows the same %. Slabs to buy is about how many slabs you mean to spread the capital over: no slab may take more than twice the average. Once you have bought or picked slabs, it counts what the money really buys - the slabs you bought, the ones in your buys, and as many more as the money left buys at the price you have been paying - and its four figures are for those. Min sales last mo keeps slabs that sold fewer times on Card Ladder last month out of your buys.</p>' +
+    '<p class="note">Chance of profit = how often slabs like it made money (broke even or better) over your hold, bought at that price, after eBay’s fee (14.11%) and shipping - the website’s Recording math. Your ask and every % under are taken off Card Ladder’s value, the number a vendor prices from; the chance then goes by where that price sits against the CL price (the middle of the recent sales), so a slab whose value is under its recent sales is cheaper than its % says. Kinds picks which kinds of line the plan buys - by two minimums (chance of profit and ROI) or by hand - and shows how many slabs of each sold last month. The plan spends on the slabs that qualify, in Buy first’s order (Most money: the best predicted return first; Best chance of profit: the surest first), up to your capital. Predicted net and ROI are the middle outcome of slabs like it (half did better, half worse), with the slab’s own range under it: 1 in 10 such slabs landed under the low end and 1 in 10 above the top (a win) - every slab of one kind shows the same %. Slabs to buy is about how many slabs you mean to spread the capital over: no slab may take more than twice the average. Once you have bought or picked slabs, it counts what the money really buys - the slabs you bought, the ones in your buys, and as many more as the money left buys at the price you have been paying - and its four figures are for those. Min sales last mo keeps slabs that sold fewer times on Card Ladder last month out of your buys.</p>' +
     '<h2 class="h2" style="margin-top:14px">Card data</h2>' +
     '<div class="' + (DSTATE === 'ok' ? 'okbox' : DSTATE === 'err' ? 'warnbox' : 'note') + '">' + dataLine + '</div>' +
     (DSTATE === 'ok' ? '<button class="btn" data-a="reload">Refresh the card data</button>' : '<button class="btn primary" data-a="unlock">Unlock with your site password</button>') +
@@ -2675,7 +2705,7 @@ function valLine(x) {
 }
 function resultHtml(x) {
   return '<div><div class="k">You pay</div><div class="v">' + money(x.pay) + '</div></div><div><div class="k">Chance of profit</div><div class="v">' + (x.chance == null ? '-' : pctS(x.chance)) + '</div></div>' +
-    '<div><div class="k">Predicted net (middle)</div><div class="v">' + signed(x.net) + '</div>' + (x.netLo != null ? '<div class="small muted">' + signed(x.netLo) + ' to ' + signed(x.netHi) + ' · covers ' + Math.round(rngC() * 100) + '%</div>' : '') + '</div><div><div class="k">ROI over the hold</div><div class="v">' + (x.roi == null ? '-' : pctS(x.roi, 1)) + '</div>' + (x.roiLo != null ? '<div class="small muted">' + pctS(x.roiLo, 1) + ' to ' + pctS(x.roiHi, 1) + '</div>' : '') + '</div>';
+    '<div><div class="k">Predicted net (middle)</div><div class="v">' + signed(x.net) + '</div>' + (x.netLo != null ? '<div class="small muted">' + signed(x.netLo) + ' to ' + signed(x.netHi) + ' · 1 in 10 did worse, 1 in 10 better</div>' : '') + '</div><div><div class="k">ROI over the hold</div><div class="v">' + (x.roi == null ? '-' : pctS(x.roi, 1)) + '</div>' + (x.roiLo != null ? '<div class="small muted">' + pctS(x.roiLo, 1) + ' to ' + pctS(x.roiHi, 1) + '</div>' : '') + '</div>';
 }
 function planLine(sl, x) {
   const P = plan(), s = S.settings;
@@ -3117,7 +3147,6 @@ async function act(a, ds, el) {
     case 'ebprice': { const r = sl && ebFound(sl); if (r && r.p > 0) { sl.vp = r.p; sl.vpTxt = null; sl.vd = null; sl.mode = 'usd'; if (sl.st === 'new') sl.st = 'asked'; save(); } break; }
     case 'gate': s.gate = !s.gate; save(); planChanged('gate'); break;
     case 'order': s.order = ds.v === 'chance' ? 'chance' : 'money'; save(); planChanged('order'); break;
-    case 'rng': s.rng = RNG_OPTS.includes(+ds.v) ? +ds.v : 90; save(); planChanged('rng'); break;
     case 'sellercheck': { const T = tableOf(UI.openTable); if (T) sellerAsk(T, !!ds.force); break; }
     case 'sellerslab': if (sl) { UI.sheet = null; UI.tab = 'tables'; UI.openTable = sl.t; } break;
     case 'readsnow': return readsNow();
@@ -3379,7 +3408,7 @@ function hmdHtml() {
     kp('The middle slab, checked', o.k ? pctS(o.smid / o.k, 1) : '-', o.k ? 'its ROI, the average month; predicted ' + pctS(o.pmid / o.k, 1) : '') +
     kp('At or above their own low end', o.slabs ? sh(o.sAt, o.slabs) : '-', o.slabs ? nf(o.sAt) + ' of ' + nf(o.slabs) + ' (about ' + c100 + '% expected)' : '') +
     kp('A buyer at or above their price', o.bnn ? sh(o.by, o.bnn) : '-', o.bnn ? nf(o.by) + ' of ' + nf(o.bnn) + ' within the hold' : '') + '</div>' +
-    '<p class="note" style="margin:0">Your plan on Show as it is now (' + (+S.settings.hold ? o.h + '-month hold' : '1-month hold: No hold has nothing to look back on') + ', ' + slabsN() + ' slabs to buy, range covers ' + c100 + '%), every grade, $50–$5,000, one copy a slab: each month every slab that passed your plan, knowing only what was known then; 200 baskets of them bought as found the month after (a random order, until the money is gone), sold the hold later. A month’s actual is the average basket, with an unlucky and a lucky one beside it; its prediction the slabs’ middle outcomes added up. ' +
+    '<p class="note" style="margin:0">Your plan on Show as it is now (' + (+S.settings.hold ? o.h + '-month hold' : '1-month hold: No hold has nothing to look back on') + ', ' + slabsN() + ' slabs to buy; a low end is the result 1 in 10 fell under), every grade, $50–$5,000, one copy a slab: each month every slab that passed your plan, knowing only what was known then; 200 baskets of them bought as found the month after (a random order, until the money is gone), sold the hold later. A month’s actual is the average basket, with an unlucky and a lucky one beside it; its prediction the slabs’ middle outcomes added up. ' +
     [o.red ? o.red + ' red month' + (o.red > 1 ? 's' : '') + ' (no plan)' : '', o.none ? o.none + ' with nothing that cleared your plan' : '', o.pend ? o.pend + ' still holding' : '', o.first ? o.first + ' marked * used the whole period’s odds (hindsight)' : ''].filter(Boolean).join(' · ') + '. The market levels and rules were chosen on these months: read it as an upper bound. The same months as the website’s How the model did.</p>' +
     '<div class="hmdlist">' + rows + '</div></div>';
 }
