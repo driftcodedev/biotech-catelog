@@ -131,11 +131,11 @@ COST_CONFIRM, COST_BOOK, COST_KW = 1, 1, 1
 # ---------------- one-off trial: can a filtered search stand in for reading item specifics one by one? ----------------
 TRIAL_RUNS = 0                   # how many times aspect_trial() runs (0 = off; it ran on 2026-10-04, see CLAUDE.md)
 TRIAL_EVERY_S = 12 * 3600
-CERT_TRIAL_RUN = 3               # cert_trial(): the number of the run wanted (0 = off; a run is made once, then it stops by itself)
+CERT_TRIAL_RUN = 4               # cert_trial(): the number of the run wanted (0 = off; a run is made once, then it stops by itself)
 CERT_TRIAL_SELLERS = 10          # run 3 (cert_trial3): sellers sampled ...
 CERT_TRIAL_PER = 4               # ... graded listings read of each ...
 CERT_TRIAL_STEP3 = 8             # ... listings a cycle (each: one lookup and two to five searches)
-CERT_TRIAL_MIN_LEFT = 450        # the day's eBay calls left under which a trial step waits
+CERT_TRIAL_MIN_LEFT = 300        # the day's eBay calls left under which a trial step waits
 CERT_TRIAL_GROUP = 30            # graded listings read per group (PSA / CGC x newly listed / eBay's own order)
 CERT_TRIAL_STEP = 12             # listings a cycle (each: one lookup and up to three searches)
 CERT_TRIAL_FILTERS = 20          # of them, how many also try eBay's item-specific filter
@@ -1161,6 +1161,63 @@ def cert_trial3(state):
     if tr["errs"]:
         log("Cert trial 3: eBay refused - " + "; ".join(f"{k}: {e}" for k, e in tr["errs"].items()))
     log(f"Cert trial 3: finished ({sum(1 for r in tr['rows'] if r['w'] == 'gone')} listing(s) had ended before the lookup)")
+
+
+def cert_trial4(state):
+    """RUN 4 OF THE CERT TRIAL: HOW LONG WOULD "LOOK HARDER" TAKE? (2026-12-22, Brett: "Before building, may you
+    please share with me how long the hard search takes if I were to click that button?") Run 3 counted the listings
+    a Look harder has to read (a median of 15 a slab, one in ten over 60); this times eBay's answers from this
+    machine, once, in one step (about 46 calls): a 200-result search and its next page; 8 listings read one after
+    another; 16 read 4 at a time and 16 read 8 at a time (does eBay let several run at once, and does it help); and
+    whether the short form of a listing (fieldgroups=COMPACT) still carries the cert number. Timings only in the
+    log. The run is marked done before its first call, so a failure is never repeated."""
+    import concurrent.futures as cf
+    v = state.setdefault("vps", {})
+    v["cert_trial"] = {"run": CERT_TRIAL_RUN, "todo": [], "rows": [], "fails": 0, "errs": {}, "done": True}
+    path = "/buy/browse/v1/item_summary/search"
+    q = {"q": "charizard psa 10", "category_ids": es.CATEGORY_CCG_SINGLES, "limit": "200",
+         "filter": "conditionIds:{2750},buyingOptions:{FIXED_PRICE|AUCTION|BEST_OFFER}"}
+    t = time.time()
+    j = es.api_get(state, path, q)
+    ts1 = time.time() - t
+    t = time.time()
+    es.api_get(state, path, dict(q, offset="200"))
+    ts2 = time.time() - t
+    ids = [x.get("itemId") for x in j.get("itemSummaries") or [] if x.get("itemId")]
+    if len(ids) < 40:
+        log(f"Cert trial 4 (timing): the search returned only {len(ids)} listings - not timed")
+        return
+
+    def read(iid, compact=False):                            # -> (seconds, the listing came, it carries a cert number)
+        t = time.time()
+        try:
+            it = es.api_get(state, f"/buy/browse/v1/item/{iid}", {"fieldgroups": "COMPACT"} if compact else {}, ok_404=True)
+        except Exception:
+            return time.time() - t, False, False
+        has = any("cert" in str(d.get("name") or "").lower() for d in (it or {}).get("conditionDescriptors") or [] if isinstance(d, dict))
+        return time.time() - t, bool(it), has
+
+    t = time.time()
+    seq = [read(i) for i in ids[:8]]
+    t_seq = time.time() - t
+    t = time.time()
+    with cf.ThreadPoolExecutor(4) as ex:
+        p4 = list(ex.map(read, ids[8:24]))
+    t_p4 = time.time() - t
+    t = time.time()
+    with cf.ThreadPoolExecutor(8) as ex:
+        p8 = list(ex.map(read, ids[24:40]))
+    t_p8 = time.time() - t
+    withc = [i for i, r in zip(ids[:8], seq) if r[2]][:4]
+    comp = [read(i, True) for i in withc]
+    one = sorted(r[0] for r in seq)
+    med = lambda xs: (sorted(xs)[len(xs) // 2] if xs else 0.0)
+    log(f"Cert trial 4 (timing): a search of 200 results took {ts1:.1f} s, its next page {ts2:.1f} s; one listing read took a median "
+        f"{med(one):.2f} s ({one[0]:.2f} to {one[-1]:.2f}), 8 one after another {t_seq:.1f} s; 16 listings read 4 at a time took {t_p4:.1f} s "
+        f"(each a median {med([r[0] for r in p4]):.2f} s, slowest {max(r[0] for r in p4):.2f}), 8 at a time {t_p8:.1f} s (each a median "
+        f"{med([r[0] for r in p8]):.2f} s, slowest {max(r[0] for r in p8):.2f}); reads that failed: {sum(1 for r in seq + p4 + p8 if not r[1])} of 40; "
+        f"a cert number on {sum(1 for r in seq + p4 + p8 if r[2])} of them; the short form of a listing carries the number on "
+        f"{sum(1 for r in comp if r[2])} of {len(comp)} that the full form does (a median {med([r[0] for r in comp]):.2f} s)")
 
 
 ALERT_TZ = "America/New_York"    # quiet hours are in Brett's local time
@@ -4595,7 +4652,7 @@ def cycle(state, cat, sched, counters):
     if not DRY_RUN and CERT_TRIAL_RUN and remaining > CERT_TRIAL_MIN_LEFT and (ctr.get("run") != CERT_TRIAL_RUN
                                                                                 or (not ctr.get("done") and ctr.get("fails", 0) < 5)):
         try:
-            (cert_trial3 if CERT_TRIAL_RUN >= 3 else cert_trial)(state)
+            (cert_trial4 if CERT_TRIAL_RUN >= 4 else cert_trial3 if CERT_TRIAL_RUN == 3 else cert_trial)(state)
         except Exception as e:
             if v.get("cert_trial"):
                 v["cert_trial"]["fails"] = v["cert_trial"].get("fails", 0) + 1
