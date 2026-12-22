@@ -115,6 +115,8 @@ a{color:var(--blt)}
 .kpi{background:var(--s1);border:1px solid var(--ln2);border-radius:12px;padding:10px;min-width:0}
 .kpi .v{font:700 20px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums;margin-top:3px;white-space:nowrap}
 .kpi .s{font-size:11px;color:var(--mu);margin-top:2px}
+.kpis.two{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.two .kpi{display:flex;flex-direction:column}.kpis.two .label{letter-spacing:.02em}.kpis.two .wbar{margin-top:auto}.kpis.two .v{margin-bottom:8px}
+.wbar{height:4px;border-radius:2px;background:var(--ln);margin-top:8px;overflow:hidden}.wbar i{display:block;height:4px;border-radius:2px;background:var(--mu)}
 .stepper{display:flex;align-items:center;gap:10px}
 .stepbtn{flex:none;width:56px;height:56px;border-radius:14px;border:1px solid var(--ln);background:var(--s2);font:600 26px Inter,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .stepval{flex:1;min-width:0;text-align:center}
