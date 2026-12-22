@@ -6294,6 +6294,14 @@ and the site password once), and the old screen's two other jobs kept as small b
   by the % under the CL price, so the number jumped where the two differ; a price above the value read "-4% under" (now "4%
   over"); "#SM158/none" lost its "/none".
   ASK BEFORE ADDING: a picture per grade, pictures on Tables' rows, saved filters, Cards in the sample show.
+- CGC'S SECOND LINE ON THE OLD PAGES, AND THE CELEBRATIONS REPRINTS (2026-12-22). The 08:00 UTC re-read put the second line on
+  17,787 of 71,269 CGC cert pages; the next ingest's name table: 40,440 names, 186 "several" (237 the night before), no card of
+  the page check worse off - except that seven Classic Collection names ("Cleffa | Celebrations - Classic Coll. | 20/111 | Neo
+  Genesis | Holo") had gone to the ORIGINAL card: the reprint carries the original's name and number, the checker takes the
+  original's listing for the better fit, and one sale filed under it was enough. card_words.fit_of (card-data): a grader's SET
+  that says Celebrations / 30th Celebration rules out every listing in another set. Found and fixed before any site build used
+  that table. AFTER ANY CHANGE TO THE CERT PAGES OR THE NAME RULES compare card_words.csv with the version before: a name that
+  kept its wording and changed its card is the thing to look at (10 of 40,000 that day, 8 of them wrong).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
