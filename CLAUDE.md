@@ -6254,6 +6254,108 @@ and the site password once), and the old screen's two other jobs kept as small b
   (standard^0.8 x value^0.2; 1,469 -> 1,341 qualify); and chips on the phone's slab sheet that start under 10% (they
   are 10-20% now). The far ends (value under half or over twice the price) are mostly lines the price check already
   calls suspect. Tests: fraud/site/g101_t1.js (out101).
+- THE CARDS TAB - BUILD BRIEF (2026-12-22; NOT BUILT YET; designed with Brett and approved from a clickable mock in the chat:
+  "I think it looks good"; he asked to have it built by Opus to save usage - this bullet is the whole job). Brett: "On the left
+  of Tables, I would like to add an additional tab called Cards ... all of the cards that I could potentially buy in accordance
+  to the parameters that I set in the Shows tab ... a search option ... as I wait for my scanner to scan, I can go to this cards
+  tab and maybe type in a card that I see on the table ... the option to add it to one of our specific tables ... if I click a
+  table, I would like to have the option to add a card from the cards tab as well ... filter by grade and grading company ...
+  towards the very top, I see a single image of what the card looks like [Card Ladder's] ... Don't change the review button at
+  all ... instead of showing every single listing for every grade and grader ... click on a card and then ... select the grade
+  and then the grader". PHONE ONLY (page/app/app.js, app.css, sw.js): no change to the collector, graded_site.py, the website
+  or the native apps (they load the page). Patch g103, APP_VERSION 'g42', sw.js CACHE 'ssc-v63'.
+  A. THE TAB. renderTabs: four columns, Cards · Tables · Buys · Show (UI.tab 'cards', a new ICON.cards in the ICON map's
+  style, mainHtml -> cardsHtml()). The app still OPENS on Tables. Cards is reachable while a table is recorded and browsed
+  (sscNativeIn.mini) like the other tabs - that is the use ("as I wait for my scanner").
+  B. THE LIST'S DATA. cardsBuild(): for every card of D.cards and every grade gk of D.gk whose row IDX.row.get(cid + '|' + gk)
+  has a Card Ladder price (r[2] != null): x = calc({virt: 1, cid, gk, grader: gk.split('|')[0], cert: '', look: 'ok', st:
+  'new', vd: null, vp: null}) - calc() needs nothing else of a slab. Kept in a module variable with a key = JSON of [D.built,
+  s.under, s.hold, s.bar, s.minRoi, s.minSales, s.minSales12, s.kmode, s.kinds, s.gate, s.order, numSet('ship'), s.rng]; built
+  again only when the Cards tab is drawn and the key differs (about 20,000 grades in the real data: time it in the test; if it
+  is over ~300 ms in Chromium, work the figures out per card as its row is first drawn instead).
+  C. "COULD BUY" = THE BUYS' RULE WITHOUT THE MONEY. whyNot(x) -> '' or a reason, the tests of plan() in plan()'s order, leaving
+  out capital / the most one slab may take / the money left and a slab's status: no chance (x.chance == null; flags & 256 =
+  beyond the history) / chance under the bar (not when kinds are picked by hand) / suspect price (x.pk && x.pk[0] >= 2) / sold
+  last month under minSales / sales a year under minSales12 / by hand: its kind not ticked, or its price over your ask / ROI
+  under the minimum / the gate with a red market. Its words reuse planLine()'s. plan() ITSELF STAYS AS IT IS; a test must show
+  the two agree: for every real slab of the test show with st 'new' and look 'ok', whyNot(calc(sl)) === '' exactly when the
+  slab is in P.chosen or P.missed.
+  D. THE LIST (cardsHtml, and cardsBodyHtml for the part that is drawn again). ONE ROW PER CARD, not per grade. Top: a search
+  box (data-in="cq"; typing redraws only #cards-body, as 'find' does on Tables - never the box being typed in); "Could buy |
+  All cards" (.seg, UI.cmode, starts on 'buy'); two selects: Any grader / PSA / CGC and Any grade / each grade D.gk has
+  (labels as gkShort). Not saved: a reload starts on Could buy, any, any. A card is listed when the words match (as
+  resultsHtml: every word w has c.hay.includes(' ' + w) || c.num === numNorm(w), on IDX.list) and it has a priced grade that
+  passes the two selects - and, in Could buy with the box EMPTY, one such grade that could be bought. WITH WORDS TYPED EVERY
+  MATCHING CARD IS LISTED whatever the mode (a Charizard he sees on a table must come up even when it is not a buy); a card
+  with no grade to buy is greyed (class few) and says "not a buy". The row (button.row, data-a="card", data-cid): the small
+  picture (40 x 56, see G), the name, "set · #number", the grades as small tags - the ones that could be bought first, green;
+  at most 6, then "+N" - and on the right the best chance (pillCls) and "from $<lowest pay of the grades to buy>". Order:
+  Show's Buy first (plan()'s comparator: the return first, or the chance first with s.order 'chance') on each card's best
+  grade to buy; cards with none after them, by name. First line: "N cards · M grades could be bought at X% under CL value"
+  (and, gated, that the market is red and the gate holds everything). 60 rows, then a "Show more" button for 60 more
+  (UI.cshow; back to 60 on any change of the box or the filters). Not unlocked (no D): one note, "Unlock on the Show tab to
+  see your cards" (the sample show has no Cards).
+  E. A CARD'S SHEET. UI.card = {cid, gk} with a slab that is on no table, kept in UI.cardSl = {id: '~card', virt: 1, cid, gk,
+  grader, cert: '', look: 'ok', how: 'name', st: 'new', mode: 'pct', vd: null, vp: null, at: now}. ONE helper, openSl() =
+  UI.card ? UI.cardSl : UI.sheet ? S.slabs[UI.sheet] : null, in place of every "UI.sheet ? S.slabs[UI.sheet] : null" (act(),
+  the input handler's 'pct' / 'usd', paintSheetNumbers, renderSheet) - so the price box works on a card as a WHAT-IF (save()
+  writes nothing of it; it is not in S.slabs). renderSheet draws cardSheetHtml for it: the head (name, set #number, "not on a
+  table yet", the X) -> the picture (G) -> the grade picker (.gradepick: every priced grade of the card, PSA then CGC, the
+  picked one on, a ✓ on the ones that could be bought; data-a="cardgk") -> rtBarHtml (Review and Trend exactly as on a slab:
+  slabTarget() needs only cid and gk) -> kpisHtml -> the vendor's price card as slabHtml draws it (% under / $ price, the
+  chips, valLine, resultHtml) with, in place of the status buttons and planLine, one line: "Could buy at your settings" or
+  "Not a buy: <whyNot's words>" (paintSheetNumbers writes the same line into #sh-plan for a card) -> the Prices card ->
+  pkCard, lineCard -> the Add button (F). NOT on a card's sheet: the status buttons, the eBay box, the real-card checks, the
+  grader's card, the cert's own sales, Remove. Factor the price card out of slabHtml into one function used by both (the
+  earlier tests g96-g101 guard the slab sheet). A card opens on its best grade to buy under the selects, else its first grade
+  passing them, else its first priced grade. 'close' / 'closebg' clear UI.card too.
+  F. ADDING. addCard(cid, gk, tid): S.slabs gets {id, t: tid, grader, cert: '', at, look: 'ok', how: 'name', byName: 1, mode,
+  vd, vp, vpTxt, st (the what-if price typed on the card's sheet comes along), cid, gk}; save(); NO queueScan, NO ebScan, no
+  beep. The Add button: with UI.cardAdd set (he came from a table, H) one button "Add PSA 10 to Table N" - then UI.tab =
+  'tables', UI.openTable = that table, UI.cardAdd = null; otherwise "Add to a table" unfolds a button per table (newest first,
+  "Table 3 · vendor") and "New table" (newTable(): a table, no camera) and he stays on Cards with a toast. A BY-NAME SLAB
+  ELSEWHERE: its row and its sheet's head say "added by name" where the cert stands; ebBox returns '' without a cert (no eBay
+  check: the check is by cert); realCard / graderCard / certSales already return nothing without one; readsApply already skips
+  it; linkOnly is false for it; Record purchases takes it (cid and gk are all a gplan slab needs); Record scans already takes
+  only slabs with a cert - its message says how many by-name slabs were left out. THE MERGE, mergeNamed(), run at the end of
+  readsApply when something changed, after lookup() names a slab and after 'pickcid' / 'confirm' / the npick choice: for each
+  by-name slab B (oldest first, not recorded) a slab A ON THE SAME TABLE with a cert, look 'ok', the same cid and gk and no
+  A.tookName: A takes B's price (vd, vp, vpTxt, mode) when it has none of its own and B's status when its own is 'new',
+  A.tookName = 1, B is deleted, an open sheet of B becomes A's, one toast ("Table 3: the Charizard you added by name is now
+  the scanned slab"). One scanned slab takes one by-name slab; a second copy read at the table stays a second slab; nothing
+  merges across tables.
+  G. THE PICTURE. D.cards[cid][7] is Card Ladder's picture in the site's short form: clImg(s, size) = graded.js GR_CL_IMG -
+  'fb:<rest>' -> https://firebasestorage.googleapis.com/v0/b/cardladder-71d53.appspot.com/o/<rest>?alt=media (97% of the
+  cards; one size only), 'eb:<id>' -> https://i.ebayimg.com/images/g/<id>/s-l<size>.jpg (225 for a row, 500 for a sheet),
+  'u:<url>' -> the url, else ''. (The app's old reviewHtml hands c[7] to an <img> as it is - a dead view since the website's
+  Review opens in the app; leave it.) ON EVERY SHEET where the card is known and has a picture - a slab's (Tables, Buys) and a
+  card's - first thing in the body: button.cardpic (data-a="pic") holding <img loading="lazy" referrerpolicy="no-referrer"
+  onerror = remove the whole button>, about 120 x 168, object-fit contain, centred; a tap makes it big in place (a class:
+  full width, at most 70% of the screen's height) and a second tap small again - no new overlay. Under it, small and muted:
+  "Card Ladder's picture - it may show another grade." Not on sample slabs. Review stays as it is. In the Cards list each row
+  has the same picture small and lazy (an empty box of that size where there is none or it fails, so rows line up). Table rows
+  keep their look (the grade badge). sw.js must not keep other sites' pictures (check its fetch handler passes them through).
+  H. FROM A TABLE. tableHtml: a button "Add a card by name" above "Add a slab by its cert number" (act 'addname': UI.cardAdd =
+  UI.openTable, UI.tab = 'cards', UI.cmode = 'all', the box emptied). Cards then shows a strip "Adding to Table N: find the
+  card" with Cancel (back to that table); a tap on another tab drops it.
+  I. TESTS (fraud/site/g103_t1.js in g101_t1.js's style: the page built by mk.py into out103, the door stubbed, the picture
+  hosts ROUTED to a one-dot picture - never the real door, collector or picture hosts): the four tabs in order and the app
+  opening on Tables; the count line; Could buy against All cards; a word typed lists a card that is not a buy, greyed; each
+  select; Show's % under and bar change the count; a card's sheet - the picture with the long address, the grades with their
+  ticks, another grade's numbers, a typed price moving the chance and saved nowhere; Add to an existing table and to a new one;
+  from a table: the strip, the Add button's words, landing on the table, the row saying "added by name"; that slab's sheet (no
+  eBay box, no cert, the picture); Record scans without it and Record purchases with it (read the stubbed door's messages);
+  the merge (same table: one slab with the cert and the typed price; a second copy stays; another table does not merge);
+  whyNot against plan() (C); the list's build time; a slab's sheet in Tables showing the picture; screenshots at phone width;
+  no page errors; g96-g101's tests still passing apart from their version checks.
+  J. RELEASE as every phone build: the patch route, the site build, then from a Chrome tab the app's manifest address ->
+  fetch('app.js') -> APP_VERSION 'g42'; a "THE CARDS TAB IS BUILT" bullet here in place of this one; tell Brett the saved
+  copy needs the app opened, left a moment, closed fully and opened again (the bottom of Show says g42).
+  TOLD TO BRETT (2026-12-22): a card added by name has no cert, so no eBay check and no cert page, and Record scans leaves it
+  out; Card Ladder has one picture a card, which may be a slab of another grade; pictures need signal, the list and the
+  numbers do not. NOT IN THIS BUILD (ask before adding): a picture per grade (the website's c.imgs is not in app/data.bin),
+  pictures on Tables' rows, saved filters, Cards in the sample show, a switch for the list's pictures (they are Card Ladder's
+  full-size ones, loaded only for rows on screen - if a show's signal makes that slow, say so to Brett before changing it).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
