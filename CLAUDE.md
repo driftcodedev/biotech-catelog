@@ -6173,6 +6173,38 @@ and the site password once), and the old screen's two other jobs kept as small b
   15 s more if it waited for the collector's 15-second tick: build it on the direct path); one at a time it would be
   7.5 / 29 / 41 s. Measured once, on one card, at 9:40 pm Eastern. Told to Brett: time is no reason to keep it on a tap -
   the calls are (about 17 a slab, sometimes 60-90, of 5,000 a day). CERT_TRIAL_RUN stays 4 (done, no more calls).
+- **THE EBAY CHECK ON THE PHONE - THE DESIGN BRETT APPROVED (2026-12-22 ~03:10 UTC: "That works."). NOT BUILT YET -
+  THIS IS THE BUILD BRIEF.** Measured facts behind it: the three bullets above (runs 2-4). Build exactly this, no more:
+  (1) SHOW TAB: "Check eBay", three positions, OFF BY DEFAULT - Off (nothing is looked up or sent: tests and his printed
+  test sheets, which carry real cert numbers, cost nothing) / Quick only / Quick + buys. Never for sample slabs or Test
+  mode. Under it: "eBay lookups today: N of 1,500". (2) QUICK SEARCH, automatic for every real slab scanned or typed
+  while the switch is on, once per cert per eBay day (the answer is kept; a re-scan costs nothing): Browse search
+  q=<cert number> with buyingOptions:{FIXED_PRICE|AUCTION|BEST_OFFER}; on a miss once more with searchInDescription:true
+  added. A search hit is NOT yet the slab (a hit returned up to 12 listings): read the listing (getItem) and show it only
+  when its condition descriptor "Certification Number" (digits only) equals the cert. (3) LOOK HARDER: Browse search
+  q="<card name, 3 words at most> <grader> <grade>", category 183454, conditionIds:{2750}, every buying option, 200 a
+  page, 2 pages at most; keep the titles that carry the card's number (as a whole number among the title's digit groups;
+  no number on the card = keep all); read at most 100 of them, 8 at a time, each in full (the COMPACT form has no cert
+  number); stop at the listing whose Certification Number equals the cert. Answers: found (price, shipping, store,
+  link, buying options) / "Not found by cert" among N listings read, K of them stating no number (NEVER "not on eBay") /
+  "Checked the first 100 listings" when the cap cut it. It runs (a) on a tap of the button every slab's sheet has, and
+  (b) by itself, once per slab, in position "Quick + buys" for a slab on the Buys list (the plan says buy; not marked
+  bought) whose quick search found nothing. (4) THE CEILING: 1,500 lookups an eBay day (it turns at 08:00 UTC) for the
+  phone's checks, counted on the collector; at the ceiling the automatic parts stop and the phone says so, the button
+  still works. While the switch is on the collector leaves that room (the raw collection's optional work shrinks - Brett
+  agreed earlier that graded work may take the raw collection's calls); eBay's 5,000 a day is never raised. (5) THE
+  SHEET: one line - "On eBay: $ask (+ $shipping) - store NAME - open" with, under it, what the seller would keep at that
+  ask (ask x (1 - 14.1%) - about $5 shipping; the 14.1% is the SELLER's fee, not a buyer's tax) and a "use as my price"
+  button; a small "eBay" tag on a found slab in the table's list. Nothing else added: he asked for it not to look
+  cluttered. (6) THE PATH: the request goes through the door's direct path as the scans do (not the 15-second tick),
+  signed like every message; the answer comes back on the encrypted scan channel and is kept in scan.bin so a reopened
+  app has it. Expect about 5 s for a typical Look harder, about 15 s for a busy card. (7) PRIVACY AND RULES: eBay's
+  official API only; the public collector.log gets counts only - no store name, item number or cert number; nothing is
+  bought, offered or messaged. (8) TESTS on a stand-in for eBay and for the door only - never a real seller check, scan
+  or plan (fast/t_certtrial*.py show the stand-in). (9) HOUSEKEEPING: set CERT_TRIAL_RUN = 0; next patch g100, phone app
+  g40 / sw.js ssc-v61; commit a module the collector imports before collector.py. LEFT OUT ON PURPOSE (offered, not in
+  what he approved - ask before adding): reading the found seller's whole store to match the rest of that table; the
+  eBay Partner application for the 20-listings-a-call lookup; anything for TCGplayer.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
