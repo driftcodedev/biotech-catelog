@@ -6506,6 +6506,11 @@ and the site password once), and the old screen's two other jobs kept as small b
   slab's range at the 10% and 90% points, the least for low / high / mixed kinds and a low bar, the arithmetic of effOf /
   needOf, five bought-slab cases with their exact lines, the plan sent without rng, Sync from website ignoring one),
   g108_t2.js (website, 7 checks); g105_t1 / t2, g103_t1, g101_t1, g106_t1, g107_t1 pass; g93_t2's one line reworded.
+  CHECKED LIVE 22:50 UTC (a Chrome tab of mine, read-only): app/app.js g46, sw.js ssc-v67, no Range covers selector in it,
+  the published files byte-identical to the tested ones; the website has the new rule. Brett's pane that evening (By
+  hand, 3 kinds, 2-month hold): his kinds' chance 67% - recommended stays 10. The kinds under 55% at 2 months then: new
+  cards 23%, CGC newer eras 35%, CGC older eras 53%, the newer-era PSA lines that fail a rule 54%; those alone would read
+  46% - recommended 20.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
