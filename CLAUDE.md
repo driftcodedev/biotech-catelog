@@ -6173,8 +6173,8 @@ and the site password once), and the old screen's two other jobs kept as small b
   15 s more if it waited for the collector's 15-second tick: build it on the direct path); one at a time it would be
   7.5 / 29 / 41 s. Measured once, on one card, at 9:40 pm Eastern. Told to Brett: time is no reason to keep it on a tap -
   the calls are (about 17 a slab, sometimes 60-90, of 5,000 a day). CERT_TRIAL_RUN stays 4 (done, no more calls).
-- **THE EBAY CHECK ON THE PHONE - THE DESIGN BRETT APPROVED (2026-12-22 ~03:10 UTC: "That works."). NOT BUILT YET -
-  THIS IS THE BUILD BRIEF.** Measured facts behind it: the three bullets above (runs 2-4). Build exactly this, no more:
+- **THE EBAY CHECK ON THE PHONE - THE DESIGN BRETT APPROVED (2026-12-22 ~03:10 UTC: "That works."). BUILT THE
+  SAME NIGHT (g100, the next bullet); this was the build brief.** Measured facts behind it: the three bullets above (runs 2-4). Build exactly this, no more:
   (1) SHOW TAB: "Check eBay", three positions, OFF BY DEFAULT - Off (nothing is looked up or sent: tests and his printed
   test sheets, which carry real cert numbers, cost nothing) / Quick only / Quick + buys. Never for sample slabs or Test
   mode. Under it: "eBay lookups today: N of 1,500". (2) QUICK SEARCH, automatic for every real slab scanned or typed
@@ -6205,6 +6205,23 @@ and the site password once), and the old screen's two other jobs kept as small b
   g40 / sw.js ssc-v61; commit a module the collector imports before collector.py. LEFT OUT ON PURPOSE (offered, not in
   what he approved - ask before adding): reading the found seller's whole store to match the rest of that table; the
   eBay Partner application for the 20-listings-a-call lookup; anything for TCGplayer.
+- **THE EBAY CHECK IS BUILT (2026-12-22, g100; phone app g40 / ssc-v61; cert_ebay.py on the collector).** As the brief
+  above says; what to know beyond it. COLLECTOR: cert_ebay.py (its docstring has the messages) has its own three
+  workers, eight reads at once and a sender every 0.4 s; scans.py's fast thread hands it every {type: 'ebay'} message
+  (scans.EBAY = cert_ebay.take); the main loop skips that type before its req_t guard. sync() in fast_tick is the only
+  place that touches the state: calls booked into state["calls"] / recent_calls, answers in vps.ebay_ck, scan.bin
+  "ebay" {d, n, r}. room(): refill() reserves what is left of the 1,500 while the phone's switch is on and it was heard
+  from in the last 6 hours (the phone repeats its mode every 2 h while open). The ceiling stops only asks with a = 1;
+  a tap goes on until eBay itself has KEEP_LEFT 40 left. Answers go out on the door only (not ntfy.sh). Every call counts,
+  failed ones too. PHONE: the block at the end of app.js (EB, ebTake, ebScan, ebAuto, ebAsk, ebBox, ebShowHtml),
+  settings.ebay, localStorage ssc-ebay; a slab scanned while the switch was off is not checked later by itself (its sheet
+  has the button once the switch is on); with the switch off the button is hidden and a kept answer still shows.
+  The price button puts the ASK in as the vendor's price; an auction shows its bid and no button. SELF-TEST on real
+  eBay listings at the first start (03:20 UTC, counts only): 8 listings that state their cert - quick found 6, Look
+  harder 7, together 13 hits, all the very listing, none wrong, price + seller + link on all 13; quick 1.5 s (most
+  4.3), Look harder 2.9 s (most 3.9), about 4 listings read. (SELFTEST = 1 is done; raise it to run again.) Not yet used
+  by a real scan: at the next show look for the hourly "eBay check: ..." line. Tests: fast/t_ebck.py (stand-in eBay +
+  a real local door), fraud/site/g100_t1.js. CERT_TRIAL_RUN = 0.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
