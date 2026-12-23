@@ -6528,6 +6528,39 @@ and the site password once), and the old screen's two other jobs kept as small b
   locked); #sb-why under the four figures only for a missing figure's reason or a bought slab without a price. The foot is
   one grey line (#app-ver): "Card data Dec 22 · g47 · build 20". Test: fraud/site/g109_t1.js (26 checks).
 
+- **BUYS CLEANED UP, RECORD SHOW, THE HISTORY TAB, THE RANGE BOX, A FAST START (2026-12-23, g110; phone g48, sw.js ssc-v69).**
+  Designed with Brett over three clickable mocks ("this is good for now ... proceed with build"); the brief and the mocks are in
+  the session's /home/claude/brief-g110. UPDATE 1 OF 2: opening a record comes next (below). (g109 was checked live 2026-12-22
+  23:44 UTC, byte-identical.) FAST START ("the top takes a while to actually populate"): the app waited up to 6 s for data.bin
+  from the network before its own copy; now the start asks data.bin?c=1 (and certsales.bin?c=1) and sw.js answers from the
+  phone's copy at once, marked x-ssc-kept (DATA.kept, DATA.at = 0); 2.5 s later dataTick asks plainly for the newer file (the
+  same ETag: nothing is read again). A new sw.js version carries both files over from the old cache (it used to start with
+  none). While the data is on its way Buys / Show / tables say "Loading card data...", never $0.00 (dataWait). BUYS: the
+  texts he circled red are gone; the top card counts bought + still to buy; three boxes - Slabs, Predicted ($ and ROI on price
+  + eBay shipping, as every ROI in the app), Avg chance; bought slabs name their table; one button, Record Show. The red
+  market and the kept-out suspect price still warn. Every tab opens at its top (Cards keeps its place). SHOW: Range is a
+  typed box above the four figures (S.settings.rng 55-95, 90 at first; rngC / rngLo / rngOdds: "1 in 10", "worst 15%"),
+  behind every range on the phone; not synced with the website's Range covers. Sync from website stands right above Test
+  mode, no text under it. FIVE TABS: Cards, Tables, Buys, History, Show. RECORD SHOW (recordShow, S.rec): one record a show, a
+  second tap updates it (the same id); on the phone in IndexedDB "ssc" - store recs (tables, slabs, Show's variables, the
+  data's rows and codes of its cards, certsales and reads of its slabs) and store fc (that day's odds, shared by data build):
+  enough to work the show out again as of that day (tested) - with an index in localStorage ssc-recs; the website gets it as
+  before, gspot (every slab with a cert -> Pre-Sales Spotcheck) and gplan (bought -> Recorded Purchases; gplan_del when
+  nothing is bought any more), both under the record's id; what cannot be sent waits in ssc-rec-q and goes by itself.
+  collector.gplan_record: a first part starts the record over, so an update never mixes with a try that broke off. Start a
+  new show offers "Record Show and start new" when the show is unrecorded or changed since. Sample slabs are never recorded.
+  HISTORY: two fold-downs. Records: a row a show - name, day, scanned / bought, hold and days left, predicted -> "so far"
+  (the bought slabs sold today at the app's own going price less eBay's fee, shipping and the price paid; so a fresh record
+  starts well under its prediction). How the model did: follows Show's variables; Months to look back typed; five boxes (Months
+  that profited; Predicted to actual ROI; Chance the plan profits; Slabs that profited, one by one; Inside or above range);
+  a row a month (name only, the year as a divider) with the range band, predicted line, actual dot and both %; the actual is
+  green whenever it is a profit, "below" then in amber; a tap lists every slab of the month (10, then Show all). The middle
+  slab, A buyer at or above their price and How this is worked out went; the figures equal g47's on the full replay. Tests:
+  g110_t1 (the app), g110_t2 (the real service worker on a slow / changed / dead network), g110_t3 (320 and 360 px, locked),
+  t_gplan110.py. NEXT (update 2): a tap on a record opens Tables, Buys and Show as they were, read-only, with "Everything
+  recommended" (Show's CURRENT variables, no capital limit: every qualifying slab plus what was bought) and "What you
+  bought", each predicted vs actual at the hold's end, and "Use this show's settings" / "Put mine back".
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
