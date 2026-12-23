@@ -2479,6 +2479,8 @@ def gplan_record(v, msg, t, kind="gplan"):
     parts = v.setdefault(kind + "_parts", {})
     for key in [x for x, p in parts.items() if t - p.get("got", t) > 2 * 86400 * 1000]:   # a plan whose parts never all came
         del parts[key]
+    if k == 0:                                               # a first part starts the record over: the phone's Record Show sends an update under the same id (2026-12-23), and
+        parts.pop(str(pid), None)                             # what is left of a try that broke off half-way must not mix with it
     p = parts.setdefault(str(pid), {"got": t, "n": n, "parts": {}})
     p["parts"][str(k)] = {"head": head, "s": slabs}
     if len(p["parts"]) < p["n"] or "0" not in p["parts"]:
