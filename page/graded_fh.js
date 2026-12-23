@@ -1023,7 +1023,7 @@ Object.assign(HELP, {
     '> Before you buy: how well does the model read these exact slabs? Each set is the same slabs bought in every month since 2022, with what the model predicted then against what they made.',
     '## Where the sets come from',
     '- **Add to Pre-Sales Spotcheck** on Forecasting or Recording sends the green rows, each at its % under then.',
-    '- **Record scans** on the phone (Buys tab) sends every slab of the show so far as one set, with the name you gave it. Each tap is a new set.',
+    '- **Record Show** on the phone (Buys tab) sends every slab of the show so far as one set, with the name you gave it, and the slabs you marked Bought to Recorded Purchases. A second tap updates the same set.',
     '- A phone slab is named by its cert’s read: its card, and always the grader’s grade. A half grade with no Card Ladder line of its own is looked back on one grade down (↓).',
     '- **Not in our data:** the slabs that match nothing of ours (under $50, a card we don’t follow, more than one possible card, no grade) are left out of the set’s numbers; the button lists their links. The reads arrive within a minute while this window is open.',
     '## How a set is looked back on',

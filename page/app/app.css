@@ -243,13 +243,46 @@ button.rvb:disabled,button.tbtn:disabled{opacity:.4;cursor:default}
 .minin{width:84px;height:44px;padding:0 6px;text-align:center;font:700 17px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums}
 /* How the model did (the Buys tab, 2026-12-10) */
 .hmdhead{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;padding:0;color:var(--tx);cursor:pointer;text-align:left;font:inherit}
+.foldt{font:600 16px 'Space Grotesk',Inter,sans-serif}
+.hmdhead{min-height:32px}
 .hmdk{grid-template-columns:repeat(2,minmax(0,1fr))}
+.hmdk .kpi{background:var(--s2);border-color:transparent}
+.hmdk .kpi .label{text-transform:none;letter-spacing:0;font-weight:500;color:var(--mu)}
 .hmdk .kpi .v{font-size:16px;white-space:normal}
-.hmdlist{display:flex;flex-direction:column;gap:4px;max-height:420px;overflow:auto}
-.hmdrow{border-top:1px solid var(--ln2);padding-top:4px}
-.hmdm{display:block;width:100%;background:none;border:0;padding:4px 0;color:var(--tx);text-align:left;font:inherit;font-size:14px;cursor:pointer}
-.hmdm:disabled{cursor:default;opacity:.75}
-.hmdslabs{display:flex;flex-direction:column;gap:5px;padding:2px 0 8px 10px;color:#C8D1DB}
+.hmdtop{border-bottom:0;padding:0}
+.hleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mu);align-items:center}
+.hleg i{display:inline-block;vertical-align:middle}.hleg .hband{width:22px;height:8px}.hleg .hpred{height:12px}.hleg .hdot{margin-right:2px}
+.hband{background:rgba(90,169,255,.3);border-radius:5px}
+.hpred{width:2px;background:#D5DDE6}
+.hdot{width:9px;height:9px;border-radius:50%;flex:none}
+.hyr{font:600 12px Inter,sans-serif;color:var(--mu);border-top:1px solid var(--ln2);padding:9px 0 0}
+.hmdrow{border-top:1px solid var(--ln2)}.hyr + .hmdrow{border-top:0}
+.hmo{display:grid;grid-template-columns:58px minmax(0,1fr) 62px;gap:8px;align-items:center;width:100%;min-height:44px;background:none;border:0;padding:8px 0;color:var(--tx);text-align:left;font:inherit;font-size:14px;cursor:pointer}
+.hmo:disabled{cursor:default;color:var(--tx)}
+.hname{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.hmid{min-width:0;display:flex;flex-direction:column;gap:3px}
+.htrack{position:relative;display:block;height:18px}
+.htrack i{position:absolute}.htrack .hzero{top:0;bottom:0;width:1px;background:#4A5663}.htrack .hband{top:4px;height:10px}.htrack .hpred{top:2px;height:14px;margin-left:-1px}.htrack .hdot{top:4px;width:10px;height:10px;margin-left:-5px;box-shadow:0 0 0 2px var(--s1)}
+.hnums{display:flex;justify-content:space-between;gap:6px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hside{text-align:right}
+.htag{display:inline-block;font:600 11px Inter,sans-serif;padding:3px 7px;border-radius:7px;background:var(--s2);color:#B7C1CC;white-space:nowrap}
+.htag.ok{background:rgba(61,214,140,.16);color:var(--grt)}.htag.mid{background:rgba(242,184,75,.16);color:#F7CB72}.htag.bad{background:rgba(255,90,82,.16);color:var(--rdt)}
+.hmd b.kup,.recrow b.kup{color:var(--grt)}.hmd b.kdn,.recrow b.kdn{color:var(--rdt)}
+.hmdslabs{display:flex;flex-direction:column;gap:4px;padding:0 0 12px}
+.hsl{border-top:1px solid var(--ln2);padding:6px 0 0;font-size:13px}
+.hsl .rtmini{margin:4px 0 6px}
+.hsln{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hslv{flex:none;font-variant-numeric:tabular-nums}
+.recrow{border-top:1px solid var(--ln2);padding:10px 0 2px;display:flex;flex-direction:column;gap:4px}
+.recfig{display:flex;align-items:center;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.bboxes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr) minmax(0,1fr);gap:6px}
+.bbox{background:var(--s2);border-radius:10px;padding:8px 4px;text-align:center;min-width:0}
+.bbox b{display:block;font:700 16px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bbox i{font-style:normal;font-weight:500;color:var(--mu);font-size:14px}
+.bbox span{font-size:11px;color:var(--mu)}
+.recrow .spread .small{white-space:nowrap;flex:none}
+@media (max-width:389px){.bboxes{grid-template-columns:minmax(0,.8fr) minmax(0,2.2fr) minmax(0,1fr)}.bbox b{font-size:14px}.bbox i{font-size:12px}.bbox span{white-space:nowrap;letter-spacing:-.01em}.hmo{grid-template-columns:50px minmax(0,1fr) 56px;gap:6px}.hnums{flex-wrap:wrap;gap:0 6px}}
+.sbrng .frow{padding:2px 0 0}
 /* Real or fake? - the slab checklist (2026-12-10) */
 .chkrow{display:flex;gap:10px;align-items:flex-start;width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:10px;padding:9px 10px;color:var(--tx);text-align:left;font:inherit;font-size:13px;line-height:1.35;cursor:pointer}
 .chkrow.on{border-color:#24603F;background:rgba(61,214,140,.08)}
@@ -294,7 +327,7 @@ button.rvb:disabled,button.tbtn:disabled{opacity:.4;cursor:default}
 .sbfig b{font:700 16px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .sbfig b.kup{color:var(--grt)}.sbfig b.kdn{color:var(--rdt)}
 /* the Cards tab (2026-12-22, g42) and Card Ladder's picture on a sheet */
-.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
 .crow{padding:8px 12px 8px 8px}
 .cthumb{flex:none;width:44px;height:66px;border-radius:6px;background:#1A2029;overflow:hidden;display:block}
 .cthumb img{width:100%;height:100%;object-fit:contain;display:block}
