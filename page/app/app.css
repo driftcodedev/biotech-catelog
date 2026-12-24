@@ -115,6 +115,10 @@ a{color:var(--blt)}
 .kpi{background:var(--s1);border:1px solid var(--ln2);border-radius:12px;padding:10px;min-width:0}
 .kpi .v{font:700 20px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums;margin-top:3px;white-space:nowrap}
 .kpi .s{font-size:11px;color:var(--mu);margin-top:2px}
+/* the box a slab's % is measured on is green: CL Value to start with, CL Price when tapped (g59) */
+button.kpi{display:block;width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+.kpi.on{border-color:var(--gr);background:rgba(61,214,140,.10)}
+.kpi.on .label{color:var(--grt)}
 #scans-line:empty{display:none}
 .kpis.two{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis.two .kpi{display:flex;flex-direction:column}.kpis.two .label{letter-spacing:.02em}.kpis.two .wbar{margin-top:auto}.kpis.two .v{margin-bottom:8px}
 .wbar{height:4px;border-radius:2px;background:var(--ln);margin-top:8px;overflow:hidden}.wbar i{display:block;height:4px;border-radius:2px;background:var(--mu)}
@@ -310,6 +314,8 @@ button.recs{padding-left:10px;background:rgba(255,255,255,.02)}
 .kbig{font:700 24px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums}
 .kfun{margin-top:8px}
 .kfr{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums}
+.kfr span:last-child{flex:none;white-space:nowrap}
+.kmodal .kfit{display:block;min-width:0}
 .kbar{height:6px;border-radius:3px;background:#232B36;overflow:hidden;margin:2px 0 6px}
 .kbar i{display:block;height:6px;border-radius:3px;background:#5B6675}
 .kbar.pick i{background:var(--bl)}

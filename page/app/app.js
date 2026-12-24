@@ -198,6 +198,7 @@ function demoLoad() {
   RW.delete('demo'); LS.del(REC_DEMO);
   S.tables = d.tables.concat(mine); S.slabs = d.slabs; S.seq = Math.max(d.seq, S.seq || 1); S.demoV = d.demoV; save();
 }
+const FRESH = !LS.get(STATE_STORE, null);                 // a phone that has never kept anything
 let S = LS.get(STATE_STORE, null) || demoState();
 S.settings = Object.assign({}, DEFAULTS, S.settings || {});
 for (const k of ['beep', 'lookup']) delete S.settings[k];   // switches Show no longer has (g47)
@@ -215,6 +216,18 @@ if (!LS.get('ssc-kinds1', 0)) {
   const sy = LS.get(SYNC_STORE, null); if (sy && sy.prev && 'minRoi' in sy.prev) { sy.prev.minRoi = 15; LS.set(SYNC_STORE, sy); }
   LS.set('ssc-kinds1', 1); LS.set(STATE_STORE, S);
 }
+// ONE WAY TO PICK THE KINDS, AND A MINIMUM ROI ON SHOW (2026-12-24, g59; Brett: "For the kinds I say we just have a hand pick. Then
+// in the shows tab we can have min roi option"). settings.rule = 2 marks the rule in force from here on (KINDS AND THE MINIMUM
+// ROI, at kHand); a show recorded before carries no mark and is still judged the way it was that day. Put in once: a phone
+// that picked its kinds by hand had no minimum ROI in force, so it starts at 0% (a predicted loss is not a buy); one that
+// picked them by minimums keeps its minimum ROI, and its kinds are ticked from those minimums once the odds are loaded
+// (kpend = [min chance, min ROI]); a new phone starts with the kinds 55% / 15% pick and a minimum ROI of 0%.
+if (!LS.get('ssc-rule2', 0)) {
+  const s = S.settings, zero = () => { s.minRoi = 0; const sy = LS.get(SYNC_STORE, null); if (sy && sy.prev && 'minRoi' in sy.prev) { sy.prev.minRoi = 0; LS.set(SYNC_STORE, sy); } };
+  if (s.kmode === 'hand') zero(); else { s.kpend = [+s.bar || 0, +s.minRoi || 0]; if (FRESH) zero(); }
+  s.kmode = 'hand'; s.rule = 2; LS.set('ssc-rule2', 1); LS.set(STATE_STORE, S);
+}
+if (S.settings.rule !== 2) { S.settings.rule = 2; LS.set(STATE_STORE, S); }
 // WILL IT SELL? (2026-12-19, Brett: "for the mobile app and website, lets set the default min sales per year to 48 ..... and for the
 // min sales for last month.... please choose whatever default you htink is best"): Min sales a year (Card Ladder) is new at 48; Min
 // sales last mo went from 5 to 3 (with 48+ a year, last month's count hardly mattered - card-data research E153). A phone keeps its
@@ -427,11 +440,39 @@ const kindList = () => { const keys = cellKeys(); return KIND_ORDER.map(k => ({g
    each slab is still judged at its own price, as the bar and the minimum ROI always did. BY HAND (s.kmode 'hand', s.kinds a
    bit per kind): a slab qualifies when its kind is ticked and its price is at your ask (% under) or better; no minimum chance
    or ROI. A sample slab has no kind: by hand only its price counts. The counts: Card Ladder's sales last month of each kind's
-   lines priced $50 to $5,000 (the model's range, the website's Card price between) that meet your two sales minimums. */
+   lines priced $50 to $5,000 (the model's range, the website's Card price between) that meet your two sales minimums.
+   SINCE g59 (2026-12-24) THE PHONE PICKS THEM BY HAND ONLY, and Show has a Min ROI for each slab's own Total ROI (KINDS AND THE
+   MINIMUM ROI, below); the two modes above are still worked out for a show recorded before, and the website still has both. */
 const KBAND = [50, 5000];
 const KST = {key: '', cnt: null, note: ''};
-const kHand = () => S.settings.kmode === 'hand';
-const kMask = () => (+S.settings.kinds || 0) & 8191;
+/* KINDS AND THE MINIMUM ROI (g59, 2026-12-24; settings.rule = 2). Brett: "For the kinds I say we just have a hand pick. Then in
+   the shows tab we can have min roi option"; before that: "the percent under, buying at a percent under, will be specific to
+   card value. But in terms of the ROI, we're taking CL price into account ... the to buy depends on CL price"; the careful
+   selling price: "I'd keep that more careful figure. It makes sense."
+   A SLAB IS A BUY when its kind is ticked (Show > Kinds - the only way to pick them now) and its TOTAL ROI is at or over Show's
+   Min ROI (0% to start with: a predicted loss is never a buy). TOTAL ROI is the slab's own: what it is expected to sell for
+   (x.go: the CL price, a quarter of the way down to the value where the value is lower - THE GOING PRICE) after your hold and
+   eBay's fee, against what you pay (your ask under the CL VALUE unless a price is typed). It splits in two that add up:
+     Kind ROI          a typical slab of the kind bought at this slab's % - as if the slab sold for what the % is measured on
+     CL Price vs Value the rest: what the gap between the CL price and the CL value adds or takes
+   so Total ROI = (going price / value) x (1 + Kind ROI) - 1. The old test "its price is at your ask or better" is gone under
+   this rule: the ask is what you expect to pay, the Min ROI says whether that is enough.
+   BEFORE (no mark - a show recorded up to g58): by minimums (kmode 'min': the chance bar and the minimum ROI on each slab) or by
+   hand (kmode 'hand': the kind ticked and the price at your ask or better, no minimum ROI). plan() and whyNot() keep both. */
+const kRule2 = () => S.settings.rule === 2;
+const kHand = () => kRule2() || S.settings.kmode === 'hand';
+const minRoiOf = () => kRule2() || S.settings.kmode !== 'hand' ? Math.max(0, +S.settings.minRoi || 0) / 100 : 0;   // the minimum ROI in force
+const roiTest = () => kRule2() || minRoiOf() > 0;         // is there one at all (before g59: none by hand, none at 0)
+const roiLow = x => roiTest() && !(x.roi != null && x.roi >= minRoiOf() - 1e-9);
+// a row's going price over its value (the app's goingOf, with no "price looks fine" of a slab's own): Total ROI = this x (1 + Kind ROI) - 1
+const rowMark = pk => !pk ? '' : pk[1].some(q => PK_HI.has(q[0])) ? 'hi' : pk[1].some(q => PK_LO.has(q[0])) ? 'lo' : '';
+const rowRho = r => { const std = r[2], val = r[10] > 0 ? r[10] : std; return goingOf(std, val, rowMark(r[11])) / val; };
+let KPEND_ON = false;
+const kMask = () => {                                     // the ticked kinds (a phone that came from By minimums: ticked from them first, once the odds are here)
+  const s = S.settings;
+  if (!KPEND_ON && !RW_ON && Array.isArray(s.kpend) && D && D.fc && D.fc.sig && D.fc.tables) { KPEND_ON = true; try { kindStats(); } finally { KPEND_ON = false; } }
+  return (+s.kinds || 0) & 8191;
+};
 function kindCount() {                                    // the pool and each kind's slabs sold last month (kept until the minimums or the data change)
   const s = S.settings, fc = D.fc, minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0), key = [minS, minS12, D.built, fc.month, D.rows.length].join('|');
   if (KST.key === key && KST.cnt) return KST.cnt;
@@ -446,11 +487,31 @@ function kindCount() {                                    // the pool and each k
     if (n < minS || (minS12 > 0 && (r[5] || 0) < minS12) || pkOut(r[11])) continue;   // your sales minimums; not kept out for its price
     pool += n;
     const li = IDX.lines.indexOf(D.gk[r[1]]), sv = li >= 0 ? (fc.sig[String(r[0])] || {})[li] : null; if (sv == null) continue;
-    const g = (sv >> 10) & 15, b = by[g] || (by[g] = {n: 0, s: 0, sb: 0});
+    const g = (sv >> 10) & 15, b = by[g] || (by[g] = {n: 0, s: 0, sb: 0, L: []});
     b.n++; b.s += n; if ((sv >> 14) & 256) b.sb += n;      // beyond the history: no chance, not counted
+    else if (n > 0) b.L.push([rowRho(r), n]);              // its going price over its value, and its slabs
   }
+  // each kind's lines from the lowest going-price-over-value up, with the slabs (cw) and slabs x ratio (cr) added up so far:
+  // what clears a minimum ROI, and how those slabs stand on average, is then one look-up (kindPass)
+  for (const g in by) { const b = by[g], L = b.L.sort((p, q) => p[0] - q[0]), m = L.length; b.rho = new Float64Array(m); b.cw = new Float64Array(m); b.cr = new Float64Array(m); let w = 0, c = 0;
+    for (let i = 0; i < m; i++) { w += L[i][1]; c += L[i][1] * L[i][0]; b.rho[i] = L[i][0]; b.cw[i] = w; b.cr[i] = c; } delete b.L; }
   KST.key = key; KST.cnt = {all, band, pool, by};
   return KST.cnt;
+}
+// of a kind's slabs (b: kindCount's), those whose Total ROI clears minR when the kind's ROI at your ask is roi:
+// -> {i0: the first line that does, n: their slabs, rho: their average going price over value}
+function kindPass(b, roi, minR) {
+  const m = b && b.rho ? b.rho.length : 0; if (!m || roi == null) return {i0: m, n: 0, rho: 1};
+  const need = (1 + minR) / (1 + roi) - 1e-9; let lo = 0, hi = m;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (b.rho[mid] >= need) hi = mid; else lo = mid + 1; }
+  const w0 = lo ? b.cw[lo - 1] : 0, c0 = lo ? b.cr[lo - 1] : 0, n = b.cw[m - 1] - w0;
+  return {i0: lo, n, rho: n > 0 ? (b.cr[m - 1] - c0) / n : 1};
+}
+function kindRho(b, i0, u) {                               // one of those slabs drawn (u: 0..1): its going price over its value
+  const m = b && b.rho ? b.rho.length : 0; if (i0 >= m) return 1;
+  const w0 = i0 ? b.cw[i0 - 1] : 0, want = w0 + u * (b.cw[m - 1] - w0); let lo = i0, hi = m - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (b.cw[mid] >= want) hi = mid; else lo = mid + 1; }
+  return b.rho[lo];
 }
 // a kind's chance and middle ROI for a slab at its Card Ladder price, d under it: the Kinds pop-up's figures and a card page's Line rows
 function kindFig(fc, t, d) {
@@ -461,18 +522,22 @@ function kindFig(fc, t, d) {
 function kindStats() {                                    // every kind's chance, ROI, slabs and whether it is on - or null without the odds
   const fc = D && D.fc; if (!fc || !fc.sig || !fc.tables) return null;
   const s = S.settings, h = s.hold, d = (+s.under || 0) / 100, cap = capOf(fc), cnt = kindCount(), lv = regOf(fc), hand = kHand(), mask = kMask();
-  const minC = Math.min(cap, (+s.bar || 0) / 100), minR = Math.max(0, +s.minRoi || 0) / 100;
+  const pend = !RW_ON && Array.isArray(s.kpend) ? s.kpend : null;   // by minimums until g59: its kinds are ticked from those minimums, once
+  const minC = Math.min(cap, (pend ? pend[0] : +s.bar || 0) / 100), minR = Math.max(0, pend ? pend[1] : +s.minRoi || 0) / 100, v2 = kRule2(), need = minRoiOf();
   const kinds = kindList().map(k => {
     const t = tabFor(fc, h, k.g), c = cnt.by[k.g] || {n: 0, s: 0, sb: 0};
     const {chance, roi} = kindFig(fc, t, d);
     const meets = chance != null && chance >= minC - 1e-9 && roi != null && roi >= minR - 1e-9;
-    return Object.assign({}, k, {t, chance, roi, lines: c.n, sold: c.s - c.sb, beyond: c.sb, meets, on: hand ? !!((mask >> k.g) & 1) : meets, own: !!(t && !t[6] && fc.tables[h + '|' + lv + '|' + k.g] === t)});
+    // pass: its slabs whose own Total ROI clears Show's Min ROI (g59); before that rule every slab of a kind that is on counted
+    const ps = v2 ? kindPass(c, roi, need) : {i0: 0, n: c.s - c.sb, rho: 1};
+    return Object.assign({}, k, {t, chance, roi, lines: c.n, sold: c.s - c.sb, pass: ps.n, rho: ps.rho, i0: ps.i0, by: c, beyond: c.sb, meets, on: hand ? !!((mask >> k.g) & 1) : meets, own: !!(t && !t[6] && fc.tables[h + '|' + lv + '|' + k.g] === t)});
   });
-  return {kinds, all: cnt.all, band: cnt.band, pool: cnt.pool, picked: kinds.reduce((a, k) => a + (k.on ? k.sold : 0), 0), nOn: kinds.filter(k => k.on).length, n: kinds.length, beyond: kinds.reduce((a, k) => a + k.beyond, 0)};
+  if (pend) { s.kinds = kinds.reduce((m, k) => m | (k.meets ? 1 << k.g : 0), 0); delete s.kpend; save(); for (const k of kinds) k.on = k.meets; }
+  const on = kinds.filter(k => k.on);
+  return {kinds, all: cnt.all, band: cnt.band, pool: cnt.pool, inKinds: on.reduce((a, k) => a + k.sold, 0), picked: on.reduce((a, k) => a + k.pass, 0), nOn: on.length, n: kinds.length, beyond: kinds.reduce((a, k) => a + k.beyond, 0)};
 }
 const kindMask = (st, f) => st ? st.kinds.reduce((m, k) => m | (f(k) ? 1 << k.g : 0), 0) : 0;
 const shareS = (a, b) => !(b > 0) ? '-' : a > 0 && a / b < 0.01 ? (a / b * 100).toFixed(1) + '%' : Math.round(a / b * 100) + '%';
-const kModeWord = () => kHand() ? 'picked by hand' : 'by minimums ' + setTxt('bar') + ' / ' + setTxt('minRoi');
 function cdf(fc, t, x) {                     // P(return <= x) off the 1..99% grid (graded_fc.js fcgCdf)
   const qs = fc.qs, q = t[1], n = q.length;
   if (x < q[0]) return Math.max(0, qs[0] * (1 - (q[0] - x) / Math.max(1e-6, q[1] - q[0])));
@@ -537,10 +602,16 @@ function calc(sl) {
   // typed price are all against the value (x.val; the CL price where Card Ladder gives no value): x.dv. The model is still built
   // on the CL price - the middle of the recent sales - so the price that comes out is put against it: x.d, what the chance, the
   // net and the ROI are read at (and what Record purchases files). A value under the recent sales = cheaper than the % says.
+  // THE BOX THAT IS GREEN (g59; Brett: "by default cl value is selected but I have the option to choos cl price. If I click it then
+  // percent vendors price section ... switches to that number"): sl.basis 'price' = this slab's % is under the CL PRICE (a vendor
+  // who prices off it); x.base = what the % is measured on, x.db = the % under it (what The Vendor's Price shows and takes);
+  // x.dv stays the % under the value, x.d the % under the CL price. Show's ask is always under the value.
   const std = x.std, val = x.clv > 0 ? x.clv : std;
   x.val = val; x.onVal = x.clv > 0 && std != null;
-  if (std != null && sl.vp != null && sl.vp > 0) { x.pay = sl.vp; x.dv = 1 - (sl.vp + ship) / val; }
-  else { x.dv = (sl.vd != null ? sl.vd : s.under) / 100; x.pay = std != null ? val * (1 - x.dv) - ship : sl.vp || null; }
+  x.basis = x.onVal && sl.basis !== 'price' ? 'value' : 'price'; const base = x.basis === 'value' ? val : std; x.base = base;
+  if (std != null && sl.vp != null && sl.vp > 0) { x.pay = sl.vp; x.db = 1 - (sl.vp + ship) / base; }
+  else { x.db = (sl.vd != null ? sl.vd : s.under) / 100; x.pay = std != null ? base * (1 - x.db) - ship : sl.vp || null; }
+  x.dv = base === val || std == null || x.pay == null ? x.db : 1 - (x.pay + ship) / val;
   x.d = std != null && x.pay != null ? 1 - (x.pay + ship) / std : x.dv;
   // THE GOING PRICE (2026-12-22, g44; the website's fcgGoing - THE GOING PRICE below has the rule and the why): what the slab is
   // assumed to sell for today. The chance, the net and the ROI are read against it (x.dg = the % the price is under it), not
@@ -633,12 +704,13 @@ function plan(free) {
   // that would give me 10% ROI"): a slab's expected ROI over your hold, at its price, against the Kinds pop-up's box (0 = none);
   // under it the slab stays on its table, dimmed, and out of your buys - as the website's Recording does. (The minimum net
   // per slab went on 2026-12-21: Brett, "we can probably just remove ... the min net per slab. I don't think it's really needed".)
-  const minR = hand ? 0 : Math.max(0, +s.minRoi || 0) / 100;
-  // THE KINDS, BY HAND (2026-12-20): no minimum chance or ROI - a slab qualifies when its kind is ticked (Show > Kinds) and its
-  // price is at your ask or better (0.05 of a point of slack); offk[id] = why not ('kind' | 'price'). An invented sample has no kind.
-  const offOf = o => !hand ? '' : !o.x.inv && !(o.x.cell != null && (mask >> o.x.cell) & 1) ? 'kind' : o.x.dv != null && o.x.dv < ask - 5e-4 ? 'price' : '';
+  const minR = minRoiOf(), v2 = kRule2();
+  // THE KINDS, BY HAND (2026-12-20): a slab qualifies when its kind is ticked (Show > Kinds); offk[id] = why not. An invented
+  // sample has no kind. Since g59 (KINDS AND THE MINIMUM ROI) its own Total ROI must also clear Show's Min ROI (lowOf); in a show
+  // recorded before, by hand, its price had to be at your ask or better instead (0.05 of a point of slack: 'price').
+  const offOf = o => !hand ? '' : !o.x.inv && !(o.x.cell != null && (mask >> o.x.cell) & 1) ? 'kind' : !v2 && o.x.dv != null && o.x.dv < ask - 5e-4 ? 'price' : '';
   const offk = {};
-  const lowOf = x => minR > 0 && !(x.roi != null && x.roi >= minR - 1e-9);
+  const lowOf = roiLow;
   const picks = {}, chosen = [], missed = [], few = {}, few12 = {}, low = {}, blocked = [], sus = {};
   const ret = x => x.net != null && x.std > 0 && x.d < 1 ? Math.round(x.net / (x.std * (1 - x.d)) * 1000) : -1e9;   // std x (1 - % under) = the price plus the shipping
   // BUY FIRST (2026-12-10, as the website's Your plan): Most money = the return on the money first; Best chance of profit = the chance first
@@ -649,7 +721,7 @@ function plan(free) {
       if (susOf(o.sl, o.x)) return;                         // kept out for its price (a sign the history cannot test): on its table, never in your buys
       if ((o.x.sold || 0) < minS) { few[o.sl.id] = 1; return; }
       if (!o.x.inv && minS12 > 0 && (o.x.n12 || 0) < minS12) { few12[o.sl.id] = 1; return; }   // under your min sales a year (2026-12-19; an invented sample has no year)
-      if (offOf(o)) return;                                 // by hand: its kind is not ticked, or its price is over your ask
+      if (offOf(o)) return;                                 // its kind is not ticked (before g59, by hand: or its price is over your ask)
       if (lowOf(o.x)) { low[o.sl.id] = 1; return; }
       if (gated && !o.x.inv) { blocked.push(o); return; }
       if (o.x.pay <= per && o.x.pay <= left) { picks[o.sl.id] = 1; left -= o.x.pay; chosen.push(o); } else missed.push(o);
@@ -1019,7 +1091,7 @@ function recFlush() {
    A CHANGE on the sheet (the price, the status) goes into the record: its figures at once, the phone's store within half a
    second, the website a few seconds after the last one (the same id: it replaces the record there). When it is the show still
    on the Tables tab, the same slab there gets the same change - or the next Record Show would put the old price back. */
-const REC_DEMO = 'ssc-rec-demo', REC_KEYS = ['st', 'vd', 'vp', 'vpTxt', 'mode', 'pkOk'];
+const REC_DEMO = 'ssc-rec-demo', REC_KEYS = ['st', 'vd', 'vp', 'vpTxt', 'mode', 'pkOk', 'basis'];
 const RW = new Map(), RWQ = new Map();
 let RW_ON = null, RW_LIVE = null;                          // the record standing in now; what it stands in for
 function inRec(w, fn) {
@@ -1085,7 +1157,8 @@ function recAct(R, a, ds) {
   inRec(w, () => {
     if (a === 'mode') sl.mode = ds.v;
     else if (a === 'pct') setPct(sl, parseFloat(ds.v));
-    else if (a === 'pctstep') setPct(sl, Math.round(calc(sl).dv * 1000) / 10 + parseFloat(ds.d));
+    else if (a === 'pctstep') setPct(sl, Math.round(calc(sl).db * 1000) / 10 + parseFloat(ds.d));
+    else if (a === 'basis') setBasis(sl, ds.v);
     else if (a === 'resetask') { sl.vd = null; sl.vp = null; sl.vpTxt = null; }
     else if (a === 'st') sl.st = sl.st === ds.v ? 'new' : ds.v;
     else if (a === 'pkok') { const x = calc(sl); if (x.pk && !pkOk(sl, x)) sl.pkOk = {s: x.std, c: x.pk[1].map(q => q[0]).join(','), t: Date.now()}; else delete sl.pkOk; }
@@ -1099,7 +1172,7 @@ function recType(R, k, v) {                                // the % or the price
   if (sl.st === 'new') sl.st = 'asked';
   recEdited(R, was); paintSheetNumbers();
 }
-const REC_ACT = new Set(['mode', 'pct', 'pctstep', 'resetask', 'st', 'pkok']);
+const REC_ACT = new Set(['mode', 'pct', 'pctstep', 'resetask', 'st', 'pkok', 'basis']);
 const recSnap = sl => REC_KEYS.map(k => JSON.stringify(sl[k]));
 function recEdited(R, was) {
   const {w, sl} = R, now = recSnap(sl), ch = REC_KEYS.filter((k, i) => now[i] !== was[i]); if (!ch.length) return;
@@ -1179,10 +1252,14 @@ async function syncFromWebsite() {
   const s = S.settings, sy = LS.get(SYNC_STORE, null), prev = sy && sy.day === todayStr() ? sy.prev : {}, vals = {};
   for (const k of PLAN_KEYS) {
     if (w.v[k] === undefined || w.v[k] === null) continue;
+    // (g59) the kinds are picked one way here: a website plan By hand brings its ticks but no minimum ROI (it has none in
+    // force); one By minimums brings its minimum ROI, and its kinds are ticked from its two minimums below
+    if (k === 'kmode' || (k === 'minRoi' && w.v.kmode === 'hand') || (k === 'kinds' && w.v.kmode !== 'hand')) continue;
     if (!(k in prev)) prev[k] = s[k];
     const v = k === 'gate' ? !!w.v[k] : k === 'order' ? (w.v[k] === 'chance' ? 'chance' : 'money') : k === 'kmode' ? (w.v[k] === 'hand' ? 'hand' : 'min') : k === 'kinds' ? (Math.round(+w.v[k]) || 0) & 8191 : k === 'slabs' ? Math.max(1, Math.min(999, Math.round(+w.v[k]) || 10)) : k === 'hold' ? Math.min(6, Math.max(0, Math.round(+w.v[k]))) : k === 'capital' || k === 'ship' ? String(+w.v[k]) : +w.v[k];
     s[k] = v; vals[k] = v;
   }
+  if (w.v.kmode !== 'hand') { delete s.kpend; const st = kindStats(); if (st) { if (!('kinds' in prev)) prev.kinds = s.kinds; s.kinds = kindMask(st, k => k.meets); vals.kinds = s.kinds; } }
   LS.set(SYNC_STORE, {day: todayStr(), vals, prev, t: w.t}); save();
   UI.syncMsg = ['ok', 'Website Plan of ' + new Date(w.t).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) + ' · Until Midnight'];
   render();
@@ -1322,7 +1399,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g58';
+const APP_VERSION = 'g59';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2255,7 +2332,10 @@ const ICON = {
   hist: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4.5v4.3h4.3"/><path d="M12 7.5V12l3 2"/></svg>',
   show: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>'
 };
-const pillCls = x => x.chance == null ? 'pill lo' : x.chance >= 0.6 ? 'pill hi' : x.chance >= S.settings.bar / 100 ? 'pill mid' : 'pill lo';
+// THE PILL ON A ROW IS THE SLAB'S TOTAL ROI (g59; Brett: "maybe we can just show the total ROI"; until then it was the chance):
+// green = at or over Show's Min ROI, blue = a profit under it, grey = a predicted loss, or no figure
+const roiPill = roi => { const n = roi == null || !isFinite(roi) ? null : Math.round(roi * 100);
+  return '<span class="pill ' + (n == null || roi < 0 ? 'lo' : roiLow({roi}) ? 'mid' : 'hi') + '">' + (n == null ? '-' : (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + '%') + '</span>'; };
 const badge = x => '<span class="badge ' + (x.grader === 'PSA' ? 'psa' : x.grader === 'CGC' ? 'cgc' : 'unk') + '"><small>' + esc(x.grader || '?') + '</small>' + esc(x.gk ? gkShort(x.gk) : '?') + '</span>';
 function rowHtml(o, P, withTable) {
   const sl = o.sl, x = o.x, inPlan = !!P.picks[sl.id], isSus = !!(P.sus && P.sus[sl.id]), few = !!P.few[sl.id] || !!(P.few12 && P.few12[sl.id]) || !!(P.low && P.low[sl.id]) || !!(P.offk && P.offk[sl.id]) || isSus;
@@ -2268,13 +2348,14 @@ function rowHtml(o, P, withTable) {
   else if (isSus && sl.st !== 'declined') { tag = 'Kept out'; tc = 't-check'; }
   const mk = !isSus && susMark(sl, x);                     // a suspect price that still counts, at a lower selling price (g44)
   const t = withTable ? tableOf(sl.t) || {} : null, s = S.settings;
-  const ask = sl.vp != null ? 'Vendor ' + money(sl.vp) : sl.vd != null ? 'Vendor ' + sl.vd.toFixed(1) + '% Under' : 'At Your ' + s.under.toFixed(1) + '%';
+  const onP = x.onVal && x.basis === 'price';               // this slab's % is under the CL price (its CL Price box is green)
+  const ask = sl.vp != null ? 'Vendor ' + money(sl.vp) : sl.vd != null ? 'Vendor ' + sl.vd.toFixed(1) + '% Under' + (onP ? ' Price' : '') : 'At Your ' + s.under.toFixed(1) + '%' + (onP ? ' Under Price' : '');
   const line2 = x.std == null ? (dataWait() ? '' : identified(sl) ? 'No Card Ladder Price' + (x.pc != null ? ' · PC ' + money(x.pc) : '') : x.known || sl.auth ? (sl.grader || '').toUpperCase() + (sl.cert ? ' ' + sl.cert : '') : '')
     : (withTable ? 'Table ' + (t.n || '?') + ' · ' : '') + ask + ' · Pay ' + money(x.pay) + (x.down ? ' · Priced as ' + gkLabel(x.down) + ' ↓' : '');
   return '<button class="row' + (inPlan ? ' buy' : '') + (sl.st === 'declined' ? ' gone' : '') + (few && !inPlan ? ' few' : '') + '" data-a="open" data-id="' + esc(sl.id) + '">' +
     badge(x) + '<span class="rmain"><span class="rname">' + esc(x.name) + '</span><span class="rsub">' + esc(x.sub) + '</span><span class="rsub">' + esc(line2) +
     (isSus ? ' · Suspect Price' : (mk ? ' · Suspect Price' : '') + (few && x.std != null ? ' · ' + (x.sold || 0) + ' Sold Last Mo' : '')) + '</span>' + (sl.byName ? '<span class="rsub">Added by Name</span>' : soldHint(sl) ? '<span class="rsub">' + esc(soldHint(sl)) + '</span>' : '') + '</span>' +
-    '<span class="rside"><span class="' + pillCls(x) + '">' + (x.chance == null ? '-' : pctS(x.chance)) + '</span>' +
+    '<span class="rside">' + roiPill(x.roi) +
     '<span style="font-weight:600">' + (x.std == null ? '' : money(x.std)) + '</span><span style="display:flex;gap:4px;justify-content:flex-end">' + (ebFound(sl) ? '<span class="tag" style="background:rgba(66,133,244,.2);color:var(--blt)">eBay</span>' : '') + '<span class="tag ' + tc + '">' + esc(tag) + '</span></span></span></button>';
 }
 function renderTop() {
@@ -2584,7 +2665,7 @@ function tableHtml() {
   const lk = slabsArr().filter(sl => sl.t === T.id && linkOnly(sl)).sort((a, b) => a.at - b.at);   // links only: listed as their links
   const os = P.all.filter(o => o.sl.t === T.id && !linkOnly(o.sl)).slice(), k = UI.sort;
   os.sort(k === 'price' ? (a, b) => (b.x.std || 0) - (a.x.std || 0) : k === 'scan' ? (a, b) => a.sl.at - b.sl.at
-    : (a, b) => (!!P.picks[b.sl.id] - !!P.picks[a.sl.id]) || ((b.sl.st !== 'declined') - (a.sl.st !== 'declined')) || ((b.x.chance || -1) - (a.x.chance || -1)));
+    : (a, b) => (!!P.picks[b.sl.id] - !!P.picks[a.sl.id]) || ((b.sl.st !== 'declined') - (a.sl.st !== 'declined')) || (kRule2() ? (b.x.roi == null ? -9 : b.x.roi) - (a.x.roi == null ? -9 : a.x.roi) : 0) || ((b.x.chance || -1) - (a.x.chance || -1)));   // (g59: by the Total ROI the row shows)
   const here = os.filter(o => P.picks[o.sl.id]), recHere = UI.rec && !UI.test && UI.recTable === T.id;   // (recHere: this table is being recorded - its slabs come in as they are read)
   return '<div class="stack"><button class="back" data-a="back">' + ICON.back + 'Tables</button>' +
     // REMOVE TABLE (2026-12-19, Brett: "In case I accidentally start a new table, maybe I want to just redo it. Can you give me the
@@ -2632,7 +2713,7 @@ function planHtml() {
   }).join('');
   return '<div class="stack" style="gap:14px">' + h1 + buysCard(P) +
     (P.gated && P.all.some(o => !o.x.inv) ? '<div class="warnbox" id="buys-red"><b>The Graded Market Is Red</b> · ' + (P.blocked.length ? P.blocked.length + ' Qualifying Slab' + (P.blocked.length > 1 ? 's' : '') + ' Left Out' : 'Nothing Is Added to Your Buys') + '<br><span class="small">“Buy Only in a Green or Amber Market” Is On (Show Tab)</span></div>' : '') +
-    (groups || (bought.length ? '' : '<div class="empty" id="buys-empty"><span>' + (P.hand ? 'Nothing Qualifies Yet</span><span class="small">Scan a Table, or Tick More Kinds in Show &gt; Kinds' : 'Nothing Clears Your Minimums Yet</span><span class="small">Scan a Table, or Lower the Minimums in Show &gt; Kinds') + '</span></div>')) +
+    (groups || (bought.length ? '' : '<div class="empty" id="buys-empty"><span>' + (kRule2() ? 'Nothing Qualifies Yet</span><span class="small">Scan a Table, Tick More Kinds or Lower Min ROI on Show' : P.hand ? 'Nothing Qualifies Yet</span><span class="small">Scan a Table, or Tick More Kinds in Show &gt; Kinds' : 'Nothing Clears Your Minimums Yet</span><span class="small">Scan a Table, or Lower the Minimums in Show &gt; Kinds') + '</span></div>')) +
     '<div class="stack" style="gap:8px"><button class="btn green" data-a="record" id="rec-show">Record Show</button>' + recMsgHtml() + '</div>' +
     (bought.length ? '<div class="group"><div class="ghead"><span class="h2">Bought</span><span class="small muted">' + bought.length + ' · ' + money(P.spent) + '</span></div>' + bought.map(o => rowHtml(o, P, true)).join('') + '</div>' : '') +
     (P.missed.length ? '<div class="group"><div class="ghead"><span class="h2">Just Missed</span><span class="small muted">Over the Money Left or the Most for One Slab</span></div>' + P.missed.slice(0, 4).map(o => rowHtml(o, P, true)).join('') + '</div>' : '') +
@@ -2674,8 +2755,8 @@ const slabsN = () => Math.max(1, Math.min(999, Math.round(+S.settings.slabs) || 
 const KLOW = 0.55;
 function kindsChance(st) {                                 // the chance of the kinds that are on (null: none on / no odds)
   const on = st ? st.kinds.filter(k => k.on && k.chance != null) : []; if (!on.length) return null;
-  const w = on.reduce((a, k) => a + Math.max(0, k.sold || 0), 0);
-  return w > 0 ? on.reduce((a, k) => a + Math.max(0, k.sold || 0) * k.chance, 0) / w : on.reduce((a, k) => a + k.chance, 0) / on.length;
+  const wt = k => Math.max(0, (kRule2() ? k.pass : k.sold) || 0), w = on.reduce((a, k) => a + wt(k), 0);   // (g59: by the slabs that clear Show's Min ROI)
+  return w > 0 ? on.reduce((a, k) => a + wt(k) * k.chance, 0) / w : on.reduce((a, k) => a + k.chance, 0) / on.length;
 }
 const slabsRec = (cap, low) => Math.max(1, Math.min(Math.max(low ? 20 : 10, Math.ceil(cap / KBAND[1])), Math.floor(cap / KBAND[0]) || 1));
 function slabsStats() {
@@ -2696,14 +2777,18 @@ function slabsStats() {
   const rest = Math.max(0, N - known), avg = known ? (spent + cSum) / known : 0; let each = rest && left > 0 ? Math.min(left / rest, per) : 0, m = each > 0 ? rest : 0; const tight = rest > 0 && each < KBAND[0] - 1e-9;
   if (tight) { m = per >= KBAND[0] && left >= KBAND[0] ? Math.floor(left / KBAND[0] + 1e-9) : 0; each = m ? KBAND[0] : 0; }
   const room = known && avg > 0 && left > 0 ? Math.floor(left / avg + 1e-9) : null, over = P.missed.filter(o => o.x.pay > per + 1e-9).map(o => o.x.pay);
-  const gated = P.gated, st = fc ? kindStats() : null, on = st ? st.kinds.filter(k => k.on && k.t) : [];
-  let W = on.map(k => k.sold), tw = W.reduce((a, v) => a + v, 0); if (!(tw > 0)) { W = on.map(() => 1); tw = on.length; }
-  const G = m > 0 && !gated && on.length && ask < 1 ? on.map((k, i) => ({t: k.t, w: W[i] / tw})) : [];
+  // THE SLABS STILL TO FIND, SINCE g59 (KINDS AND THE MINIMUM ROI): of the kinds that are on, only the slabs whose own Total ROI
+  // clears Show's Min ROI - in the mix those sold in last month, each standing above or below its value as one of them does
+  // (rho: going price over value; kindPass / kindRho). stdGo is such a slab's VALUE: what the ask is under.
+  const gated = P.gated, st = fc ? kindStats() : null, v2 = kRule2(), onAll = st ? st.kinds.filter(k => k.on && k.t) : [], on = v2 ? onAll.filter(k => k.pass > 0) : onAll;
+  let W = on.map(k => v2 ? k.pass : k.sold), tw = W.reduce((a, v) => a + v, 0); if (!(tw > 0)) { W = on.map(() => 1); tw = on.length; }
+  const G = m > 0 && !gated && on.length && ask < 1 ? on.map((k, i) => ({t: k.t, w: W[i] / tw, rho: v2 ? k.rho : 1, by: v2 ? k.by : null, i0: k.i0})) : [];
   const mGo = G.length ? m : 0, stdGo = mGo ? (each + ship) / (1 - ask) : 0, R = B.concat(Cn), cnt = R.length + mGo;
+  const goNet = (rho, r) => netOf(stdGo * rho, r, 1 - (1 - ask) / rho);   // sold at its going price (value x rho), bought at the ask under its value
   const kc = kindsChance(st), low = kc != null && kc < KLOW - 1e-9, rec = slabsRec(cap, low);
-  const o = {N, rec, low, kc, rest, tight, avg, room, over, spare: left - m * each, cap, per, nb: got.length, spent, nc: P.chosen.length, cSum, left, known, m, each, mGo, nB: B.length, nC: Cn.length, cnt, total: known + m, skip, gated, locked: !fc, noKinds: !!fc && !on.length};
+  const o = {N, rec, low, kc, rest, tight, avg, room, over, spare: left - m * each, cap, per, nb: got.length, spent, nc: P.chosen.length, cSum, left, known, m, each, mGo, nB: B.length, nC: Cn.length, cnt, total: known + m, skip, gated, locked: !fc, noKinds: !!fc && !onAll.length, noPass: !!fc && onAll.length > 0 && !on.length};
   if (!cnt) return o;
-  o.mid = R.reduce((a, r) => a + r.mid, 0) + mGo * G.reduce((a, g) => a + g.w * netOf(stdGo, midOf(fc, g.t), ask), 0);
+  o.mid = R.reduce((a, r) => a + r.mid, 0) + mGo * G.reduce((a, g) => a + g.w * goNet(g.rho, midOf(fc, g.t)), 0);
   o.out = R.reduce((a, r) => a + r.pay + ship, 0) + mGo * (each + ship);
   const n = Math.max(300, Math.min(2000, Math.round(60000 / cnt)));
   let seed = 12345; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed + 0.5) / 4294967296; };
@@ -2714,7 +2799,7 @@ function slabsStats() {
   for (let k = 0; k < n; k++) {
     const zm = gauss(); let t = 0;
     for (const r of R) { const z = wm * zm + wo * gauss(); t += netOf(r.std, r.nm ? r.nm[0] + r.nm[1] * z : draw(fc, r.t, uOf(z)), r.d); }
-    for (let j = 0; j < mGo; j++) { const v = rnd(); let i = 0; while (i < cum.length - 1 && cum[i] < v) i++; t += netOf(stdGo, draw(fc, G[i].t, uOf(wm * zm + wo * gauss())), ask); }
+    for (let j = 0; j < mGo; j++) { const v = rnd(); let i = 0; while (i < cum.length - 1 && cum[i] < v) i++; t += goNet(G[i].by ? kindRho(G[i].by, G[i].i0, rnd()) : 1, draw(fc, G[i].t, uOf(wm * zm + wo * gauss()))); }
     tot[k] = t;
   }
   const a = Array.from(tot).sort((x, y) => x - y), at = p => a[Math.min(n - 1, Math.floor(p * n))];
@@ -2732,10 +2817,10 @@ function slabsBody() {                                     // [what stands over 
   const line = (t, cls, id) => '<p class="one ' + cls + '" style="margin:0"' + (id ? ' id="' + id + '"' : '') + '>' + t + '</p>';
   const row = (lab, v, id) => '<div class="sbfig one"' + (id ? ' id="' + id + '"' : '') + '><span>' + lab + '</span><b>' + v + '</b></div>', dot = c => '<i class="sbdot" style="background:' + c + '"></i>';
   const pct = n => Math.round(n / Math.max(N, o.known, 1) * 1000) / 10, lft = money(Math.max(0, o.left)) + ' Left';
-  const why = o.cnt ? '' : o.locked ? 'Unlock the Card Data to See These Figures' : o.gated ? 'Market Is Red: Nothing to Buy Now' : o.noKinds ? 'No Kind Is On: Nothing to Buy' : !(o.left > 0) ? 'No Money Left' : o.tight ? 'Nothing to Work These Out From: Set Fewer Slabs' : 'Nothing to Work These Out From Yet';
+  const why = o.cnt ? '' : o.locked ? 'Unlock the Card Data to See These Figures' : o.gated ? 'Market Is Red: Nothing to Buy Now' : o.noKinds ? 'No Kind Is On: Nothing to Buy' : o.noPass ? 'No Slab of Your Kinds Clears Your Min ROI' : !(o.left > 0) ? 'No Money Left' : o.tight ? 'Nothing to Work These Out From: Set Fewer Slabs' : 'Nothing to Work These Out From Yet';
   const roi = v => o.cnt && o.out > 0 ? ' <span class="small muted">' + (v >= 0 ? '+' : '−') + pctS(Math.abs(v / o.out), 1) + '</span>' : '';   // of all the money put in: the slabs and the eBay shipping
   const tone = v => v > 0 ? 'kup' : v < 0 ? 'kdn' : '', part = v => '<span class="' + tone(v) + '">' + signed(v) + '</span>';
-  const notes = [o.cnt && o.mGo < o.m ? (o.gated ? 'Market Is Red: Nothing More Is Counted' : o.noKinds ? 'No Kind Is On: Nothing More Is Counted' : o.locked ? 'Unlock the Card Data to Count the Slabs to Come' : '') : '',
+  const notes = [o.cnt && o.mGo < o.m ? (o.gated ? 'Market Is Red: Nothing More Is Counted' : o.noKinds ? 'No Kind Is On: Nothing More Is Counted' : o.noPass ? 'No Slab of Your Kinds Clears Min ROI: Nothing More Counted' : o.locked ? 'Unlock the Card Data to Count the Slabs to Come' : '') : '',
     o.skip ? nf(o.skip) + ' Bought' + pl(o.skip) + ' Not Counted (No Price or Odds)' : ''];
   // said over the Range box, only when it is so: a slab over the most for one, money the number typed leaves unspent, too little money for it,
   // and how many more fit at the prices paid so far when that is far from the number still to find
@@ -2762,7 +2847,7 @@ function slabsHow(o) {                                     // the card's figures
     !o.rest ? 'You have all ' + sl(o.N) + ' you set' + (o.left >= KBAND[0] ? ', with ' + money(o.left) + ' left.' : '.') : !(o.left > 0) ? 'You set ' + sl(o.N) + ' and have ' + nf(o.known) + ', but no money is left.'
       : 'Still to Find is the ' + sl(o.N) + ' you set less the ' + nf(o.known) + ' you have. The ' + money(o.left) + ' left ÷ ' + nf(o.rest) + ' = about ' + money(o.left / o.rest) + ' each' + (o.tight ? ', but the odds start at ' + money(KBAND[0]) + ' slabs.' : o.left / o.rest > o.per + 0.005 ? ', held to ' + money(o.per) + ', the most for one slab.' : '.'),
     'Recommended is 10 slabs, or 20 when your kinds’ chance of profit is under 55%' + (o.kc == null ? '' : ' (yours is ' + pctS(o.kc, Math.round(o.kc * 100) === 55 ? 1 : 0) + ')') + '. In past months, more slabs kept steadying the riskier kinds up to about 30, and the others up to about 10.' + (o.rec !== 10 && o.rec !== 20 ? ' With ' + money(o.cap) + ' and slabs of ' + money(KBAND[0]) + ' to ' + money(KBAND[1]) + ', that makes ' + nf(o.rec) + '.' : ''),
-    (!o.cnt ? 'The chance, profit and range need at least one slab to count.' : 'The chance, profit and range count ' + (o.cnt - o.mGo ? 'your ' + sl(o.cnt - o.mGo) + ' as ' + (o.cnt - o.mGo === 1 ? 'it is' : 'they are') + (o.mGo ? ', plus ' : '') : '') + (o.mGo ? nf(o.mGo) + ' typical ' + (o.mGo === 1 ? 'slab' : 'slabs') + ' of your kinds at about ' + money(o.each) : '') + '.') +
+    (!o.cnt ? 'The chance, profit and range need at least one slab to count.' : 'The chance, profit and range count ' + (o.cnt - o.mGo ? 'your ' + sl(o.cnt - o.mGo) + ' as ' + (o.cnt - o.mGo === 1 ? 'it is' : 'they are') + (o.mGo ? ', plus ' : '') : '') + (o.mGo ? nf(o.mGo) + ' typical ' + (o.mGo === 1 ? 'slab' : 'slabs') + ' of your kinds' + (kRule2() ? ' that clear your Min ROI' : '') + ' at about ' + money(o.each) : '') + '.') +
       ' They move only a little with the number of slabs, because slabs mostly rise and fall together. Your capital, kinds, hold and ask move them much more.'].map(t => '<p>' + esc(t) + '</p>').join('');
 }
 // a line that does not fit its room is written a little smaller, never broken over two (Show, and the three boxes on top of
@@ -2783,41 +2868,44 @@ function slabsPaint() { const a = document.getElementById('sb-a'), b = document.
 function kindsShell() {
   return '<div class="sheetwrap modalwrap" data-a="modalbg"><div class="sheet modal kmodal" role="dialog" aria-modal="true" aria-label="Kinds">' +
     '<div class="khead"><h2 class="h2">Kinds</h2><button class="btn sm" data-a="modalno">Done</button></div>' +
-    '<div class="small muted" id="k-sub"></div>' +
+    '<div class="small muted kfit" id="k-sub"></div>' +
     '<div class="card kcard" id="k-top"></div>' +
-    '<div class="seg" role="group" aria-label="How the kinds are picked" id="k-mode"><button data-a="kmode" data-v="min">By minimums</button><button data-a="kmode" data-v="hand">By hand</button></div>' +
-    '<div id="k-min">' + miniBox('bar', 'Min chance of profit') + miniBox('minRoi', 'Min predicted ROI') + '<p class="note" style="margin:8px 0 0">Tap a box and type a number, or use − / +. A kind is on when it clears both.</p></div>' +
-    '<div id="k-hand" class="frow"><span>Tick the kinds you want</span><span class="minis"><button class="btn sm" data-a="kall">All</button><button class="btn sm" data-a="knone">None</button></span></div>' +
+    '<div id="k-hand" class="frow"><span>Tick the Kinds You Want</span><span class="minis"><button class="btn sm" data-a="kall">All</button><button class="btn sm" data-a="knone">None</button></span></div>' +
     '<div class="note" id="k-note" aria-live="polite"></div>' +
-    '<div class="khdr"><span>Kind · slabs sold last month</span><span>Chance · ROI</span></div>' +
+    '<div class="khdr"><span class="kfit" data-short="Kind · Sold Last Month">Kind · Slabs Sold Last Month</span><span>Chance · ROI</span></div>' +
     '<div id="k-rows"></div><p class="note" id="k-foot" style="margin:0"></p></div></div>';
 }
 function kindsFill() {
   const q = id => document.getElementById(id); if (!q('k-top')) return;
-  const st = kindStats(), s = S.settings, fc = D && D.fc, hand = kHand(), lv = fc ? levelOf(fc) : null, nf = v => Number(v || 0).toLocaleString('en-US');
-  q('k-sub').textContent = fc ? 'Market ' + (lv || '-') + ' · ' + (s.hold ? s.hold + '-month hold' : 'no hold') + ' · bought ' + (+s.under || 0).toFixed(1) + '% under' : '';
-  document.querySelectorAll('#k-mode button').forEach(b => b.classList.toggle('on', b.dataset.v === (hand ? 'hand' : 'min')));
-  q('k-min').hidden = hand; q('k-hand').hidden = !hand;
-  for (const k of ['bar', 'minRoi']) { const el = document.querySelector('#k-min [data-in="num:' + k + '"]'); if (el && document.activeElement !== el) el.value = setTxt(k); }
+  // ONE WAY TO PICK THEM (g59; Brett: "For the kinds I say we just have a hand pick"): the ticks. What makes a slab a buy besides is
+  // Show's Min ROI, on the slab's own Total ROI - so the count on top, and each kind's "Clear Min ROI", are the slabs that would
+  // (KINDS AND THE MINIMUM ROI, at kHand; kindPass).
+  const st = kindStats(), s = S.settings, fc = D && D.fc, lv = fc ? levelOf(fc) : null, nf = v => Number(Math.round(v || 0)).toLocaleString('en-US'), mr = setTxt('minRoi');
+  const rule = 'A slab is a buy when its kind is ticked and its own Total ROI is at or over your Min ROI (Show).';
+  q('k-sub').textContent = fc ? 'Market ' + capW(lv || '-') + ' · ' + (s.hold ? s.hold + '-Month Hold' : 'No Hold') + ' · Ask ' + (+s.under || 0).toFixed(1) + '%' : '';
   q('k-note').textContent = KST.note || '';
   if (!st) {
     q('k-top').innerHTML = '<span class="small muted">' + (DSTATE === 'ok' ? 'This card data has no odds yet: the kinds fill in with the next build.' : DSTATE === 'loading' ? 'Loading card data…' : 'Unlock the card data (Show) to see each kind’s chance, ROI and slabs.') + '</span>';
-    q('k-rows').innerHTML = ''; q('k-foot').textContent = hand ? 'By hand: a slab qualifies when its kind is ticked and its price is at your ask or better.' : 'By minimums: a slab qualifies when its chance and ROI at its price clear both.'; return;
+    q('k-rows').innerHTML = ''; q('k-foot').textContent = rule; kindsFit(); return;
   }
-  const fun = [['All PSA and CGC slabs sold last month', st.all], ['Priced $' + KBAND[0] + ' to $' + KBAND[1].toLocaleString('en-US'), st.band], ['With your sales minimums', st.pool], ['In the kinds that are on', st.picked]];
-  q('k-top').innerHTML = '<span class="label">Slabs you could buy</span><div class="kbig"><b>' + nf(st.picked) + '</b> of ' + nf(st.pool) + '</div><span class="small muted">' + shareS(st.picked, st.pool) + ' of your pool · ' + st.nOn + ' of ' + st.n + ' kinds on</span>' +
-    '<div class="kfun">' + fun.map((x, i) => '<div class="kfr"><span>' + x[0] + '</span><span>' + nf(x[1]) + ' · ' + shareS(x[1], st.all) + '</span></div><div class="kbar' + (i === 3 ? ' pick' : '') + '"><i style="width:' + (st.all > 0 ? Math.max(0.5, x[1] / st.all * 100).toFixed(1) : 0) + '%"></i></div>').join('') + '</div>';
+  // (each line in full where it fits, a little smaller or in its short form - data-short - where it does not: kindsFit)
+  const fun = [['All PSA and CGC Slabs Sold Last Month', st.all, 'All Slabs Sold Last Month'], ['Priced $' + KBAND[0] + ' to $' + KBAND[1].toLocaleString('en-US'), st.band], ['With Your Sales Minimums', st.pool], ['In the Kinds That Are On', st.inKinds], ['That Clear Your Min ROI of ' + mr, st.picked, 'That Clear Your Min ROI']];
+  q('k-top').innerHTML = '<span class="label">Slabs You Could Buy</span><div class="kbig"><b>' + nf(st.picked) + '</b> of ' + nf(st.pool) + '</div><span class="small muted kfit">' + shareS(st.picked, st.pool) + ' of Your Pool · ' + st.nOn + ' of ' + st.n + ' Kinds On</span>' +
+    '<div class="kfun">' + fun.map((x, i) => '<div class="kfr"><span class="kfit"' + (x[2] ? ' data-short="' + x[2] + '"' : '') + '>' + x[0] + '</span><span>' + nf(x[1]) + ' · ' + shareS(x[1], st.all) + '</span></div><div class="kbar' + (i === 4 ? ' pick' : '') + '"><i style="width:' + (st.all > 0 ? Math.max(0.5, x[1] / st.all * 100).toFixed(1) : 0) + '%"></i></div>').join('') + '</div>';
   q('k-rows').innerHTML = st.kinds.map(k => '<button class="krow' + (k.on ? ' on' : '') + '" data-a="ktick" data-v="' + k.g + '" role="checkbox" aria-checked="' + (k.on ? 'true' : 'false') + '">' +
-    '<span class="chkbox">' + (k.on ? '✓' : '') + '</span><span class="kname"><span>' + esc(k.name) + '</span><span class="small muted">' + nf(k.sold) + ' sold · ' + shareS(k.sold, st.pool) + ' of your pool</span></span>' +
+    '<span class="chkbox">' + (k.on ? '✓' : '') + '</span><span class="kname"><span>' + esc(k.name) + '</span><span class="small muted kfit" data-short="' + nf(k.sold) + ' Sold · ' + nf(k.pass) + ' Clear">' + nf(k.sold) + ' Sold · ' + nf(k.pass) + ' Clear Min ROI</span></span>' +
     '<span class="knum"><span><span class="klab">Chance</span><b>' + (k.chance == null ? '-' : pctS(k.chance)) + '</b></span><span><span class="klab">ROI</span><b class="' + (k.roi > 0 ? 'kup' : k.roi < 0 ? 'kdn' : '') + '">' + (k.roi == null ? '-' : (k.roi > 0 ? '+' : k.roi < 0 ? '−' : '') + Math.abs(k.roi * 100).toFixed(1) + '%') + '</b></span></span></button>').join('');
-  q('k-foot').innerHTML = 'Chance and ROI are for one slab of the kind bought at your ask and held for your hold (the middle outcome). Slabs sold last month: Card Ladder’s sales of the kind’s lines priced $' + KBAND[0] + ' to $' + KBAND[1].toLocaleString('en-US') + ' that meet your two sales minimums - how often such a slab changes hands. ' +
-    (hand ? 'By hand: a slab qualifies when its kind is ticked and its price is at your ask or better.' : 'By minimums: each slab is still judged at the price you type, so a better price can lift it over your minimums.') +
+  q('k-foot').innerHTML = rule + ' Chance and ROI are for a typical slab of the kind bought at your ask and held for your hold (the middle outcome), as if it sold for what your ask is measured on. A slab’s own Total ROI adds what its CL price stands above or below its CL value, so some slabs of a kind clear your Min ROI and some do not: Clear Min ROI counts the ones that do. ' +
+    'Slabs sold last month: Card Ladder’s sales of the kind’s lines priced $' + KBAND[0] + ' to $' + KBAND[1].toLocaleString('en-US') + ' that meet your two sales minimums - how often such a slab changes hands.' +
     (st.beyond ? ' ' + nf(st.beyond) + ' slabs are of lines beyond the history (no chance) and are not counted.' : '');
+  kindsFit();
 }
+// a line of the Kinds pop-up is never broken over two: where it does not fit it is written a little smaller, then in its short form
+function kindsFit() { document.querySelectorAll('#modal .kmodal .kfit').forEach(e => { fitLine(e); if (e.style.whiteSpace !== 'nowrap' && e.dataset.short) { e.textContent = e.dataset.short; fitLine(e); } }); }   // (fitLine lets go of nowrap when even 10 px does not fit)
 function kindsRowHtml() {                                // Show's Kinds row: what is on, and how many slabs that is (it opens the pop-up)
   const st = kindStats();
-  return '<button class="kbtn" data-a="kinds"><span class="kb1"><b>Kinds</b><span class="small muted">' + (st ? st.nOn + ' of ' + st.n + ' On · ' : '') + esc(kHand() ? 'Picked by Hand' : 'Minimums ' + setTxt('bar') + ' / ' + setTxt('minRoi')) + '</span></span>' +
-    '<span class="kb2">' + (st ? '<b>' + st.picked.toLocaleString('en-US') + ' Slabs</b><span class="small muted">' + shareS(st.picked, st.pool) + ' of Your Pool</span>' : '<span class="small muted">' + (DSTATE === 'ok' ? 'No Odds Yet' : DSTATE === 'loading' ? 'Loading…' : 'Unlock First') + '</span>') + '</span><span class="kb3" aria-hidden="true">›</span></button>';
+  return '<button class="kbtn" data-a="kinds" id="k-btn"><span class="kb1"><b>Kinds</b><span class="small muted">' + (st ? st.nOn + ' of ' + st.n + ' On' : 'Tick the Kinds You Want') + '</span></span>' +
+    '<span class="kb2">' + (st ? '<b>' + Math.round(st.picked).toLocaleString('en-US') + ' Slabs</b><span class="small muted">' + shareS(st.picked, st.pool) + ' of Your Pool</span>' : '<span class="small muted">' + (DSTATE === 'ok' ? 'No Odds Yet' : DSTATE === 'loading' ? 'Loading…' : 'Unlock First') + '</span>') + '</span><span class="kb3" aria-hidden="true">›</span></button>';
 }
 function showHtml() {
   // TYPED OR STEPPED (2026-11-18, Brett: "I want to be able to press it into the box and then like type the number ... You can
@@ -2837,7 +2925,7 @@ function showHtml() {
     '<div class="frow" style="margin-top:8px"><span>Capital</span><input class="input" style="width:140px;text-align:right" type="text" inputmode="decimal" value="' + esc(s.capital) + '" data-in="set:capital" aria-label="Capital"></div>' +
     '<div class="field" style="padding:12px 0;border-bottom:1px solid #222A35"><span>Hold Before Selling</span><div class="seg" role="group" aria-label="Hold in months">' +
     [0, 1, 2, 3, 4, 5, 6].map(h => '<button class="' + (s.hold === h ? 'on' : '') + '" data-a="hold" data-v="' + h + '"' + (h ? '' : ' title="No hold: sold the day you buy it - a check of the % under, not a forecast"') + '>' + (h ? h + ' Mo' : 'None') + '</button>').join('') + '</div></div>' +
-    mini('under', 'Ask (% Under CL Value)') + kindsRowHtml() + slabsHtml() +
+    mini('under', 'Ask (% Under CL Value)') + mini('minRoi', 'Min ROI (Per Slab)') + kindsRowHtml() + slabsHtml() +
     mini('minSales', 'Min Sales Last Month') + mini('minSales12', 'Min Sales Last Year') +
     '<div class="frow"><span>eBay Shipping</span><input class="input" style="width:110px;text-align:right" type="text" inputmode="decimal" value="' + esc(s.ship) + '" data-in="set:ship" aria-label="eBay Shipping"></div>' +
     '<div class="frow"><span>Buy Only in a Green or Amber Market</span><button class="btn" style="min-width:76px" data-a="gate">' + (s.gate ? 'On' : 'Off') + '</button></div>' +
@@ -2924,10 +3012,15 @@ function drawSheet(sl) {
   if (keep) { const nb = $('sbody'); if (nb) nb.scrollTop = keep; }
   kpisFit();
 }
+// THE GREEN BOX IS WHAT THE % IS MEASURED ON (g59; Brett: "by default cl value is selected but I have the option to choos cl price
+// ... the chosen one cl value or cl price will turn green"): CL Value to start with; a tap on CL Price puts this slab's % under
+// the CL price (calc: sl.basis), a tap on CL Value puts it back. With no Card Ladder value there is nothing to choose.
 function kpisHtml(x) {
-  return '<div class="kpi"><div class="label">CL Price</div><div class="v">' + money(x.std) + '</div><div class="s">' + (x.std == null ? 'No Card Ladder Price' : (x.down ? gkLabel(x.down) + ' ↓ (Its Own Line Is Thin) · ' : '') + (x.n || '?') + ' Sales, ' + capW(x.win || '30 days')) + '</div></div>' +
-    '<div class="kpi"><div class="label">CL Value</div><div class="v">' + (x.clv > 0 ? money(x.clv) : '-') + '</div><div class="s">' + (x.clv > 0 ? (x.conf ? 'Confidence ' + x.conf + '/5' : 'Card Ladder’s Value') : 'No Card Ladder Value') + '</div></div>' +
-    '<div class="kpi"><div class="label">You Pay</div><div class="v">' + money(x.pay) + '</div><div class="s">' + (x.std == null ? '' : Math.abs(x.dv * 100).toFixed(1) + '% ' + (x.dv < -5e-4 ? 'Over ' : 'Under ') + (x.onVal ? 'Value' : 'Price')) + '</div></div>';
+  const pick = x.std != null && x.onVal, box = (k, lab, v, s) => { const on = x.std != null && x.basis === k, inner = '<div class="label">' + lab + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div>';
+    return pick ? '<button class="kpi kpick' + (on ? ' on' : '') + '" data-a="basis" data-v="' + k + '" aria-pressed="' + on + '" aria-label="' + lab + ': measure the percent on it">' + inner + '</button>' : '<div class="kpi' + (on ? ' on' : '') + '">' + inner + '</div>'; };
+  return box('price', 'CL Price', money(x.std), x.std == null ? 'No Card Ladder Price' : (x.down ? gkLabel(x.down) + ' ↓ (Its Own Line Is Thin) · ' : '') + (x.n || '?') + ' Sales, ' + capW(x.win || '30 days')) +
+    box('value', 'CL Value', x.clv > 0 ? money(x.clv) : '-', x.clv > 0 ? (x.conf ? 'Confidence ' + x.conf + '/5' : 'Card Ladder’s Value') : 'No Card Ladder Value') +
+    '<div class="kpi"><div class="label">You Pay</div><div class="v">' + money(x.pay) + '</div><div class="s">' + (x.std == null ? '' : Math.abs(x.db * 100).toFixed(1) + '% ' + (x.db < -5e-4 ? 'Over ' : 'Under ') + (x.basis === 'value' ? 'Value' : 'Price')) + '</div></div>';
 }
 /* THE VENDOR'S PRICE, EASIER TO READ (g53, 2026-12-24; Brett circled the figures and the line under the buttons: "Could we maybe
    make this part look a little better", then of the mock: "you may proceed with the full build"): one line a figure, named as on
@@ -2955,7 +3048,7 @@ function cutWord(k, x) {                                   // why it is not a bu
     case 'few12': return sales(x.n12) + ' Last Year (Min ' + s.minSales12 + ')';
     case 'kind': return capW(cellWord(x.cell) || 'its kind') + ' Is Off in Kinds';
     case 'price': return Math.abs(x.dv * 100).toFixed(1) + '% ' + (x.dv < -5e-4 ? 'Over' : 'Under') + ' (Ask ' + (+s.under).toFixed(1) + '%)';
-    case 'roi': return 'ROI ' + (x.roi == null ? '-' : pctS(x.roi, 1)) + ' (Min ' + (Math.round((hand ? 0 : +s.minRoi || 0) * 10) / 10) + '%)';
+    case 'roi': return 'ROI ' + (x.roi == null ? '-' : sPct(x.roi)) + ' (Min ' + (Math.round(minRoiOf() * 1000) / 10) + '%)';
     case 'red': return 'The Market Is Red';
     case 'per': return 'Costs ' + money(x.pay) + ' (Max ' + money(plan(!!RW_ON).per) + ')';
     case 'left': return 'No Money Left for It';
@@ -2985,17 +3078,17 @@ function planCut(sl, x) {                                  // -> [colour, the wo
 const stripIn = v => (v[0] === 'ok' ? ICON.check : v[0] === 'no' ? ICON.warn : '') + '<span class="one"><b>' + esc(v[1]) + '</b>' + (v[2] ? ' · ' + esc(v[2]) : '') + '</span>';
 const stripHtml = v => '<div class="pstrip ' + v[0] + '" id="sh-plan">' + stripIn(v) + '</div>';
 function chipsHtml(x) {
-  const cur = Math.round(x.dv * 1000) / 10, s = S.settings;
+  const cur = Math.round(x.db * 1000) / 10, s = S.settings;
   return [6, 8, 10, 12, 14].map(p => '<button class="chipbtn' + (Math.abs(cur - p) < 0.05 ? ' on' : '') + (Math.abs(s.under - p) < 0.05 ? ' mine' : '') + '" data-a="pct" data-v="' + p + '">' + p + '%</button>').join('');
 }
 // what the vendor asks (a % under or a price) and what comes of it: on a slab's sheet, and as a what-if on a card's (g42)
 function priceCard(sl, x, foot) {
-  const mode = sl.mode || 'pct', cur = Math.round(x.dv * 1000) / 10;
+  const mode = sl.mode || 'pct', cur = Math.round(x.db * 1000) / 10, on = x.basis === 'value' ? 'CL Value' : 'CL Price';
   return x.std == null ? '' : '<div class="card stack sec sec-price" style="gap:12px"><div class="spread sechead"><span class="label">The Vendor’s Price</span><div class="seg" style="width:150px" role="group" aria-label="Price as">' +
       '<button class="' + (mode === 'pct' ? 'on' : '') + '" data-a="mode" data-v="pct">% Under</button><button class="' + (mode === 'usd' ? 'on' : '') + '" data-a="mode" data-v="usd">$ Price</button></div></div>' +
-      (mode === 'pct' ? '<div class="stepper"><button class="stepbtn" data-a="pctstep" data-d="-0.5" aria-label="Half a percent less">−</button><div class="stepval"><div class="pctwrap"><input class="pctin" type="text" inputmode="decimal" value="' + cur.toFixed(1) + '" data-in="pct" data-ch="pct" aria-label="Percent under the Card Ladder price"><span class="pctsign">%</span></div><div class="small muted one">Under CL Value · Tap to Type</div></div><button class="stepbtn" data-a="pctstep" data-d="0.5" aria-label="Half a percent more">+</button></div>' +
+      (mode === 'pct' ? '<div class="stepper"><button class="stepbtn" data-a="pctstep" data-d="-0.5" aria-label="Half a percent less">−</button><div class="stepval"><div class="pctwrap"><input class="pctin" type="text" inputmode="decimal" value="' + cur.toFixed(1) + '" data-in="pct" data-ch="pct" aria-label="Percent under the ' + on + '"><span class="pctsign">%</span></div><div class="small muted one" id="sh-on">Under ' + on + ' · Tap to Type</div></div><button class="stepbtn" data-a="pctstep" data-d="0.5" aria-label="Half a percent more">+</button></div>' +
         '<div class="chips" id="sh-chips">' + chipsHtml(x) + '</div>'
-        : '<label class="field"><span class="small muted">What the Vendor Will Take</span><input class="input" style="height:56px;font:700 26px \'Space Grotesk\',Inter,sans-serif" type="text" inputmode="decimal" placeholder="' + esc(money(x.val * (1 - S.settings.under / 100) - numSet('ship'))) + '" value="' + esc(sl.vpTxt != null ? sl.vpTxt : sl.vp != null ? sl.vp : '') + '" data-in="usd"></label>') +
+        : '<label class="field"><span class="small muted">What the Vendor Will Take</span><input class="input" style="height:56px;font:700 26px \'Space Grotesk\',Inter,sans-serif" type="text" inputmode="decimal" placeholder="' + esc(money(x.base * (1 - S.settings.under / 100) - numSet('ship'))) + '" value="' + esc(sl.vpTxt != null ? sl.vpTxt : sl.vp != null ? sl.vp : '') + '" data-in="usd"></label>') +
       (RW_ON ? '' : '<div class="spread" id="sh-ask" style="align-items:center;margin:-4px 0">' + askHtml(x) + '</div>') +
       '<div class="stack" style="gap:6px" id="sh-result">' + resultHtml(x) + '</div>' + foot + '</div>';
 }
@@ -3014,18 +3107,24 @@ function pricesCard(sl, x) {
 // pop-up's figures. The slab's own, at the vendor's price, are in the card above. A warning about the line is a small tag.
 // (g53, Brett: "People don't know what line means. Do you mean kind": the rows say Kind, the tags say what the price did)
 const LINE_TAGS = [[256, 'Beyond History'], [1, 'Price Jumped'], [2, 'Price Still Falling'], [4, 'Its Group Ran Up'], [32, 'Too Few Sales']];
+// THREE LINES THAT ADD UP (g59; Brett: "in the specifications, we can list the kind ROI we will also list the CL percent under or
+// above ROI. And then the total ROI"): Kind ROI = a typical slab of the kind bought at this slab's % (as if it sold for what
+// the % is measured on); Total ROI = the slab's own, at what it is expected to sell for; CL Price vs Value = the rest, written as
+// the difference of the two as shown, so the three always add up on the screen. (KINDS AND THE MINIMUM ROI, at kHand.)
 function lineRows(sl, x) {
-  const kv = (k, v) => '<div class="kv one"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>', s = S.settings, d = (+s.under || 0) / 100;
+  const kv = (k, v, id) => '<div class="kv one"' + (id ? ' id="' + id + '"' : '') + '><span class="k">' + k + '</span><span class="v">' + v + '</span></div>', s = S.settings, d = x.db != null && x.std != null ? x.db : (+s.under || 0) / 100;
   const roiS = v => v == null ? '-' : '<span style="color:var(--' + (v >= 0 ? 'grt' : 'rdt') + ')">' + (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + '%</span>';
   let word, tags = '', q = {chance: null, roi: null};
-  if (x.inv) { const o = demoOdds(POOL[sl.c], s.hold); word = POOL[sl.c].kind; q = {chance: o.chance(d), roi: ((1 + o.mu) * (1 - FEE) - (1 - d)) / (1 - d)}; }
+  if (x.inv) { const o = demoOdds(POOL[sl.c], s.hold); word = POOL[sl.c].kind; q = {chance: o.chance(d), roi: d < 1 ? ((1 + o.mu) * (1 - FEE) - (1 - d)) / (1 - d) : null}; }
   else if (x.cell == null) word = 'Not Read';
   else {
     const fc = D && D.fc, f = x.flags || 0; word = capW(cellWord(x.cell) || '-');
     tags = (((f & 3) === 3 ? [[3, 'Jumped, Now Falling']] : []).concat(LINE_TAGS.filter(t => f & t[0] && !((f & 3) === 3 && t[0] < 3) && !(t[0] === 4 && /market ran/.test(cellWord(x.cell)))))).map(t => ' <span class="flag">' + t[1] + '</span>').join('');
     if (fc && fc.tables && !(f & 256)) q = kindFig(fc, tabFor(fc, s.hold, x.cell), d);   // 256: beyond the history - no odds
   }
-  return '<div class="kv one" id="sh-line"><span class="k">Kind</span><span class="v">' + esc(word) + tags + '</span></div>' + kv('Kind’s Chance of Profit', q.chance == null ? '-' : pctS(q.chance)) + kv('Kind’s Typical ROI', roiS(q.roi));
+  const t1 = v => Math.round(v * 1000) / 10, gap = x.roi != null && q.roi != null ? (t1(x.roi) - t1(q.roi)) / 100 : null;
+  return '<div class="kv one" id="sh-line"><span class="k">Kind</span><span class="v">' + esc(word) + tags + '</span></div>' + kv('Kind’s Chance of Profit', q.chance == null ? '-' : pctS(q.chance)) +
+    kv('Kind ROI', roiS(q.roi), 'sh-kroi') + kv('CL Price vs Value', roiS(gap), 'sh-gap') + kv('Total ROI', '<b>' + roiS(x.roi == null ? null : t1(x.roi) / 100) + '</b>', 'sh-troi');
 }
 // a recorded show's slab (g49): the same sheet, with what the record says of it on top. Left out: the eBay check (it asks about
 // today) and finding another card or taking the slab off (the record's data holds the show's own cards only)
@@ -3317,6 +3416,7 @@ function renderOverlay() {
 
 /* ---------------- what a tap does ---------------- */
 function setSlab(id, fn) { const sl = S.slabs[id]; if (!sl) return; fn(sl); save(); render(); }
+function setBasis(sl, v) { if (v === 'price') sl.basis = 'price'; else delete sl.basis; }   // what this slab's % is measured on: the CL value (the start) or the CL price
 function setPct(sl, v) { sl.vd = Math.max(0, Math.min(60, Math.round(v * 10) / 10)); sl.vp = null; sl.vpTxt = null; if (sl.st === 'new') sl.st = 'asked'; }
 function paintSheetNumbers() {                // while typing: the numbers only, never the box being typed in
   const sl = openSl(); if (!sl) return;
@@ -3391,7 +3491,8 @@ async function act(a, ds, el) {
     case 'closebg': if (el && el.classList && el.classList.contains('sheetwrap')) { UI.sheet = null; UI.card = null; } else return; break;
     case 'view': UI.view = ds.v; break;
     case 'mode': if (sl) { sl.mode = ds.v; save(); } break;
-    case 'pctstep': if (sl) { setPct(sl, Math.round(calc(sl).dv * 1000) / 10 + parseFloat(ds.d)); save(); } break;
+    case 'pctstep': if (sl) { setPct(sl, Math.round(calc(sl).db * 1000) / 10 + parseFloat(ds.d)); save(); } break;
+    case 'basis': if (sl) { setBasis(sl, ds.v); save(); } break;
     case 'pct': if (sl) { setPct(sl, parseFloat(ds.v)); save(); } break;
     case 'resetask': if (sl) { sl.vd = null; sl.vp = null; sl.vpTxt = null; save(); } break;
     case 'pkok': if (sl) { const x = calc(sl); if (x.pk && !pkOk(sl, x)) sl.pkOk = {s: x.std, c: x.pk[1].map(q => q[0]).join(','), t: Date.now()}; else delete sl.pkOk; save(); } break;   // a marked price counted as it is / marked again
@@ -3478,17 +3579,10 @@ async function act(a, ds, el) {
     case 'hmdcard': cardsBuild(); cardSet(+ds.cid, ds.gk); Object.assign(UI, {sheet: null, view: 'slab', cardPick: false, picBig: false, q: '', pickGk: null}); break;   // a month's slab: its card's page, as from the Cards tab (g55)
     case 'hmdretry': HMD.st = 'idle'; break;
     case 'kinds': UI.modal = {kind: 'kinds'}; KST.note = ''; break;
-    case 'kmode': {                                       // By minimums <-> By hand: by hand starts from the kinds the minimums picked
-      const st = kindStats();
-      if (ds.v === 'hand' && !kHand()) { s.kinds = kindMask(st, k => k.meets); s.kmode = 'hand'; KST.note = st ? 'By hand, starting from the kinds your minimums picked.' : ''; save(); planChanged('kinds'); planChanged('kmode'); }
-      else if (ds.v === 'min' && kHand()) { s.kmode = 'min'; KST.note = ''; save(); planChanged('kmode'); }
-      break;
-    }
-    case 'kall': case 'knone': if (!kHand()) break; s.kinds = a === 'kall' ? kindMask(kindStats(), () => true) || 8191 : 0; KST.note = ''; save(); planChanged('kinds'); break;
-    case 'ktick': {                                       // a tick: by minimums it switches to by hand first, from the kinds the minimums picked
+    case 'kall': case 'knone': s.kinds = a === 'kall' ? kindMask(kindStats(), () => true) || 8191 : 0; KST.note = ''; save(); planChanged('kinds'); break;
+    case 'ktick': {                                       // a tick (the kinds are picked by hand only, g59)
       const g = +ds.v; if (!(g >= 0 && g < 13)) break;
-      if (!kHand()) { s.kinds = kindMask(kindStats(), k => k.meets); s.kmode = 'hand'; KST.note = 'Switched to By hand, starting from the kinds your minimums picked.'; planChanged('kmode'); } else KST.note = '';
-      s.kinds = (kMask() ^ (1 << g)) & 8191; save(); planChanged('kinds'); break;
+      KST.note = ''; s.kinds = (kMask() ^ (1 << g)) & 8191; save(); planChanged('kinds'); break;
     }
     case 'setslabs': s.slabs = setClamp('slabs', +ds.v || 10); save(); planChanged('slabs'); break;
     case 'slabshow': { UI.slabsHow = !UI.slabsHow; const b = $('sb-exp'), q = $('sb-how'); if (b) b.hidden = !UI.slabsHow; if (q) { q.textContent = UI.slabsHow ? 'Hide the Explanation' : 'How Is This Worked Out?'; q.setAttribute('aria-expanded', String(!!UI.slabsHow)); } return; }
@@ -3550,7 +3644,7 @@ document.addEventListener('input', e => {
   else if (k === 'tnote') UI.tnote = v;
   else if (k === 'q') { UI.q = v; const r = $('results'); if (r) r.innerHTML = resultsHtml(v, UI.pickGk || (sl && sl.gk)); }
   else if (k.startsWith('set:')) { const f = k.slice(4); S.settings[f] = f === 'show' ? v : v; save(); renderTop(); renderTabs(); if (f !== 'show') { planChanged(f); slabsPaint(); } }
-  else if (k.startsWith('num:')) { const f = k.slice(4), n = parseFloat(String(v).replace(/[%$\s]/g, '').replace(',', '.')); if (SET_LIM[f] && isFinite(n)) { S.settings[f] = setClamp(f, n); save(); renderTop(); renderTabs(); if (f !== 'rng') planChanged(f); slabsPaint(); if (UI.modal && UI.modal.kind === 'kinds') { KST.note = ''; kindsFill(); } } }
+  else if (k.startsWith('num:')) { const f = k.slice(4), n = parseFloat(String(v).replace(/[%$\s]/g, '').replace(',', '.')); if (SET_LIM[f] && isFinite(n)) { S.settings[f] = setClamp(f, n); save(); renderTop(); renderTabs(); if (f !== 'rng') planChanged(f); slabsPaint(); const kb = $('k-btn'); if (kb) { kb.outerHTML = kindsRowHtml(); oneLine(); } if (UI.modal && UI.modal.kind === 'kinds') { KST.note = ''; kindsFill(); } } }
   else if (k === 'recname') { if (UI.modal) UI.modal.name = v; }
   else if (k === 'hmdN') { /* kept on leaving the box */ }
   else if ((k === 'pct' || k === 'usd') && recOn()) recType(recOn(), k, v);
@@ -3564,7 +3658,7 @@ document.addEventListener('change', e => {
   if (el && el.id === 'vid-in') { const f = el.files && el.files[0]; el.value = ''; if (f) readVideo(f); return; }
   const k = el.dataset && el.dataset.in; if (!k) return;
   const sl = openSl();
-  if (k === 'pct' && sl) { const R = recOn(); el.value = (Math.round((R ? inRec(R.w, () => calc(sl)) : calc(sl)).dv * 1000) / 10).toFixed(1); paintSheetNumbers(); }
+  if (k === 'pct' && sl) { const R = recOn(); el.value = (Math.round((R ? inRec(R.w, () => calc(sl)) : calc(sl)).db * 1000) / 10).toFixed(1); paintSheetNumbers(); }
   else if (k === 'cgr' || k === 'cgd') { UI[k] = el.value; UI.cshow = 60; cardsPaint(); }
   else if (k.startsWith('set:')) { renderTop(); renderTabs(); }
   else if (k === 'hmdN') { const n = Math.round(parseFloat(el.value)); hmdSetN(isFinite(n) ? n : HMD.n); render(); }
@@ -3627,7 +3721,7 @@ function hmdRows(doc, mi, h, P) {
     const g = (v >> 10) & 15, grid = tabs[g]; if (!grid) continue;
     if (P.hand && !((P.kinds >> g) & 1)) continue;        // Kinds, by hand: only the ticked kinds, as the line read that month
     const t = [grid[0], grid.slice(1)], en = netOf(std, draw(qd, t, 0.5), P.disc);
-    if (P.minR > 0 && !(en / (buy + P.ship) >= P.minR - 1e-9)) continue;
+    if (P.roi && !(en / (buy + P.ship) >= P.minR - 1e-9)) continue;   // Show's Min ROI (the history holds no Card Ladder values, so here a slab's ROI is its kind's)
     const y = c[4 + h - 1];
     rows.push({cid: c[0], li: c[1], std, buy, en, t, pct: (v & 1023) === 1023 ? -1 : (v & 1023) / 1000, p: Math.min(cap, 1 - cdf(qd, t, be)), y: y == null ? null : y / (doc.yscale || 1000)});
   }
@@ -3674,7 +3768,7 @@ function hmdCell(doc, mi, h, P) {
 function hmdPlan() {                                      // Show's variables as the replay takes them; key: what a run stands for
   const doc = HMD.doc, s = S.settings, h = Math.max(1, +s.hold || 0);
   const P = {cap: numSet('capital'), disc: (+s.under || 0) / 100, ship: numSet('ship'), share: Math.min(1, 2 / slabsN()), bar: kHand() ? 0 : Math.min(capOf(D && D.fc), (+s.bar || 0) / 100), hand: kHand(), kinds: kHand() ? kMask() : 0,
-             minR: kHand() ? 0 : Math.max(0, +s.minRoi || 0) / 100, minS: Math.max(0, +s.minSales || 0), minS12: Math.max(0, +s.minSales12 || 0), gate: !!s.gate, order: s.order === 'chance' ? 'chance' : 'money', c: rngC()};
+             minR: minRoiOf(), roi: roiTest(), minS: Math.max(0, +s.minSales || 0), minS12: Math.max(0, +s.minSales12 || 0), gate: !!s.gate, order: s.order === 'chance' ? 'chance' : 'money', c: rngC()};
   return {P, h, N: Math.min(HMD.n, doc.months.length), key: JSON.stringify(P) + '|' + h + '|' + HMD.n + '|' + doc.t};
 }
 function hmdRun() {                                      // the last N months at Show's plan; kept until the plan or N changes
@@ -3759,7 +3853,7 @@ function hmdMonth(doc, r, P) {                             // a month opened: ho
     line('Chance the Plan Profits', r.p == null ? '-' : Math.round(r.p * 100) + '%', done && r.won != null ? Math.round(r.won * 100) + '%' : '-') +
     line('Slabs That Profited', done ? sh(r.sp, r.sn) : sh(pAll, r.rows.length), done ? sh(r.sw, r.sn) : '-') +
     (r.lo == null ? '' : '<span class="hfull"><span>Range (' + Math.round(P.c * 100) + '%)</span><span>' + sPct(r.lo / r.out) + ' to ' + sPct(r.hi / r.out) + '</span></span>') + '</div>';
-  const fun = [['Priced $' + KBAND[0] + ' to $' + KBAND[1].toLocaleString('en-US') + ' That Month', f[0]], ['Met Your Sales Minimums', f[1]], ['Not Beyond History', f[2]], ['In Your Kinds', r.n]];
+  const fun = [['Priced $' + KBAND[0] + ' to $' + KBAND[1].toLocaleString('en-US') + ' That Month', f[0]], ['Met Your Sales Minimums', f[1]], ['Not Beyond History', f[2]], [P.roi && P.minR > 0 ? 'In Your Kinds, at Your Min ROI' : 'In Your Kinds', r.n]];   // (the Min ROI here is on the kind's ROI: the history holds no Card Ladder values)
   const why = '<div class="hmwhy" id="hm-why"><span class="label">Why ' + nf(r.n) + ' Slab' + (r.n === 1 ? '' : 's') + '</span>' +
     fun.map((x, i) => '<div class="kfr"><span>' + x[0] + '</span><span>' + nf(x[1]) + '</span></div><div class="kbar' + (i === 3 ? ' pick' : '') + '"><i style="width:' + (f[0] > 0 ? Math.max(0.8, x[1] / f[0] * 100).toFixed(1) : 0) + '%"></i></div>').join('') +
     (r.over ? '<div class="hmhow">' + nf(r.over) + ' of the ' + nf(r.n) + ' Cost Over ' + money(r.per) + ' a Slab · Not Bought</div>' : '') + '</div>';
@@ -4190,7 +4284,7 @@ function picHtml(sl, x) {                                  // first thing on a s
 }
 // why a grade could not be bought at this price ('' = it could): plan()'s tests in plan()'s order (a test holds the two together)
 function whyNot(x) {
-  const s = S.settings, hand = kHand(), bar = hand ? 0 : Math.min(capOf(D && D.fc), s.bar / 100), minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0), minR = hand ? 0 : Math.max(0, +s.minRoi || 0) / 100;
+  const s = S.settings, hand = kHand(), bar = hand ? 0 : Math.min(capOf(D && D.fc), s.bar / 100), minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0);
   if (x.std == null) return cutWord('std', x);
   if (!(x.pay > 0)) return cutWord('ship', x);
   if (x.chance == null) return cutWord((x.flags || 0) & 256 ? 'beyond' : 'odds', x);
@@ -4199,8 +4293,8 @@ function whyNot(x) {
   if ((x.sold || 0) < minS) return cutWord('few', x);
   if (minS12 > 0 && (x.n12 || 0) < minS12) return cutWord('few12', x);
   if (hand && !(x.cell != null && (kMask() >> x.cell) & 1)) return cutWord('kind', x);
-  if (hand && x.dv != null && x.dv < (+s.under || 0) / 100 - 5e-4) return cutWord('price', x);
-  if (minR > 0 && !(x.roi != null && x.roi >= minR - 1e-9)) return cutWord('roi', x);
+  if (hand && !kRule2() && x.dv != null && x.dv < (+s.under || 0) / 100 - 5e-4) return cutWord('price', x);
+  if (roiLow(x)) return cutWord('roi', x);
   if (s.gate && marketDown()) return cutWord('red', x);
   return '';
 }
@@ -4208,7 +4302,7 @@ function whyNot(x) {
 // priced in that range, and under it the shipping makes nonsense - on the real data half of the first screens were $5 - $30
 // slabs "to buy" for a dollar or two. A slab on a table is judged as before; a card's sheet says why it is not in the list.
 const offBand = x => x.std != null && x.std < KBAND[0] ? 'Priced Under $50' : x.std > KBAND[1] ? 'Priced Over $5,000' : '';
-const cardVerdict = x => { const w = whyNot(x), b = w ? '' : offBand(x); return w ? ['no', 'Not a Buy', w] : b ? ['no', 'Clears Your Minimums', 'But ' + b] : ['ok', 'Could Buy at Your Settings', '']; };   // (b: the odds were measured on $50 to $5,000 slabs)
+const cardVerdict = x => { const w = whyNot(x), b = w ? '' : offBand(x); return w ? ['no', 'Not a Buy', w] : b ? ['no', kRule2() ? 'Clears Your Min ROI' : 'Clears Your Minimums', 'But ' + b] : ['ok', 'Could Buy at Your Settings', '']; };   // (b: the odds were measured on $50 to $5,000 slabs)
 const cardSlab = (cid, gk) => ({id: '~card', virt: 1, cid, gk, grader: String(gk).split('|')[0], cert: '', look: 'ok', how: 'name', st: 'new', mode: 'pct', vd: null, vp: null, at: Date.now()});
 // the plain reasons, read off the row itself: most grades stop here and are never priced (a half grade may be priced one grade down, so never here)
 function rowOut(r, gk, minS, minS12) {
@@ -4247,7 +4341,7 @@ function cardsBuild() {
   for (const o of CARDS.list) o.gs = o.rows.map(r => {
     const gk = D.gk[r[1]]; if (rowOut(r, gk, minS, minS12)) return {gk, ok: false};
     const x = calc(cardSlab(o.cid, gk)); if (whyNot(x) || offBand(x)) return {gk, ok: false};
-    return {gk, ok: true, ch: x.chance, pay: x.pay, std: x.std, pct: x.pct, ret: x.net != null && x.std > 0 && x.d < 1 ? Math.round(x.net / (x.std * (1 - x.d)) * 1000) : -1e9};
+    return {gk, ok: true, ch: x.chance, roi: x.roi, pay: x.pay, std: x.std, pct: x.pct, ret: x.net != null && x.std > 0 && x.d < 1 ? Math.round(x.net / (x.std * (1 - x.d)) * 1000) : -1e9};
   });
   CARDS.key = key; CARDS.res = null; CARDS.ms = Math.round(performance.now() - t0);
 }
@@ -4280,7 +4374,7 @@ function cardRow(q) {
   const c = D.cards[String(q.o.cid)], u = clImg(c[7], 225), tags = q.gs.filter(g => g.ok).concat(q.gs.filter(g => !g.ok)), n = q.buys.length;
   return '<button class="row crow' + (n ? '' : ' few') + '" data-a="card" data-cid="' + q.o.cid + '"><span class="cthumb">' + (picOk(u) ? '<img data-src="' + esc(u) + '" alt="" referrerpolicy="no-referrer" onerror="picBad(this)">' : '') + '</span>' +
     '<span class="rmain"><span class="rname">' + esc(c[0]) + '</span><span class="rsub">' + esc(cardSub(c)) + '</span><span class="gtags">' + tags.slice(0, 6).map(g => '<span class="gtag' + (g.ok ? ' ok' : '') + '">' + esc(gkLabel(g.gk)) + '</span>').join('') + (tags.length > 6 ? '<span class="gtag">+' + (tags.length - 6) + '</span>' : '') + '</span></span>' +
-    '<span class="rside">' + (n ? '<span class="' + pillCls({chance: Math.max(...q.buys.map(g => g.ch))}) + '">' + pctS(Math.max(...q.buys.map(g => g.ch))) + '</span><span class="small">from ' + money(Math.min(...q.buys.map(g => g.pay))) + '</span>' : '<span class="small muted">not a buy</span>') + '</span></button>';
+    '<span class="rside">' + (n ? roiPill(Math.max(...q.buys.map(g => g.roi == null ? -Infinity : g.roi))) + '<span class="small">from ' + money(Math.min(...q.buys.map(g => g.pay))) + '</span>' : '<span class="small muted">not a buy</span>') + '</span></button>';
 }
 const cardsMoreBtn = (n, all) => n < all ? '<button class="btn" data-a="cmore" id="cards-more">Show ' + Math.min(60, all - n) + ' more (' + (all - n).toLocaleString('en-US') + ' left)</button>' : '';
 function cardsBodyHtml() {
@@ -4358,7 +4452,7 @@ function cardAddTo(id) {                                   // the slab on the ta
   const c = UI.cardSl, back = !!UI.cardAdd; if (!UI.card || !c) return;
   const tid = id === 'new' ? newTable() : id, T = tableOf(tid); if (!T) return;
   const sl = {id: 's' + (S.seq++) + '-' + Date.now().toString(36), t: tid, grader: c.grader, cert: '', at: Date.now(), look: 'ok', how: 'name', byName: 1, mode: c.mode, vd: c.vd, vp: c.vp, st: c.st, cid: c.cid, gk: c.gk};
-  if (c.vpTxt != null) sl.vpTxt = c.vpTxt; if (c.pkOk) sl.pkOk = c.pkOk;
+  if (c.vpTxt != null) sl.vpTxt = c.vpTxt; if (c.pkOk) sl.pkOk = c.pkOk; if (c.basis) sl.basis = c.basis;
   S.slabs[sl.id] = sl; save();
   const one = mergeNamed(true).some(q => q.b === sl.id), nm = (D.cards[String(c.cid)] || [''])[0];
   UI.card = null; UI.cardPick = false;
