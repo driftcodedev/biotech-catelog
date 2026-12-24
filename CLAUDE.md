@@ -6829,6 +6829,22 @@ and the site password once), and the old screen's two other jobs kept as small b
   side is tested on the forecast / trend parts alone.
   TESTS: site/g123_t1 (89: g121's, the sample record under the new rule, an older sample made again), g123_t2 (36).
 
+- **DETAILS: SHOW'S NOTES, PAGE BY PAGE (2026-12-24, g124; phone app g62, sw.js ssc-v83; the phone only).** Brett: "In the Shows tab above
+  the Sync Website button, I would like to have a Details button ... different sections, kind of like different pages on OneNote ...
+  condensed and clear. I would rather not have too much detail and too much fluff"; he describes the pages one at a time ("if it looks
+  good, then we can move forward and describe the next section"). app.js, the DETAILS block: DETAILS = the pages in order ({k, t, s, c,
+  html()}) - A NEW PAGE IS ONE MORE ENTRY; UI.det = null | 'list' | a page's key; Android's Back goes page -> list -> Show (DET.n history
+  entries, taken out again when a tab is tapped); render() leaves a page standing (data-dg), so a read arriving does not move it. Blue is
+  the CL Price and amber the CL Value throughout (.dt --p / --v, checked for colour blindness).
+  PAGE 1, CL PRICE VS CL VALUE (dtPrice): the two on one made-up example of five sales ($96, $100, $104, $110, $150: CL Price $105, plain
+  average $112, CL Value $153 with the index up 2%), why the price is more accurate, both formulas worked out, how the number of sales
+  matters. WHERE ITS FACTS COME FROM: the formula = cl_sales.py standard() / hl(); the accuracy figures = card-data research E173
+  (notes/16: a few of a busy month's sales against the whole month's, the last sale standing in for the value) and E180 (notes/21: the
+  value does ~82% of the moving when the two differ); the CL Value = Card Ladder's own help pages, in our words: latest sale x index
+  today / index on the sale's day; confidence 5 = sold within 2 weeks, 4 a month, 3 three months, 2 six, 1 older - recency only; cards
+  without a "Ladder Profile" get outliers dropped first. IF THE CL PRICE'S RULE CHANGES (windows, 3 sales, 60 sales), CHANGE THE PAGE TOO.
+  Test t11.js: 28 checks, 440 - 320 px, the other tabs word for word as g61.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
