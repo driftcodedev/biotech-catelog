@@ -356,3 +356,16 @@ select.input{padding:0 8px;min-width:0;flex:1}
 /* the three boxes on top of a card's page: their small lines on one line (g51) */
 #sh-kpis .kpi{padding:10px 8px}
 #sh-kpis .kpi .s{letter-spacing:-.01em}
+
+/* a month opened in How The Model Performs: how it was measured, a table, why so many slabs (g52) */
+.hmdslabs{gap:10px}
+.hmhow{font-size:12px;color:var(--mu)}
+.hmt{gap:7px 16px;padding:10px 12px;border:1px solid var(--ln2);border-radius:10px;background:rgba(255,255,255,.02)}
+.hmt .hfull{grid-column:1 / -1;display:flex;justify-content:space-between;gap:10px;white-space:nowrap}
+.hmt>span:not(.hfull),.hmt>b{white-space:nowrap}
+.hmwhy{padding:10px 12px 6px;border:1px solid var(--ln2);border-radius:10px;background:rgba(255,255,255,.02)}
+.hmwhy .label{display:block;margin-bottom:6px}
+.hmwhy .hmhow{margin:2px 0 4px}
+.hmlist{margin-top:2px;align-items:baseline}
+@media (max-width:389px){.hmt{gap:7px 10px;font-size:13px;padding:10px}.hmwhy{padding:10px 10px 6px}}
+@media (max-width:340px){.hmt{font-size:12px;gap:7px 8px}.hmlist .label{letter-spacing:.01em}}
