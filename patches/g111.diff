@@ -1,0 +1,668 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 68f20f8..eb258ff 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -6560,6 +6560,29 @@ and the site password once), and the old screen's two other jobs kept as small b
+   t_gplan110.py. NEXT (update 2): a tap on a record opens Tables, Buys and Show as they were, read-only, with "Everything
+   recommended" (Show's CURRENT variables, no capital limit: every qualifying slab plus what was bought) and "What you
+   bought", each predicted vs actual at the hold's end, and "Use this show's settings" / "Put mine back".
++  (Built differently in g49, below: at the SHOW'S OWN variables, not Show's current ones; no settings buttons.)
++
++- **RECORDS THAT OPEN, HOW THE MODEL PERFORMS (2026-12-23, g111; phone g49, sw.js ssc-v70).** Designed with Brett over three
++  mocks in the chat ("please proceed with build"). RECORDS: a show has two lines - To buy ("we assume infinite money and that
++  all of the top buys were purchased": plan(true), the show's own variables and data, no capital, no most-per-slab, the bought
++  slabs judged like the rest, so a slab can be in both, tagged "bought"; No deal slabs stay out) and Bought - each with
++  Predicted, So far and Net (So far = itemNow, as g48's: today's going price less the fee, the shipping, the price paid). A
++  line opens to its slabs, a slab to the Tables tab's sheet, drawn with the recorded show standing in for the app's (inRec
++  swaps S, D, IDX and READS.map while a function runs, never across an await; outRec goes back for today's prices). UI.sheet
++  is then 'rec:<record>:<slab>' (recOn). Left off that sheet: the eBay check, Find the card, Remove (the record's data holds
++  the show's own cards only). A price or status changed there (recAct, recType -> recEdited -> recKeep) goes into the record:
++  the list at once, IndexedDB after 0.5 s, the website about 4 s after the last change under the same id; when the show is
++  still on Tables the same slab there is changed too, else the next Record Show would put the old price back. The two lists
++  sit in ssc-recs (buy, got: recItem); a g48 record gets them the first time History is opened (recUpgrade). SAMPLE RECORD:
++  while sample slabs are on the phone, a "Sample show" of three weeks before (ssc-rec-demo; invented prices moved by
++  demoDrift), changeable, never sent, gone with the sample show. HOW THE MODEL PERFORMS (was How the model did; the website's
++  box keeps its name): a line saying it uses Show's settings, the months box, months profited with a bar, a table predicted /
++  actual, the symbols, one line a month ("Jun 26": predicted, range, actual). No in range / below tags: the dot is green for a
++  profit, yellow for a loss inside the range, red for a loss below it. The notes on a whole plan and on hindsight and the stars
++  went. The scale is drawn for the widest Range (95%: wlo / whi), so it stands still when Range changes. Both sections and
++  the records' lines remember open or shut (ssc-hist-open). FIXED: after typing in a box on Show the first tap on a tab was
++  lost (leaving the box redrew the tab bar between the finger's down and up); renderTabs now redraws only on a change. Test:
++  45 checks in a phone-sized Chromium on invented data (the replay's figures equal g48's; a record made by g48 opened by g49).
+ 
+ ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
+ Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
+diff --git a/page/app/app.css b/page/app/app.css
+index 77b0f63..92d9d95 100644
+--- a/page/app/app.css
++++ b/page/app/app.css
+@@ -245,43 +245,51 @@ button.rvb:disabled,button.tbtn:disabled{opacity:.4;cursor:default}
+ .hmdhead{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;padding:0;color:var(--tx);cursor:pointer;text-align:left;font:inherit}
+ .foldt{font:600 16px 'Space Grotesk',Inter,sans-serif}
+ .hmdhead{min-height:32px}
+-.hmdk{grid-template-columns:repeat(2,minmax(0,1fr))}
+-.hmdk .kpi{background:var(--s2);border-color:transparent}
+-.hmdk .kpi .label{text-transform:none;letter-spacing:0;font-weight:500;color:var(--mu)}
+-.hmdk .kpi .v{font-size:16px;white-space:normal}
++.hsec{border-top:1px solid var(--ln2);padding-top:10px}
++.hbig{font:700 22px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums}
++.hwon{height:8px;border-radius:4px;background:var(--rd);overflow:hidden;margin-top:6px}.hwon i{display:block;height:8px;background:var(--gr)}
++.htab{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:9px 16px;align-items:baseline;font-size:14px;font-variant-numeric:tabular-nums}.htab .r{text-align:right}
++.hh{font-size:12px;color:var(--mu)}
+ .hmdtop{border-bottom:0;padding:0}
+ .hleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mu);align-items:center}
+-.hleg i{display:inline-block;vertical-align:middle}.hleg .hband{width:22px;height:8px}.hleg .hpred{height:12px}.hleg .hdot{margin-right:2px}
+-.hband{background:rgba(90,169,255,.3);border-radius:5px}
++.hleg i{display:inline-block;vertical-align:middle}.hleg .hband{width:22px;height:10px}.hleg .hpred{height:12px}.hleg .hdot{margin-right:2px}.hlegs{display:flex;flex-direction:column;gap:5px}
++.hband{background:rgba(90,169,255,.42);border:1px solid var(--bl);border-radius:5px}
+ .hpred{width:2px;background:#D5DDE6}
+ .hdot{width:9px;height:9px;border-radius:50%;flex:none}
+-.hyr{font:600 12px Inter,sans-serif;color:var(--mu);border-top:1px solid var(--ln2);padding:9px 0 0}
+-.hmdrow{border-top:1px solid var(--ln2)}.hyr + .hmdrow{border-top:0}
+-.hmo{display:grid;grid-template-columns:58px minmax(0,1fr) 62px;gap:8px;align-items:center;width:100%;min-height:44px;background:none;border:0;padding:8px 0;color:var(--tx);text-align:left;font:inherit;font-size:14px;cursor:pointer}
+-.hmo:disabled{cursor:default;color:var(--tx)}
++.hmdrow{border-top:1px solid var(--ln2)}
++.hmo{display:grid;grid-template-columns:62px 52px minmax(0,1fr) 52px;gap:8px;align-items:center;width:100%;min-height:44px;background:none;border:0;padding:8px 0;color:var(--tx);text-align:left;font:inherit;font-size:13px;cursor:pointer}
++.hmo:disabled{cursor:default;color:var(--tx)}.hmo.hh{min-height:0;padding:0 0 6px;font-size:12px;color:var(--mu);cursor:default}
++.hn{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.hnone{grid-column:3 / 5}
+ .hname{display:flex;align-items:center;gap:6px;white-space:nowrap}
+-.hmid{min-width:0;display:flex;flex-direction:column;gap:3px}
+ .htrack{position:relative;display:block;height:18px}
+-.htrack i{position:absolute}.htrack .hzero{top:0;bottom:0;width:1px;background:#4A5663}.htrack .hband{top:4px;height:10px}.htrack .hpred{top:2px;height:14px;margin-left:-1px}.htrack .hdot{top:4px;width:10px;height:10px;margin-left:-5px;box-shadow:0 0 0 2px var(--s1)}
+-.hnums{display:flex;justify-content:space-between;gap:6px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+-.hside{text-align:right}
+-.htag{display:inline-block;font:600 11px Inter,sans-serif;padding:3px 7px;border-radius:7px;background:var(--s2);color:#B7C1CC;white-space:nowrap}
+-.htag.ok{background:rgba(61,214,140,.16);color:var(--grt)}.htag.mid{background:rgba(242,184,75,.16);color:#F7CB72}.htag.bad{background:rgba(255,90,82,.16);color:var(--rdt)}
+-.hmd b.kup,.recrow b.kup{color:var(--grt)}.hmd b.kdn,.recrow b.kdn{color:var(--rdt)}
++.htrack i{position:absolute}.htrack .hzero{top:0;bottom:0;width:1px;background:#4A5663}.htrack .hband{top:4px;height:10px}.htrack .hpred{top:0;height:18px;margin-left:-1px}.htrack .hdot{top:4px;width:10px;height:10px;margin-left:-5px;box-shadow:0 0 0 2px var(--s1)}
++.hmd b.kup,.recrow .kup,.recbig .kup{color:var(--grt)}.hmd b.kdn,.recrow .kdn,.recbig .kdn{color:var(--rdt)}
+ .hmdslabs{display:flex;flex-direction:column;gap:4px;padding:0 0 12px}
+ .hsl{border-top:1px solid var(--ln2);padding:6px 0 0;font-size:13px}
+ .hsl .rtmini{margin:4px 0 6px}
+ .hsln{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .hslv{flex:none;font-variant-numeric:tabular-nums}
+ .recrow{border-top:1px solid var(--ln2);padding:10px 0 2px;display:flex;flex-direction:column;gap:4px}
+-.recfig{display:flex;align-items:center;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
++.recbar{height:6px;border-radius:3px;background:var(--s2);overflow:hidden}.recbar i{display:block;height:6px;background:var(--bl)}
++/* a record's lines and its slabs (g49): name · predicted · so far · net · › */
++.recg{display:grid;grid-template-columns:minmax(0,1fr) 56px 54px 62px 8px;gap:6px;align-items:center;width:100%;font-size:13px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
++.recg.hh{font-size:12px;padding-top:4px}.recg>span:not(.recn){min-width:0}
++button.recg{background:none;border:0;border-top:1px solid var(--ln2);padding:8px 0;min-height:48px;color:var(--tx);font:inherit;font-size:13px;font-variant-numeric:tabular-nums;text-align:right;cursor:pointer}
++button.recg:disabled{color:var(--tx);cursor:default}button.recl:disabled .recn{grid-column:1 / 6}
++.recl .kup,.recl .kdn{font-weight:600}
++.recn{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left}.recn .muted{font-size:12px}
++.recel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
++.recwr{white-space:normal}
++button.recs{padding-left:10px;background:rgba(255,255,255,.02)}
++.rectag{display:inline-block;font:600 11px Inter,sans-serif;padding:1px 6px;border-radius:6px;background:var(--s2);color:#B7C1CC;white-space:nowrap}.rectag.am{background:rgba(242,184,75,.16);color:#F7CB72}
++.recbig{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.recbig div{background:var(--s2);border-radius:10px;padding:8px 10px;min-width:0}.recbig span{display:block;font-size:12px;color:var(--mu)}.recbig b{font:700 17px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums}.recbig i{font-style:normal;font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums}
+ .bboxes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr) minmax(0,1fr);gap:6px}
+ .bbox{background:var(--s2);border-radius:10px;padding:8px 4px;text-align:center;min-width:0}
+ .bbox b{display:block;font:700 16px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+ .bbox i{font-style:normal;font-weight:500;color:var(--mu);font-size:14px}
+ .bbox span{font-size:11px;color:var(--mu)}
+ .recrow .spread .small{white-space:nowrap;flex:none}
+-@media (max-width:389px){.bboxes{grid-template-columns:minmax(0,.8fr) minmax(0,2.2fr) minmax(0,1fr)}.bbox b{font-size:14px}.bbox i{font-size:12px}.bbox span{white-space:nowrap;letter-spacing:-.01em}.hmo{grid-template-columns:50px minmax(0,1fr) 56px;gap:6px}.hnums{flex-wrap:wrap;gap:0 6px}}
++@media (max-width:389px){.bboxes{grid-template-columns:minmax(0,.8fr) minmax(0,2.2fr) minmax(0,1fr)}.bbox b{font-size:14px}.bbox i{font-size:12px}.bbox span{white-space:nowrap;letter-spacing:-.01em}.hmo{grid-template-columns:58px 48px minmax(0,1fr) 48px;gap:6px;font-size:12px}.hmo.hh{font-size:10.5px}.recg{grid-template-columns:minmax(0,1fr) 50px 48px 56px 8px;gap:5px}button.recg{font-size:12px}}
+ .sbrng .frow{padding:2px 0 0}
+ /* Real or fake? - the slab checklist (2026-12-10) */
+ .chkrow{display:flex;gap:10px;align-items:flex-start;width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:10px;padding:9px 10px;color:var(--tx);text-align:left;font:inherit;font-size:13px;line-height:1.35;cursor:pointer}
+diff --git a/page/app/app.js b/page/app/app.js
+index 22774b1..ec663ae 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -66,6 +66,7 @@ const HMD_N = 'ssc-hmd-n';
+ const HMD = {n: Math.max(1, +LS.get(HMD_N, 12) || 12), doc: null, st: 'idle', err: '', key: '', res: null, busy: false, bad: '', mo: '', all: false};
+ // HISTORY (g48): its two fold-down sections, open or not
+ const HIST_OPEN = 'ssc-hist-open', HIST = Object.assign({rec: true, mod: false}, LS.get(HIST_OPEN, {}) || {});
++if (!HIST.sub || typeof HIST.sub !== 'object') HIST.sub = {};   // the records' own lines (To buy, Bought), open or not: {'<record>:buy': 1} (g49)
+ 
+ /* ---------------- small helpers ---------------- */
+ function money(v) { if (v == null || !isFinite(v)) return '-'; const a = Math.abs(v); const s = a >= 100 ? Math.round(a).toLocaleString('en-US') : a.toFixed(2); return (v < 0 ? '-$' : '$') + s; }
+@@ -194,7 +195,8 @@ let UI = {tab: 'tables', openTable: null, sheet: null, view: 'slab', rec: false,
+   test: false, scanMsg: null, tpol: false, tdist: '', tnote: '', find: '',
+   card: null, cardSl: null, cardAdd: null, cardPick: false, picBig: false, cq: '', cmode: 'buy', cgr: '', cgd: '', cshow: 60, ctop: 0};   // the Cards tab (g42)
+ // the slab whose sheet is open: one on a table, or the Cards tab's card (on no table, saved nowhere)
+-const openSl = () => UI.card ? UI.cardSl : UI.sheet ? S.slabs[UI.sheet] : null;
++// - or a slab of a recorded show, opened from History (UI.sheet = 'rec:<record>:<slab>', recOn; g49)
++const openSl = () => UI.card ? UI.cardSl : UI.sheet ? (recOn() || {sl: S.slabs[UI.sheet]}).sl : null;
+ let SAVE_T = 0;
+ function save() { clearTimeout(SAVE_T); SAVE_T = setTimeout(() => LS.set(STATE_STORE, S), 150); }
+ const slabsArr = () => Object.values(S.slabs);
+@@ -599,12 +601,13 @@ function pkWords(x) {                        // each sign in a sentence (the web
+ // 0.1% - the website's graded_fc.js fcgOrderMoney, 2026-12-08, Brett: "sorted by what's going to make the most money"), then
+ // best chance (to the whole percent), the tie-breaker, dearer slab; no slab over twice the average
+ // (capital x 2 / Slabs to buy, 2026-12-21), up to the capital; the chance bar, the min sales last month, and the market gate as the website's
+-function plan() {
+-  const s = S.settings, hand = kHand(), mask = kMask(), ask = (+s.under || 0) / 100, cap = numSet('capital'), per = cap * Math.min(1, 2 / slabsN()), bar = hand ? 0 : Math.min(capOf(D && D.fc), s.bar / 100), minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0);   // a bar above the cap (set before 2026-11-23) counts as the cap
++// free (g49, a recorded show's To buy): as if the money had no end - no capital, no most-per-slab, and what was bought is judged like the rest
++function plan(free) {
++  const s = S.settings, hand = kHand(), mask = kMask(), ask = (+s.under || 0) / 100, cap = free ? Infinity : numSet('capital'), per = free ? Infinity : cap * Math.min(1, 2 / slabsN()), bar = hand ? 0 : Math.min(capOf(D && D.fc), s.bar / 100), minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0);   // a bar above the cap (set before 2026-11-23) counts as the cap
+   const gated = !!(s.gate && marketDown());
+   const all = slabsArr().map(sl => ({sl, x: calc(sl)}));
+   let spent = 0; all.forEach(o => { if (o.sl.st === 'bought' && o.x.pay > 0) spent += o.x.pay; });
+-  let left = cap - spent;
++  let left = free ? Infinity : cap - spent;
+   // THE MINIMUM ROI PER SLAB (2026-11-23, Brett: "it would be card specific. So if I say 10% that I would only want to see cards,
+   // that would give me 10% ROI"): a slab's expected ROI over your hold, at its price, against the Kinds pop-up's box (0 = none);
+   // under it the slab stays on its table, dimmed, and out of your buys - as the website's Recording does. (The minimum net
+@@ -620,7 +623,7 @@ function plan() {
+   // BUY FIRST (2026-12-10, as the website's Your plan): Most money = the return on the money first; Best chance of profit = the chance first
+   const byChance = (a, b) => (Math.round(b.x.chance * 100) - Math.round(a.x.chance * 100)) || ((b.x.pct || 0) - (a.x.pct || 0)) || ((b.x.std || 0) - (a.x.std || 0));
+   const order = s.order === 'chance' ? byChance : (a, b) => (ret(b.x) - ret(a.x)) || byChance(a, b);
+-  all.filter(o => o.sl.st !== 'bought' && o.sl.st !== 'declined' && o.x.pay > 0 && o.x.chance != null && o.x.chance >= bar && confirmed(o.sl))
++  all.filter(o => (free || o.sl.st !== 'bought') && o.sl.st !== 'declined' && o.x.pay > 0 && o.x.chance != null && o.x.chance >= bar && confirmed(o.sl))
+     .sort(order).forEach(o => {
+       if (susOf(o.sl, o.x)) return;                         // kept out for its price (a sign the history cannot test): on its table, never in your buys
+       if ((o.x.sold || 0) < minS) { few[o.sl.id] = 1; return; }
+@@ -899,6 +902,9 @@ function recOut(real, id, day, name) {
+   const plan = xs.length ? {head: Object.assign({spent: r2(xs.reduce((a, x) => a + x.pay, 0)), rng: Math.round(rngC() * 100), holds: [1, 2, 3, 4, 5, 6].map(h => { const mc = basket(xs, h); return mc ? [r2(mc.mean), r2(mc.lo), r2(mc.hi), Math.round(mc.p * 1000) / 1000] : null; })}, both), slabs: xs.map(x => [x.sl.cid, x.sl.gk].concat(code(x)))} : null;
+   return {spot, plan, xs, got: got.length};
+ }
++const fcKeyOf = d => String(d.built || '') + '|' + ((d.fc && d.fc.month) || '');
++// a record's figures for the list: what the bought slabs cost and were predicted to net, with the basket's range
++const recPred = xs => { const mc = xs.length ? basket(xs, +S.settings.hold || 0) : null; return {pay: r2(xs.reduce((a, x) => a + x.pay, 0)), net: r2(xs.reduce((a, x) => a + (x.net || 0), 0)), lo: mc ? r2(mc.lo) : null, hi: mc ? r2(mc.hi) : null, rng: Math.round(rngC() * 100)}; };
+ async function recordShow(name) {                          // -> true once this phone has the record (the website's part may still wait)
+   const why = recWhyNot(); if (why) { UI.recMsg = why; render(); return false; }
+   const real = slabsArr().filter(sl => !sl.demo).sort((a, b) => a.at - b.at), old = S.rec || null, now = nextT(), id = old ? old.id : now, day = old ? old.day : todayStr(), nm = String(name || recName()).slice(0, 80);
+@@ -906,7 +912,7 @@ async function recordShow(name) {                          // -> true once this
+   const cids = new Set(real.filter(sl => sl.cid != null).map(sl => sl.cid)), pick = (o, ks) => { const r = {}; for (const k of ks) if (o && o[k] != null) r[k] = o[k]; return r; };
+   const certs = {}, reads = {};
+   for (const sl of real) if (sl.cert) { const k = (sl.grader === 'cgc' ? 'c' : 'p') + sl.cert, c = CS && CS.certs[k], rd = READS.map.get(sl.grader + ':' + sl.cert); if (c) certs[k] = c; if (rd) reads[sl.grader + ':' + sl.cert] = rd; }
+-  const fcKey = String(D.built || '') + '|' + ((D.fc && D.fc.month) || '');
++  const fcKey = fcKeyOf(D);
+   const rec = JSON.parse(JSON.stringify({id, name: nm, day, t: now, settings: s, tables: S.tables.filter(t => !String(t.id).startsWith('d') || real.some(sl => sl.t === t.id)), slabs: Object.fromEntries(real.map(sl => [sl.id, sl])), marks: pick(S.marks, [...cids].map(String)),
+     d: {v: D.v, built: D.built, lastm: D.lastm, gk: D.gk, rows: D.rows.filter(r => cids.has(r[0])), cards: pick(D.cards, [...cids].map(String)), sig: pick(D.fc && D.fc.sig, [...cids].map(String)), fcKey}, cs: CS ? {gk: CS.gk, certs} : null, reads,
+     out: {spot: O.spot, plan: O.plan, del: !O.plan && !!(old && old.plan)}, rev: now}));
+@@ -916,8 +922,8 @@ async function recordShow(name) {                          // -> true once this
+     await rdbDo('recs', 'readwrite', o => o.put(rec)); RECMEM.delete(id);
+     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+   } catch (e) { RECMEM.set(id, rec); kept = String((e && e.message) || e); }
+-  const mc = O.xs.length ? basket(O.xs, +s.hold || 0) : null, P = {pay: r2(O.xs.reduce((a, x) => a + x.pay, 0)), net: r2(O.xs.reduce((a, x) => a + (x.net || 0), 0)), lo: mc ? r2(mc.lo) : null, hi: mc ? r2(mc.hi) : null, rng: Math.round(rngC() * 100)};
+-  LS.set(RECS, [{id, name: nm, day, t: now, hold: +s.hold || 0, ship, n: real.length, tn: rec.tables.length, nb: O.got, pred: P, b: O.xs.map(x => [x.sl.cid, x.down || x.sl.gk, r2(x.pay), r2(x.net), r2(x.std)]), kept: kept ? 0 : 1}].concat(recList().filter(q => q.id !== id)).sort((a, b) => b.id - a.id));
++  { const w = RW.get(String(id)); if (w) clearTimeout(w.tm); RW.delete(String(id)); }   // (opened from History meanwhile: read again)
++  LS.set(RECS, [Object.assign({id, name: nm, day, t: now, hold: +s.hold || 0, ship, n: real.length, tn: rec.tables.length, nb: O.got, pred: recPred(O.xs), kept: kept ? 0 : 1}, recLists())].concat(recList().filter(q => q.id !== id)).sort((a, b) => b.id - a.id));
+   S.rec = {id, t: now, day, name: nm, sig: recSig(), plan: !!O.plan}; save();
+   if (!old) LS.set(SHOW_N, showNext());
+   LS.set(RECQ, (LS.get(RECQ, []) || []).filter(q => q[0] !== id).concat([[id, now]]));
+@@ -958,6 +964,155 @@ function recFlush() {
+   return RECQ_ON;
+ }
+ 
++/* ---------------- A RECORDED SHOW, OPENED (g49, 2026-12-23) ----------------
++   Brett: "I'd like to see predicted and actual for all to buys and what was actually purchased. For to buys.. we assume infinite
++   money and that all of the top buys were purchased. And then when I click the top buys or the purchases ... It shows all of the
++   cards predicted and actual percent roi and the actual dollar net. And if I click the card it opens in the same way as the cards
++   on the tables tab does. And in there I can change the variables in case I mistaken recorded buying for wrong price."
++   THE SHOW AS IT WAS (RW: the records read back, by id): its tables, slabs and Show's variables, the card data's rows of its
++   cards and that day's odds. inRec(w, fn) runs fn with S, D, IDX standing for it, so calc, plan and the sheet work it out by
++   the same code as on the day; outRec(fn), from inside, runs fn on the app's own again. fn never waits for anything: the two
++   are swapped only while it runs.
++   TO BUY = plan(true) at the show's own variables: every slab that passed, money without end, the bought ones judged like the
++   rest (so a slab can be in both lists). BOUGHT = marked Bought, with a card and a price. Both are kept in the list of records
++   (buy / got, one recItem a slab), so History needs the record itself only to open a slab. A record from g48 has neither yet:
++   recUpgrade reads it back once and works them out.
++   A CHANGE on the sheet (the price, the status) goes into the record: its figures at once, the phone's store within half a
++   second, the website a few seconds after the last one (the same id: it replaces the record there). When it is the show still
++   on the Tables tab, the same slab there gets the same change - or the next Record Show would put the old price back. */
++const REC_DEMO = 'ssc-rec-demo', REC_KEYS = ['st', 'vd', 'vp', 'vpTxt', 'mode', 'pkOk', 'chk'];
++const RW = new Map(), RWQ = new Map();
++let RW_ON = null, RW_LIVE = null;                          // the record standing in now; what it stands in for
++function inRec(w, fn) {
++  if (!w || RW_ON) return fn();
++  const live = {S, D, IDX, map: READS.map}, m = READS.map, rd = (w.rec && w.rec.reads) || {};
++  RW_LIVE = live; RW_ON = w; S = w.S; if (!w.demo) { D = w.D; IDX = w.IDX; READS.map = {get: k => m.get(k) || rd[k]}; }
++  try { return fn(); } finally { S = live.S; D = live.D; IDX = live.IDX; READS.map = live.map; RW_ON = null; RW_LIVE = null; }
++}
++function outRec(fn) {
++  if (!RW_ON) return fn();
++  const w = RW_ON, live = RW_LIVE, in_ = {S, D, IDX, map: READS.map};
++  RW_ON = null; RW_LIVE = null; S = live.S; D = live.D; IDX = live.IDX; READS.map = live.map;
++  try { return fn(); } finally { RW_ON = w; RW_LIVE = live; S = in_.S; D = in_.D; IDX = in_.IDX; READS.map = in_.map; }
++}
++// the slab of a record whose sheet is open: {w, sl, id} or null
++function recOn() {
++  const m = UI.card ? null : /^rec:([^:]+):(.+)$/.exec(UI.sheet || ''), w = m && RW.get(m[1]), sl = w && w.S.slabs[m[2]];
++  return sl ? {w, sl, id: m[1]} : null;
++}
++function recWorld(id) {                                    // -> the record read back (null: this phone has it no more)
++  id = String(id);
++  if (id === 'demo') return Promise.resolve(demoWorld());
++  if (RW.has(id)) return Promise.resolve(RW.get(id));
++  if (!RWQ.has(id)) RWQ.set(id, (async () => {
++    const r = await recGet(+id); if (!r) return null;
++    let f = null; try { f = await rdbDo('fc', 'readonly', o => o.get(r.d.fcKey)); } catch (e) { /* below */ }
++    if (!f && D && D.fc && fcKeyOf(D) === r.d.fcKey) f = D.fc;
++    const d = Object.assign({}, r.d, {fc: f ? Object.assign({}, f, {sig: r.d.sig || {}}) : null});
++    const w = {id, rec: r, S: {settings: Object.assign({}, DEFAULTS, r.settings), tables: r.tables || [], slabs: r.slabs || {}, marks: r.marks || {}, seq: 1}, D: d, IDX: buildIdx(d)};
++    RW.set(id, w); return w;
++  })().finally(() => RWQ.delete(id)));
++  return RWQ.get(id);
++}
++// one slab of a list: [slab, card (a sample: -1 - its place in the samples), the grade it is priced as, paid, predicted net, CL price, "price looks fine"]
++const recItem = x => [x.sl.id, x.sl.demo ? -1 - x.sl.c : x.sl.cid, x.down || x.gk, r2(x.pay), r2(x.net), r2(x.std), x.sl.pkOk || 0];
++function recLists() {                                      // To buy and Bought of the show standing (the app's, or inside inRec a record's)
++  const mine = o => RW_ON && RW_ON.demo ? true : !o.sl.demo, P = plan(true);
++  return {buy: P.chosen.filter(mine).map(o => recItem(o.x)), red: P.blocked.filter(mine).length, got: P.all.filter(o => mine(o) && o.sl.st === 'bought' && identified(o.sl) && o.x.std != null && o.x.pay > 0).sort((a, b) => a.sl.at - b.sl.at).map(o => recItem(o.x))};
++}
++const recSet = (id, o) => LS.set(RECS, recList().map(q => String(q.id) === String(id) ? Object.assign({}, q, o) : q));
++const RECUP = new Set();
++function recUpgrade(q) {                                   // a record from before g49: its two lists, worked out once
++  if (RECUP.has(q.id)) return; RECUP.add(q.id);
++  recWorld(q.id).then(w => { recSet(q.id, w && w.D.fc ? inRec(w, recLists) : {gone: 1}); if (UI.tab === 'hist' && !UI.sheet) render(); }).catch(() => { setTimeout(() => RECUP.delete(q.id), 30000); });
++}
++// what a list's slabs would make sold today: each at what the app expects it to go for now (the going price - what its
++// prediction was read at, too), less eBay's fee, the shipping and what was paid. {net, out} or null
++function itemNow(q, it) {
++  const [sid, cid, gk, pay, , , ok] = it; let go = null;
++  if (cid < 0) { const x = calc({demo: true, c: -1 - cid, st: 'bought', vp: pay}); go = x.go * demoDrift(-1 - cid); }
++  else { if (!D || !IDX || !gk) return null; go = calc({id: sid, cid, gk, grader: String(gk).split('|')[0], look: 'ok', st: 'bought', vp: pay, pkOk: ok || undefined}).go; }
++  return go == null || !(pay > 0) ? null : {net: go * (1 - FEE) - q.ship - pay, out: pay + q.ship};
++}
++function listFigs(q, L) {                                  // a list added up: {n, pay, pred (ROI), now (ROI), net}
++  const o = {n: L.length, pay: 0, pred: null, now: null, net: null}; let pn = 0, po = 0, an = 0, ao = 0;
++  for (const it of L) { o.pay += it[3] || 0; if (it[4] != null) { pn += it[4]; po += it[3] + q.ship; } const x = itemNow(q, it); if (x) { an += x.net; ao += x.out; } }
++  if (po > 0) o.pred = pn / po; if (ao > 0) { o.now = an / ao; o.net = an; }
++  return o;
++}
++// -- a change on the sheet of a record's slab
++function recAct(R, a, ds) {
++  const {w, sl} = R, was = recSnap(sl);
++  inRec(w, () => {
++    if (a === 'mode') sl.mode = ds.v;
++    else if (a === 'pct') setPct(sl, parseFloat(ds.v));
++    else if (a === 'pctstep') setPct(sl, Math.round(calc(sl).dv * 1000) / 10 + parseFloat(ds.d));
++    else if (a === 'resetask') { sl.vd = null; sl.vp = null; sl.vpTxt = null; }
++    else if (a === 'st') sl.st = sl.st === ds.v ? 'new' : ds.v;
++    else if (a === 'chk') { sl.chk = sl.chk || {}; if (sl.chk[ds.v]) delete sl.chk[ds.v]; else sl.chk[ds.v] = 1; }
++    else if (a === 'pkok') { const x = calc(sl); if (x.pk && !pkOk(sl, x)) sl.pkOk = {s: x.std, c: x.pk[1].map(q => q[0]).join(','), t: Date.now()}; else delete sl.pkOk; }
++  });
++  recEdited(R, was);
++}
++function recType(R, k, v) {                                // the % or the price, typed
++  const sl = R.sl, was = recSnap(sl), n = parseFloat(k === 'pct' ? v.replace(',', '.') : v.replace(/[$,\s]/g, ''));
++  if (k === 'pct') { if (!isFinite(n)) return; sl.vd = Math.max(0, Math.min(60, n)); sl.vp = null; sl.vpTxt = null; }
++  else { if (!(isFinite(n) && n > 0)) return; sl.vpTxt = v; sl.vp = n; sl.vd = null; }   // (an emptied box changes nothing until a price is in it)
++  if (sl.st === 'new') sl.st = 'asked';
++  recEdited(R, was); paintSheetNumbers();
++}
++const REC_ACT = new Set(['mode', 'pct', 'pctstep', 'resetask', 'st', 'chk', 'pkok']);
++const recSnap = sl => REC_KEYS.map(k => JSON.stringify(sl[k]));
++function recEdited(R, was) {
++  const {w, sl} = R, now = recSnap(sl), ch = REC_KEYS.filter((k, i) => now[i] !== was[i]); if (!ch.length) return;
++  if (w.demo) { LS.set(REC_DEMO, w.rec); return; }
++  if (S.rec && String(S.rec.id) === w.id) {                // the show still on Tables: the same slab there too
++    const l = S.slabs[sl.id];
++    if (l && l.cid === sl.cid) { const same = S.rec.sig === recSig(); for (const k of ch) if (sl[k] === undefined) delete l[k]; else l[k] = JSON.parse(JSON.stringify(sl[k])); if (same) S.rec.sig = recSig(); save(); }
++  }
++  inRec(w, () => { const got = slabsArr().filter(q => q.st === 'bought'), xs = got.filter(identified).map(calc).filter(x => x.std != null && x.pay > 0); recSet(w.id, Object.assign({nb: got.length, pred: recPred(xs)}, recLists())); });
++  clearTimeout(w.tm); w.tm = setTimeout(() => recKeep(w), 500);
++}
++let RECKEEP_T = 0;
++async function recKeep(w) {                                // the changed record into the phone's store, and on to the website
++  clearTimeout(w.tm); w.tm = 0;
++  const r = w.rec, had = r.out || {}, O = inRec(w, () => recOut(slabsArr().sort((a, b) => a.at - b.at), r.id, r.day, r.name));
++  r.rev = nextT(); r.out = {spot: O.spot, plan: O.plan, del: !O.plan && !!(had.plan || had.del)};
++  if (O.plan && S.rec && S.rec.id === r.id) { S.rec.plan = true; save(); }
++  const rec = JSON.parse(JSON.stringify(r));
++  LS.set(RECQ, (LS.get(RECQ, []) || []).filter(q => q[0] !== r.id).concat([[r.id, r.rev]]));
++  try { await rdbDo('recs', 'readwrite', o => o.put(rec)); RECMEM.delete(r.id); } catch (e) { RECMEM.set(r.id, rec); }
++  clearTimeout(RECKEEP_T); RECKEEP_T = setTimeout(() => recFlush().then(() => { if (UI.tab === 'hist' && !UI.sheet && !UI.modal) render(); }), 4000);
++}
++document.addEventListener('visibilitychange', () => { if (document.hidden) for (const w of RW.values()) if (w && w.tm) recKeep(w); });   // the app put away right after a change
++/* THE SAMPLE RECORD (g49; Brett: "for the sample show... I would like it to populate with sample record"). While the sample show is
++   on the phone (its slabs on Tables), History has a record of a sample show of three weeks before: the same invented cards, a few
++   of them bought (at minimums low enough for the invented odds to pass some), each price moved a little since (invented too, the same every time). It opens and changes like any record, is
++   kept on this phone only, is never sent, and goes with the sample show. */
++const demoDrift = c => { const r = mulberry(9100 + c * 37); return 1.06 + ((r() + r() + r()) / 3 - 0.5) * 0.9; };
++function demoWorld() {
++  if (RW_ON) return RW.get('demo') || null;
++  if (!slabsArr().some(sl => sl.demo)) { if (RW.has('demo') || LS.get(REC_DEMO, null)) { RW.delete('demo'); LS.del(REC_DEMO); } return null; }
++  if (RW.get('demo')) return RW.get('demo');
++  let r = LS.get(REC_DEMO, null);
++  if (!r || r.v !== 1 || !r.slabs) {
++    const d = demoState(), back = 23 * 864e5;
++    for (const t of d.tables) t.at -= back;
++    for (const sl of Object.values(d.slabs)) sl.at -= back;
++    r = {v: 1, id: 'demo', t: Date.now() - back, name: 'Sample show', settings: Object.assign({}, DEFAULTS, {hold: 3, under: 12, bar: 50, minRoi: 5}), tables: d.tables, slabs: d.slabs};
++    const w0 = {id: 'demo', demo: true, rec: r, S: {settings: r.settings, tables: r.tables, slabs: r.slabs, marks: {}, seq: 1}};
++    inRec(w0, () => plan(true).chosen.map(o => o.sl).filter((sl, i) => i % 3 === 0)).forEach(sl => { sl.st = 'bought'; });
++    LS.set(REC_DEMO, r);
++  }
++  const w = {id: 'demo', demo: true, rec: r, S: {settings: r.settings, tables: r.tables, slabs: r.slabs, marks: {}, seq: 1}};
++  RW.set('demo', w); return w;
++}
++function demoRec() {                                       // its row in the list
++  const w = demoWorld(); if (!w) return null;
++  const L = Object.values(w.rec.slabs), s = w.rec.settings;
++  return Object.assign({id: 'demo', demo: true, at: w.rec.t, name: w.rec.name, hold: s.hold, ship: +s.ship, n: L.length, nb: L.filter(sl => sl.st === 'bought').length}, inRec(w, recLists));
++}
++
+ /* ---------------- YOUR PLAN, PHONE <-> WEBSITE (2026-11-14, Brett: "a sync from phone button [on the website] and then ... the
+    mobile app have a sync from website button"; "only sync values reset, and do so by midnight") ----------------
+    Every change to Your Plan here goes to the collector ({type: 'gset', src: 'ph'}) for the website's Sync from phone; Sync
+@@ -1128,7 +1283,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g48';
++const APP_VERSION = 'g49';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -2084,6 +2239,7 @@ function renderTop() {
+   $('showname').textContent = S.settings.show || 'Show';
+   $('spend').textContent = (dataWait() ? '…' : money(total + P.spent)) + ' of ' + money(P.cap);
+ }
++let TABS_ON = '';
+ function renderTabs() {
+   const P = plan(), n = P.chosen.length, on = k => 'tab' + (UI.tab === k ? ' on' : '');
+   // HISTORY (g48, 2026-12-23; Brett: "I'm thinking that we add a history tab as well. History can go in between buys and show"): see HISTORY.
+@@ -2094,12 +2250,14 @@ function renderTabs() {
+   // mode (under Show, where its button is).
+   const cam = UI.tab === 'scan', lit = (k, yes) => 'tab' + (yes ? ' on' : '');
+   $('tabs').style.gridTemplateColumns = 'repeat(5,minmax(0,1fr))';
+-  $('tabs').innerHTML =
++  const h =
+     '<button class="' + on('cards') + '" data-a="tab" data-v="cards">' + ICON.cards + 'Cards</button>' +
+     '<button class="' + lit('tables', UI.tab === 'tables' || (cam && !UI.test)) + '" data-a="tab" data-v="tables">' + ICON.tables + 'Tables</button>' +
+     '<button class="' + on('plan') + '" data-a="tab" data-v="plan">' + ICON.buys + 'Buys' + (n ? '<span class="count">' + n + '</span>' : '') + '</button>' +
+     '<button class="' + on('hist') + '" data-a="tab" data-v="hist">' + ICON.hist + 'History</button>' +
+     '<button class="' + lit('show', UI.tab === 'show' || (cam && UI.test)) + '" data-a="tab" data-v="show">' + ICON.show + 'Show</button>';
++  // the same tabs are left standing (g49): leaving a typed box redrew them between the finger's down and up, and the tap on a tab was lost
++  if (TABS_ON !== h || !$('tabs').firstChild) { TABS_ON = h; $('tabs').innerHTML = h; }
+ }
+ // A SCREEN THAT CANNOT BE DRAWN SAYS SO (2026-12-19). A fault while a screen was put together used to leave the old screen
+ // standing, with nothing to tell it by: the tab lit up, the screen under it stayed - "the buys screen is the same as the table
+@@ -2681,7 +2839,11 @@ function renderModal() {                                  // Record Show's name,
+ }
+ function renderSheet() {
+   renderModal();
+-  const sl = openSl(), box = $('sheet');
++  const R = recOn();                                       // a slab of a recorded show: drawn with that show standing in (A RECORDED SHOW, OPENED)
++  if (R) inRec(R.w, () => drawSheet(R.sl)); else drawSheet(openSl());
++}
++function drawSheet(sl) {
++  const box = $('sheet');
+   if (!sl) { box.innerHTML = ''; return; }
+   const x = calc(sl), t = tableOf(sl.t) || {}, oldPic = $('cardpicw');
+   const head = '<div class="grab"></div><div class="shead">' + badge(x) +
+@@ -2715,9 +2877,11 @@ function resultHtml(x) {
+     '<div><div class="k">Predicted net (middle)</div><div class="v">' + signed(x.net) + '</div>' + (x.netLo != null ? '<div class="small muted">' + signed(x.netLo) + ' to ' + signed(x.netHi) + ' · ' + rngOdds() + ' did worse, ' + rngOdds() + ' better</div>' : '') + '</div><div><div class="k">ROI over the hold</div><div class="v">' + (x.roi == null ? '-' : pctS(x.roi, 1)) + '</div>' + (x.roiLo != null ? '<div class="small muted">' + pctS(x.roiLo, 1) + ' to ' + pctS(x.roiHi, 1) + '</div>' : '') + '</div>';
+ }
+ function planLine(sl, x) {
+-  const P = plan(), s = S.settings;
++  const P = plan(!!RW_ON), s = S.settings;
++  if (RW_ON && P.picks[sl.id]) return sl.st === 'bought' ? 'In Bought, and in To buy: it passed your plan' : 'In To buy: it passed your plan';
++  if (RW_ON && sl.st === 'bought') return 'In Bought. Your plan had not picked it';
+   if (sl.st === 'bought') return 'Bought - counted against your capital';
+-  if (sl.st === 'declined') return 'No deal - left out of your buys';
++  if (sl.st === 'declined') return RW_ON ? 'No deal - left out of To buy' : 'No deal - left out of your buys';
+   if (!sl.demo && sl.look === 'check') return 'Check it’s the right card (Review) before it can go in your buys';
+   if (x.std == null) return 'No Card Ladder price - not in your buys';
+   if (P.picks[sl.id]) return 'In your buys';
+@@ -2759,7 +2923,22 @@ function pricesCard(sl, x) {
+     '<div class="kv"><span class="k">Sold last month</span><span class="v">CL ' + (x.sold == null ? '-' : x.sold) + ' · PC ' + (x.soldPC == null ? '-' : x.soldPC) + '</span></div>' +
+     (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder sales a year</span><span class="v">' + x.n12 + '</span></div>' : '') + '</div>';
+ }
++// a recorded show's slab (g49): the same sheet, with what the record says of it on top. Left out: the eBay check (it asks about
++// today) and finding another card or taking the slab off (the record's data holds the show's own cards only)
++function recSlabHtml(sl, x) {
++  const status = [['asked', 'Asked'], ['declined', 'No deal'], ['agreed', 'Agreed'], ['bought', 'Bought']].map(q => '<button class="' + (sl.st === q[0] ? 's-' + q[0] : '') + '" data-a="st" data-v="' + q[0] + '">' + q[1] + '</button>').join('');
++  return picHtml(sl, x) + '<div class="card stack" style="gap:8px" id="sh-rec">' + recBoxHtml(sl, x) + '</div>' + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
++    priceCard(sl, x, '<div class="status" role="group" aria-label="Status">' + status + '</div><div class="spread" style="align-items:center"><span class="small muted" id="sh-plan">' + esc(planLine(sl, x)) + '</span></div>') +
++    pricesCard(sl, x) + sellCard(sl, x) + realCard(sl, x) + graderCard(sl) + pkCard(sl, x) + csCard(sl, x) + lineCard(sl, x);
++}
++function recBoxHtml(sl, x) {                               // Predicted (as of the show) and So far (today) for this one slab
++  const w = RW_ON, ship = numSet('ship'), it = recItem(x), n = x.std == null ? null : outRec(() => itemNow({ship}, it)), d = new Date(w.demo ? w.rec.t : w.rec.id), up = v => v > 0 ? 'kup' : 'kdn';
++  return '<div class="spread"><span class="label">' + esc(w.rec.name) + '</span><span class="small muted">' + MONS[d.getMonth()] + ' ' + d.getDate() + '</span></div>' +
++    '<div class="recbig"><div><span>Predicted</span><b>' + sPct(x.roi) + '</b> <i>' + signed(x.net) + '</i></div><div><span>So far</span>' + (n ? '<b class="' + up(n.net) + '">' + sPct(n.net / n.out) + '</b> <i>' + signed(n.net) + '</i>' : '<b>-</b>') + '</div></div>' +
++    '<span class="small muted">The prices below are from the day of the show. A price or status you change here is saved to this record' + (w.demo ? ' (a sample, on this phone only).' : ', here and on the website.') + '</span>';
++}
+ function slabHtml(sl, x) {
++  if (RW_ON) return recSlabHtml(sl, x);
+   let idbox = '';
+   if (!sl.demo && sl.look !== 'ok') {
+     if (sl.look === 'queued' || sl.look === 'looking') idbox = '<div class="note">Waiting for its cert page to be read…</div>';
+@@ -3037,17 +3216,25 @@ function setSlab(id, fn) { const sl = S.slabs[id]; if (!sl) return; fn(sl); save
+ function setPct(sl, v) { sl.vd = Math.max(0, Math.min(60, Math.round(v * 10) / 10)); sl.vp = null; sl.vpTxt = null; if (sl.st === 'new') sl.st = 'asked'; }
+ function paintSheetNumbers() {                // while typing: the numbers only, never the box being typed in
+   const sl = openSl(); if (!sl) return;
++  const R = recOn(); if (R) inRec(R.w, () => paintSheet(sl)); else paintSheet(sl);
++  renderTop(); renderTabs();
++}
++function paintSheet(sl) {
+   const x = calc(sl);
++  if (RW_ON && $('sh-rec')) $('sh-rec').innerHTML = recBoxHtml(sl, x);
+   if ($('sh-kpis')) $('sh-kpis').innerHTML = kpisHtml(x);
+   if ($('sh-result')) $('sh-result').innerHTML = resultHtml(x);
+   if ($('sh-val')) $('sh-val').textContent = valLine(x);
+   if ($('sh-chips')) $('sh-chips').innerHTML = chipsHtml(x);
+   if ($('sh-plan')) { const el = $('sh-plan'); if (sl.virt) { const v = cardVerdict(x); el.textContent = v[0]; el.style.color = v[1] ? 'var(--grt)' : ''; } else el.textContent = planLine(sl, x); }
+-  renderTop(); renderTabs();
+ }
+ // what cannot be done while a table is recorded says so (the page can be browsed meanwhile: sscNativeIn.mini)
+ function recBusy() { const t = UI.rec ? tableOf(UI.recTable) : null; toast(VREAD.on ? 'Stop reading the video first.' : 'Tap Done on Table ' + (t ? t.n : '') + ' first - it is still being recorded.'); }
+ async function act(a, ds, el) {
++  const R = recOn();
++  if (R && REC_ACT.has(a)) { recAct(R, a, ds); return render(); }                                  // the price or status of a recorded show's slab
++  if (R && (a === 'sitereview' || a === 'sitetrend')) { const T = inRec(R.w, () => slabTarget(R.sl, a === 'sitetrend')); if (T) return rvOpen(T.cid, T.gk, a === 'sitetrend', T.name); }
++  if (R && a === 'sellerslab' && !tableOf(R.sl.t)) return toast('That table is not on this phone any more.');
+   const sl = openSl(), s = S.settings;
+   switch (a) {
+     case 'tab': if (VREAD.on || (UI.rec && !UI.recMini)) return toast(VREAD.on ? 'Stop reading the video first.' : 'Stop recording first.'); UI.test = false; cardsLeave(ds.v); UI.tab = ds.v; UI.openTable = null;
+@@ -3160,7 +3347,12 @@ async function act(a, ds, el) {
+     case 'tcgcancel': UI.tcgForm = null; UI.tcgErr = ''; break;
+     case 'tcgcheck': { const T = tableOf(UI.openTable); if (T) tcgCheck(T); break; }
+     case 'chk': if (sl) { sl.chk = sl.chk || {}; if (sl.chk[ds.v]) delete sl.chk[ds.v]; else sl.chk[ds.v] = 1; save(); } break;
+-    case 'fold': if (!(ds.v in HIST)) return; HIST[ds.v] = !HIST[ds.v]; LS.set(HIST_OPEN, HIST); if (ds.v === 'mod' && HIST.mod && !HMD.doc) hmdLoad(); break;   // History's two sections
++    case 'recline': { const k = ds.id + ':' + ds.v; if (HIST.sub[k]) delete HIST.sub[k]; else HIST.sub[k] = 1; LS.set(HIST_OPEN, HIST); break; }   // a record's To buy or Bought, open or shut
++    case 'recslab': {                                      // one of its slabs: the sheet, as on Tables
++      const w = await recWorld(ds.id).catch(() => null); if (!w || !w.S.slabs[ds.s]) return toast('This phone no longer has the details of that show, so its slabs cannot be opened.');
++      UI.sheet = 'rec:' + ds.id + ':' + ds.s; UI.card = null; UI.picBig = false; UI.view = 'slab'; UI.q = ''; UI.pickGk = null; break;
++    }
++    case 'fold': if (ds.v !== 'rec' && ds.v !== 'mod') return; HIST[ds.v] = !HIST[ds.v]; LS.set(HIST_OPEN, HIST); if (ds.v === 'mod' && HIST.mod && !HMD.doc) hmdLoad(); break;   // History's two sections
+     case 'hmdn': hmdSetN(HMD.n + (+ds.d || 0)); break;
+     case 'hmdm': HMD.mo = HMD.mo === ds.v ? '' : ds.v; HMD.all = false; break;
+     case 'hmdall': HMD.all = !HMD.all; break;
+@@ -3197,7 +3389,7 @@ async function act(a, ds, el) {
+       UI.unlocking = false; if (ok) { UI.unlock = false; LS.set('ssc-seen', 1); toast('Unlocked - real slabs are priced now.'); }
+       break;
+     }
+-    case 'demo': { if (UI.rec || VREAD.on) return recBusy(); const d = demoState(); d.settings = S.settings; d.marks = S.marks; if (S.rec) d.rec = S.rec; Object.values(S.slabs).filter(x => !x.demo).forEach(x => { d.slabs[x.id] = x; });
++    case 'demo': { if (UI.rec || VREAD.on) return recBusy(); const d = demoState(); d.settings = S.settings; d.marks = S.marks; RW.delete('demo'); LS.del(REC_DEMO); if (S.rec) d.rec = S.rec; Object.values(S.slabs).filter(x => !x.demo).forEach(x => { d.slabs[x.id] = x; });
+       S.tables.filter(t => !t.id.startsWith('d')).forEach(t => { t.n += 3; d.tables.push(t); }); S = d; save(); UI.tab = 'tables'; UI.openTable = null; break; }
+     case 'newshow': if (UI.rec || VREAD.on) return recBusy(); UI.modal = {kind: 'newshow'}; break;
+     case 'rmtable': if (VREAD.on || (UI.rec && UI.openTable === UI.recTable)) return; if (tableOf(UI.openTable)) UI.modal = {kind: 'rmtable', id: UI.openTable}; break;
+@@ -3238,6 +3430,7 @@ document.addEventListener('input', e => {
+   else if (k.startsWith('num:')) { const f = k.slice(4), n = parseFloat(String(v).replace(/[%$\s]/g, '').replace(',', '.')); if (SET_LIM[f] && isFinite(n)) { S.settings[f] = setClamp(f, n); save(); renderTop(); renderTabs(); if (f !== 'rng') planChanged(f); slabsPaint(); if (UI.modal && UI.modal.kind === 'kinds') { KST.note = ''; kindsFill(); } } }
+   else if (k === 'recname') { if (UI.modal) UI.modal.name = v; }
+   else if (k === 'hmdN') { /* kept on leaving the box */ }
++  else if ((k === 'pct' || k === 'usd') && recOn()) recType(recOn(), k, v);
+   else if (k === 'pct' && sl) { const n = parseFloat(v.replace(',', '.')); if (isFinite(n)) { sl.vd = Math.max(0, Math.min(60, n)); sl.vp = null; sl.vpTxt = null; if (sl.st === 'new') sl.st = 'asked'; save(); paintSheetNumbers(); } }
+   else if (k === 'usd' && sl) { const n = parseFloat(v.replace(/[$,\s]/g, '')); sl.vpTxt = v; sl.vp = isFinite(n) && n > 0 ? n : null; if (sl.vp != null) { sl.vd = null; if (sl.st === 'new') sl.st = 'asked'; } save(); paintSheetNumbers(); }
+ });
+@@ -3248,7 +3441,7 @@ document.addEventListener('change', e => {
+   if (el && el.id === 'vid-in') { const f = el.files && el.files[0]; el.value = ''; if (f) readVideo(f); return; }
+   const k = el.dataset && el.dataset.in; if (!k) return;
+   const sl = openSl();
+-  if (k === 'pct' && sl) { el.value = (Math.round(calc(sl).dv * 1000) / 10).toFixed(1); paintSheetNumbers(); }
++  if (k === 'pct' && sl) { const R = recOn(); el.value = (Math.round((R ? inRec(R.w, () => calc(sl)) : calc(sl)).dv * 1000) / 10).toFixed(1); paintSheetNumbers(); }
+   else if (k === 'cgr' || k === 'cgd') { UI[k] = el.value; UI.cshow = 60; cardsPaint(); }
+   else if (k.startsWith('set:')) { renderTop(); renderTabs(); }
+   else if (k === 'hmdN') { const n = Math.round(parseFloat(el.value)); hmdSetN(isFinite(n) ? n : HMD.n); render(); }
+@@ -3323,7 +3516,7 @@ function hmdBasket(doc, picks, P, n = 500) {             // graded_fc.js fcgMont
+   const qd = {qs: doc.qs}, wm = Math.sqrt(FC_RHO), wo = Math.sqrt(1 - FC_RHO), tot = new Float64Array(n);
+   for (let k = 0; k < n; k++) { const zm = gauss(); let s = 0; for (const r of picks) { const u = Math.min(0.9995, Math.max(0.0005, Phi(wm * zm + wo * gauss()))); s += r.q * netOf(r.std, draw(qd, r.t, u), P.disc); } tot[k] = s; }
+   const a = Array.from(tot).sort((x, y) => x - y), at = p => a[Math.min(n - 1, Math.floor(p * n))];
+-  return {lo: at(1 - P.c), hi: at(P.c), p: Math.min(doc.cap || FC_P_CAP, a.filter(v => v > 0).length / n)};
++  return {lo: at(1 - P.c), hi: at(P.c), wlo: at(1 - SET_LIM.rng[1] / 100), whi: at(SET_LIM.rng[1] / 100), p: Math.min(doc.cap || FC_P_CAP, a.filter(v => v > 0).length / n)};   // wlo, whi: at the widest Range there is, for the drawing's scale
+ }
+ function hmdCell(doc, mi, h, P) {
+   const R = hmdRows(doc, mi, h, P), E = R.gated ? [] : R.elig, n = E.length, c = {n, gated: R.gated, rows: E};
+@@ -3346,7 +3539,7 @@ function hmdCell(doc, mi, h, P) {
+   if (!B.length) { c.n = 0; c.dear = n; c.rows = []; return c; }   // nothing fits the most a slab may take
+   const avg = (L, f) => L.reduce((s, x) => s + f(x), 0) / L.length, at = (a, p) => a[Math.min(a.length - 1, Math.floor(p * a.length))];
+   Object.assign(c, {bn: avg(B, x => x.k), out: avg(B, x => x.out), exp: avg(B, x => x.pn)});
+-  if (sims.length) Object.assign(c, {lo: avg(sims, x => x.lo), hi: avg(sims, x => x.hi), p: avg(sims, x => x.p)});
++  if (sims.length) Object.assign(c, {lo: avg(sims, x => x.lo), hi: avg(sims, x => x.hi), wlo: avg(sims, x => x.wlo), whi: avg(sims, x => x.whi), p: avg(sims, x => x.p)});
+   const Rb = B.filter(x => x.an != null);
+   if (Rb.length) { const nets = Rb.map(x => x.an).sort((a, b) => a - b); Object.assign(c, {act: avg(Rb, x => x.an), roi: avg(Rb, x => x.roi), alo: at(nets, 0.1), ahi: at(nets, 0.9), won: Rb.filter(x => x.an > 0).length / Rb.length}); }
+   return c;
+@@ -3379,49 +3572,53 @@ function hmdRun() {                                      // the last N months at
+   return o;
+ }
+ function hmdSetN(n) { HMD.n = Math.max(1, Math.min(HMD.doc ? HMD.doc.months.length : 600, n)); HMD.mo = ''; HMD.all = false; LS.set(HMD_N, HMD.n); }
+-/* HOW IT LOOKS (g48, 2026-12-23; Brett: "the how the model did section just looks really ugly ... make it look more good"; the
+-   mock he approved: brief-g110/mock3). It follows Show; its only box is the months. Five equal boxes; a line on why a plan
+-   profits more often than one slab; one row a month (the month's name only): the predicted range as a band, the predicted
+-   result as a line, the actual as a dot, both as % under it. The actual is green whenever it is a profit ("if it's below range
+-   but still profitable, then the number should be green"). A tap lists every slab of the month. The middle slab, A buyer at or
+-   above their price, the slabs' own low end and the long explanation went. */
++/* HOW IT LOOKS (g48, redrawn g49, 2026-12-23, over mocks with Brett; the name on the screen is How The Model Performs). It follows
++   Show ("make a note on the top that it's referencing variables in the show tab"); its only box is the months. The months that
++   profited with a bar; a table of predicted against actual; the list of symbols; one line a month ("June26"): predicted, the
++   range as a band with the predicted line and the result's dot, actual. No in range / below tags ("self evident"): the dot
++   says it - green a profit, yellow a loss inside the range, red a loss below it; the number stays red for any loss. Gone: the
++   notes on a whole plan against one slab and on hindsight, with the stars. A tap lists every slab of the month. */
+ const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+ const foldHead = (k, title, sub) => '<button class="hmdhead" data-a="fold" data-v="' + k + '" aria-expanded="' + (HIST[k] ? 'true' : 'false') + '"><b class="foldt">' + title + '</b><span class="small muted">' + sub + ' <span aria-hidden="true">' + (HIST[k] ? '▴' : '▾') + '</span></span></button>';
+-const rangeTag = (act, lo, hi) => hi != null && act >= hi ? '<span class="htag ok">above</span>' : lo == null || act >= lo ? '<span class="htag ok">in range</span>' : '<span class="htag ' + (act > 0 ? 'mid' : 'bad') + '">below</span>';   // below, but still a profit: amber
+ function hmdHtml() {
+-  const N = HMD.doc ? Math.min(HMD.n, HMD.doc.months.length) : HMD.n, s = S.settings, sh = (a, b) => b ? Math.round(a / b * 100) + '%' : '-', nf = v => Number(v || 0).toLocaleString('en-US');
+-  const head = foldHead('mod', 'How the model did', 'last ' + N + ' month' + (N === 1 ? '' : 's')), wrap = t => '<div class="card stack hmd" id="hist-mod" style="gap:10px">' + head + t + '</div>';
++  const N = HMD.doc ? Math.min(HMD.n, HMD.doc.months.length) : HMD.n, s = S.settings, sh = (a, b) => b ? Math.round(a / b * 100) + '%' : '-';
++  const head = foldHead('mod', 'How The Model Performs', 'last ' + N + ' month' + (N === 1 ? '' : 's')), wrap = t => '<div class="card stack hmd" id="hist-mod" style="gap:10px">' + head + t + '</div>';
+   if (!HIST.mod) return wrap('');
+   if (!HMD.doc) { if (HMD.st === 'idle') setTimeout(hmdLoad, 0); return wrap(HMD.st === 'err' ? '<div class="warnbox">Could not load the replay: ' + esc(HMD.err) + '</div><button class="btn sm" data-a="hmdretry">Try again</button>' : '<p class="note" style="margin:0">Loading the months…</p>'); }
+-  const top = '<div class="frow hmdtop"><span>Months to look back</span><span class="minis"><button class="minibtn" data-a="hmdn" data-d="-1" aria-label="Fewer months">−</button>' +
+-      '<input class="input minin" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="' + N + '" data-in="hmdN" aria-label="Months to look back"><button class="minibtn" data-a="hmdn" data-d="1" aria-label="More months">+</button></span></div>' +
+-    '<p class="note" style="margin:0" id="hmd-cap">Follows your Show settings: ' + (+s.hold ? s.hold + '-month hold' : '1-month hold (no hold has nothing to look back on)') + ', range ' + Math.round(rngC() * 100) + '%, kinds ' + esc(kModeWord()) + '.</p>';
++  const top = '<p class="note" style="margin:0" id="hmd-cap">Uses your settings on the Show tab.' + (+s.hold ? '' : ' No hold has nothing to look back on, so this shows a 1-month hold.') + '</p>' +
++    '<div class="frow hmdtop"><span>Months to look back</span><span class="minis"><button class="minibtn" data-a="hmdn" data-d="-1" aria-label="Fewer months">−</button>' +
++      '<input class="input minin" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="' + N + '" data-in="hmdN" aria-label="Months to look back"><button class="minibtn" data-a="hmdn" data-d="1" aria-label="More months">+</button></span></div>';
+   const key = hmdPlan().key;
+   if (HMD.key !== key) {                                  // the months are worked out after the screen says so, not while it stands still
+     if (HMD.bad === key) return wrap(top + '<div class="warnbox">The months could not be worked out.</div>');
+     if (!HMD.busy) { HMD.busy = true; setTimeout(() => { try { hmdRun(); } catch (e) { HMD.bad = key; } HMD.busy = false; if (UI.tab === 'hist') render(); }, 40); }
+     return wrap(top + '<p class="note" style="margin:0" id="hmd-wait">Working out the months…</p>');
+   }
+-  const o = HMD.res, doc = HMD.doc, box = (lab, v, sub) => '<div class="kpi"><div class="label">' + lab + '</div><div class="v">' + v + '</div><div class="s">' + sub + '</div></div>';
+-  const boxes = !o.k ? '<p class="note" style="margin:0">No month with a result in this stretch yet.</p>' : '<div class="kpis hmdk" id="hmd-boxes">' +
+-    box('Months that profited', o.mWon + ' of ' + o.k, sh(o.mWon, o.k) + ' of months') +
+-    box('Predicted to actual ROI', sPct(o.pr / o.k) + ' → ' + sPct(o.ar / o.k), 'the average month') +
+-    box('Chance the plan profits', o.kp ? Math.round(o.pp / o.kp * 100) + '% → ' + Math.round(o.won / o.kp * 100) + '%' : '-', 'predicted → actual, the average month') +
+-    box('Slabs that profited, one by one', sh(o.prof, o.slabs), nf(o.prof) + ' of ' + nf(o.slabs) + ' · model said ' + sh(o.pSum, o.slabs)) +
+-    box('Inside or above range', o.at + ' of ' + o.k, sh(o.at, o.k) + ' of months · expected ' + Math.round(o.P.c * 100) + '%') + '</div>' +
+-    '<p class="note" style="margin:0">A whole plan profits more often than one slab. Gains are usually bigger than losses, so they even out across your slabs.</p>';
+-  let a = 0, b = 0; for (const r of o.rows) if (r.n && r.out > 0) for (const v of [r.exp / r.out, r.lo == null ? null : r.lo / r.out, r.hi == null ? null : r.hi / r.out, r.act == null ? null : r.roi]) if (v != null && isFinite(v)) { a = Math.min(a, v); b = Math.max(b, v); }
++  const o = HMD.res, doc = HMD.doc, line = (lab, p, a, c) => '<span>' + lab + '</span><span class="r">' + p + '</span><b class="r' + (c || '') + '">' + a + '</b>';
++  const boxes = !o.k ? '<p class="note" style="margin:0">No month with a result in this stretch yet.</p>' :
++    '<div class="hsec" id="hmd-won"><div class="spread"><span><b class="hbig">' + o.mWon + ' of ' + o.k + '</b> <span class="muted">months profited</span></span><b class="' + (o.mWon * 2 >= o.k ? 'kup' : 'kdn') + '">' + sh(o.mWon, o.k) + '</b></div>' +
++      '<div class="hwon"><i style="width:' + (o.mWon / o.k * 100).toFixed(1) + '%"></i></div></div>' +
++    '<div class="hsec htab" id="hmd-boxes"><span></span><span class="r hh">Predicted</span><span class="r hh">Actual</span>' +
++      line('Average month’s ROI', sPct(o.pr / o.k), sPct(o.ar / o.k), o.ar > 0 ? ' kup' : ' kdn') +
++      line('Chance the plan profits', o.kp ? Math.round(o.pp / o.kp * 100) + '%' : '-', o.kp ? Math.round(o.won / o.kp * 100) + '%' : '-') +
++      line('Slabs that profited', sh(o.pSum, o.slabs), sh(o.prof, o.slabs)) +
++      line('Months in or above range', Math.round(o.P.c * 100) + '%', sh(o.at, o.k)) + '</div>';
++  // THE SCALE stands still when the Range changes (g49): it is drawn wide enough for the widest one (95%), so a narrower Range looks narrower
++  let a = 0, b = 0; for (const r of o.rows) if (r.n && r.out > 0) for (const v of [r.exp / r.out, r.wlo == null ? null : r.wlo / r.out, r.whi == null ? null : r.whi / r.out, r.act == null ? null : r.roi]) if (v != null && isFinite(v)) { a = Math.min(a, v); b = Math.max(b, v); }
+   const pad = (b - a || 0.1) * 0.04; a -= pad; b += pad; const X = v => ((v - a) / (b - a) * 100).toFixed(1);
+-  const lvCol = {green: 'var(--gr)', amber: 'var(--am)', red: 'var(--rd)'}, legend = '<div class="hleg"><span><i class="hband"></i> range</span><span><i class="hpred"></i> predicted</span><span><i class="hdot" style="background:var(--gr)"></i> actual</span><span><i class="hdot" style="background:var(--gr)"></i><i class="hdot" style="background:var(--am)"></i><i class="hdot" style="background:var(--rd)"></i> market that month</span></div>';
+-  let yr = '', star = false;
++  const lvCol = {green: 'var(--gr)', amber: 'var(--am)', red: 'var(--rd)'}, dot = c => '<i class="hdot" style="background:var(--' + c + ')"></i>';
++  const legend = '<div class="hsec hlegs" id="hmd-legend"><div class="hleg"><span><i class="hband"></i> range</span><span><i class="hpred"></i> predicted</span></div>' +
++    '<div class="hleg"><span>' + dot('gr') + ' profit</span><span>' + dot('am') + ' loss, inside range</span><span>' + dot('rd') + ' loss, below range</span></div>' +
++    '<div class="hleg"><span>' + dot('gr') + dot('am') + dot('rd') + ' market that month, by the month’s name</span></div></div>';
+   const rows = o.rows.map(r => {
+-    const y = String(r.m).slice(0, 4), nm = MONS[+String(r.m).slice(5, 7) - 1] || r.m, div = y !== yr ? '<div class="hyr">' + (yr = y) + '</div>' : '', open = HMD.mo === r.m && r.n; if (r.first) star = true;
++    const nm = (MONS[+String(r.m).slice(5, 7) - 1] || '?') + ' ' + String(r.m).slice(2, 4), open = HMD.mo === r.m && r.n;
+     const none = !r.n ? (r.gated ? 'Market red: no plan' : r.dear ? r.dear + ' qualified, each over the most one slab may take' : 'Nothing cleared your plan') : r.pend ? 'Still holding' : r.noprice ? 'No price at the end' : '';
+-    const mid = none ? '<span class="small muted">' + none + '</span>' : '<span class="htrack"><i class="hzero" style="left:' + X(0) + '%"></i>' + (r.lo == null ? '' : '<i class="hband" style="left:' + X(r.lo / r.out) + '%;width:' + (X(r.hi / r.out) - X(r.lo / r.out)).toFixed(1) + '%"></i>') +
+-      '<i class="hpred" style="left:' + X(r.exp / r.out) + '%"></i><i class="hdot" style="left:' + X(r.roi) + '%;background:' + (r.roi > 0 ? 'var(--gr)' : 'var(--rd)') + '"></i></span><span class="hnums"><span class="muted">Predicted ' + sPct(r.exp / r.out) + '</span><b class="' + (r.roi > 0 ? 'kup' : 'kdn') + '">Actual ' + sPct(r.roi) + '</b></span>';
+-    return div + '<div class="hmdrow"><button class="hmo" data-a="hmdm" data-v="' + esc(r.m) + '"' + (r.n ? ' aria-expanded="' + (open ? 'true' : 'false') + '"' : ' disabled') + '><span class="hname"><i class="hdot" style="background:' + (lvCol[r.lv] || 'var(--mu)') + '" title="market ' + esc(r.lv || '?') + '"></i>' + nm + (r.first ? ' *' : '') + '</span><span class="hmid">' + mid + '</span><span class="hside">' + (none ? '' : rangeTag(r.act, r.lo, r.hi)) + '</span></button>' + (open ? hmdMonth(doc, r, o.P) : '') + '</div>';
++    const res = none ? '' : r.roi > 0 ? 'gr' : r.lo != null && r.act >= r.lo ? 'am' : 'rd';   // a loss the range had allowed for is yellow (Brett, g49)
++    const mid = none ? '<span></span><span class="small muted hnone">' + none + '</span>' : '<span class="hn muted">' + sPct(r.exp / r.out) + '</span><span class="htrack"><i class="hzero" style="left:' + X(0) + '%"></i>' + (r.lo == null ? '' : '<i class="hband" style="left:' + X(r.lo / r.out) + '%;width:' + (X(r.hi / r.out) - X(r.lo / r.out)).toFixed(1) + '%"></i>') +
++      '<i class="hpred" style="left:' + X(r.exp / r.out) + '%"></i><i class="hdot" style="left:' + X(r.roi) + '%;background:var(--' + res + ')"></i></span><b class="hn ' + (r.roi > 0 ? 'kup' : 'kdn') + '">' + sPct(r.roi) + '</b>';
++    return '<div class="hmdrow"><button class="hmo" data-a="hmdm" data-v="' + esc(r.m) + '"' + (r.n ? ' aria-expanded="' + (open ? 'true' : 'false') + '"' : ' disabled') + '><span class="hname"><i class="hdot" style="background:' + (lvCol[r.lv] || 'var(--mu)') + '" title="market ' + esc(r.lv || '?') + '"></i>' + nm + '</span>' + mid + '</button>' + (open ? hmdMonth(doc, r, o.P) : '') + '</div>';
+   }).join('');
+-  return wrap(top + boxes + legend + '<div id="hmd-months">' + rows + '</div>' + (star ? '<p class="note" style="margin:0">* These months used the whole period’s odds, so they had some hindsight.</p>' : ''));
++  return wrap(top + boxes + legend + '<div id="hmd-months"><div class="hmo hh"><span>Month</span><span class="hn">Predicted</span><span style="text-align:center">Range</span><span class="hn">Actual</span></div>' + rows + '</div>');
+ }
+ function hmdMonth(doc, r, P) {                             // a month opened: its range, its chances, every slab that passed the plan
+   const nf = v => Number(v || 0).toLocaleString('en-US'), sh = (a, b) => b ? Math.round(a / b * 100) + '%' : '-', L = HMD.all ? r.rows : r.rows.slice(0, 10), done = !r.pend && !r.noprice;
+@@ -3432,31 +3629,46 @@ function hmdMonth(doc, r, P) {                             // a month opened: it
+       return '<div class="hsl"><div class="spread"><span class="hsln">' + esc(nm) + '</span><span class="hslv">' + signed(p.en) + (real == null ? (done ? ' → -' : '') : ' → <b class="' + (real > 0 ? 'kup' : 'kdn') + '">' + signed(real) + '</b>') + '</span></div>' + (gk ? rtMini(p.cid, gk, nm) : '') + '</div>'; }).join('') +
+     (r.rows.length > 10 ? '<button class="btn sm" data-a="hmdall" style="margin-top:6px">' + (HMD.all ? 'Show the first 10' : 'Show all ' + nf(r.rows.length) + ' slabs') + '</button>' : '') + '</div>';
+ }
+-/* THE RECORDS (g48; RECORD SHOW above files them). A row a show: what was scanned and bought, how long is left of its hold, what
+-   was predicted for the bought slabs, and what they would make sold today - what the app expects each to go for now (the
+-   going price the prediction was read at too: at the bare Card Ladder price a slab whose value sits far under it would show a
+-   gain on the day it was bought) less eBay's fee, the shipping and what was paid. Opening a record comes with the next update. */
++/* THE RECORDS (g48; g49: To buy and Bought, each opening its slabs - A RECORDED SHOW, OPENED has the rules). A show: its name and
++   day, what was scanned, how far its hold is, then two lines - every slab that passed the plan, and what was bought - with the
++   predicted ROI, the ROI so far (the slabs sold today: itemNow) and the net so far. A line opens to its slabs, a slab to its
++   sheet. The sample show has a sample record of its own (demoRec), always last. */
+ function holdLeft(t, h) {                                  // "2-month hold, 61 days left" / "... finished Dec 3" / "no hold"
+   if (!(h > 0)) return 'no hold';
+   const d = new Date(t), e = new Date(d.getFullYear(), d.getMonth() + h, 1); e.setDate(Math.min(d.getDate(), new Date(e.getFullYear(), e.getMonth() + 1, 0).getDate()));
+   const n = Math.ceil((e - new Date(new Date().toDateString())) / 864e5);
+   return h + '-month hold, ' + (n > 0 ? n + ' day' + (n === 1 ? '' : 's') + ' left' : 'finished ' + MONS[e.getMonth()] + ' ' + e.getDate());
+ }
+-function recNow(q) {                                       // the bought slabs of a record at today's prices: {net, out, n}
+-  if (!D || !IDX) return null;
+-  let net = 0, out = 0, n = 0;
+-  for (const [cid, gk, pay] of q.b || []) { const x = pay == null ? {} : calc({cid, gk, grader: String(gk).split('|')[0], look: 'ok', st: 'bought', vp: pay}); if (x.go == null) continue; net += x.go * (1 - FEE) - q.ship - pay; out += pay + q.ship; n++; }
+-  return n ? {net, out, n} : null;
++function holdBar(t, h) {                                   // how much of the hold is behind it
++  if (!(h > 0)) return '';
++  const d = new Date(t), e = new Date(d); e.setMonth(d.getMonth() + h);
++  return '<div class="recbar"><i style="width:' + Math.max(2, Math.min(100, (Date.now() - t) / (e - d) * 100)).toFixed(1) + '%"></i></div>';
+ }
+ function recsHtml() {
+-  const L = recList(), wait = new Set((LS.get(RECQ, []) || []).map(x => x[0])), head = foldHead('rec', 'Records', L.length + ' show' + (L.length === 1 ? '' : 's'));
++  const real = recList(), demo = demoRec(), wait = new Set((LS.get(RECQ, []) || []).map(x => x[0])), head = foldHead('rec', 'Records', real.length || !demo ? real.length + ' show' + (real.length === 1 ? '' : 's') + (demo ? ' + a sample' : '') : 'a sample');
++  if (!HIST.rec) return '<div class="card stack" id="hist-rec" style="gap:8px">' + head + '</div>';
++  const col = v => v == null ? 'muted' : v > 0 ? 'kup' : 'kdn', dots = dataWait() ? '…' : '-', pct = v => v != null && Math.abs(v) >= 0.9995 ? (v > 0 ? '+' : '−') + pctS(Math.abs(v)) : sPct(v), pc = v => '<span class="' + col(v) + '">' + (v == null ? dots : pct(v)) + '</span>', nt = v => '<span class="' + col(v) + '">' + (v == null ? dots : signed(v)) + '</span>';
++  const slab = (q, it, tag) => {
++    const [sid, cid, gk, pay, pn] = it, n = itemNow(q, it), c = cid < 0 ? null : D && D.cards[String(cid)], nm = cid < 0 ? POOL[-1 - cid].name : c ? c[0] : dataWait() ? '…' : 'card ' + cid;
++    return '<button class="recg recs" data-a="recslab" data-id="' + q.id + '" data-s="' + esc(sid || '') + '"><span class="recn"><span class="recel">' + esc(nm) + '</span><span class="muted recwr">' + esc(gkLabel(gk)) + ' · ' + money(pay) + (tag ? ' <i class="rectag">bought</i>' : '') + '</span></span>' +
++      '<span class="muted">' + pct(pn == null ? null : pn / (pay + q.ship)) + '</span>' + pc(n && n.net / n.out) + nt(n && n.net) + '<span class="muted" aria-hidden="true">›</span></button>';
++  };
++  const line = (q, k, lab, L, none) => {
++    const f = listFigs(q, L || []), open = !!HIST.sub[q.id + ':' + k] && f.n > 0, had = k === 'buy' ? new Set((q.got || []).map(it => it[0])) : null;
++    return '<button class="recg recl" data-a="recline" data-id="' + q.id + '" data-v="' + k + '" aria-expanded="' + (open ? 'true' : 'false') + '"' + (f.n ? '' : ' disabled') + '><span class="recn"><span><b>' + lab + '</b>' + (f.n ? ' <span class="muted" aria-hidden="true">' + (open ? '▴' : '▾') + '</span>' : '') + '</span><span class="muted recwr">' + (f.n ? f.n + ' slab' + (f.n === 1 ? '' : 's') + ' · ' + money(f.pay) : none) + '</span></span>' +
++      (f.n ? '<span>' + pct(f.pred) + '</span>' + pc(f.now) + nt(f.net) + '<span></span>' : '') + '</button>' + (open ? L.map(it => slab(q, it, had && it[0] && had.has(it[0]))).join('') : '');
++  };
+   const row = q => {
+-    const d = new Date(q.id), now = recNow(q), p = q.pred || {}, m = (q.b || []).length, out = p.pay != null ? p.pay + m * q.ship : 0, yr = d.getFullYear() === new Date().getFullYear() ? '' : ', ' + d.getFullYear();
+-    return '<div class="recrow" data-rec="' + q.id + '"><div class="spread"><b>' + esc(q.name) + '</b><span class="small muted">' + MONS[d.getMonth()] + ' ' + d.getDate() + yr + '</span></div>' +
+-      '<div class="small muted">' + q.n + ' slab' + (q.n === 1 ? '' : 's') + ' scanned · ' + (q.nb ? 'bought ' + q.nb + (p.pay ? ' for ' + money(p.pay) : '') : 'nothing bought') + ' · ' + holdLeft(q.id, q.hold) + (wait.has(q.id) ? ' · not on the website yet' : '') + '</div>' +
+-      (m ? '<div class="recfig"><span>Predicted ' + sPct(out > 0 ? p.net / out : null) + ' → ' + (now ? '<b class="' + (now.net > 0 ? 'kup' : 'kdn') + '">' + sPct(now.net / now.out) + '</b> <span class="muted">' + signed(now.net) + '</span>' : '<span class="muted">' + (dataWait() ? '…' : '-') + '</span>') + '</span>' + (now ? '<span class="htag">so far</span>' : '') + '</div>' : '') + '</div>';
++    const t = q.demo ? q.at : q.id, d = new Date(t), yr = d.getFullYear() === new Date().getFullYear() ? '' : ', ' + d.getFullYear();
++    if (!q.buy && !q.gone) setTimeout(() => recUpgrade(q), 0);
++    const got = q.got || (q.b || []).map(x => [null].concat(x, [0]));
++    return '<div class="recrow" data-rec="' + q.id + '"><div class="spread"><span class="recel"><b>' + esc(q.name) + '</b>' + (q.demo ? ' <i class="rectag am">Sample</i>' : '') + '</span><span class="small muted">' + MONS[d.getMonth()] + ' ' + d.getDate() + yr + '</span></div>' +
++      '<div class="small muted">' + q.n + ' slab' + (q.n === 1 ? '' : 's') + ' scanned · ' + holdLeft(t, q.hold) + (wait.has(q.id) ? ' · not on the website yet' : '') + '</div>' + holdBar(t, q.hold) +
++      '<div class="recg hh"><span></span><span>Predicted</span><span>So far</span><span>Net</span><span></span></div>' +
++      line(q, 'buy', 'To buy', q.buy, q.buy ? (q.red ? 'none: the market was red' : 'none passed your plan') : q.gone ? 'not kept on this phone' : 'working it out…') +
++      line(q, 'got', 'Bought', got, 'nothing bought') + '</div>';
+   };
+-  return '<div class="card stack" id="hist-rec" style="gap:8px">' + head + (!HIST.rec ? '' : L.length ? L.map(row).join('') : '<p class="note" style="margin:0">No show recorded yet. Tap Record Show on Buys.</p>') + '</div>';
++  return '<div class="card stack" id="hist-rec" style="gap:8px">' + head + (real.length ? real.map(row).join('') : '<p class="note" style="margin:0">No show recorded yet. Tap Record Show on Buys.</p>') + (demo ? row(demo) : '') + '</div>';
+ }
+ const histHtml = () => '<div class="stack" style="gap:14px"><h1 class="h1">History</h1>' + recsHtml() + hmdHtml() + '</div>';
+ 
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 522573a..7ef6a7c 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -3,7 +3,7 @@
+    The card data (data.bin) and the slabs' own sales (certsales.bin): asked for with ?c=1 (the app's start, 2026-12-23) the
+    copy on the phone at once, when there is one; asked for plainly, the network when it answers within 6 seconds, else that
+    copy. An answer from the phone's copy says so (x-ssc-kept), so the app knows a newer file may still be out there. */
+-const CACHE = 'ssc-v69';
++const CACHE = 'ssc-v70';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ const DATA = ['data.bin', 'certsales.bin'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
