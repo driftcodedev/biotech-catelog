@@ -6712,6 +6712,15 @@ and the site password once), and the old screen's two other jobs kept as small b
   +23.2) and 13 amber (+7.0 / +8.6). A green / amber split in History was offered, not asked for. #hmd-boxes shrinks as a block on
   narrow phones (400 / 375 / 345 px) so every row stays on one line. The website's "average month" boxes are as they were.
 
+- **A CARD'S PAGE: ITS THREE SECTIONS TOLD APART BY COLOUR (2026-12-24, g120; phone app g58, sw.js ssc-v79; the phone only).** Brett, on
+  three screenshots of a slab's page: "Each section will it sell, specifications, the vendor price is kind of hard to distinguish them.
+  Maybe we can add a light tint of color ... give me 3 mocks and I'll choose one. Nothing to vibrant or loud"; of the three (tinted title
+  bars / tinted boxes / a coloured left edge): "option number 1 but with options 3 left side border"; then "Yes plz build". app.css .sec
+  (its last block): each of the three boxes has its name on a softly tinted bar across the top (.sechead, 13%) and a 4 px line of the same
+  colour down the left (.sec::before) - .sec-price blue, .sec-spec violet, .sec-sell teal (--sc the colour, --sl the name's) - on every
+  page that shows them (Tables, Buys, Cards, History's records and months). The box itself keeps the plain background. NOT coloured: On
+  eBay, Price Check, This Exact Slab, the record's box (he was told; ask before adding a colour). .sec is overflow:hidden inside the
+  sheet's flex column, so it needs flex:none - without it the boxes are squeezed flat. No word or figure changed (compared with g57).
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
