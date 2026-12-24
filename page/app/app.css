@@ -129,9 +129,6 @@ a{color:var(--blt)}
 .chipbtn{min-height:44px;border-radius:12px;border:1px solid var(--ln);background:var(--s1);font:600 15px Inter,sans-serif;cursor:pointer;font-variant-numeric:tabular-nums}
 .chipbtn.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
 .chipbtn.mine{border-color:var(--bl)}
-.result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;font-variant-numeric:tabular-nums}
-.result .k{font-size:12px;color:var(--mu)}
-.result .v{font:700 18px 'Space Grotesk',Inter,sans-serif}
 .status{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .status button{min-height:46px;border-radius:12px;border:1px solid var(--ln);background:var(--s1);color:#B7C1CC;font:600 13px Inter,sans-serif;cursor:pointer}
 .status button.s-asked{background:var(--am);color:#1E1404;border-color:var(--am)}
@@ -209,7 +206,6 @@ a{color:var(--blt)}
 .optbtn{flex:1;min-height:40px;padding:0 8px;border-radius:10px;border:1px solid var(--ln);background:var(--s2);color:var(--mu);font:600 12px Inter,sans-serif;cursor:pointer;white-space:nowrap}
 .optbtn.on{color:var(--tx);border-color:var(--gr)}
 /* inside the iPhone app (g15): the website's Review button, a touch larger, and the card fixes beside it */
-.nrv{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 button.rvb{font:600 14px Inter,sans-serif;min-height:38px;padding:0 16px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--bl);cursor:pointer;white-space:nowrap}
 button.rvb.same{color:var(--gr);border-color:var(--gr)}
 button.rvb.diff{color:var(--rd);border-color:var(--rd)}
@@ -369,3 +365,20 @@ select.input{padding:0 8px;min-width:0;flex:1}
 .hmlist{margin-top:2px;align-items:baseline}
 @media (max-width:389px){.hmt{gap:7px 10px;font-size:13px;padding:10px}.hmwhy{padding:10px 10px 6px}}
 @media (max-width:340px){.hmt{font-size:12px;gap:7px 8px}.hmlist .label{letter-spacing:.01em}}
+
+/* a slab's page: the strip under the vendor's price, On eBay's sum, Will It Sell's explanation, the two buttons at the end (g53) */
+.pstrip{display:flex;align-items:center;gap:8px;border-radius:12px;padding:11px 12px;font-size:14px;background:var(--s2);color:var(--mu)}
+.pstrip svg{flex:none}.pstrip .one{flex:1}
+.pstrip.ok{background:rgba(61,214,140,.12);color:var(--grt)}.pstrip.no{background:rgba(242,184,75,.13);color:#F7CB72}
+.kv .kdn{color:var(--rdt)}.kv.one .k,.kv.one .v{white-space:nowrap}
+.ebmath .kv{border-bottom:0;padding:5px 0}.ebmath .kv .k{color:var(--tx)}
+.ebmath .kv.sum{border-top:1px solid #222A35;margin-top:5px;padding-top:10px}.ebmath .kv.sum b{font:700 18px 'Space Grotesk',Inter,sans-serif}
+.ebuse{display:flex;gap:8px}.ebuse .btn{flex:1 1 0;min-width:0;padding:0 6px}.ebuse .btn:first-child:not(:last-child){flex:1.7 1 0}
+.btn.sel{border-color:var(--bl);color:var(--blt);background:rgba(90,169,255,.12)}
+.ebline{border-top:1px solid #222A35;padding-top:10px}
+.sellexp{display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.45;color:var(--mu)}.sellexp p{margin:0}
+.sfact{display:flex;gap:8px;align-items:baseline}.sfact b{flex:none;width:12px;text-align:center}
+.shfoot{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:4px}.shfoot .btn{padding:0 8px;white-space:nowrap}
+.btn.danger.sure{background:#4A2629;color:#fff}
+.ebline .one,.stfound .one{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:389px){.kpis.two .kpi{padding:10px 8px}.kpis.two .label{letter-spacing:-.01em}}
