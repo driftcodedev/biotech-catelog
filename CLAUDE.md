@@ -6719,8 +6719,18 @@ and the site password once), and the old screen's two other jobs kept as small b
   (its last block): each of the three boxes has its name on a softly tinted bar across the top (.sechead, 13%) and a 4 px line of the same
   colour down the left (.sec::before) - .sec-price blue, .sec-spec violet, .sec-sell teal (--sc the colour, --sl the name's) - on every
   page that shows them (Tables, Buys, Cards, History's records and months). The box itself keeps the plain background. NOT coloured: On
-  eBay, Price Check, This Exact Slab, the record's box (he was told; ask before adding a colour). .sec is overflow:hidden inside the
+  eBay, This Exact Slab, the record's box (he was told; ask before adding a colour; Price Check has its own since g60). .sec is overflow:hidden inside the
   sheet's flex column, so it needs flex:none - without it the boxes are squeezed flat. No word or figure changed (compared with g57).
+- **THE PRICE CHECK IS A SECTION TOO (2026-12-24, g122; phone app g60, sw.js ssc-v81; the phone only).** Brett, of a slab with one weak
+  sign: "Whats the price section mean", then "make this section look better and follow the design as the other sections"; after four mock
+  pictures "Please build". pkCard: an amber title bar and left edge (.sec-pk) with a tag - Mild (one weaker sign) / Suspect / Kept Out /
+  You Counted It -, two boxes (Warning Signs with Strong / Weaker; Expected to Sell For = x.go: "Lowered From $X" when a mark lowers it,
+  "CL Value Is Lower" when only the value does, else "Not Lowered"), Effect on Your Buys in one row, a small box of facts for each sign
+  (pkFacts: every sign cl_sales.py / graded_asks.py can write - ADD A LINE THERE FOR A NEW ONE), and "What Does This Mean?" (pkHow, data-a
+  "pkhow"; open or closed is remembered while the app is open). NOT ONE RULE OR FIGURE CHANGED; Price Looks Fine / Undo show where they did
+  (not on a card's page from Cards). pkWords went. The explanation no longer says the slab sold on eBay (Card Ladder has other sites'
+  sales too). The website's pop-up is as it was. Test t8.js: every sign, the four tags, a record's slab, 440 - 320 px, the rest of the page
+  word for word as g59.
 - **CL PRICE ABOVE CL VALUE - RESEARCH ONLY, NOTHING BUILT (2026-12-24; card-data research E179, notes/20).** Brett, after asking
   why the Cards list does not seem to reorder (it does: every row shows only its chance, the top rows all at the 85% cap, the ROI it
   sorts by is not on the row): "I'm considering the addition of an ROI element specific to the slab"; vendors price from CL value, he
