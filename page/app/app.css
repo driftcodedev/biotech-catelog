@@ -406,3 +406,12 @@ select.input{padding:0 8px;min-width:0;flex:1}
 .sechead.spread{align-items:center}.sechead .label{color:var(--sl);line-height:22px}
 .sec-price .sechead{padding:8px 10px 8px 14px}.sec-spec .sechead{margin-bottom:2px}
 @media (max-width:340px){.sec-price .label{white-space:nowrap;letter-spacing:.02em}.sec-price .sechead .seg{width:132px!important}}
+
+/* the Price Check, a section like the three above (2026-12-24, g60): amber, each sign a small box of facts */
+.sec-pk{--sc:242,184,75;--sl:#F3CF85}
+.pksign{border:1px solid var(--ln2);border-radius:12px;padding:4px 12px 2px;background:rgba(255,255,255,.015)}
+.pkhead{align-items:center;padding:8px 0 7px;border-bottom:1px solid #222A35}
+.pkname{font:600 13px Inter,sans-serif;color:var(--tx);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pkw{flex:none;font:600 10px Inter,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--mu)}
+.sec-pk .kv .small{font-size:.87em}.sec-pk .kpi .s{white-space:nowrap}.sec-pk .kpis.two .v{margin-bottom:1px}
+@media (max-width:340px){.sec-pk .kpis.two .kpi{padding:10px 6px}.sec-pk .kpis.two .label{letter-spacing:-.035em}.pksign{padding:4px 9px 2px}.pkname{font-size:12px}.sec-pk .kv{gap:6px}.sec-pk .kv .small{letter-spacing:-.01em}}
