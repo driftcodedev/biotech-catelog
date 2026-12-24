@@ -6661,6 +6661,20 @@ and the site password once), and the old screen's two other jobs kept as small b
   (5) THE END OF THE PAGE (sheetFoot): Wrong Card? and Remove Slab, two buttons side by side; Remove takes a second tap within 5 seconds.
   oneLine / kpisFit now also fit the one-line rows of a sheet and of a table's page. Tests g115_t1.js (440 / 412 / 393 / 360 px, every state,
   every kind with its tags); the older tests give the same results as on g52 but for the changed words.
+- **THE BUYS TAB IN CAPITALS (2026-12-24, g116; phone app g54, sw.js ssc-v75).** Brett: "in the buys tab... Please have it so every
+  first letter of each word is capitalized". Your Buys, Still to Buy, Avg Chance, Just Missed · "Over the Money Left or the Most for One
+  Slab"; the three notes became short lines in capitals (the red market: "The Graded Market Is Red · N Qualifying Slabs Left Out" + the
+  switch's name; a suspect price: "N Slabs Kept Out for a Suspect Price" + "Open It on Its Table ..."; nothing yet: "Nothing Clears Your
+  Minimums Yet" / "Nothing Qualifies Yet" + what to do); Record Show's answers ("Recorded · It Is in History", "Record Updated", ...). A
+  slab's row (rowHtml: the same row on a table's page) reads "At Your 10.0% · Pay $200", "Vendor 12.0% Under", "Suspect Price", "N Sold
+  Last Mo", "Added by Name", "This Slab Sold ...". Test g116_t1.js (it lists every word on the tab that starts small; only a, in, of, to,
+  for, by, or, the, at, on, and, from, as may). WAITING FOR BRETT'S WORD (mock shown the same hour, /home/claude/mock117): Show's Slabs
+  to Buy as a card - a bar, Bought / In Your Buys / Still to Find (the count typed less what he has; the money left split over them) /
+  Most for One Slab, "Recommended: 20 or More" with a Set button, How Is This Worked Out? - with the count typed driving the figures (today
+  slabsStats counts "the money left / the average price so far", so the number typed changes nothing once a slab is in). Measured on the
+  test data before the mock: even then the chance, net and range move only a little with the count (38-39% from 3 to 40 slabs; FC_RHO 0.7
+  = slabs move together) - told to him. ALSO TOLD: with Kinds picked by hand a slab is in the buys whatever its chance or predicted loss
+  (plan(): no minimums by hand) - his Mew EX at 28% / -9.5%; offered an amber "Predicted Loss" on the strip, not built.
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
