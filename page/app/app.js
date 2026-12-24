@@ -1386,7 +1386,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g61';
+const APP_VERSION = 'g62';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2380,16 +2380,18 @@ function drawErrHtml(e, what) {
     '<div class="small" style="margin-top:6px;word-break:break-word">' + esc(String((e && e.message) || e)) + ' · app ' + APP_VERSION + (at ? '<br>' + esc(at.slice(0, 400)) : '') + '</div>' +
     '<button class="btn sm" style="margin-top:8px" data-a="appreload">Reload</button></div>';
 }
-function mainHtml() { return UI.tab === 'scan' ? scanHtml() : UI.tab === 'tables' ? (UI.openTable ? tableHtml() : tablesHtml()) : UI.tab === 'plan' ? planHtml() : UI.tab === 'cards' ? cardsHtml() : UI.tab === 'hist' ? histHtml() : showHtml(); }
+function mainHtml() { return UI.tab === 'scan' ? scanHtml() : UI.tab === 'tables' ? (UI.openTable ? tableHtml() : tablesHtml()) : UI.tab === 'plan' ? planHtml() : UI.tab === 'cards' ? cardsHtml() : UI.tab === 'hist' ? histHtml() : UI.det ? detHtml() : showHtml(); }
 function render() {
   if (UI.tab === 'scan' && !(UI.rec || VREAD.on || UI.test)) UI.tab = 'tables';   // the camera's screen has no tab: nothing under way = Tables
-  const m = $('main');
+  if (UI.det && UI.tab !== 'show') detDrop();
+  const m = $('main'), dg = UI.det ? UI.det + (UI.rec && UI.recMini ? '|rec' : '') : '';
   let bad = null, ok = true;
   try { renderTop(); renderTabs(); } catch (e) { bad = e; }
   const cs = UI.tab === 'cards' ? cardsSig() : '';           // the Cards list as it stands: a slab read meanwhile must not reload its pictures or take the search box's keyboard
   if (!bad && cs && m.dataset.cards === cs && $('cards-body')) { /* nothing it shows has changed */ }
+  else if (!bad && dg && $('det') && $('det').dataset.dg === dg) { /* a page of Details never changes by itself */ }
   else try { m.dataset.cards = ''; m.innerHTML = (bad ? '<div class="stack">' + drawErrHtml(bad, 'The top of the screen') + '</div>' : '') + mainHtml() +
-    (UI.rec && UI.recMini && UI.tab !== 'scan' ? '<div id="mini-gap" style="height:150px"></div>' : ''); if (cs) { m.dataset.cards = cardsSig(); cardsPics(); } }      // (room to scroll the last rows clear of the small camera window)
+    (UI.rec && UI.recMini && UI.tab !== 'scan' ? '<div id="mini-gap" style="height:150px"></div>' : ''); if (cs) { m.dataset.cards = cardsSig(); cardsPics(); } if (dg && $('det')) $('det').dataset.dg = dg; }      // (room to scroll the last rows clear of the small camera window)
   catch (e) { ok = false; m.innerHTML = '<div class="stack">' + drawErrHtml(e, 'This screen') + '</div>'; }
   if (ok) { oneLine(); if (UI.tab === 'hist') document.querySelectorAll('#hist-mod .hmhow, #hmd-boxes > span:not(.r), #hist-mod .hmt > span:not(.r):not(.hfull), #hist-mod .hmlist > *, #hist-mod .hsln, #hist-rec .recsub').forEach(fitLine); }
   if (ok && UI.tab === 'scan') {
@@ -2840,7 +2842,7 @@ function slabsHow(o) {                                     // the card's figures
 // a line that does not fit its room is written a little smaller, never broken over two (Show, and the three boxes on top of
 // a card's page; down to 10 px, then it may break between its parts)
 function oneLine() {
-  if (UI.tab === 'show') document.querySelectorAll('#main .one, #main .frow > span:first-child, #main .kbtn .small').forEach(fitLine);
+  if (UI.tab === 'show') document.querySelectorAll('#main .one, #main .frow > span:first-child, #main .kbtn .small, #det .dth, #det .label').forEach(fitLine);
   else if (UI.tab === 'tables') document.querySelectorAll('#main .one').forEach(fitLine);
 }
 function fitLine(el) {
@@ -2920,6 +2922,7 @@ function showHtml() {
     [['money', 'Most Money'], ['chance', 'Best Chance of Profit']].map(([v, w]) => '<button class="' + ((s.order === 'chance' ? 'chance' : 'money') === v ? 'on' : '') + '" data-a="order" data-v="' + v + '">' + w + '</button>').join('') + '</div></div>' +
     ebShowHtml() +
     '<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">' +
+    '<button class="btn" data-a="details" id="det-open">Details</button>' +
     '<button class="btn" data-a="syncweb">Sync From Website</button>' +
     (UI.syncMsg ? '<div class="' + (UI.syncMsg[0] === 'ok' ? 'okbox' : UI.syncMsg[0] === 'warn' ? 'warnbox' : 'note') + ' one" id="sync-msg">' + esc(UI.syncMsg[1]) + '</div>' : '') +
     '<button class="btn" data-a="test">Test Mode</button>' +
@@ -3472,7 +3475,7 @@ async function act(a, ds, el) {
   if (R && (a === 'sitereview' || a === 'sitetrend')) { const T = inRec(R.w, () => slabTarget(R.sl, a === 'sitetrend')); if (T) return rvOpen(T.cid, T.gk, a === 'sitetrend', T.name); }
   const sl = openSl(), s = S.settings;
   switch (a) {
-    case 'tab': if (VREAD.on || (UI.rec && !UI.recMini)) return toast(VREAD.on ? 'Stop reading the video first.' : 'Stop recording first.'); UI.test = false; cardsLeave(ds.v); UI.tab = ds.v; UI.openTable = null;
+    case 'tab': if (VREAD.on || (UI.rec && !UI.recMini)) return toast(VREAD.on ? 'Stop reading the video first.' : 'Stop recording first.'); UI.test = false; cardsLeave(ds.v); detDrop(); UI.tab = ds.v; UI.openTable = null;
       render(); if (ds.v !== 'cards') $('main').scrollTop = 0; return;   // every tab opens at its top (g48); the Cards list keeps its place (cardsLeave)
     case 'recfull': if (!UI.rec) return; UI.recMini = false; nativePost({cmd: 'scanFull'}); break;   // the strip's Camera: the app's camera screen is full again (the page stays where it is, under it)
     case 'recdone': if (UI.rec) stopRec(); return;                                                    // the strip's Done = the camera screen's
@@ -3569,6 +3572,9 @@ async function act(a, ds, el) {
       return;
     }
     case 'modalbg': if (el && el.closest && el.closest('.modal')) return; UI.modal = null; break;
+    case 'details': return detGo('list');
+    case 'detpage': return detGo(ds.v);
+    case 'detback': return detBack();
     case 'syncweb': return syncFromWebsite();
     case 'newshowgo': {                                  // the erase after this show's waiting slabs, then a clean phone
       if (UI.rec || VREAD.on) { UI.modal = null; render(); return recBusy(); }
@@ -4512,6 +4518,96 @@ function mergeNamed(quiet) {
 }
 // the website follows a scanned slab by its cert: how many have none (added by name) and stay in the phone's record only
 function namedOut() { const n = slabsArr().filter(sl => sl.byName && sl.st !== 'bought').length; return n ? ' ' + n + ' slab' + (n === 1 ? '' : 's') + ' added by name (no cert number) ' + (n === 1 ? 'is' : 'are') + ' kept on this phone only.' : ''; }
+
+/* ---------------- DETAILS (g62, 2026-12-24) ----------------
+   Show's Details button. Brett: "In the Details area, we'll have different sections, kind of like different pages on OneNote,
+   where when I click one, I can see a description of what it means ... condensed and clear. I would rather not have too much
+   detail and too much fluff." DETAILS is the list of pages, in order: {k key, t title, s one line under it, c colour, html()}.
+   A NEW PAGE = ONE MORE ENTRY. UI.det: null (Show itself) | 'list' | a page's key.
+   Android's Back goes page -> list -> Show: each step in puts an entry in the browser's history (DET.n of them); leaving by a
+   tab takes them out again. */
+const DET = {n: 0};
+function detGo(v) {
+  if (v !== 'list' && !DETAILS.some(p => p.k === v)) return;
+  UI.det = v; try { history.pushState({ssc: 'det', v}, ''); DET.n++; } catch (e) {}
+  render(); $('main').scrollTop = 0;
+}
+function detBack() {                                       // the page's own back button; the history follows (its popstate finds nothing left to do)
+  if (!UI.det) return;
+  const to = UI.det === 'list' ? null : 'list'; UI.det = to;
+  if (DET.n > 0) { DET.n--; try { history.back(); } catch (e) {} }
+  render(); detPlace();
+}
+function detDrop() { UI.det = null; const n = DET.n; DET.n = 0; if (n) { try { history.go(-n); } catch (e) {} } }
+function detPlace() { if (UI.det) { $('main').scrollTop = 0; return; } const b = $('det-open'); if (b) b.scrollIntoView({block: 'center'}); }   // back on Show: where the button is
+window.addEventListener('popstate', e => {
+  if (!UI.det) return;
+  const v = e.state && e.state.ssc === 'det' ? e.state.v : null; if (v === UI.det) return;
+  DET.n = v === 'list' ? 1 : v ? 2 : 0; UI.det = v; render(); detPlace();
+});
+function detHtml() {
+  const p = DETAILS.find(q => q.k === UI.det), back = '<button class="dtback" data-a="detback">' + ICON.back + '<span>' + (p ? 'Details' : 'Show') + '</span></button>';
+  if (p) return '<div class="stack dt" id="det">' + back + '<h1 class="h1">' + esc(p.t) + '</h1>' + p.html() + '</div>';
+  return '<div class="stack dt" id="det">' + back + '<h1 class="h1">Details</h1><div class="dtpages">' +
+    DETAILS.map((q, i) => '<button class="dtpage" data-a="detpage" data-v="' + q.k + '" style="--sc:' + q.c + '"><span class="dtno">' + (i + 1) + '</span><span class="rmain"><span class="dtname">' + esc(q.t) + '</span><span class="rsub">' + esc(q.s) + '</span></span><span class="dtgo">' + ICON.back + '</span></button>').join('') + '</div></div>';
+}
+// a box of a page: its name on the tinted bar, as the sections of a slab's page
+const dtSec = (cls, name, tag, body) => '<div class="card stack sec ' + cls + '"><div class="sechead spread"><span class="dth">' + name + '</span>' + (tag ? '<span class="dttag">' + tag + '</span>' : '') + '</div>' + body + '</div>';
+
+/* 1. CL PRICE VS CL VALUE. The CL Price = cl_sales.py standard() / hl(): 30 days, else 60, else 90, 3 sales at least; past 60
+   sales the plain median. The CL Value = Card Ladder's own help pages ("What is Card Ladder Value", the white paper, the
+   algorithm for graded cards without a Ladder Profile), said in our words. The accuracy figures = card-data research E173 (few
+   of a busy month's sales against the whole month's; the last sale standing in for the value) and E180 (who closes the gap).
+   The five sales are made up; every other figure of the example is worked out here from them. */
+const DT_SALES = [100, 96, 110, 104, 150], DT_INDEX = [10000, 10200];
+function dtPrice() {
+  const X = DT_SALES.slice().sort((a, b) => a - b), n = X.length, L = DT_SALES[n - 1], usd = v => '$' + Math.round(v);
+  const P = []; X.forEach((a, i) => X.slice(i).forEach(b => P.push((a + b) / 2))); P.sort((a, b) => a - b);
+  const mid = P[(P.length - 1) / 2], low = P.filter(v => v < mid).length, avg = X.reduce((a, b) => a + b, 0) / n, val = L * DT_INDEX[1] / DT_INDEX[0], nf = v => v.toLocaleString('en-US');
+  // the picture: five sales, the price through the middle of them, the value up with the last one
+  const y = v => 24 + (160 - v) * 1.6, x = i => 34 + i * 68, tx = (X1, Y1, t, c, a) => '<text x="' + X1 + '" y="' + Y1 + '" class="' + c + '" text-anchor="' + (a || 'middle') + '">' + t + '</text>';
+  const pic = '<svg class="dtpic" viewBox="0 0 340 172" role="img" aria-label="Five sales: ' + DT_SALES.map(usd).join(', ') + '. The CL Price is ' + usd(mid) + ', the CL Value ' + usd(val) + '.">' +
+    '<line x1="8" x2="332" y1="' + y(mid) + '" y2="' + y(mid) + '" class="lp"/><line x1="8" x2="332" y1="' + y(val) + '" y2="' + y(val) + '" class="lv"/>' +
+    tx(332, y(mid) - 8, 'CL Price <tspan class="b">' + usd(mid) + '</tspan>', 'tl', 'end') + tx(332, y(val) - 9, 'CL Value <tspan class="b">' + usd(val) + '</tspan>', 'tl', 'end') +
+    DT_SALES.map((v, i) => '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="5.5" class="' + (i === n - 1 ? 'dv' : 'dp') + '"/>' + tx(x(i), v > mid && i < n - 1 ? y(v) - 11 : y(v) + 19, usd(v), 'ts')).join('') +
+    tx(8, 168, 'Oldest Sale', 'ts', 'start') + tx(332, 168, 'Latest Sale', 'ts', 'end') + '</svg>';
+  const def = (c, t, a, b) => '<div class="dtdef ' + c + '"><span class="dtk">' + t + '</span><b>' + a + '</b><span class="small muted">' + b + '</span></div>';
+  const row = (k, a, b) => '<span class="k">' + k + '</span><span>' + a + '</span><span>' + b + '</span>';
+  const step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>';
+  const grid = '<div class="dtgrid" style="grid-template-columns:repeat(' + (n + 1) + ',minmax(0,1fr))"><span></span>' + X.map(v => '<b>' + usd(v) + '</b>').join('') +
+    X.map((a, i) => '<b>' + usd(a) + '</b>' + X.map((b, j) => j < i ? '<span></span>' : '<i class="' + ((a + b) / 2 === mid ? 'on' : '') + '">' + usd((a + b) / 2) + '</i>').join('')).join('') + '</div>';
+  const bar = (c, v) => '<span class="dtbar ' + c + '"><i style="width:' + (v * 8.6) + '%"></i><em>' + v.toFixed(1) + '%</em></span>';
+  const more = [[3, 4.7, 7.9], [5, 3.5, 8.2], [10, 2.4, 8.6], [20, 1.4, 8.7]];
+  return '<p class="dtlead">Both say what a slab is worth today. CL Price uses all the recent sales. CL Value uses only the latest one.</p>' +
+    '<div class="card stack"><span class="label">Example: Five Sales of One Slab</span>' + pic +
+      '<div class="dtdefs">' + def('p', 'CL Price', 'The middle of all recent sales', 'This app works it out. Your predicted profit starts from it.') + def('v', 'CL Value', 'The latest sale, moved with the market', 'Card Ladder sets it. Vendors usually price from it.') + '</div></div>' +
+    dtSec('dt-n', 'Why CL Price Is More Accurate', '', '<div class="dttab"><span></span><b class="p">CL Price</b><b class="v">CL Value</b>' +
+      row('Sales Used', 'All Recent', 'Latest Only') + row('One Odd Sale', 'Small Effect', 'Full Effect') + row('Typical Miss', '2.4%', '8.6%') + row('Within 10%', '96%', '56%') + row('Off by 20%+', '0.3%', '19%') + '</div>' +
+      '<p>When the two differ, the value usually comes back to the price. It covers about 80% of the gap within a month.</p>' +
+      '<p class="dtnote">From 160,000 tests: 10 sales of a busy slab against its whole month of sales. The latest sale stands in for CL Value, which usually matches it.</p>') +
+    dtSec('dt-p', 'How CL Price Is Calculated', 'Hodges-Lehmann', '<div class="dtform"><span>CL Price</span><span>=</span><span>median of</span><span class="frac"><i>x<sub>i</sub> + x<sub>j</sub></i><i>2</i></span></div>' +
+      '<p class="dtnote dtc">x is a sale. Every pair counts, and each sale is also paired with itself.</p>' +
+      step(1, 'Take the last 30 days of sales. With fewer than 3, look back 60 days, then 90.') + step(2, 'Average every pair of sales.') + step(3, 'Sort the averages. The middle one is the CL Price.') +
+      '<span class="label dtex">Example: The Average of Every Pair</span>' + grid +
+      '<div class="dtsplit"><span>' + low + ' Lower</span><b>' + usd(mid) + '</b><span>' + (P.length - low - 1) + ' Higher</span></div>' +
+      '<p>A plain average says ' + usd(avg) + ', because the ' + usd(L) + ' sale pulls it up.</p>' +
+      '<p class="dtnote">Fewer than 3 sales in 90 days: no CL Price. More than 60 sales: the middle sale itself, which is nearly the same.</p>') +
+    dtSec('dt-v', 'How CL Value Is Calculated', 'Card Ladder', '<div class="dtform"><span>CL Value</span><span>=</span><span>Latest Sale</span><span>×</span><span class="frac"><i>Index Today</i><i>Index on Sale Day</i></span></div>' +
+      '<p class="dtnote dtc">The index follows all of that Pokémon’s cards.</p>' +
+      '<span class="label dtex">Example: The Index Rose ' + Math.round((DT_INDEX[1] / DT_INDEX[0] - 1) * 100) + '% Since the Sale</span>' +
+      '<div class="dtsum"><span>' + usd(L) + ' × ' + nf(DT_INDEX[1]) + ' ÷ ' + nf(DT_INDEX[0]) + ' =</span><b>' + usd(val) + '</b></div>' +
+      '<p>The other four sales do not count.</p>' +
+      '<span class="label dtex">Confidence: How Recent the Latest Sale Is</span>' +
+      '<div class="dtconf">' + [[5, '2 Weeks'], [4, '1 Month'], [3, '3 Months'], [2, '6 Months'], [1, 'Older']].map(c => '<span style="--o:' + (c[0] * 0.09).toFixed(2) + '"><b>' + c[0] + '</b>' + c[1] + '</span>').join('') + '</div>' +
+      '<p class="dtnote">A 5 means the sale is recent. It does not mean the value is right. For some cards, Card Ladder first drops sales far out of line.</p>') +
+    dtSec('dt-n', 'How the Number of Sales Matters', '', '<p>More sales make CL Price more accurate. CL Value does not improve, because it always uses one sale.</p>' +
+      '<div class="spread dtleg"><span class="label">Typical Miss</span><span><i class="p"></i>CL Price<i class="v"></i>CL Value</span></div>' +
+      '<div class="dtbars">' + more.map(m => '<span class="k">' + m[0] + ' Sales</span><span>' + bar('p', m[1]) + bar('v', m[2]) + '</span>').join('') + '</div>' +
+      '<p>With 3 sales, about 1 CL Price in 20 is off by 20% or more. The Min Sales boxes on Show guard against that.</p>');
+}
+const DETAILS = [
+  {k: 'price', t: 'CL Price vs CL Value', s: 'What Each One Is and Which to Trust', c: '90,169,255', html: dtPrice},
+];
 
 /* ---------------- start ----------------
    THE LAST THING IN THIS FILE, ALWAYS (2026-12-19). Until then the start sat above the seller check, the TCGplayer store check,
