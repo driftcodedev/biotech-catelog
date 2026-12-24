@@ -2987,6 +2987,16 @@ PC_FREE_COLS = ["id", "console-name", "product-name", "loose-price", "cib-price"
 PC_FREE_GUIDE = (("cib-price", "grade_7"), ("new-price", "grade_8"), ("box-only-price", "grade_9_5"), ("bgs-10-price", "bgs_10"),
                  ("condition-17-price", "cgc_10"), ("condition-18-price", "sgc_10"))
 PC_FREE = {"done_day": None, "walk": None, "out": None}   # the walk in progress (worker thread) and the finished one (main loop)
+# SINCE 2026-12-22 PRICECHARTING REFUSES THE SET LISTS (HTTP 403 on /console/<set>?format=json; the category page, the ordinary
+# set pages and the card pages still answer). Until 2026-12-24 a refused walk held the reader all day - a page every 15 minutes,
+# and no card page read in between. Now the walk stops for the day after PC_FREE_REFUSED refusals in a row and the reader goes
+# back to the card pages; it is not asked again before the next day. The day's price list is then made from the card pages
+# themselves (pc_free_from_pages): the last complete walk, with every card read since then at its own page's prices.
+PC_FREE_REFUSED = 3              # this many refusals in a row end the day's walk
+PC_FREE_NO = (401, 402, 403, 410)   # "no", as against a hiccup (429 / 5xx: tried again)
+PC_FREE_MAX_S = 3 * 3600         # a walk that takes longer than this (about 20 minutes as a rule) is given up: it must never hold up the card pages
+PC_FREE_BASE = os.path.join(DATA, "pc_free_base.json.gz")   # the last complete walk, kept on this machine
+PC_FREE_PAGE = (("loose-price", "ungraded"), ("graded-price", "grade_9"), ("manual-only-price", "psa_10")) + PC_FREE_GUIDE
 
 
 def pc_free_money(v):
@@ -3050,22 +3060,25 @@ def html_unescape(t):
 def pc_free_step():
     """One request of the day's walk (called by the reader in place of a card page). -> True when a request was made.
     The walk: the category page, then each English set's pages (150 cards each, cursor to cursor). A page that fails is
-    tried again later (PC_FREE_TRIES), then the set is skipped and the walk counts as partial."""
+    tried again later (PC_FREE_TRIES), then the set is skipped and the walk counts as partial. "refused": PriceCharting
+    says no (PC_FREE_REFUSED times in a row), or the walk drags on - the caller ends it for the day."""
     w = PC_FREE["walk"]
     if w is None:
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         code, text = pc_free_get("/category/pokemon-cards")
         if code != 200:
-            return "error", code
+            return ("refused" if code in PC_FREE_NO else "error"), code
         cat = PC_REST_ORDER.get("cat")                       # the catalog the reader's plan was made from (the sets it knows)
         sets = pc_free_sets(text, {c.get("set") for c in cat.cards} if cat is not None else ())
         if not sets:
             return "error", "no sets on the category page"
         PC_FREE["walk"] = {"day": today, "t0": time.time(), "todo": deque((path, name, None, 0) for path, name in sets),
-                           "rows": {}, "sets": len(sets), "pages": 1, "skipped": [], "missing": [], "errors": 0}
+                           "rows": {}, "sets": len(sets), "pages": 1, "skipped": [], "missing": [], "errors": 0, "refused": 0}
         return "ok", None
     if not w["todo"]:
         return "done", None
+    if time.time() - w["t0"] > PC_FREE_MAX_S:
+        return "refused", f"not through after {(time.time() - w['t0']) / 3600:.1f} h"
     path, name, cursor, tries = w["todo"].popleft()
     q = "?format=json" + ("&cursor=" + requests.utils.quote(str(cursor), safe="") if cursor else "")
     code, text = pc_free_get(path + q)
@@ -3077,6 +3090,9 @@ def pc_free_step():
     if code == 404:                                          # no such address (a set the catalog knows under another name):
         w["missing"].append(name)                            # noted, not a failure - its cards come from the snapshot
         return "ok", None
+    w["refused"] = w["refused"] + 1 if code in PC_FREE_NO else 0
+    if w["refused"] >= PC_FREE_REFUSED:
+        return "refused", f"HTTP {code} on {w['refused']} set lists in a row"
     if not isinstance(doc, dict):
         w["errors"] += 1
         if tries + 1 < PC_FREE_TRIES:
@@ -3104,11 +3120,9 @@ def pc_free_due():
     return PC_FREE["done_day"] != now.strftime("%Y-%m-%d") and now.hour >= PC_FREE_HOUR
 
 
-def pc_free_finish():
-    """The walk is through: fill each card's other columns from what is on file for it (pchist: the price guide, the
-    page's details, the volume) and hand the result to the main loop (PC_FREE["out"])."""
-    w = PC_FREE["walk"]
-    rows = w["rows"]
+def pc_free_page_data(ids):
+    """What the card pages say of these cards -> {card id: {column: value, "read": day the price guide was read}} (pchist's
+    records: the full price guide, the release date, the eBay id, the volume of the last 12 months)."""
     fill = {}
     for sh in range(pchist.SHARDS):
         with pchist._lock:
@@ -3118,28 +3132,108 @@ def pc_free_finish():
                 cid = int(k)
             except ValueError:
                 continue
-            if cid not in rows:
+            if cid not in ids:
                 continue
             g = rec.get("guide") or {}
-            f = {col: ("" if g.get(key) is None else f"{g[key] / 100:.2f}") for col, key in PC_FREE_GUIDE}
+            f = {col: ("" if g.get(key) is None else f"{g[key] / 100:.2f}") for col, key in PC_FREE_PAGE}
             v = rec.get("v") or []
             f["sales-volume"] = str(sum(int(x or 0) for x in v[-12:])) if v else ""
             f["release-date"], f["epid"] = rec.get("rd") or "", rec.get("ep") or ""
+            f["read"] = str(rec.get("guide_t") or "") if g else ""
             fill[cid] = f
+    return fill
+
+
+def pc_free_publish(day, complete, stats, rows):
+    """Hand a price list to the main loop, which publishes it as pc_free.bin (PC_FREE["out"])."""
+    PC_FREE["out"] = {"t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "day": day, "complete": complete,
+                      "stats": stats, "cols": PC_FREE_COLS, "rows": rows}
+
+
+def pc_free_finish():
+    """The walk is through: fill each card's other columns from what is on file for it (pchist: the price guide, the
+    page's details, the volume) and hand the result to the main loop. A complete walk is kept on this machine
+    (PC_FREE_BASE); a partial one (sets that could not be read) gives way to the card pages' list. -> True when the walk
+    itself was published."""
+    w = PC_FREE["walk"]
+    rows = w["rows"]
+    PC_FREE["done_day"], PC_FREE["walk"] = w["day"], None
+    complete = not w["skipped"] and len(rows) >= PC_FREE_MIN_ROWS
+    if not complete and pc_free_from_pages(f"the walk was partial: {len(rows):,} cards, {len(w['skipped'])} sets not read"):
+        return False
+    fill = pc_free_page_data(rows)
+    listed = {"loose-price", "graded-price", "manual-only-price", "read"}   # the walk's own three prices stand
     out = []
     for cid, r in rows.items():
         f = fill.get(cid, {})
-        row = dict(r, genre="Pokemon Card", **{k: f.get(k, "") for k in ("cib-price", "new-price", "box-only-price", "bgs-10-price",
-                                                                          "condition-17-price", "condition-18-price", "sales-volume",
-                                                                          "release-date", "epid")})
+        row = dict(r, genre="Pokemon Card", **{k: v for k, v in f.items() if k not in listed})
         out.append([row.get(c, "") for c in PC_FREE_COLS])
-    complete = not w["skipped"] and len(out) >= PC_FREE_MIN_ROWS
-    PC_FREE["out"] = {"t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "day": w["day"], "complete": complete,
-                      "stats": {"sets": w["sets"], "pages": w["pages"], "cards": len(out), "with_page_data": len(fill),
-                                "errors": w["errors"], "skipped": w["skipped"][:20], "missing": w["missing"][:40],
-                                "minutes": round((time.time() - w["t0"]) / 60, 1)},
-                      "cols": PC_FREE_COLS, "rows": out}
-    PC_FREE["done_day"], PC_FREE["walk"] = w["day"], None
+    stats = {"sets": w["sets"], "pages": w["pages"], "cards": len(out), "with_page_data": len(fill),
+             "errors": w["errors"], "skipped": w["skipped"][:20], "missing": w["missing"][:40],
+             "minutes": round((time.time() - w["t0"]) / 60, 1)}
+    if complete:
+        try:
+            with gzip.open(PC_FREE_BASE + ".tmp", "wt", encoding="utf-8") as fh:
+                json.dump({"day": w["day"], "stats": stats, "cols": PC_FREE_COLS, "rows": out}, fh, separators=(",", ":"))
+            os.replace(PC_FREE_BASE + ".tmp", PC_FREE_BASE)
+        except Exception as e:
+            log(f"PriceCharting set pages: the walk could not be kept on this machine ({str(e)[:100]})")
+    pc_free_publish(w["day"], complete, stats, out)
+    return True
+
+
+def pc_free_base():
+    """The last complete walk -> {"day", "cols", "rows"}, or None: the copy kept here, else (the first time) the
+    pc_free.bin last published, which is then kept."""
+    try:
+        with gzip.open(PC_FREE_BASE, "rt", encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        pass
+    try:
+        blob = open(os.path.join(LIVE_DIR, "pc_free.bin"), "rb").read()
+        raw = es._aes()(es.live_key(es.PASSWORD)).decrypt(blob[:12], blob[12:], None) if es.PASSWORD else blob
+        doc = json.loads(gzip.decompress(raw))
+        if not doc.get("complete") or len(doc.get("rows") or []) < PC_FREE_MIN_ROWS:
+            return None
+        base = {"day": (doc.get("stats") or {}).get("walk_day") or doc["day"], "cols": doc["cols"], "rows": doc["rows"]}
+        with gzip.open(PC_FREE_BASE + ".tmp", "wt", encoding="utf-8") as fh:
+            json.dump(base, fh, separators=(",", ":"))
+        os.replace(PC_FREE_BASE + ".tmp", PC_FREE_BASE)
+        return base
+    except Exception as e:
+        log(f"PriceCharting prices: the last walk could not be read ({str(e)[:100]})")
+        return None
+
+
+def pc_free_from_pages(why):
+    """The day's price list without the set lists (2026-12-24): the last complete walk, and for every card whose own page
+    was read after that day the prices printed on that page (ungraded, 7 ... 9.5, the 10s). A blank on the page leaves
+    the walk's figure. Cards added to PriceCharting since that walk are not in it. -> True when a list was handed on."""
+    base = pc_free_base()
+    if not base:
+        log(f"PriceCharting prices: no complete walk on file to build on ({why}) - pc_free.bin stays as it is")
+        return False
+    t0, today = time.time(), datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    cols = base["cols"]
+    rows = {int(r[cols.index("id")]): dict(zip(cols, r)) for r in base["rows"]}
+    fill = pc_free_page_data(rows)
+    prices = [c for c, _ in PC_FREE_PAGE]
+    out, newer, last7 = [], 0, 0
+    week = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d")
+    for cid, row in rows.items():
+        f = fill.get(cid, {})
+        for c in ("sales-volume", "release-date", "epid"):
+            row[c] = f.get(c) or row.get(c, "")
+        if f.get("read", "") > base["day"]:                  # ISO days: read after the walk
+            newer += 1
+            for c in prices:
+                row[c] = f[c] or row.get(c, "")
+        last7 += max(f.get("read", ""), base["day"]) >= week
+        out.append([row.get(c, "") for c in PC_FREE_COLS])
+    pc_free_publish(today, True, {"src": "pages", "why": str(why)[:120], "walk_day": base["day"], "newer": newer, "last7": int(last7),
+                                  "cards": len(out), "with_page_data": len(fill), "minutes": round((time.time() - t0) / 60, 1)}, out)
+    return True
 
 
 class PcImageWorker(threading.Thread):
@@ -3275,6 +3369,18 @@ class PcImageWorker(threading.Thread):
             self.day, self.day_n = today, 0
         return PC_DAY_CAP - self.day_n
 
+    def end_walk(self, why):
+        """The day's set-page walk is over without a result: the price list comes from the card pages, and the reader goes
+        back to them after a minute at its normal pace."""
+        PC_FREE["done_day"], PC_FREE["walk"] = datetime.now(timezone.utc).strftime("%Y-%m-%d"), None
+        self.errors, self.streak, self.gap = 0, 0, PC_PREFETCH_GAP_S
+        self.paused_until = time.time() + 60
+        log(f"PriceCharting set pages: refused ({why}) - not asked again today; the prices come from the card pages")
+        try:
+            pc_free_from_pages(why)
+        except Exception as e:
+            log(f"PriceCharting prices: the list from the card pages failed ({str(e)[:120]})")
+
     def step(self):
         with self.lock:
             site_waiting = bool(self.wanted or self.wanted_hist)
@@ -3292,14 +3398,16 @@ class PcImageWorker(threading.Thread):
                     log(f"PriceCharting set pages: the walk could not be finished ({str(e)[:120]})")
                     PC_FREE["done_day"], PC_FREE["walk"] = datetime.now(timezone.utc).strftime("%Y-%m-%d"), None
                 return True
+            if status == "refused":                          # they say no: not again today, and on with the card pages
+                self.end_walk(info)
+                return True
             if status == "error":
                 self.errors += 1
                 if PC_LAST_READ.get("code") in (403, 429, 503) or self.errors >= 3:
                     self.gap = min(30.0, self.gap * 2)
                     self.paused_until = time.time() + (900 if self.errors >= 5 else 60)
                 if PC_FREE["walk"] is None and self.errors >= 5:      # the category page itself keeps failing: try tomorrow
-                    PC_FREE["done_day"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-                    log(f"PriceCharting set pages: the category page could not be read ({info}) - the walk is left for tomorrow")
+                    self.end_walk(f"the category page could not be read: {info}")
             else:
                 self.errors = 0
             return True
@@ -4911,17 +5019,22 @@ def cycle(state, cat, sched, counters):
                 files.update(pchist.publish_graded_hist(lambda raw: es.encrypt_live(raw, es.PASSWORD) if es.PASSWORD else raw))
             except Exception as e:
                 log(f"PriceCharting graded: pcgh publish failed ({str(e)[:120]})")
-        if PC_FREE.get("out"):                               # the day's set-page walk (2026-11-19): pc_free.bin for the site build
+        if PC_FREE.get("out") and not push_running():        # the day's PriceCharting prices (2026-11-19): pc_free.bin for the site build
+            # (while a push runs publish() drops what it is given: this comes once a day, so it waits for the next cycle)
             try:
                 fo = PC_FREE["out"]
                 files["pc_free.bin"] = live_blob(fo)
                 v["pc_free_info"] = dict(fo["stats"], day=fo["day"], t=fo["t"], complete=fo["complete"])
-                log(f"PriceCharting set pages: {fo['stats']['cards']:,} English cards from {fo['stats']['sets']} sets in "
-                    f"{fo['stats']['pages']} requests ({fo['stats']['minutes']} min, {fo['stats']['errors']} failed"
-                    + (f", skipped {', '.join(fo['stats']['skipped'])}" if fo['stats']['skipped'] else "")
-                    + (f", no page for {len(fo['stats']['missing'])} set(s) the catalog knows: {', '.join(fo['stats']['missing'][:6])}" if fo['stats'].get('missing') else "") + f"); "
-                    f"{fo['stats']['with_page_data']:,} filled from their card pages; "
-                    + ("complete" if fo["complete"] else "PARTIAL - the build will not take it") + " - pc_free.bin published")
+                if fo["stats"].get("src") == "pages":
+                    log(f"PriceCharting prices: {fo['stats']['cards']:,} cards from the walk of {fo['stats']['walk_day']}, {fo['stats']['newer']:,} of "
+                        f"them at their own page's newer prices ({fo['stats']['last7']:,} no more than a week old) - pc_free.bin published")
+                else:
+                    log(f"PriceCharting set pages: {fo['stats']['cards']:,} English cards from {fo['stats']['sets']} sets in "
+                        f"{fo['stats']['pages']} requests ({fo['stats']['minutes']} min, {fo['stats']['errors']} failed"
+                        + (f", skipped {', '.join(fo['stats']['skipped'])}" if fo['stats']['skipped'] else "")
+                        + (f", no page for {len(fo['stats']['missing'])} set(s) the catalog knows: {', '.join(fo['stats']['missing'][:6])}" if fo['stats'].get('missing') else "") + f"); "
+                        f"{fo['stats']['with_page_data']:,} filled from their card pages; "
+                        + ("complete" if fo["complete"] else "PARTIAL - the build will not take it") + " - pc_free.bin published")
                 PC_FREE["out"] = None
             except Exception as e:
                 log(f"PriceCharting set pages: pc_free.bin failed ({str(e)[:120]})")

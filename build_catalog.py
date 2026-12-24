@@ -155,6 +155,8 @@ def newest_snapshot_csv():
 # While the download works the two are compared here every day (the log's "Side by side" lines); once the download stops,
 # the build uses the walk (if complete and at most FREE_MAX_AGE_D days old), with anything it lacks (TCGplayer id, retail
 # prices ...) taken from the newest snapshot, and archives the day's snapshot as before.
+# Since 2026-12-22 PriceCharting refuses the set lists the walk read; pc_free.bin is then made from the card pages (collector.py
+# pc_free_from_pages: stats "src" = "pages", "walk_day" = the last complete walk): a card's price is as of the last read of its page.
 FREE_URL = (f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/live/pc_free.bin" if os.environ.get("GITHUB_REPOSITORY")
             else os.environ.get("PC_FREE_URL", ""))
 FREE_MAX_AGE_D = 2
@@ -181,6 +183,15 @@ def free_catalog():
     except Exception as e:
         return None, f"unreadable ({type(e).__name__})"
     return df, {k: doc.get(k) for k in ("t", "day", "complete", "stats")}
+
+
+def free_words(info):
+    """What the list was made of, for the log."""
+    st = info.get("stats") or {}
+    if st.get("src") == "pages":
+        return (f"the collector's reads of the card pages up to {info.get('day')} (on the last set-page walk, {st.get('walk_day')}; "
+                f"{st.get('newer', 0):,} cards at newer prices)")
+    return f"the collector's set-page walk of {info.get('day')}"
 
 
 def free_compare(dl, fr):
@@ -294,7 +305,7 @@ if url:
     if free_df is None:
         print(f"The collector's set-page walk (pc_free.bin): {free_info}")
     else:
-        print(f"The collector's set-page walk (pc_free.bin): {free_info.get('day')} ({free_info.get('t')}), "
+        print(f"The collector's price list (pc_free.bin): {free_info.get('day')} ({free_info.get('t')}), "
               f"{'complete' if free_info.get('complete') else 'PARTIAL'}, {json.dumps(free_info.get('stats'))[:300]}")
     if text is not None and free_df is not None:
         try:
@@ -307,7 +318,7 @@ if url:
     if text is None and free_ok:                          # no download (the subscription ended): the walk stands in
         text = free_filled(free_df).to_csv(index=False)
         FREE_USED = True
-        print(f"PriceCharting's download is unavailable: building from the collector's set-page walk of {free_info.get('day')} "
+        print(f"PriceCharting's download is unavailable: building from {free_words(free_info)} "
               f"({len(free_df):,} cards) - no subscription needed. Today's snapshot is archived as usual.")
     if text is not None:
         with open(PC_CSV, "w", encoding="utf-8", newline="") as f:
@@ -329,7 +340,7 @@ if not url and not os.path.exists(PC_CSV):                 # no download link at
         with open(PC_CSV, "w", encoding="utf-8", newline="") as f:
             f.write(free_filled(_fd).to_csv(index=False))
         FREE_USED = True
-        print(f"No PriceCharting download link: building from the collector's set-page walk of {_fi.get('day')} ({len(_fd):,} cards)")
+        print(f"No PriceCharting download link: building from {free_words(_fi)} ({len(_fd):,} cards)")
 
 if not os.path.exists(PC_CSV):
     raise SystemExit(f"{PC_CSV} not found. On GitHub, add the PC_DOWNLOAD_URL secret. "

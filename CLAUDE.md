@@ -6906,6 +6906,22 @@ and the site password once), and the old screen's two other jobs kept as small b
   clientY); a wide screen gets the wide layout by itself. Esc, and Back in the phone app (app.js popstate -> the frame's gtStepBack()),
   shut the sheet, then the large graph, then the pop-up. Checks: work/site/g126_t1.js (39), older website tests unchanged.
 
+- **PRICECHARTING REFUSES THE SET LISTS; THE DAY'S PRICES COME FROM THE CARD PAGES (2026-12-24; collector.py, build_catalog.py).** Brett: "The
+  price charting needs to be fixed regardless." WHAT IT WAS (I had first told him PriceCharting refused all page reads - wrong): since
+  2026-12-22 `/console/<set>?format=json`, the machine-readable set list behind the daily walk, answers 403 (WebFetch is refused there too);
+  the category page, the ordinary set pages and the card pages answer, robots.txt allows them and the terms page has no clause on automated
+  reading. The collector's own fault made it worse: a refused walk stayed "in progress" (a try every 15 min, 249 sets x 3 tries) and the reader
+  takes no card page during a walk, so from 08:00 UTC on nothing was read until midnight or a restart (Dec 22: 1,700 pages, Dec 24: 1,915). The site's raw /
+  PSA 10 / Grade 9 prices stood at Dec 21 (the snapshots of Dec 22 and 23 are that walk again; none on Dec 24). NOW: 3 refusals in a row end the
+  day's walk (PC_FREE_REFUSED; also a walk over 3 h, or a partial one), the card pages go on, the list is asked again once the next morning
+  - if they open it again the walk is back by itself. pc_free_from_pages(): pc_free.bin = the last complete walk (kept in
+  data/pc_free_base.json.gz) with every card read since at the prices on its own page (its guide_t day); stats src "pages", walk_day, newer.
+  The site build takes it as before. SO: a card's price is as old as its last page read (busy cards daily, eBay ones weekly, $50+ two weeks, the rest
+  monthly; 2,500 pages a day), a day's change on a card not read that day is 0, and CARDS ADDED TO PRICECHARTING AFTER DEC 21 ARE NOT IN IT. Nothing
+  gets around the refusal and nothing should. The download link answers 410 (the subscription ended). TOLD HIM: PriceCharting's API page says data
+  gathered from the API or CSV "must be purged after your subscription has ended" - his call, nothing deleted. Also: the list waits when a push is
+  running (publish() drops what it is given then). Test on a stand-in PriceCharting: 19 checks, and the old code shown stuck as the log had it.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
