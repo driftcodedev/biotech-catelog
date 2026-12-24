@@ -1322,7 +1322,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g56';
+const APP_VERSION = 'g57';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2323,7 +2323,7 @@ function render() {
   else try { m.dataset.cards = ''; m.innerHTML = (bad ? '<div class="stack">' + drawErrHtml(bad, 'The top of the screen') + '</div>' : '') + mainHtml() +
     (UI.rec && UI.recMini && UI.tab !== 'scan' ? '<div id="mini-gap" style="height:150px"></div>' : ''); if (cs) { m.dataset.cards = cardsSig(); cardsPics(); } }      // (room to scroll the last rows clear of the small camera window)
   catch (e) { ok = false; m.innerHTML = '<div class="stack">' + drawErrHtml(e, 'This screen') + '</div>'; }
-  if (ok) { oneLine(); if (UI.tab === 'hist') document.querySelectorAll('#hist-mod .hmhow, #hist-mod .hmt > span:not(.r):not(.hfull), #hist-mod .hmlist > *, #hist-mod .hsln, #hist-rec .recsub').forEach(fitLine); }
+  if (ok) { oneLine(); if (UI.tab === 'hist') document.querySelectorAll('#hist-mod .hmhow, #hmd-boxes > span:not(.r), #hist-mod .hmt > span:not(.r):not(.hfull), #hist-mod .hmlist > *, #hist-mod .hsln, #hist-rec .recsub').forEach(fitLine); }
   if (ok && UI.tab === 'scan') {
     const vf = $('vf'), el = VREAD.on && VREAD.el ? VREAD.el : VIDEO;
     if (vf && !vf.contains(el)) { vf.prepend(el); if (el === VIDEO && SCAN.stream) VIDEO.play().catch(() => {}); }
@@ -3728,7 +3728,7 @@ function hmdHtml() {
     '<div class="hsec" id="hmd-won"><div class="spread"><span><b class="hbig">' + o.mWon + ' of ' + o.k + '</b> <span class="muted">Months Profited</span></span><b class="' + (o.mWon * 2 >= o.k ? 'kup' : 'kdn') + '">' + sh(o.mWon, o.k) + '</b></div>' +
       '<div class="hwon"><i style="width:' + (o.mWon / o.k * 100).toFixed(1) + '%"></i></div></div>' +
     '<div class="hsec htab" id="hmd-boxes"><span></span><span class="r hh">Predicted</span><span class="r hh">Actual</span>' +
-      line('Average Month’s ROI', sPct(o.pr / o.k), sPct(o.ar / o.k), o.ar > 0 ? ' kup' : ' kdn') +
+      line('Average ROI per ' + o.h + '-Month Hold', sPct(o.pr / o.k), sPct(o.ar / o.k), o.ar > 0 ? ' kup' : ' kdn') +
       line('Chance the Plan Profits', o.kp ? Math.round(o.pp / o.kp * 100) + '%' : '-', o.kp ? Math.round(o.won / o.kp * 100) + '%' : '-') +
       line('Slabs That Profited', sh(o.pSum, o.slabs), sh(o.prof, o.slabs)) +
       line('Months in or Above Range', Math.round(o.P.c * 100) + '%', sh(o.at, o.k)) + '</div>';

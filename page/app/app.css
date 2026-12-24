@@ -243,6 +243,7 @@ button.rvb:disabled,button.tbtn:disabled{opacity:.4;cursor:default}
 .hbig{font:700 22px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums}
 .hwon{height:8px;border-radius:4px;background:var(--rd);overflow:hidden;margin-top:6px}.hwon i{display:block;height:8px;background:var(--gr)}
 .htab{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:9px 16px;align-items:baseline;font-size:14px;font-variant-numeric:tabular-nums}.htab .r{text-align:right}
+@media (max-width:400px){#hmd-boxes{column-gap:10px;font-size:13px}}@media (max-width:375px){#hmd-boxes{font-size:12px}}@media (max-width:345px){#hmd-boxes{column-gap:6px;font-size:10.5px;letter-spacing:-.25px}}
 .hh{font-size:12px;color:var(--mu)}
 .hmdtop{border-bottom:0;padding:0}
 .hleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mu);align-items:center}
