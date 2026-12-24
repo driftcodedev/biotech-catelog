@@ -6852,6 +6852,21 @@ and the site password once), and the old screen's two other jobs kept as small b
   already on Table N -, empties the box, turns a slab read before into its card at once, takes in a slab whose own table is gone, and
   Enter adds. The once-a-show rule and the camera's own duplicates are as they were. Test t12.js (19 checks).
 
+- **IS THE CL PRICE THE RIGHT ONE OF THE TWO? (2026-12-24; card-data research E181, notes/22; nothing built).** Brett: "Do we
+  know with certainty that CL price is more accurate than CL value? ... Would it be profitable and also increase my chances to
+  simply buy when CL price is above CL value, and to also sell when CL value is above CL price?" MEASURED, at his minimums: on
+  Card Ladder's real values (first read of 4,819 lines, 2026-10-29 .. 12-11) the next sale missed the price by 15.0% and the
+  value by 17.3% (typical), the price closer in 56%; the middle of the next three sales 12.1% against 15.4%. On the history
+  (value = the month's last sale, 87,741 line-months) next month's middle price: 9.3% against 12.6%, the price closer in 58% -
+  and where the two differ by 10%+ the price is closer in 62-71% with the value's miss about double. Best weight on the value
+  0.17-0.23 (the phone's going price takes a quarter where the value is lower). BUYING BY THE GAP PAYS (0.9 x value paid,
+  2-month hold, every month and kind, no gate): price 10%+ above the value +16.0% median ROI and 77% made money; every slab
+  -1.4%, 48%; value 10%+ above the price -15.6%, 22%. SELLING BY IT ADDS NOTHING: sold the month after the value stood at or
+  over the price +17.1% / 77.0% against +16.8% / 76.6% for the opposite rule; with the value 10%+ over the price the next sale
+  came in 3.6% over the price and 17.1% under the value - the price is what a sale brings. Told to Brett: buy by the gap, sell
+  on the hold; the rule of g59 needs no change. Still open from the turn before: the CL Value switch on the Trend chart
+  ("say build") and whether a build may clear the shows recorded before g59 from the phone (asked, not answered).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
