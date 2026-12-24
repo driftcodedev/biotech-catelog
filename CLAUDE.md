@@ -6560,6 +6560,29 @@ and the site password once), and the old screen's two other jobs kept as small b
   t_gplan110.py. NEXT (update 2): a tap on a record opens Tables, Buys and Show as they were, read-only, with "Everything
   recommended" (Show's CURRENT variables, no capital limit: every qualifying slab plus what was bought) and "What you
   bought", each predicted vs actual at the hold's end, and "Use this show's settings" / "Put mine back".
+  (Built differently in g49, below: at the SHOW'S OWN variables, not Show's current ones; no settings buttons.)
+
+- **RECORDS THAT OPEN, HOW THE MODEL PERFORMS (2026-12-23, g111; phone g49, sw.js ssc-v70).** Designed with Brett over three
+  mocks in the chat ("please proceed with build"). RECORDS: a show has two lines - To buy ("we assume infinite money and that
+  all of the top buys were purchased": plan(true), the show's own variables and data, no capital, no most-per-slab, the bought
+  slabs judged like the rest, so a slab can be in both, tagged "bought"; No deal slabs stay out) and Bought - each with
+  Predicted, So far and Net (So far = itemNow, as g48's: today's going price less the fee, the shipping, the price paid). A
+  line opens to its slabs, a slab to the Tables tab's sheet, drawn with the recorded show standing in for the app's (inRec
+  swaps S, D, IDX and READS.map while a function runs, never across an await; outRec goes back for today's prices). UI.sheet
+  is then 'rec:<record>:<slab>' (recOn). Left off that sheet: the eBay check, Find the card, Remove (the record's data holds
+  the show's own cards only). A price or status changed there (recAct, recType -> recEdited -> recKeep) goes into the record:
+  the list at once, IndexedDB after 0.5 s, the website about 4 s after the last change under the same id; when the show is
+  still on Tables the same slab there is changed too, else the next Record Show would put the old price back. The two lists
+  sit in ssc-recs (buy, got: recItem); a g48 record gets them the first time History is opened (recUpgrade). SAMPLE RECORD:
+  while sample slabs are on the phone, a "Sample show" of three weeks before (ssc-rec-demo; invented prices moved by
+  demoDrift), changeable, never sent, gone with the sample show. HOW THE MODEL PERFORMS (was How the model did; the website's
+  box keeps its name): a line saying it uses Show's settings, the months box, months profited with a bar, a table predicted /
+  actual, the symbols, one line a month ("Jun 26": predicted, range, actual). No in range / below tags: the dot is green for a
+  profit, yellow for a loss inside the range, red for a loss below it. The notes on a whole plan and on hindsight and the stars
+  went. The scale is drawn for the widest Range (95%: wlo / whi), so it stands still when Range changes. Both sections and
+  the records' lines remember open or shut (ssc-hist-open). FIXED: after typing in a box on Show the first tap on a tab was
+  lost (leaving the box redrew the tab bar between the finger's down and up); renderTabs now redraws only on a change. Test:
+  45 checks in a phone-sized Chromium on invented data (the replay's figures equal g48's; a record made by g48 opened by g49).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
