@@ -6721,6 +6721,30 @@ and the site password once), and the old screen's two other jobs kept as small b
   page that shows them (Tables, Buys, Cards, History's records and months). The box itself keeps the plain background. NOT coloured: On
   eBay, Price Check, This Exact Slab, the record's box (he was told; ask before adding a colour). .sec is overflow:hidden inside the
   sheet's flex column, so it needs flex:none - without it the boxes are squeezed flat. No word or figure changed (compared with g57).
+- **CL PRICE ABOVE CL VALUE - RESEARCH ONLY, NOTHING BUILT (2026-12-24; card-data research E179, notes/20).** Brett, after asking
+  why the Cards list does not seem to reorder (it does: every row shows only its chance, the top rows all at the 85% cap, the ROI it
+  sorts by is not on the row): "I'm considering the addition of an ROI element specific to the slab"; vendors price from CL value, he
+  trusts CL price - "maybe ... the percent under has to pass for both CL value and CL price ... something toggleable"; "evaluate once
+  more in historical months if it would be more profitable to focus on cards where the CL price is above the CL value ... buying at
+  10% under the CL value, and then selling the card after a 2-month hold at the CL price"; "how many cards of my kinds, of the 13 kinds,
+  actually have it so their CL price is above their CL value"; "share your findings ... show a table ... then ... I'll have you show a
+  mock". FOUND (the month's last sale standing in for the value - at his minimums the real value is within 2% of the last sale on 84%
+  of confidence-5 lines, 97% of reads; his minimums 3 / 48, $50-5,000, PSA + CGC, the gate on = 28 months from 2024-01, sold at the
+  HL of month t+2 less 14.11%): price 20%+ above the value +27% median ROI, 85% made money; 10-20% above +11%, 70%; 3-10% above +5%,
+  60%; within 3% +1%, 52%; value 3-10% above -3%, 43%; 10-20% above -8%, 33%; 20%+ above -21%, 18%. "10% under both" (price at or
+  above the value): 46% of slabs, +9.1%, 67%, against -0.2%, 50% for every slab; the 10%+-above group beat within-3% in 28 of 28
+  months. His kinds (Passes busy + thin), amber months: every slab +8.5% / 64%, 10% under both +18.1% / 75%, value 10%+ above -0.6% /
+  49%. About a sixth of the gap is given back (slope 0.15). Card Ladder's REAL values (first reads Oct 29 - Nov 8, 2-6 weeks on,
+  prices falling 10%): the same order (+6% / 55% against -13% / 14% within 3%). TODAY (the model run straight on card-data -
+  gf._prep / _model / build with kit_meta; a full graded_site build no longer fits this workspace's memory and is killed): 4,785
+  lines / 87,601 slabs at his minimums; price 3%+ above the value on 50% of slabs, within 3% 24%, value 3%+ above 26%; Passes busy
+  13,214 slabs 46 / 28 / 27, Passes thin 1,535 47 / 21 / 33. WHAT THE APP ALREADY DOES: pays 10% under the VALUE (g101), and each
+  slab's own chance / net / ROI are read at where that outlay sits under its going price (g105) - the gap is in every slab's ROI;
+  the Kinds figures, Show's still-to-find figures and History assume value = price, and by hand a slab whose value is above its
+  price is in the buys with a predicted loss (his Mew EX question). OPTIONS PUT TO HIM (mock first, none built): a switch "must also
+  be N% under the CL price"; each row showing its own ROI and its % under the CL price; the Kinds page counting the slabs priced
+  above their value. Work files: /home/claude/work/clv (panel.py, model.py, hist.py, real.py, today.py).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
