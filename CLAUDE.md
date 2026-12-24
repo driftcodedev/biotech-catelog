@@ -6844,6 +6844,13 @@ and the site password once), and the old screen's two other jobs kept as small b
   today / index on the sale's day; confidence 5 = sold within 2 weeks, 4 a month, 3 three months, 2 six, 1 older - recency only; cards
   without a "Ladder Profile" get outliers dropped first. IF THE CL PRICE'S RULE CHANGES (windows, 3 sales, 60 sales), CHANGE THE PAGE TOO.
   Test t11.js: 28 checks, 440 - 320 px, the other tabs word for word as g61.
+- **A CERT TYPED ON A TABLE SAYS WHAT BECAME OF IT (2026-12-24, g125; phone app g63, sw.js ssc-v84; the phone only).** Brett, with cert
+  148700680 in the box: "Previously, I could add the following cert number, but now it's not letting me". It had been added at 21:36 UTC,
+  four minutes before his screenshot (collector.log): the slab was listed at the top of the table, out of sight from the box at the
+  bottom, with no word; typed again it was a duplicate (a slab counts once a show) and addScan returned it without a word, the number
+  left in the box. certAdd now ends every Add with a message - added to Table N / already on this table (brought into view, .hit) /
+  already on Table N -, empties the box, turns a slab read before into its card at once, takes in a slab whose own table is gone, and
+  Enter adds. The once-a-show rule and the camera's own duplicates are as they were. Test t12.js (19 checks).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
