@@ -6668,12 +6668,7 @@ and the site password once), and the old screen's two other jobs kept as small b
   Minimums Yet" / "Nothing Qualifies Yet" + what to do); Record Show's answers ("Recorded · It Is in History", "Record Updated", ...). A
   slab's row (rowHtml: the same row on a table's page) reads "At Your 10.0% · Pay $200", "Vendor 12.0% Under", "Suspect Price", "N Sold
   Last Mo", "Added by Name", "This Slab Sold ...". Test g116_t1.js (it lists every word on the tab that starts small; only a, in, of, to,
-  for, by, or, the, at, on, and, from, as may). WAITING FOR BRETT'S WORD (mock shown the same hour, /home/claude/mock117): Show's Slabs
-  to Buy as a card - a bar, Bought / In Your Buys / Still to Find (the count typed less what he has; the money left split over them) /
-  Most for One Slab, "Recommended: 20 or More" with a Set button, How Is This Worked Out? - with the count typed driving the figures (today
-  slabsStats counts "the money left / the average price so far", so the number typed changes nothing once a slab is in). Measured on the
-  test data before the mock: even then the chance, net and range move only a little with the count (38-39% from 3 to 40 slabs; FC_RHO 0.7
-  = slabs move together) - told to him. ALSO TOLD: with Kinds picked by hand a slab is in the buys whatever its chance or predicted loss
+  for, by, or, the, at, on, and, from, as may). SHOW'S SLABS TO BUY came next (g117, below). ALSO TOLD: with Kinds picked by hand a slab is in the buys whatever its chance or predicted loss
   (plan(): no minimums by hand) - his Mew EX at 28% / -9.5%; offered an amber "Predicted Loss" on the strip, not built.
 - **A RECORD CAN BE REMOVED; RECORDS AS BOXES; THE RED MINUS; A MONTH'S SLAB OPENS ITS CARD (2026-12-23, g117; phone app g55, sw.js
   ssc-v76).** Brett: "We need a remove record option. And a pop-up that says are you sure"; after the mock: "different records look
@@ -6690,6 +6685,22 @@ and the site password once), and the old screen's two other jobs kept as small b
   Found ..." on a search); the list itself always followed Show (whyNot) and the fixed $50-$5,000. (5) HOW THE MODEL PERFORMS, a month
   opened: a slab is one row (button.hsl, hmdcard) that opens the card's page on that grade, as from the Cards tab - today's prices, not
   that month's; rtMini and siteopen are gone (Review and Trend are on the page). Test t5.js (51 checks, stand-in data).
+- **SHOW'S SLABS TO BUY IS A CARD, AND THE NUMBER TYPED IS THE PLAN (2026-12-24, g117; phone app g55, sw.js ssc-v76; the phone only).**
+  Brett, the section circled red: "This part is ugly too. And idk what it means and how those numbers were even arrived it ... when I
+  change the number to buy.... It doesnt even change my predicted chance .. predicted roi and range. I thought it would"; of the mock:
+  "please integrate into the build, it looks good". THE CARD (slabsBody, .card.sbuy): a bar and "2 of 10 Found · $7,853 Left"; Bought,
+  In Your Buys, Still to Find "8 · About $982 Each", Most for One Slab; an amber strip "Recommended: 20 or More" with Set to 20
+  ('setslabs'), only while the number typed is under it; Show's Range box; the three figures; How Is This Worked Out? (slabsHow, plain
+  words with this moment's numbers, 'slabshow'). THE RULE (slabsStats): still to find = the number typed less the slabs bought and in the
+  buys; the money left split over them, never over the most one slab may take (P.per), never under $50 where the odds start (o.tight:
+  then as many as the money buys at $50). From g93 to g54 it was "the money left / the average price so far", so the number typed did
+  nothing once a slab was in. g93 HAD ITS REASON (two slabs for $421 of $20,000 and "8 to go, about $2,447 each": "that's incorrect"):
+  so "At Your $211 Average · Room for 93 More" shows whenever what the money buys at the average so far is 1.5x off the number still to
+  find. Other lines, only when so: "1 Slab Left Out · $1,329 Is Over $1,000" (P.missed over the most for one), "$1,186 Stays Unspent ·
+  Add Slabs to Use It", "Slabs Run $50 and Up · Set Fewer". GONE: the count by money (effOf, needOf), "by Money", "To Fix". The figures
+  still move little with the number (39% at 5 and at 15 slabs, 36% at 30 on the test data; FC_RHO 0.7) - said in the explanation and to
+  him. NOT BUILT, offered: an amber "Predicted Loss" on a slab's strip when kinds are picked by hand. Tests: g117_t1.js (440 - 320 px,
+  every state); g108_t1's and five of g112_t1's checks are of the section as it was.
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
