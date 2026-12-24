@@ -6584,6 +6584,23 @@ and the site password once), and the old screen's two other jobs kept as small b
   lost (leaving the box redrew the tab bar between the finger's down and up); renderTabs now redraws only on a change. Test:
   45 checks in a phone-sized Chromium on invented data (the replay's figures equal g48's; a record made by g48 opened by g49).
 
+- **SHOW IN CAPITALS, ONE LINE EACH, PREDICTED NET PROFIT, ONE RANGE (2026-12-24, g112; phone app g50, sw.js ssc-v71; the
+  phone app's Show tab only).** Brett, on three screenshots with a red circle: "I really don't like when the first letter of
+  each word is not capital where it makes sense. Also I really don't like when everything is not on the same line ...
+  Instead of it saying typical we can have it say Predicted Net Profit. And instead of bad one in ten and good one in ten
+  ... Let's just have a field that shows range. And that range will be dependent on the range variable"; after the mock:
+  "No just the show tab. But yeah I still want to keep our current design and format". So only words, sizes and one row
+  changed. RULES FOR SHOW FROM NOW ON: every word starts with a capital but a, in, of, to, for, by, the, or ("eBay" stays);
+  nothing takes a second line - short texts first, and oneLine() (called by render, slabsPaint, the lookups count and the
+  scans line) writes a line that still runs over a little smaller, down to 10 px. slabsBody: "Recommended: At Least 10 ·
+  No Slab Over $200" ("(Riskier Kinds)" when the least is 20), "Bought 1 for $251 · $749 Left · Room for 3 More" (bought AND
+  still in the buys = two lines), "About 4 Slabs in All · Under the Recommended 10" ("(6.8 by Money)" as before), and only
+  when money left can still even it out "To Fix: 11 or More Slabs at $74 Each or Less" (one slab too big: "One Slab Holds
+  Too Much of the Money"). Figures: Chance Your N Slabs Profit Together, Predicted Net Profit (o.mid with its %), Range (N%)
+  = o.bad to o.good, each end in its own colour, one figure when both are the same (no hold); rngOdds ("1 in 10") lives on
+  only on a slab's sheet. The sync's word is "Website Plan of Dec 23, 6:14 PM · Until Midnight". The other tabs, the Kinds
+  pop-up and the website keep their wording (the Buys' red-market box names the switch as Show does). Tests g112_t1.js
+  (440 / 412 / 393 / 360 / 320 px, every state), and the other tabs compared with g49 word for word and box for box.
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
