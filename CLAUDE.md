@@ -6675,6 +6675,21 @@ and the site password once), and the old screen's two other jobs kept as small b
   test data before the mock: even then the chance, net and range move only a little with the count (38-39% from 3 to 40 slabs; FC_RHO 0.7
   = slabs move together) - told to him. ALSO TOLD: with Kinds picked by hand a slab is in the buys whatever its chance or predicted loss
   (plan(): no minimums by hand) - his Mew EX at 28% / -9.5%; offered an amber "Predicted Loss" on the strip, not built.
+- **A RECORD CAN BE REMOVED; RECORDS AS BOXES; THE RED MINUS; A MONTH'S SLAB OPENS ITS CARD (2026-12-23, g117; phone app g55, sw.js
+  ssc-v76).** Brett: "We need a remove record option. And a pop-up that says are you sure"; after the mock: "different records look
+  congregated together", "the remove button takes up way too much space ... red negative sign circle at the top right", "make the
+  remove table option look better", and of the website's Archive: "no we don't need to move it to archives after removal". (1) THE RED
+  MINUS (ICON.minus, button.rmx: 22 px drawn, 44 px to tap) at the top right of every record (rmrec -> pop-up -> rmrecgo) and of a
+  table's page (#rm-table, was the words "Remove table"); the two pop-ups have one form (a line of what it is, "Are you sure?", Cancel |
+  Yes, Remove It). (2) recRemove(id): THIS PHONE ONLY - the list (ssc-recs), IndexedDB recs (and that day's fc once no other record needs
+  it), RW / RECMEM, and the wait to be sent (ssc-rec-q); NOTHING IS SENT, the website's copy stays (its own Archive / Delete are there). The
+  show still on Tables stays and counts as not recorded; S.recWas keeps its id, so recording it again replaces the website's copy
+  instead of adding a second. The sample record: ssc-rec-demo = {off: 1} until the sample show is loaded again. (3) Each record is a
+  bordered box (.recrow) with its name, date and the minus on a lighter strip (.rechead); Predicted / So Far / Net only where a line has
+  slabs; Records in capitals. (4) CARDS: the line is "691 Cards · 1,170 Grades" ("55 Cards · 43 Could Buy (191 Grades)" on All Cards, "...
+  Found ..." on a search); the list itself always followed Show (whyNot) and the fixed $50-$5,000. (5) HOW THE MODEL PERFORMS, a month
+  opened: a slab is one row (button.hsl, hmdcard) that opens the card's page on that grade, as from the Cards tab - today's prices, not
+  that month's; rtMini and siteopen are gone (Review and Trend are on the page). Test t5.js (51 checks, stand-in data).
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
