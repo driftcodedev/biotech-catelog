@@ -6803,6 +6803,32 @@ and the site password once), and the old screen's two other jobs kept as small b
   Cards, records recorded before, Sync, History, 320-440 px), g121_t2 = g117's Slabs to Buy suite under the new rule (36).
   The older suites' new failures are all expectations from By minimums or the chance pill; g119_t1 and g110_t3 as on g58.
 
+- **THE SAMPLE SHOW AND ITS RECORD ON THE RULE SINCE g59; DOES THE GAP LAST? (2026-12-24, patch g123 = phone g61, ssc-v82;
+  card-data research E180).** Brett, on reading that shows recorded before g59 are still judged the old way: "for shows that
+  are already recorded, we don't need them. It's fine. We can remove them. We just need to update the load sample so that the
+  sample shows it." BUILT: DEMO_V 3 (a phone's sample show on Tables is made again at its next start with the card data, so its
+  five "would buy now" slabs are picked by the new rule) and the sample record v 3: settings rule 2, kmode hand, every kind
+  ticked (8191), Min ROI 5%, 3-month hold, 12% under - its To Buy and Bought are slabs whose Total ROI clears 5% (on the test
+  data 16 and 7 of 32). NOT DONE, ASKED FIRST: his own recorded shows are still on the phone and still open the old way
+  (plan() keeps both rules); clearing them from the phone cannot be undone there (the website keeps its copies), so he was
+  asked before a build does it - each can also be taken off in History (Remove). When he says yes: a one-time removal of the
+  records without settings.rule 2, and the old rule's branches can go.
+  HIS QUESTIONS, ANSWERED FROM E180 (card-data research notes/21, results/E180_gap_dynamics.csv; nothing built): (1) "do we
+  not have all of the CL values?" - Card Ladder's page gives today's value only; our own real values start 2026-10-29 (15,969
+  pages, 54% with one read, 37 days between reads), but the value is nearly always the latest sale, so "a month's last sale"
+  rebuilds it for every month back to 2022 from the sales on file - nothing to collect. (2) "if I buy it for 10% under card
+  ladder value ... will I be able to sell it for card ladder price?" - 97,121 line-months at his minimums: the gap has no
+  memory (correlation with next month's 0.015); the VALUE closes 0.82 of it, the price gives back 0.16. Price 20%+ above the
+  value: the price two months on -2.7% at the median (lines within 3%: +3.9%), a latest sale back at today's price within
+  three months in 73%. Value under price: the price gives back 14-16% of the gap; value over price: it gains 2-7%. So the
+  phone's going price (a quarter of the way down, nothing up) is on the careful side. As a timing rule ("sell when the value
+  is back over the price") the gap explains 2-4% of the next months' price: weak. (3) ASKED, NOT BUILT: both lines on a
+  card's Trend chart (CL price by month = the monthly Hodges-Lehmann it already draws; CL value by month = the month's last
+  sale, Card Ladder's own where a read gave one) as a switch - a mock first, as he does it. It needs graded_site.py's trend
+  shards (a line more per grade) and graded.js; the full site build no longer fits this workspace's memory, so the build
+  side is tested on the forecast / trend parts alone.
+  TESTS: site/g123_t1 (89: g121's, the sample record under the new rule, an older sample made again), g123_t2 (36).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
