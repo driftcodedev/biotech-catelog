@@ -333,7 +333,11 @@ button.recs{padding-left:10px;background:rgba(255,255,255,.02)}
 .sbfig{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 12px;border-top:1px solid var(--ln2);font-size:14px}
 .sbfig:first-child{border-top:0}
 .sbfig b{font:700 16px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
-.sbfig b.kup{color:var(--grt)}.sbfig b.kdn{color:var(--rdt)}
+.sbfig .kup{color:var(--grt)}.sbfig .kdn{color:var(--rdt)}
+.one{white-space:nowrap}
+.seg button{white-space:nowrap}
+@media (max-width:389px){.seg button{font-size:12px;padding:0 1px}}
+@media (max-width:345px){.minis{gap:4px}.minis .minibtn{width:36px;min-width:36px}.minis .minin{width:66px}.kbtn{padding:12px 10px;gap:6px}}
 /* the Cards tab (2026-12-22, g42) and Card Ladder's picture on a sheet */
 .tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
 .crow{padding:8px 12px 8px 8px}
