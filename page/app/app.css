@@ -216,7 +216,6 @@ button.rvb.diff{color:var(--rd);border-color:var(--rd)}
 .rtbar .small{flex-basis:100%}
 button.tbtn{font:600 14px Inter,sans-serif;min-height:38px;padding:0 16px;border:1px solid var(--ln);border-radius:20px;background:var(--s2);color:var(--bl);cursor:pointer;white-space:nowrap}
 button.rvb:disabled,button.tbtn:disabled{opacity:.4;cursor:default}
-.rtmini{display:flex;gap:8px;margin:5px 0 9px}
 /* the website's own Review / Trend pop-up, in a frame over the app (g20) */
 #rvov{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
 #rvov.on{display:flex}
@@ -225,7 +224,6 @@ button.rvb:disabled,button.tbtn:disabled{opacity:.4;cursor:default}
 #rvov .rvload[hidden]{display:none}
 .rvspin{width:34px;height:34px;border-radius:50%;border:3px solid var(--ln);border-top-color:var(--bl);animation:rvspin .9s linear infinite}
 @keyframes rvspin{to{transform:rotate(360deg)}}
-.rtmini button.rvb,.rtmini button.tbtn{min-height:28px;font-size:12px;padding:0 10px}
 /* links only (g15b): a table's slabs as their cert links */
 .lrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:11px 0;border-bottom:1px solid #222A35}   /* (wraps since g37: the read's note and the Choose button take lines of their own) */
 .lrow:last-of-type{border-bottom:0}
@@ -261,11 +259,19 @@ button.rvb:disabled,button.tbtn:disabled{opacity:.4;cursor:default}
 .htrack i{position:absolute}.htrack .hzero{top:0;bottom:0;width:1px;background:#4A5663}.htrack .hband{top:4px;height:10px}.htrack .hpred{top:0;height:18px;margin-left:-1px}.htrack .hdot{top:4px;width:10px;height:10px;margin-left:-5px;box-shadow:0 0 0 2px var(--s1)}
 .hmd b.kup,.recrow .kup,.recbig .kup{color:var(--grt)}.hmd b.kdn,.recrow .kdn,.recbig .kdn{color:var(--rdt)}
 .hmdslabs{display:flex;flex-direction:column;gap:4px;padding:0 0 12px}
-.hsl{border-top:1px solid var(--ln2);padding:6px 0 0;font-size:13px}
-.hsl .rtmini{margin:4px 0 6px}
-.hsln{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hslist{display:flex;flex-direction:column}
+.hsl{display:grid;grid-template-columns:minmax(0,1fr) auto 8px;gap:8px;align-items:center;width:100%;min-height:44px;background:none;border:0;border-top:1px solid var(--ln2);padding:0;color:var(--tx);font:inherit;font-size:13px;text-align:left}
+button.hsl{cursor:pointer}
+.hsln{display:block;min-width:0;overflow:hidden;white-space:nowrap}
 .hslv{flex:none;font-variant-numeric:tabular-nums}
-.recrow{border-top:1px solid var(--ln2);padding:10px 0 2px;display:flex;flex-direction:column;gap:4px}
+/* each record a box of its own, its name on a lighter strip (g55) */
+.recrow{border:1px solid #34404E;border-radius:12px;overflow:hidden;background:var(--bg);margin:0 -4px}
+.rechead{display:flex;align-items:center;gap:8px;background:#202936;padding:0 0 0 12px;min-height:44px}.rechead .recel{flex:1}.rechead .small{flex:none;white-space:nowrap}
+.recbody{display:flex;flex-direction:column;gap:6px;padding:10px 12px 2px}
+.recsub{white-space:nowrap;overflow:hidden}
+/* the red minus: remove a record, remove a table (g55) */
+.rmx{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0;cursor:pointer}
+#rm-table{margin-right:-11px}
 .recbar{height:6px;border-radius:3px;background:var(--s2);overflow:hidden}.recbar i{display:block;height:6px;background:var(--bl)}
 /* a record's lines and its slabs (g49): name · predicted · so far · net · › */
 .recg{display:grid;grid-template-columns:minmax(0,1fr) 56px 54px 62px 8px;gap:6px;align-items:center;width:100%;font-size:13px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
@@ -284,7 +290,6 @@ button.recs{padding-left:10px;background:rgba(255,255,255,.02)}
 .bbox b{display:block;font:700 16px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bbox i{font-style:normal;font-weight:500;color:var(--mu);font-size:14px}
 .bbox span{font-size:11px;color:var(--mu)}
-.recrow .spread .small{white-space:nowrap;flex:none}
 @media (max-width:389px){.bboxes{grid-template-columns:minmax(0,.8fr) minmax(0,2.2fr) minmax(0,1fr)}.bbox b{font-size:14px}.bbox i{font-size:12px}.bbox span{white-space:nowrap;letter-spacing:-.01em}.hmo{grid-template-columns:58px 48px minmax(0,1fr) 48px;gap:6px;font-size:12px}.hmo.hh{font-size:10.5px}.recg{grid-template-columns:minmax(0,1fr) 50px 48px 56px 8px;gap:5px}button.recg{font-size:12px}}
 .sbrng .frow{padding:2px 0 0}
 /* Real or fake? - the slab checklist (2026-12-10) */
