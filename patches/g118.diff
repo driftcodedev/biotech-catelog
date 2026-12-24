@@ -1,17 +1,17 @@
 diff --git a/page/app/app.css b/page/app/app.css
-index b84f5dec..9d3ee2f4 100644
+index d6d70ee5..941a7b3f 100644
 --- a/page/app/app.css
 +++ b/page/app/app.css
-@@ -286,7 +286,7 @@ button.recs{padding-left:10px;background:rgba(255,255,255,.02)}
+@@ -291,7 +291,7 @@ button.recs{padding-left:10px;background:rgba(255,255,255,.02)}
+ .bbox i{font-style:normal;font-weight:500;color:var(--mu);font-size:14px}
  .bbox span{font-size:11px;color:var(--mu)}
- .recrow .spread .small{white-space:nowrap;flex:none}
  @media (max-width:389px){.bboxes{grid-template-columns:minmax(0,.8fr) minmax(0,2.2fr) minmax(0,1fr)}.bbox b{font-size:14px}.bbox i{font-size:12px}.bbox span{white-space:nowrap;letter-spacing:-.01em}.hmo{grid-template-columns:58px 48px minmax(0,1fr) 48px;gap:6px;font-size:12px}.hmo.hh{font-size:10.5px}.recg{grid-template-columns:minmax(0,1fr) 50px 48px 56px 8px;gap:5px}button.recg{font-size:12px}}
 -.sbrng .frow{padding:2px 0 0}
 +.sbuy .sbrng .frow{padding:2px 0 0}
  /* Real or fake? - the slab checklist (2026-12-10) */
  .chkrow{display:flex;gap:10px;align-items:flex-start;width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:10px;padding:9px 10px;color:var(--tx);text-align:left;font:inherit;font-size:13px;line-height:1.35;cursor:pointer}
  .chkrow.on{border-color:#24603F;background:rgba(61,214,140,.08)}
-@@ -320,11 +320,14 @@ button.recs{padding-left:10px;background:rgba(255,255,255,.02)}
+@@ -325,11 +325,14 @@ button.recs{padding-left:10px;background:rgba(255,255,255,.02)}
  .krow .knum b{min-width:52px;text-align:right}
  .krow.on .kup{color:var(--grt)}.krow.on .kdn{color:var(--rdt)}
  /* Slabs to buy (Show, right under Kinds; 2026-12-21, g92): the number, the recommended least, what is bought and left, four figures */
@@ -30,7 +30,7 @@ index b84f5dec..9d3ee2f4 100644
  .sbfigs{display:flex;flex-direction:column;border:1px solid var(--ln2);border-radius:12px;background:var(--s1);overflow:hidden}
  .sbfig{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 12px;border-top:1px solid var(--ln2);font-size:14px}
  .sbfig:first-child{border-top:0}
-@@ -333,7 +336,7 @@ button.recs{padding-left:10px;background:rgba(255,255,255,.02)}
+@@ -338,7 +341,7 @@ button.recs{padding-left:10px;background:rgba(255,255,255,.02)}
  .one{white-space:nowrap}
  .seg button{white-space:nowrap}
  @media (max-width:389px){.seg button{font-size:12px;padding:0 1px}}
@@ -40,19 +40,19 @@ index b84f5dec..9d3ee2f4 100644
  .tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
  .crow{padding:8px 12px 8px 8px}
 diff --git a/page/app/app.js b/page/app/app.js
-index ae73c597..790819f6 100644
+index d6a6253f..582e7610 100644
 --- a/page/app/app.js
 +++ b/page/app/app.js
-@@ -1303,7 +1303,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+@@ -1322,7 +1322,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
  function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
  UI.tpol = planPol();
  function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
--const APP_VERSION = 'g54';
-+const APP_VERSION = 'g55';
+-const APP_VERSION = 'g55';
++const APP_VERSION = 'g56';
  // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
  // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
  const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
-@@ -2632,29 +2632,25 @@ function miniBox(k, lab) {
+@@ -2652,29 +2652,25 @@ function miniBox(k, lab) {
     s.slabs took the place of At most per slab (% of the capital) and Min expected net per slab. ONE RULE: no single slab over
     twice the average - capital x 2 / slabs (10 slabs = the old 20%). The recommended least: 10, more when the capital is so
     large that ten slabs would each be over the price range's top ($5,000).
@@ -65,12 +65,12 @@ index ae73c597..790819f6 100644
 -   one slab may take. With nothing bought or picked yet it is the number typed, at capital / number each. "That makes about
 -   N slabs in all at these prices", in amber when N is under the recommended least.
 -   THE FOUR FIGURES are for those slabs: (1) and (2) each with its own kind and price, (3) at the ask, of the kinds that are
-+   THE NUMBER TYPED IS THE PLAN (2026-12-24, g55; Brett, his screenshot circled: "This part is ugly too. And idk what it means ... when
++   THE NUMBER TYPED IS THE PLAN (2026-12-24, g56; Brett, his screenshot circled: "This part is ugly too. And idk what it means ... when
 +   I change the number to buy.... It doesnt even change my predicted chance"; of the mock: "please integrate into the build, it looks
 +   good"). The section is a card: a bar (what is found of the number typed), a row each for (1) the slabs you BOUGHT, (2) the slabs IN
 +   YOUR BUYS (plan().chosen), (3) STILL TO FIND = the number typed less those, with the money left split evenly over them, never over
 +   the most one slab may take, and Most for One Slab; the recommended least with a button that sets it, only while the number is under
-+   it; and How Is This Worked Out? (slabsHow). From g93 to g54 the slabs to come were as many as the money left bought at the average
++   it; and How Is This Worked Out? (slabsHow). Until g55 the slabs to come were as many as the money left bought at the average
 +   price so far, so the number typed changed nothing once a slab was in. g93 had its reason (two slabs for $421 of $20,000, and "8 to go,
 +   about $2,447 each": "that's incorrect"), so a line says how many more the money left buys at the average paid so far whenever that is
 +   far from the number still to find. The count by money (effOf / needOf, "To Fix") is gone.
@@ -98,7 +98,7 @@ index ae73c597..790819f6 100644
  const KLOW = 0.55;
  function kindsChance(st) {                                 // the chance of the kinds that are on (null: none on / no odds)
    const on = st ? st.kinds.filter(k => k.on && k.chance != null) : []; if (!on.length) return null;
-@@ -2662,12 +2658,6 @@ function kindsChance(st) {                                 // the chance of the
+@@ -2682,12 +2678,6 @@ function kindsChance(st) {                                 // the chance of the
    return w > 0 ? on.reduce((a, k) => a + Math.max(0, k.sold || 0) * k.chance, 0) / w : on.reduce((a, k) => a + k.chance, 0) / on.length;
  }
  const slabsRec = (cap, low) => Math.max(1, Math.min(Math.max(low ? 20 : 10, Math.ceil(cap / KBAND[1])), Math.floor(cap / KBAND[0]) || 1));
@@ -111,7 +111,7 @@ index ae73c597..790819f6 100644
  function slabsStats() {
    const s = S.settings, fc = D && D.fc, cap = numSet('capital'), ship = numSet('ship'), N = slabsN(), ask = (+s.under || 0) / 100, h = +s.hold || 0;
    const P = plan(), B = [], Cn = [];
-@@ -2681,17 +2671,17 @@ function slabsStats() {
+@@ -2701,17 +2691,17 @@ function slabsStats() {
    let skip = 0; for (const o of got) { const it = item(o); if (it) B.push(it); else skip++; }
    for (const o of P.chosen) { const it = item(o); if (it) Cn.push(it); }
    const spent = P.spent, cSum = P.chosen.reduce((a, o) => a + o.x.pay, 0), left = cap - spent - cSum, known = got.length + P.chosen.length, per = P.per;
@@ -135,7 +135,7 @@ index ae73c597..790819f6 100644
    if (!cnt) return o;
    o.mid = R.reduce((a, r) => a + r.mid, 0) + mGo * G.reduce((a, g) => a + g.w * netOf(stdGo, midOf(fc, g.t), ask), 0);
    o.out = R.reduce((a, r) => a + r.pay + ship, 0) + mGo * (each + ship);
-@@ -2715,34 +2705,45 @@ function slabsStats() {
+@@ -2735,34 +2725,45 @@ function slabsStats() {
  function slabsBody() {                                     // [what stands over the Range box, the four figures under it]
    if (dataWait()) return ['<p class="note" style="margin:0">Loading card data…</p>', ''];
    let o; try { o = slabsStats(); } catch (e) { return ['', '<p class="note" style="margin:0">These figures could not be worked out: ' + esc(String((e && e.message) || e)) + '</p>']; }
@@ -201,7 +201,7 @@ index ae73c597..790819f6 100644
  }
  // a line that does not fit its room is written a little smaller, never broken over two (Show, and the three boxes on top of
  // a card's page; down to 10 px, then it may break between its parts)
-@@ -2756,7 +2757,7 @@ function fitLine(el) {
+@@ -2776,7 +2777,7 @@ function fitLine(el) {
    if (el.scrollWidth > el.clientWidth + 0.5) el.style.whiteSpace = '';
  }
  const kpisFit = () => document.querySelectorAll('#sh-kpis .s, #sheet .one').forEach(fitLine);   // (and every one-line row of the sheet, g53)
@@ -210,7 +210,7 @@ index ae73c597..790819f6 100644
  function slabsPaint() { const a = document.getElementById('sb-a'), b = document.getElementById('sb-b'); if (!a || !b) return; const t = slabsBody(); a.innerHTML = t[0]; b.innerHTML = t[1]; oneLine(); }   // while typing: the figures only, never the box being typed in
  // THE KINDS POP-UP: its frame is drawn once (the two typed boxes are never redrawn under the finger), its figures every time
  function kindsShell() {
-@@ -3465,6 +3466,8 @@ async function act(a, ds, el) {
+@@ -3489,6 +3490,8 @@ async function act(a, ds, el) {
        if (!kHand()) { s.kinds = kindMask(kindStats(), k => k.meets); s.kmode = 'hand'; KST.note = 'Switched to By hand, starting from the kinds your minimums picked.'; planChanged('kmode'); } else KST.note = '';
        s.kinds = (kMask() ^ (1 << g)) & 8191; save(); planChanged('kinds'); break;
      }
@@ -220,15 +220,15 @@ index ae73c597..790819f6 100644
        const k = ds.k, d = +ds.d, step = {rng: 5, under: 0.5, bar: 5, slabs: 1, minSales: 1, minSales12: 6, minRoi: 1}[k];   // minRoi: steps of 1 (the Kinds pop-up, 2026-12-20; it was 5)
        KST.note = '';
 diff --git a/page/app/sw.js b/page/app/sw.js
-index 7afa70cc..7f9be2bf 100644
+index 7f9be2bf..5652888f 100644
 --- a/page/app/sw.js
 +++ b/page/app/sw.js
 @@ -3,7 +3,7 @@
     The card data (data.bin) and the slabs' own sales (certsales.bin): asked for with ?c=1 (the app's start, 2026-12-23) the
     copy on the phone at once, when there is one; asked for plainly, the network when it answers within 6 seconds, else that
     copy. An answer from the phone's copy says so (x-ssc-kept), so the app knows a newer file may still be out there. */
--const CACHE = 'ssc-v75';
-+const CACHE = 'ssc-v76';
+-const CACHE = 'ssc-v76';
++const CACHE = 'ssc-v77';
  const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
  const DATA = ['data.bin', 'certsales.bin'];
  self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
