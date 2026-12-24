@@ -6866,6 +6866,22 @@ and the site password once), and the old screen's two other jobs kept as small b
   came in 3.6% over the price and 17.1% under the value - the price is what a sale brings. Told to Brett: buy by the gap, sell
   on the hold; the rule of g59 needs no change. Still open from the turn before: the CL Value switch on the Trend chart
   ("say build") and whether a build may clear the shows recorded before g59 from the phone (asked, not answered).
+- **THE EBAY HARD SEARCH ASKS FOR THE SET FIRST, LOOK AGAIN, THE CERT NUMBER IN SPECIFICATIONS (2026-12-24, patch g126 = phone app g64,
+  sw.js ssc-v85; cert_ebay.py on the collector).** Brett, of PSA 148700680 (Charizard #3 Legendary Collection PSA 4): "I did a try eBay hard
+  search, and yesterday it found it. Today it didn't. It only lets me do the hard search once ... it is on eBay and is not sold. Also ... we
+  should add the cert number to the specifications"; of the build: "make sure that ... the format and design is akin to the other sections".
+  WHY IT MISSED (most likely - his own search was not seen): "Charizard PSA 4" brings up 8,300+ listings and only the first 400 are looked
+  through, in eBay's Best Match order, which changes; with the set's name in front it was 48. NOW hard() (1) searches name + set (four words at
+  most) + grader + grade first and there also reads the titles that carry no card number, then the search as it was; 100 listings read at
+  most over both; (2) before either, the listing the slab was found on before is read again (one lookup: the phone sends its item number, kept
+  as r.li through a later miss) and shown only when it still states this cert and is live. MESSAGES: the phone's cards are [grader, cert,
+  name, grade, number, set, item]; f: 1 = LOOK AGAIN, which runs the hard search afresh although today's miss is kept (as often as he likes;
+  20-50 lookups as a rule, about 100 at most, of the 1,500). An older phone's messages still work. After 90 s with no answer the box says so.
+  THE PAGE: Cert Number is Specifications' first row (certRow; the number opens the grader's page; no link on a sample slab, no row on a card's
+  page or a slab added by name). ON EBAY AND THIS EXACT SLAB ON EBAY ARE SECTIONS LIKE THE REST: .sec-eb, one rose colour for eBay, the button in
+  the title bar (ebHead), rows in place of sentences (Hard Search / Listings Read / Without a Cert Number; a miss still never says "not on
+  eBay"). Tests on stand-ins: t_eb.py (the collector's side, 19), t13.js (the phone, 27), s13.js (every state at 412 - 320 px). Not tried on
+  the real eBay before it went out.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect

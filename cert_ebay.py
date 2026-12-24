@@ -9,9 +9,13 @@ default / Quick only / Quick + buys), and this module does the looking, with eBa
                that misses. 1-2 lookups. The trials: it brings back about half of the listings that state a number. A hit
                is only a candidate: the listing is read, and counts when ITS "Certification Number" (the condition
                descriptors, beside Professional Grader and Grade) is this cert.
-  LOOK HARDER  the card's name + grader + grade searched (graded only, 200 a page, two pages), the titles that carry the
-               card's number kept, up to HARD_READS of them read in full, 8 at a time, until one states this cert. About
-               17 lookups a slab, sometimes 60-90; 3-17 s.
+  LOOK HARDER  the card's name + its SET + grader + grade searched first, then the same without the set (graded only, 200 a
+               page, two pages of the second), the titles that carry the card's number kept, up to HARD_READS of them read in
+               full, 8 at a time, until one states this cert. About 17 lookups a slab, sometimes 60-90; 3-17 s.
+               THE SET IS IN SINCE 2026-12-24: "Charizard PSA 4" has 8,300 listings, in an order eBay changes all the time, and
+               only the first 400 were looked through - Brett's slab was found one day and missed the next, still listed.
+               "Charizard Legendary Collection PSA 4" has 48.
+  THE LISTING IT WAS FOUND ON BEFORE (the phone remembers its number) is read first of all, by either: one lookup.
 
 A miss says "not found by cert", never "not on eBay": 1 graded listing in 5 states no number at all.
 
@@ -26,7 +30,8 @@ scan topic within half a second and stay in scan.bin. sync() (the collector's fa
 the collector's state: it books the calls made and copies the answers for the state file.
 
   message   {type: 'ebay', t, k: 'q' | 'h' | 'mode', m: 'off' | 'quick' | 'buys', a: 1 = automatic,
-             c: [[grader, cert]] for 'q', [[grader, cert, name, grade, number]] for 'h'}
+             c: [[grader, cert, listing]] for 'q', [[grader, cert, name, grade, number, set, listing]] for 'h' (listing: the item
+             number it was found on before, or ''), f: 1 = look again although today's answer was "not found"}
   answer    {type: 'ebay', t, n: lookups today, d: the eBay day, r: [rec]}; rec = {g, c, d, t, st: 'f' found | 'n' not found |
             'e' could not look | 'l' the day's automatic lookups are used up, h: 1 = Look harder was done, by: 'q' | 'h',
             p: the ask (or the bid), s: shipping | null, u: the seller's eBay name, i: item number, b: buying options
@@ -173,6 +178,22 @@ def _ids(j):
     return [x["itemId"] for x in j.get("itemSummaries") or [] if x.get("itemId")]
 
 
+def live_listing(it):
+    """Is a listing read by its number still for sale? (a search only ever brings live ones)"""
+    av = (it.get("estimatedAvailabilities") or [{}])[0]
+    end = es.parse_ts(it.get("itemEndDate") or "")
+    return not (av.get("estimatedAvailabilityStatus") == "OUT_OF_STOCK" or av.get("estimatedAvailableQuantity") == 0
+                or (end is not None and end.timestamp() <= time.time()))
+
+
+def before(cert, item, auto=False, count=True):
+    """The listing this slab was found on before -> the listing if it is still there with this cert, else None."""
+    if not re.match(r"^\d{9,15}$", str(item or "")):
+        return None
+    it = _call(ITEM + "v1|" + item + "|0", {}, auto, count)
+    return it if it and cert_of(it) == cert and live_listing(it) else None
+
+
 def quick(cert, auto=False, count=True):
     """eBay searched for the number itself -> the listing that states it, or None."""
     tried = set()
@@ -193,6 +214,12 @@ def card_words(name):
     return re.findall(r"[^\W_][^\W_]*(?:['\-.][^\W_]+)*", t)[:3]
 
 
+def set_words(name):
+    """A set's name -> the words eBay is asked for: no "Pokemon", four at most ('Pokemon Legendary Collection' -> Legendary Collection)."""
+    t = re.sub(r"[\[(][^\])]*[\])]", " ", str(name or "").replace("’", "'"))
+    return [w for w in re.findall(r"[^\W_][^\W_]*(?:['\-.][^\W_]+)*", t) if w.lower() not in ("pokemon", "pokémon")][:4]
+
+
 def number_of(num):
     m = re.search(r"\d+", str(num or ""))
     return int(m.group(0)) if m else None
@@ -202,34 +229,47 @@ def fits(title, num):
     return num is None or num in {int(d) for d in re.findall(r"\d+", str(title or "")) if len(d) < 6}
 
 
-def hard(grader, cert, name, grade, num, auto=False, count=True):
-    """Look harder -> (the listing | None, listings read, without a number, cut: 0 | 1 the cap | 2 more results than looked through)."""
-    words = card_words(name)
+def unnumbered(title, grade):
+    """A title that states no card number at all (its grade and the year are not one): it may still be the card."""
+    nums = [d for d in re.findall(r"\d+(?:\.\d)?", str(title or "")) if len(d) < 6 and d != str(grade or "") and not re.match(r"^(199|20[0-3])\d$", d)]
+    return not nums
+
+
+def hard(grader, cert, name, grade, num, auto=False, count=True, sett=""):
+    """Look harder -> (the listing | None, listings read, without a number, cut: 0 | 1 the cap | 2 more results than looked through).
+    The set's own search first (few results: all looked through, titles without a card number too), then the name alone for the
+    titles that leave the set out."""
+    words, sw = card_words(name), set_words(sett)
     if not words:
         raise ValueError("no card name")
-    q = {"q": " ".join(words + [grader] + ([str(grade)] if grade else [])), "category_ids": es.CATEGORY_CCG_SINGLES, "limit": str(PAGE),
-         "filter": "conditionIds:{2750}," + EVERY}
-    want, ids, total, got = number_of(num), [], 0, 0
-    n = no = 0
-    for page in range(HARD_PAGES):
-        j = _call(SEARCH, dict(q, offset=str(page * PAGE)) if page else q, auto, count)
-        items = j.get("itemSummaries") or []
-        total, got = int(j.get("total") or 0), got + len(items)
-        new = [x["itemId"] for x in items if x.get("itemId") and x["itemId"] not in ids and fits(x.get("title"), want)]
-        room = HARD_READS - len(ids)
-        capped = len(new) > room
-        new = new[:room]
-        ids += new
-        if new:
-            hit, a, b = read(new, cert, auto, count)
-            n, no = n + a, no + b
-            if hit:
-                return hit, n, no, 0
-        if capped or len(ids) >= HARD_READS:
-            return None, n, no, 1
-        if total <= (page + 1) * PAGE or not items:
-            return None, n, no, 0
-    return None, n, no, 2 if total > got else 0
+    tail = [grader] + ([str(grade)] if grade else [])
+    want, ids, n, no, cut = number_of(num), [], 0, 0, 0
+    for by_set in ((True, False) if sw else (False,)):
+        q = words + (sw if by_set else []) + tail
+        q = {"q": " ".join(q), "category_ids": es.CATEGORY_CCG_SINGLES, "limit": str(PAGE), "filter": "conditionIds:{2750}," + EVERY}
+        total = got = cut = 0
+        for page in range(HARD_PAGES):
+            j = _call(SEARCH, dict(q, offset=str(page * PAGE)) if page else q, auto, count)
+            items = j.get("itemSummaries") or []
+            total, got = int(j.get("total") or 0), got + len(items)
+            fresh = [x for x in items if x.get("itemId") and x["itemId"] not in ids]
+            new = [x["itemId"] for x in fresh if fits(x.get("title"), want)] + [x["itemId"] for x in fresh if by_set and not fits(x.get("title"), want) and unnumbered(x.get("title"), grade)]
+            new = list(dict.fromkeys(new))
+            room = HARD_READS - len(ids)
+            capped = len(new) > room
+            new = new[:room]
+            ids += new
+            if new:
+                hit, a, b = read(new, cert, auto, count)
+                n, no = n + a, no + b
+                if hit:
+                    return hit, n, no, 0
+            if capped or len(ids) >= HARD_READS:
+                return None, n, no, 1
+            if total <= (page + 1) * PAGE or not items:
+                break
+        cut = 2 if total > got else 0
+    return None, n, no, cut
 
 
 # ---------------- the phone's asks ----------------
@@ -254,7 +294,7 @@ def take(msg, t):
                 log("eBay check: the phone's switch is " + ("off" if mode == "off" else "on - up to %d lookups a day are kept for it" % CEILING))
             _S["mode"] = mode
             _S["on_t"] = 0.0 if mode == "off" else now
-        k, auto = msg.get("k"), bool(msg.get("a"))
+        k, auto, again = msg.get("k"), bool(msg.get("a")), bool(msg.get("f"))
         if k == "mode":
             _S["out"].append(None)                           # (an answer with today's count and no slab)
             return
@@ -265,28 +305,30 @@ def take(msg, t):
                 g, c = str(x[0]).lower(), str(x[1])
                 if not CERT_RE[g].match(c):
                     continue
-                card = [str(y if y is not None else "")[:80] for y in x[2:5]] if k == "h" else []
+                more = [str(y if y is not None else "")[:80] for y in x[2:7]]
+                card = (more + [""] * 5)[:5] if k == "h" else ["", "", "", "", (more + [""])[0]]   # name, grade, number, set, the listing before
             except (TypeError, IndexError, KeyError):
                 continue
-            if k == "h" and len(card) < 3:
+            if k == "h" and len(more) < 3:
                 continue
             rec = _S["recs"].get(g + ":" + c)
-            if rec and rec["d"] == _S["day"] and rec["st"] in ("f", "n") and (rec["st"] == "f" or k == "q" or rec.get("h")):
+            if rec and rec["d"] == _S["day"] and rec["st"] in ("f", "n") and (rec["st"] == "f" or ((k == "q" or rec.get("h")) and not again)):
                 _S["out"].append(rec)                        # today's answer is kept: no lookup
                 continue
             if (k, g, c) in _S["pending"]:
                 continue
             _S["pending"].add((k, g, c))
-            _Q.put((2 if auto and k == "h" else 1 if auto else 0, next(_seq), k, g, c, card, auto))
+            _Q.put((2 if auto and k == "h" else 1 if auto else 0, next(_seq), k, g, c, card, auto, again))
 
 
-def job(k, g, c, card, auto):
-    """One ask -> its answer (also kept, unless nothing could be looked up)."""
+def job(k, g, c, card, auto, again=False):
+    """One ask -> its answer (also kept, unless nothing could be looked up). again = a tap on Look Again: today's miss is not kept to."""
     key = g + ":" + c
     with LOCK:
         _turn()
         day, old = _S["day"], _S["recs"].get(key)
-    if old and (old["d"] != day or old["st"] not in ("f", "n")):
+    item = (card[4] if len(card) > 4 else "") or (old["i"] if old and old["st"] == "f" else "")   # (the phone's memory, else ours: yesterday's)
+    if old and (old["d"] != day or old["st"] not in ("f", "n") or (again and old["st"] == "n")):
         old = None
     base = {"g": g, "c": c, "d": day}
     if old and (old["st"] == "f" or k == "q" or old.get("h")):
@@ -294,11 +336,11 @@ def job(k, g, c, card, auto):
     why, stop, rec = "", "", None
     try:
         if not old:                                          # (a tap on a slab never asked about: the cheap way first)
-            hit = quick(c, auto)
+            hit = before(c, item, auto) or quick(c, auto)
             old = dict(base, st="f", by="q", h=0, **facts(hit)) if hit else dict(base, st="n", h=0)
             rec = old
         if k == "h" and old["st"] == "n":
-            hit, n, no, cut = hard(g, c, card[0], card[1], card[2], auto)
+            hit, n, no, cut = hard(g, c, card[0], card[1], card[2], auto, sett=card[3] if len(card) > 3 else "")
             rec = dict(base, st="f", by="h", h=1, n=n, **facts(hit)) if hit else dict(base, st="n", h=1, n=n, k=no, x=cut)
     except NoCalls as e:
         stop = str(e)
@@ -337,9 +379,9 @@ def _stat(name):
 
 def _worker():
     while True:
-        _p, _n, k, g, c, card, auto = _Q.get()
+        _p, _n, k, g, c, card, auto, again = _Q.get()
         try:
-            rec = job(k, g, c, card, auto)
+            rec = job(k, g, c, card, auto, again)
         except (Exception, SystemExit):
             rec = {"g": g, "c": c, "d": today(), "t": int(time.time() * 1000), "st": "e", "h": 0, "w": "it could not be looked up", "q": k}
         with LOCK:
