@@ -6703,6 +6703,15 @@ and the site password once), and the old screen's two other jobs kept as small b
   every state); g108_t1's and five of g112_t1's checks are of the section as it was.
   (It was pushed first as a second patches/g117 on g54, minutes after another chat's g117 / g55 went out: it did not apply and changed
   nothing. TWO CHATS PUBLISH THIS APP: pull and run git apply --check right before the push, and stop when it fails.)
+- **HISTORY'S "AVERAGE MONTH'S ROI" IS NOW "AVERAGE ROI PER 2-MONTH HOLD" (2026-12-24, g119; phone app g57, sw.js ssc-v78; the phone
+  only).** Brett read it as a return per month ("my roi for next month says 8.5 percent but I have a two month hold set. And history says
+  average per month roi is 14.7 percent ... ud think a 2 month hold would be higher"). It never was: it is the ROI over the WHOLE hold,
+  averaged over the past months with buys and a result. The label carries the plan's hold (o.h; a hold of None is replayed as 1). WHY
+  SHOW'S FIGURE SITS UNDER HISTORY'S AVERAGE: the average mixes green and amber months, today's odds are today's level. His settings on the
+  test data (Passes, busy by hand, 2 months, $20,000, 20 slabs, 40 months): 22 months, +11.7% predicted / +14.6% actual = 9 green (+18.3 /
+  +23.2) and 13 amber (+7.0 / +8.6). A green / amber split in History was offered, not asked for. #hmd-boxes shrinks as a block on
+  narrow phones (400 / 375 / 345 px) so every row stays on one line. The website's "average month" boxes are as they were.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
