@@ -6921,6 +6921,14 @@ and the site password once), and the old screen's two other jobs kept as small b
   gets around the refusal and nothing should. The download link answers 410 (the subscription ended). TOLD HIM: PriceCharting's API page says data
   gathered from the API or CSV "must be purged after your subscription has ended" - his call, nothing deleted. Also: the list waits when a push is
   running (publish() drops what it is given then). Test on a stand-in PriceCharting: 19 checks, and the old code shown stuck as the log had it.
+- **THE TREND CHART TAKES ANY NUMBER OF MONTHS (2026-12-24, patch g128; phone app g66, sw.js ssc-v87).** Brett: "I would also like the option to
+  enter the number of months as a variable. Make sure it's inclusion looks aesthetic." A box (.gt-mon, "Months" while empty, "18M" once
+  typed) at the end of the range row, in the pop-up and on the large graph. GT_ZOOM = 'all' or a number of months as a string; GT_MON
+  (localStorage gtr-mon) = the number last typed: it stays in the box, unlit, when 6M ... All is pressed, and stepping into the box brings
+  it back; a number that is one of the presets lights the preset. Drawn 450 ms after the last key (so 18 is not first drawn as 1), at once
+  on Enter or on leaving; 1 to 999. The range row and the switches are now made once and only their states change (gtSync), and the
+  large graph keeps its frame while a number is being typed (a phone's keyboard changes the screen's height, and a rebuilt box would
+  lose the keyboard). On an iPhone the box's words are 16 px: smaller ones make Safari zoom the page. Checks: g128_t1.js (22), g126_t1.js.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
