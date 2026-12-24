@@ -6638,6 +6638,29 @@ and the site password once), and the old screen's two other jobs kept as small b
   run equals g48's on the same data. The website's How the model did is as it was. Tests: t4.js, 30 checks on made-up data (the
   bars counted again from the file under five settings, every figure against the run, one line each at 412 / 390 / 360 px).
 
+- **THE SLAB'S PAGE, EASIER TO READ: THE VENDOR'S PRICE, ON EBAY WITH ITS MATH AND STORE, KIND, WILL IT SELL, TWO BUTTONS (2026-12-24, g115;
+  phone app g53, sw.js ssc-v74; the phone app only).** Three mocks Brett approved one by one, then "You may proceed with the full build".
+  (1) THE VENDOR'S PRICE (resultHtml): You Pay / Chance of Profit / Predicted Net Profit (with its ROI) / Range (N%), one line each, the names
+  of Show; the Range is Show's Range box (rngC), each end in its own colour; the ROI range went; a note names the hold. "Your Ask Is 10.0%" and
+  Reset to My Ask sit under the % chips (askHtml). Under the status buttons ONE COLOURED STRIP (stripHtml): In Your Buys (green), Not in Your
+  Buys · a few words (amber), Bought / No Deal. planCut(sl, x) = [colour, word, why] took planLine's place; cutWord(key, x) is the one list of
+  reasons, for a slab (planCut, plan()'s order) and for a card's page (whyNot, cardVerdict).
+  (2) ON EBAY (ebBox): "their asking price on eBay minus percent eBay ... minus shipping and whatever that equals will be an option to use that
+  as price". ebMath: (price + the shipping they charge) - 14.1% (FEE) - Show's eBay Shipping (it was a flat $5) = They'd Keep, to the cent
+  ($190 -> $157.99); both that and the asking price can be made the vendor's price ('ebprice', data-v keep | ask). An auction shows its bid, no
+  math. THE STORE: Check This Store ('ebstore') puts it in the table's Vendor's eBay Account and asks (sellerAsk); once checked the button reads
+  "Be Careful · See Why" and opens the table at the reasons. The table's card offers the stores found on its slabs (storesOn, 'usestore'); a
+  name already in the box is replaced with a word on what it was. The reasons are one line each: sellerShort maps every sentence of
+  seller_check.judge to a few words (a sentence it does not know shows as it came - ADD A LINE THERE WHEN judge() GETS A NEW SENTENCE; the test
+  makes judge() say all 44). eBay's raw error words ("GetUser: No ItemId exists.") show only when nothing could be checked.
+  (3) KIND, NOT LINE ("People don't know what line means"): Kind / Kind's Chance of Profit / Kind's Typical ROI; the tags say what the price did:
+  Price Jumped (extended), Price Still Falling, both = Jumped, Now Falling, Its Group Ran Up (left out when the kind says it), Too Few Sales.
+  (4) WILL IT SELL?: the two chances, then Typical Wait, Selling Price Used, Cheaper Copies on eBay (0 · You're Next ... You're 4th or Later,
+  Not Tracked), Copies Priced Just Above (the sweep's 1.3x count less the cheaper ones), Based On N Similar Cases; "How Is This Worked Out?"
+  opens the plain words (sellHow; open or closed is remembered while the app is open). The figures are g45's, unchanged.
+  (5) THE END OF THE PAGE (sheetFoot): Wrong Card? and Remove Slab, two buttons side by side; Remove takes a second tap within 5 seconds.
+  oneLine / kpisFit now also fit the one-line rows of a sheet and of a table's page. Tests g115_t1.js (440 / 412 / 393 / 360 px, every state,
+  every kind with its tags); the older tests give the same results as on g52 but for the changed words.
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
