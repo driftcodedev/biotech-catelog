@@ -291,7 +291,7 @@ button.recs{padding-left:10px;background:rgba(255,255,255,.02)}
 .bbox i{font-style:normal;font-weight:500;color:var(--mu);font-size:14px}
 .bbox span{font-size:11px;color:var(--mu)}
 @media (max-width:389px){.bboxes{grid-template-columns:minmax(0,.8fr) minmax(0,2.2fr) minmax(0,1fr)}.bbox b{font-size:14px}.bbox i{font-size:12px}.bbox span{white-space:nowrap;letter-spacing:-.01em}.hmo{grid-template-columns:58px 48px minmax(0,1fr) 48px;gap:6px;font-size:12px}.hmo.hh{font-size:10.5px}.recg{grid-template-columns:minmax(0,1fr) 50px 48px 56px 8px;gap:5px}button.recg{font-size:12px}}
-.sbrng .frow{padding:2px 0 0}
+.sbuy .sbrng .frow{padding:2px 0 0}
 /* Real or fake? - the slab checklist (2026-12-10) */
 .chkrow{display:flex;gap:10px;align-items:flex-start;width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:10px;padding:9px 10px;color:var(--tx);text-align:left;font:inherit;font-size:13px;line-height:1.35;cursor:pointer}
 .chkrow.on{border-color:#24603F;background:rgba(61,214,140,.08)}
@@ -325,11 +325,14 @@ button.recs{padding-left:10px;background:rgba(255,255,255,.02)}
 .krow .knum b{min-width:52px;text-align:right}
 .krow.on .kup{color:var(--grt)}.krow.on .kdn{color:var(--rdt)}
 /* Slabs to buy (Show, right under Kinds; 2026-12-21, g92): the number, the recommended least, what is bought and left, four figures */
-.sbuy{border-bottom:1px solid #222A35;padding-bottom:12px}
-.sbuy .frow{border-bottom:0;padding-bottom:6px}
-.sbbody{display:flex;flex-direction:column;gap:8px}
+.sbuy{margin:4px 0}.sbuy>.frow>span:first-child{font:600 17px 'Space Grotesk',Inter,sans-serif}
+.sbuy .frow{border-bottom:0;padding:0 0 10px}
+.sbbody{display:flex;flex-direction:column;gap:10px}
+.sbbar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--ln)}.sbbar i{display:block;height:100%}
+.sbdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
+.sbuy .sbfigs{background:var(--bg)}
+.sbrec{padding:7px 7px 7px 12px}.sbrec .btn{flex:none;min-height:34px;background:transparent;border-color:#6B5526;color:#F7CB72}
 .sbwarn{color:var(--am)}
-.sbprog{margin:0;font-size:14px;color:var(--tx);font-variant-numeric:tabular-nums}
 .sbfigs{display:flex;flex-direction:column;border:1px solid var(--ln2);border-radius:12px;background:var(--s1);overflow:hidden}
 .sbfig{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 12px;border-top:1px solid var(--ln2);font-size:14px}
 .sbfig:first-child{border-top:0}
@@ -338,7 +341,7 @@ button.recs{padding-left:10px;background:rgba(255,255,255,.02)}
 .one{white-space:nowrap}
 .seg button{white-space:nowrap}
 @media (max-width:389px){.seg button{font-size:12px;padding:0 1px}}
-@media (max-width:345px){.minis{gap:4px}.minis .minibtn{width:36px;min-width:36px}.minis .minin{width:66px}.kbtn{padding:12px 10px;gap:6px}}
+@media (max-width:345px){.sbfig b{font-size:13px}.sbfig{gap:6px;padding:9px 8px}.minis{gap:4px}.minis .minibtn{width:36px;min-width:36px}.minis .minin{width:66px}.kbtn{padding:12px 10px;gap:6px}}
 /* the Cards tab (2026-12-22, g42) and Card Ladder's picture on a sheet */
 .tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
 .crow{padding:8px 12px 8px 8px}
