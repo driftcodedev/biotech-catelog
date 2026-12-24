@@ -391,3 +391,12 @@ select.input{padding:0 8px;min-width:0;flex:1}
 .btn.danger.sure{background:#4A2629;color:#fff}
 .ebline .one,.stfound .one{overflow:hidden;text-overflow:ellipsis}
 @media (max-width:389px){.kpis.two .kpi{padding:10px 8px}.kpis.two .label{letter-spacing:-.01em}}
+
+/* a card's page: its three sections told apart (g58) - each name on a softly tinted bar across the top of its box, a thin line of the same colour down the left */
+.sec-price{--sc:90,169,255;--sl:#9CC8FA}.sec-spec{--sc:167,139,250;--sl:#C3B4F5}.sec-sell{--sc:79,201,196;--sl:#93D9D4}
+.sec{position:relative;flex:none;overflow:hidden;padding-top:0;border-color:rgba(var(--sc),.22)}
+.sec::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:rgba(var(--sc),.75);z-index:1;pointer-events:none}
+.sechead{flex:none;margin:0 -14px;padding:11px 14px;background:rgba(var(--sc),.13);border-bottom:1px solid rgba(var(--sc),.22)}
+.sechead.spread{align-items:center}.sechead .label{color:var(--sl);line-height:22px}
+.sec-price .sechead{padding:8px 10px 8px 14px}.sec-spec .sechead{margin-bottom:2px}
+@media (max-width:340px){.sec-price .label{white-space:nowrap;letter-spacing:.02em}.sec-price .sechead .seg{width:132px!important}}

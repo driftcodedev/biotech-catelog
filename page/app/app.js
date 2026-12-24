@@ -1322,7 +1322,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g57';
+const APP_VERSION = 'g58';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2991,7 +2991,7 @@ function chipsHtml(x) {
 // what the vendor asks (a % under or a price) and what comes of it: on a slab's sheet, and as a what-if on a card's (g42)
 function priceCard(sl, x, foot) {
   const mode = sl.mode || 'pct', cur = Math.round(x.dv * 1000) / 10;
-  return x.std == null ? '' : '<div class="card stack" style="gap:12px"><div class="spread" style="align-items:center"><span class="label">The Vendor’s Price</span><div class="seg" style="width:150px" role="group" aria-label="Price as">' +
+  return x.std == null ? '' : '<div class="card stack sec sec-price" style="gap:12px"><div class="spread sechead"><span class="label">The Vendor’s Price</span><div class="seg" style="width:150px" role="group" aria-label="Price as">' +
       '<button class="' + (mode === 'pct' ? 'on' : '') + '" data-a="mode" data-v="pct">% Under</button><button class="' + (mode === 'usd' ? 'on' : '') + '" data-a="mode" data-v="usd">$ Price</button></div></div>' +
       (mode === 'pct' ? '<div class="stepper"><button class="stepbtn" data-a="pctstep" data-d="-0.5" aria-label="Half a percent less">−</button><div class="stepval"><div class="pctwrap"><input class="pctin" type="text" inputmode="decimal" value="' + cur.toFixed(1) + '" data-in="pct" data-ch="pct" aria-label="Percent under the Card Ladder price"><span class="pctsign">%</span></div><div class="small muted one">Under CL Value · Tap to Type</div></div><button class="stepbtn" data-a="pctstep" data-d="0.5" aria-label="Half a percent more">+</button></div>' +
         '<div class="chips" id="sh-chips">' + chipsHtml(x) + '</div>'
@@ -3001,7 +3001,7 @@ function priceCard(sl, x, foot) {
 }
 function pricesCard(sl, x) {
   const gap = x.clv && x.std ? x.clv / x.std - 1 : 0;
-  return '<div class="card"><div class="label" style="margin-bottom:4px">Specifications</div>' +
+  return '<div class="card sec sec-spec"><div class="sechead"><span class="label">Specifications</span></div>' +
     '<div class="kv one"><span class="k">Card Ladder Price</span><span class="v">' + money(x.std) + (x.std != null ? ' <span class="muted small">(' + (x.n || '?') + ' Sales, ' + esc(capW(x.win || '30 days')) + ')</span>' : '') + '</span></div>' +
     '<div class="kv one"><span class="k">Card Ladder Value</span><span class="v">' + money(x.clv) + (x.conf ? ' (Confidence ' + x.conf + '/5)' : '') + (Math.abs(gap) >= 0.25 ? '<span class="flag">≠ CLV</span>' : '') + '</span></div>' +
     (x.std != null && x.go != null ? '<div class="kv one"><span class="k">Expected to Sell For</span><span class="v">' + money(x.go) + (goCut(x) ? '' : ' <span class="muted small">(CL Price)</span>') + '</span></div>' : '') +
@@ -3123,12 +3123,12 @@ function sellHow(x, f) {
 function sellCard(sl, x) {
   if (x.inv || x.std == null) return '';
   const f = wkOf(sl, x), fc = D && D.fc;
-  if (!f) return '<div class="card stack" style="gap:6px" id="sh-sell"><span class="label">Will It Sell?</span><span class="small muted">' +
+  if (!f) return '<div class="card stack sec sec-sell" style="gap:10px" id="sh-sell"><div class="sechead"><span class="label">Will It Sell?</span></div><span class="small muted">' +
     (fc && !fc.wk ? 'The week and month figures come with the next update of the card data on this phone.' : 'Not enough past cases like this one to say.') + '</span></div>';
   const tag = wkTag(f.w), tile = (id, k, v) => '<div class="kpi"><div class="label one">' + k + '</div><div class="v" id="' + id + '">' + pctS(v) + '</div><div class="wbar"><i style="width:' + Math.round(v * 100) + '%"></i></div></div>';
   const ah = f.ah, kv = (k, v, sub, id) => '<div class="kv one"' + (id ? ' id="' + id + '"' : '') + '><span class="k">' + k + '</span><span class="v">' + v + (sub ? ' <span class="small muted">· ' + sub + '</span>' : '') + '</span></div>';
   const above = ah.known && x.row[12][1] != null ? Math.max(0, x.row[12][1] - ah.k) : null;       // (the sweep's second count holds the cheaper ones too)
-  return '<div class="card stack" style="gap:10px" id="sh-sell"><div class="spread" style="align-items:center"><span class="label">Will It Sell?</span><span class="tag ' + tag[1] + '" id="sh-sell-tag">' + tag[0] + '</span></div>' +
+  return '<div class="card stack sec sec-sell" style="gap:10px" id="sh-sell"><div class="spread sechead"><span class="label">Will It Sell?</span><span class="tag ' + tag[1] + '" id="sh-sell-tag">' + tag[0] + '</span></div>' +
     '<div class="kpis two">' + tile('sh-sell-w', 'Buyer Within a Week', f.w) + tile('sh-sell-m', 'Buyer Within a Month', f.m) + '</div>' +
     '<div>' + kv('Typical Wait', f.late ? 'Over ' + f.after + ' Days' : 'About ' + f.days + ' Day' + (f.days === 1 ? '' : 's') + (ah.k >= 3 ? ' or More' : ''), '', 'sh-sell-wait') +
       kv('Selling Price Used', money(ah.at), ah.over ? 'Expected Price' : 'CL Price') +
