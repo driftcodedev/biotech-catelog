@@ -6601,6 +6601,29 @@ and the site password once), and the old screen's two other jobs kept as small b
   only on a slab's sheet. The sync's word is "Website Plan of Dec 23, 6:14 PM · Until Midnight". The other tabs, the Kinds
   pop-up and the website keep their wording (the Buys' red-market box names the switch as Show does). Tests g112_t1.js
   (440 / 412 / 393 / 360 / 320 px, every state), and the other tabs compared with g49 word for word and box for box.
+- **THE CARD'S PAGE CUT DOWN, SPECIFICATIONS, CL VALUE ON TOP; THE SAMPLE SHOW FROM TODAY'S CARD DATA (2026-12-24, g113; phone
+  app g51, sw.js ssc-v72).** Brett, on screenshots of a slab's page: remove "the real or fake part" and "the psa's own record of
+  this cert part"; "For the prices section, we can rename it to say Specifications. We can remove the line part ... and just
+  show the line name in specifications. Along with line chance and roi"; "I want the chance of profit to instead show CL value"
+  (the middle box on top); "the picture at the top has to stay"; "remove description under expected to sell for"; "capitalize
+  the first letter of each word"; the note under the % buttons too; "apply the same changes to all Pokemon cards even the ones
+  on the cards tab". So the page is the same from Tables, Buys, Cards and History's records: picture, Review | Trend, CL Price /
+  CL Value / You Pay (kpisHtml; kpisFit keeps their small lines on one line), eBay check, the vendor's price (the chance is
+  here), SPECIFICATIONS (pricesCard + lineRows: Line with a warning as a small tag - Extended, Still Falling, Segment Ran, Too
+  Few Sales, Beyond History -, Line Chance of Profit, Line ROI = the Kinds pop-up's own figures at Show's % under and hold,
+  one function for both: kindFig), Will It Sell?, price check, this exact slab on eBay. Gone with their code: realCard,
+  graderCard (the reads still carry the grader's pictures, rd.im; nothing shows them), lineCard, valLine, goWhy, flagWords,
+  sl.chk. The seller check is on the table's page only. capW capitalizes the short lines (labels, boxes, buttons, tags, the
+  plan line); whole sentences (Will It Sell's and the price check's explanations) stay sentences.
+  THE SAMPLE SHOW ("please adjust the sample show accordingly. It's outdated"): with the card data on the phone a sample slab
+  carries its real card and grade (sl.cid / sl.gk, demoFit; without a price at its grade, the best sold grade that has one) and
+  calc prices it as a real slab, so its page, the plan's rules, Show's figures and the sample record are those of real cards
+  that day; vendors, tables and asks stay made up, and up to five slabs his settings would buy are added (demoBuys, off the
+  Cards tab's list). x.inv = a sample still on the invented prices (locked, or a card not in the data): the old "sample"
+  exceptions now hang on x.inv, not sl.demo (which still means: never sent, never recorded). S.demoV / DEMO_V: a phone's older
+  sample is made again once when the card data comes (demoFresh; his own tables, slabs and numbers are left alone); raise
+  DEMO_V when the sample changes. The sample record is v 2 (real), its So Far still moved by demoDrift.
+  Tests: 41 checks (t3.js, a stand-in data file) and the 45 of g49.
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
