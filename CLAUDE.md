@@ -6624,6 +6624,20 @@ and the site password once), and the old screen's two other jobs kept as small b
   sample is made again once when the card data comes (demoFresh; his own tables, slabs and numbers are left alone); raise
   DEMO_V when the sample changes. The sample record is v 2 (real), its So Far still moved by demoDrift.
   Tests: 41 checks (t3.js, a stand-in data file) and the 45 of g49.
+- **A MONTH OPENED IN HOW THE MODEL PERFORMS (2026-12-24, g114; phone app g52, sw.js ssc-v73).** Brett, of Jul 26: "Why does ...
+  this month only show 43 slabs? ... how is the roi mathematically computed?", then "can you provide a mock of how we can
+  make that description look better?" and "Yes plz build". The two grey sentences under an opened month became (hmdMonth):
+  one line on how it was measured ("200 Random Baskets of $10,000 · About 10 Slabs Each": HMD_B, the capital, the average
+  basket's slabs); a table Predicted / Actual - Net Profit (the average basket's, r.exp / r.act), Chance the Plan Profits,
+  Slabs That Profited (each slab on its own), Range (N%); a box "Why N Slabs" with four bars, how many were left after each of
+  Show's settings - Priced $50 to $5,000 That Month (every slab of the replay file that month: HIST_BAND, a price then and
+  the month after), Met Your Sales Minimums, Not Beyond History, In Your Kinds (= the month's slabs) - counted in hmdRows
+  (fun); and, only when there are any, "k of the N Cost Over $X a Slab · Not Bought" (c.over / c.per: over capital x 2 /
+  Slabs to Buy, so in no basket, though still among the slabs judged one by one). A month still held shows a dash for each
+  actual. The section's short lines are in capitals now (Records keeps its wording). NOTHING IN THE ARITHMETIC CHANGED: the
+  run equals g48's on the same data. The website's How the model did is as it was. Tests: t4.js, 30 checks on made-up data (the
+  bars counted again from the file under five settings, every figure against the run, one line each at 412 / 390 / 360 px).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
