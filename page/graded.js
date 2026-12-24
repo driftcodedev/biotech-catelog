@@ -1122,7 +1122,13 @@ let GT_SEL = [];
 let GT_LOG = grLS('gtr-log', false);
 let GT_PCT = grLS('gtr-pct', false);
 let GT_VAL = grLS('gtr-val', true);
-let GT_ZOOM = grLS('gtr-zoom', '24');
+let GT_ZOOM = String(grLS('gtr-zoom', '24'));                 // the range: 'all' or a number of months
+/* ANY NUMBER OF MONTHS (2026-12-24, Brett: "I would also like the option to enter the number of months as a variable. Make sure
+   it's inclusion looks aesthetic"): a box at the end of the range row. GT_MON = the number last typed; it stays in the box when
+   6M ... All is pressed, and stepping into the box brings it back. The row is made once and only its states change after
+   that (gtSync), so the box keeps its place and the phone's keyboard while the graph is redrawn under it. */
+const GT_ZOOMS = [['6', '6M'], ['12', '1Y'], ['24', '2Y'], ['60', '5Y'], ['all', 'All']];
+let GT_MON = String(grLS('gtr-mon', '') || (GT_ZOOMS.some(z => z[0] === GT_ZOOM) ? '' : GT_ZOOM));
 let GT_BIG = '';                                             // the large graph: '' shut, 'big' open, 'side' turned sideways
 let GT_AT = null;                                            // the month it reads ('YYYY-MM'; null = the newest)
 let GT_BST = null;                                           // what is drawn in it (gtPlot's st)
@@ -1197,13 +1203,24 @@ const GT_ICON = {
   x: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2L2 10"/></svg>',
   close: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>',
   turn: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 8a5.200 5.200 0 1 1-1.600-3.750M13.400 1.800v3h-3"/></svg>'};
-const gtSegHtml = () => '<div class="gt-seg" role="group" aria-label="Range">' + [['6', '6M'], ['12', '1Y'], ['24', '2Y'], ['60', '5Y'], ['all', 'All']].map(([z, t]) =>
-  '<button type="button" data-gz="' + z + '" aria-pressed="' + (GT_ZOOM === z) + '">' + t + '</button>').join('') + '</div>';
-const gtTogHtml = () => { const noCl = !GT_SEL.some(k => k.startsWith('cl|'));
-  return '<div class="gt-tog">' + [['val', 'CL Value', GT_VAL, 'Card Ladder’s value beside its price: a dashed line, where the value stood as each month ended'],
-    ['log', 'Log Scale', GT_LOG, 'Equal percentage moves at equal heights: a $70 card and a $900 card both get room, and a 20% rise looks the same on both'],
-    ['pct', '% Change', GT_PCT, 'Every line as its change since the first month shown, so all start at 0%; the range sets that month']].map(([k, t, on, tip]) =>
-    '<button type="button" data-gt="' + k + '" aria-pressed="' + !!on + '"' + (k === 'val' && noCl ? ' disabled title="Add a Card Ladder line first"' : ' title="' + tip + '"') + '><i></i>' + t + '</button>').join('') + '</div>'; };
+const gtSegHtml = () => '<div class="gt-seg" role="group" aria-label="Range">' + GT_ZOOMS.map(([z, t]) => '<button type="button" data-gz="' + z + '">' + t + '</button>').join('') +
+  '<label class="gt-mon" title="Any Number of Months"><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" enterkeyhint="done" autocomplete="off" placeholder="Months" aria-label="Number of Months"><span aria-hidden="true">M</span></label></div>';
+const gtTogHtml = () => '<div class="gt-tog">' + [['val', 'CL Value', 'Card Ladder’s value beside its price: a dashed line, where the value stood as each month ended'],
+  ['log', 'Log Scale', 'Equal percentage moves at equal heights: a $70 card and a $900 card both get room, and a 20% rise looks the same on both'],
+  ['pct', '% Change', 'Every line as its change since the first month shown, so all start at 0%; the range sets that month']].map(([k, t, tip]) =>
+  '<button type="button" data-gt="' + k + '" title="' + tip + '"><i></i>' + t + '</button>').join('') + '</div>';
+const gtMonFit = i => { i.parentNode.classList.toggle('has', !!i.value); i.style.width = i.value ? 'calc(' + i.value.length + 'ch + 1px)' : ''; };   // (the M sits right behind the number, as in 6M)
+function gtSync(root) {                                      // the range row and the three switches show what is set
+  root.querySelectorAll('[data-gz]').forEach(b => b.setAttribute('aria-pressed', String(GT_ZOOM === b.dataset.gz)));
+  root.querySelectorAll('[data-gt]').forEach(b => { b.setAttribute('aria-pressed', String(!!{val: GT_VAL, log: GT_LOG, pct: GT_PCT}[b.dataset.gt])); if (b.dataset.gt === 'val') b.disabled = !GT_SEL.some(k => k.startsWith('cl|')); });
+  root.querySelectorAll('.gt-mon input').forEach(i => { if (i !== document.activeElement) i.value = GT_MON; gtMonFit(i); i.parentNode.classList.toggle('on', GT_ZOOM === GT_MON && !GT_ZOOMS.some(z => z[0] === GT_ZOOM)); });
+}
+let GT_TYPE = 0;                                             // the wait after a key in the months box (so 18 is not drawn as 1 first)
+function gtMonSet(i) {                                       // what the box holds becomes the range
+  clearTimeout(GT_TYPE); const n = Math.min(999, parseInt(i.value, 10) || 0); if (!n) return;
+  if (GT_MON === String(n) && GT_ZOOM === GT_MON) return;
+  GT_MON = GT_ZOOM = String(n); grSave('gtr-mon', GT_MON); grSave('gtr-zoom', GT_ZOOM); gtPaint();
+}
 function gtPaint() {
   const r = GR.cur, tr = GR.curTr; if (!r) return;
   const at = document.activeElement, mark = at && $('gov').contains(at) ? ['gz', 'gt', 'gk', 'ga', 'gx'].map(a => at.dataset && at.dataset[a] != null ? '[data-' + a + '="' + CSS.escape(at.dataset[a]) + '"]' : '').find(Boolean) : '', box = at && at.closest && at.closest('#gbig, #gpick, .gtm');
@@ -1217,7 +1234,8 @@ function gtPaint() {
     return '<span class="gt-chip"><i style="background:' + GT_COLORS[j] + '"></i>' + esc(gtName(tr, k)) + (c != null ? ' <b class="' + (c > 1 ? 'up' : c < 1 ? 'down' : 'dim') + '" title="' + esc(gtMonth(pm[0]) + ' ' + fmtMoneyPlain(a) + ' → ' + gtMonth(pm[pm.length - 1]) + ' ' + fmtMoneyPlain(z)) + '">' + gtPctTxt(c) + '</b>' : '') +
       '<button type="button" data-gx="' + esc(k) + '" aria-label="Remove ' + esc(gtName(tr, k)) + '" title="Remove This Line">' + GT_ICON.x + '</button></span>'; }).join('') +
     '<button type="button" class="gt-add" data-ga="pick"' + (tr ? '' : ' disabled') + '>+ Add Line</button>';
-  $('gctl').innerHTML = gtSegHtml() + gtTogHtml();
+  if (!$('gctl').firstChild) $('gctl').innerHTML = gtSegHtml() + gtTogHtml();
+  gtSync($('gctl'));
   gtDraw(ser, months);
   gtPickPaint(); gtBigPaint(ser, months);
   if (mark && box) { const b = document.querySelector((box.id ? '#' + box.id : '.gtm') + ' ' + mark); if (b && b !== document.activeElement) b.focus({preventScroll: true}); }
@@ -1340,15 +1358,20 @@ function gtPickPaint() {
 }
 /* the large graph */
 function gtBigPaint(ser, months) {
-  const el = $('gbig'); el.hidden = !(GT_BIG && GR.curTr); if (el.hidden) { el.innerHTML = ''; GT_BST = null; return; }
-  const vw = el.clientWidth, vh = el.clientHeight, turned = GT_BIG === 'side' && vh > vw, land = turned || vw > vh || vw >= 700;
+  const el = $('gbig'); el.hidden = !(GT_BIG && GR.curTr); if (el.hidden) { el.innerHTML = ''; el._k = ''; GT_BST = null; return; }
   if (!months.includes(GT_AT)) GT_AT = null;
-  const x = '<button type="button" class="gb-x" data-ga="bigclose" aria-label="Back to the small graph" title="Back to the Small Graph">' + GT_ICON.close + '</button>', head = '<h2>' + esc(GR.cur[1]) + '</h2>';
-  el.innerHTML = '<div class="gb' + (land ? ' land' : '') + (land && (turned ? vw : vh) < 520 ? ' short' : '') + '"' + (turned ? ' style="width:' + vh + 'px;height:' + vw + 'px;transform:translate(' + vw + 'px,0) rotate(90deg)"' : '') + '><div class="gb-head">' + head +
-    (land ? gtSegHtml() + gtTogHtml() : '<button type="button" class="gb-turn" data-ga="side">' + GT_ICON.turn + 'Turn Sideways</button>') + x + '</div><div class="gb-read"></div><div class="gb-graph"></div>' + (land ? '' : '<div class="gb-ctl">' + gtSegHtml() + gtTogHtml() + '</div>') + '</div>';
+  // the frame is made again only when the screen's shape (or the card) changes - and never under a number being typed: a phone's keyboard changes the screen's height
+  const vw = el.clientWidth, vh = el.clientHeight, key = [GT_BIG, vw, vh, GR.cur[0]].join('|'), typing = el.firstChild && el.contains(document.activeElement) && document.activeElement.closest('.gt-mon');
+  if (el._k !== key && !typing) {
+    const turned = GT_BIG === 'side' && vh > vw, land = turned || vw > vh || vw >= 700, x = '<button type="button" class="gb-x" data-ga="bigclose" aria-label="Back to the small graph" title="Back to the Small Graph">' + GT_ICON.close + '</button>';
+    el.innerHTML = '<div class="gb' + (land ? ' land' : '') + (land && (turned ? vw : vh) < 520 ? ' short' : '') + '"' + (turned ? ' style="width:' + vh + 'px;height:' + vw + 'px;transform:translate(' + vw + 'px,0) rotate(90deg)"' : '') + '><div class="gb-head"><h2>' + esc(GR.cur[1]) + '</h2>' +
+      (land ? gtSegHtml() + gtTogHtml() : '<button type="button" class="gb-turn" data-ga="side">' + GT_ICON.turn + 'Turn Sideways</button>') + x + '</div><div class="gb-read"></div><div class="gb-graph"></div>' + (land ? '' : '<div class="gb-ctl">' + gtSegHtml() + gtTogHtml() + '</div>') + '</div>';
+    el._k = key; el._t = turned;
+  }
+  const turned = el._t; gtSync(el);
   GT_BST = {ser, months, turned}; gtBigRead();
   const box = el.querySelector('.gb-graph'), W = box.clientWidth, H = box.clientHeight, P = gtPlot(ser, months, {big: true, W, H, L: 30, R: 58, T: 36, B: 28});
-  if (!P) { box.innerHTML = '<p class="dim">No sales for these lines in this range.</p>'; GT_BST = null; return; }
+  if (!P) { box.innerHTML = '<p class="dim">' + (GT_SEL.length ? 'No sales for these lines in this range.' : 'Add a line to see its graph.') + '</p>'; GT_BST = null; return; }
   box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Monthly prices and sales, enlarged">' + P.s + '<g class="gb-hov"></g></svg>';
   GT_BST = Object.assign(P.st, {turned}); gtBigRead();
 }
@@ -1379,7 +1402,7 @@ function gtStepBack() {                                      // Esc, or Back in 
 }
 if ($('gov')) {
   // Esc closes the Trend popup alone when it is open (it sits over Review): the page's own Esc closes the rest
-  window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('gov').classList.contains('open')) { if (!gtStepBack()) $('gov').classList.remove('open'); e.stopPropagation(); } }, true);
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('gov').classList.contains('open')) { const i = document.activeElement; if (i && i.closest('.gt-mon')) i.blur(); else if (!gtStepBack()) $('gov').classList.remove('open'); e.stopPropagation(); } }, true);
   $('gclose').addEventListener('click', () => $('gov').classList.remove('open'));
   $('gov').addEventListener('click', e => {
     if (e.target.id === 'gov') { $('gov').classList.remove('open'); return; }
@@ -1398,6 +1421,12 @@ if ($('gov')) {
     else return;
     gtPaint();
   });
+  // the months box: drawn a moment after the last key, at once on Enter or when the box is left; left empty, its number comes back
+  const mon = e => e.target.closest && e.target.closest('.gt-mon input');
+  $('gov').addEventListener('input', e => { const i = mon(e); if (!i) return; const v = i.value.replace(/\D/g, '').replace(/^0+/, ''); if (v !== i.value) i.value = v; gtMonFit(i); clearTimeout(GT_TYPE); GT_TYPE = setTimeout(() => gtMonSet(i), 450); });
+  $('gov').addEventListener('keydown', e => { const i = mon(e); if (i && e.key === 'Enter') { e.preventDefault(); i.blur(); } });
+  $('gov').addEventListener('focusin', e => { const i = mon(e); if (i) { gtMonSet(i); i.select(); } });
+  $('gov').addEventListener('focusout', e => { const i = mon(e); if (!i) return; gtMonSet(i); setTimeout(() => { if ($('gov').classList.contains('open')) gtPaint(); }, 0); });
   // the small graph: the mouse over it or a finger drawn along it reads it; a tap or a click opens the large one
   { const svg = $('gsvg'); let d = null;
     svg.addEventListener('pointerdown', e => { d = {x: e.clientX, y: e.clientY, moved: false}; });

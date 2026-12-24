@@ -574,6 +574,7 @@ table tbody tr.sel > td:first-child { box-shadow: inset 3px 0 0 var(--link, #3b8
   /* the graded Trend pop-up (2026-12-24, patch g127): three tidy rows on top, the graph, the table; the sheet of grades; the large graph */
   .gtm { display:flex; flex-direction:column; gap:12px; }
   .gtm > * { flex:none; }
+  #gov button { -webkit-tap-highlight-color:transparent; }
   .gt-head { display:flex; align-items:flex-start; gap:8px; }
   .gt-head > div { flex:1; min-width:0; }
   .gt-head h2, .gt-head .sub { margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -592,6 +593,13 @@ table tbody tr.sel > td:first-child { box-shadow: inset 3px 0 0 var(--link, #3b8
   .gt-seg { flex:1 1 300px; display:flex; box-sizing:border-box; padding:2px; border:1px solid var(--line); border-radius:11px; background:var(--head); }
   .gt-seg button { flex:1; min-width:0; height:36px; padding:0; border:0; border-radius:8px; background:none; color:var(--muted); font:inherit; font-size:14px; font-weight:500; cursor:pointer; }
   .gt-seg button[aria-pressed=true] { background:var(--seg); color:var(--fg); font-weight:600; }
+  .gt-mon { flex:0 0 74px; display:flex; align-items:center; justify-content:center; height:32px; margin:2px 2px 2px 4px; box-sizing:border-box; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--muted); font-size:14px; font-weight:500; cursor:text; }   /* any number of months: a box in the same row */
+  .gt-mon input { width:100%; min-width:0; padding:0; border:0; outline:0; background:none; color:inherit; font:inherit; font-variant-numeric:tabular-nums; text-align:center; }
+  .gt-mon input::placeholder { color:var(--muted); opacity:1; font-size:13px; }
+  .gt-mon.has input { text-align:right; } .gt-mon:not(.has) span { display:none; }
+  .gt-mon.on { flex-basis:78px; height:36px; margin:0 0 0 2px; border-color:transparent; background:var(--seg); color:var(--fg); font-weight:600; }
+  .gt-mon:focus-within { border-color:var(--link); box-shadow:0 0 0 1px var(--link); color:var(--fg); }
+  @supports (-webkit-touch-callout: none) { .gt-mon { font-size:16px; } }   /* an iPhone zooms the page in on a box with smaller words */
   .gt-tog { flex:1 1 340px; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
   .gt-tog button { height:42px; padding:0; box-sizing:border-box; border:1px solid var(--line); border-radius:10px; background:var(--head); color:var(--muted); font:inherit; font-size:14px; font-weight:500; white-space:nowrap; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; }
   .gt-tog i { flex:none; width:8px; height:8px; box-sizing:border-box; border:1.5px solid var(--muted); border-radius:50%; }
@@ -626,16 +634,17 @@ table tbody tr.sel > td:first-child { box-shadow: inset 3px 0 0 var(--link, #3b8
   .gb-l { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
   .gb-c { width:60px; text-align:right; font-size:13px; } .gb-rows b { min-width:88px; margin-left:8px; text-align:right; font-weight:600; }
   .gb .up { color:var(--up); } .gb .down { color:var(--down); } .gb .dim { color:var(--muted); }
-  .gb-graph { flex:1 1 0; min-height:0; margin-top:4px; touch-action:none; cursor:crosshair; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .gb-graph { flex:1 1 0; min-height:0; overflow:hidden; margin-top:4px; touch-action:none; cursor:crosshair; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
   .gb-graph svg { display:block; }
   .gb-ctl { flex-direction:column; flex-wrap:nowrap; gap:10px; padding-top:8px; } .gb-ctl > * { flex:none; }
   .gb.land { padding:4px 16px 10px 20px; }
-  .gb.land .gt-seg { flex:0 1 250px; } .gb.land .gt-seg button { height:32px; }
-  .gb.land .gt-tog { flex:0 1 350px; gap:6px; } .gb.land .gt-tog button { height:38px; }
+  .gb.land .gt-seg { flex:0 1 318px; } .gb.land .gt-seg button { height:32px; } .gb.land .gt-mon { height:28px; flex-basis:66px; } .gb.land .gt-mon.on { height:32px; flex-basis:70px; }
+  .gb.land .gt-tog { flex:0 1 330px; gap:6px; } .gb.land .gt-tog button { height:38px; }
   .gb.land .gb-read { display:flex; flex-wrap:wrap; gap:0 18px; align-items:center; font-size:14px; }
   .gb.land .gb-mo { height:24px; font-size:14px; } .gb.land .gb-mo b { font-size:14px; }
   .gb.land .gb-rows { display:flex; flex-wrap:wrap; gap:0 18px; } .gb.land .gb-rows > div { height:24px; font-size:14px; }
   .gb.land .gb-l { flex:none; } .gb.land .gb-c { width:auto; margin-left:8px; } .gb.land .gb-rows b { min-width:0; margin-left:8px; }
+  .gb.short .gt-seg { flex:0 3 296px; } .gb.short .gt-tog { flex-basis:296px; } .gb.short .gt-tog button { font-size:13px; gap:6px; }
   .gb.short .gb-read { gap:0 14px; font-size:13px; } .gb.short .gb-mo, .gb.short .gb-rows { display:contents; } .gb.short .gb-mo b { font-size:13px; line-height:24px; } .gb.short .gb-mo span { order:2; line-height:24px; } .gb.short .gb-rows > div { order:1; font-size:13px; } .gb.short .gb-c, .gb.short small { display:none; }   /* a phone on its side: one line of figures */
   @media (max-width: 340px) { .gb-mo { gap:7px; font-size:12.5px; } .gb-mo b { font-size:14px; } .gb-rows > div { font-size:14px; } .gb-rows small { font-size:11.5px; } .gb-c { width:50px; font-size:12px; } .gb-rows b { min-width:72px; } }
   @media (max-width: 380px) { .gt-head .sub { font-size:12px; } .gt-tog, .gb .gt-tog { gap:6px; } .gt-tog button { font-size:13px; gap:6px; } }
