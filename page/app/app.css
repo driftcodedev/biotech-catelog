@@ -233,6 +233,8 @@ button.rvb:disabled,button.tbtn:disabled{opacity:.4;cursor:default}
 .lrow:last-of-type{border-bottom:0}
 .lrow a{color:var(--blt);font:600 17px Inter,sans-serif;font-variant-numeric:tabular-nums;flex:1}
 .lrow .up{color:var(--grt)}
+.hit{animation:hit 2.6s ease-out}   /* a slab brought into view: a typed cert this table already has (g63) */
+@keyframes hit{0%,45%{box-shadow:0 0 0 2px var(--bl);border-radius:10px}100%{box-shadow:0 0 0 2px transparent;border-radius:10px}}
 
 /* Record scans' name and Start a new show (2026-11-14): the app's own pop-ups, in the middle */
 .modalwrap{align-items:center;z-index:8;padding:16px}

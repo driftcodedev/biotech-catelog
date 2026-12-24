@@ -1386,7 +1386,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g62';
+const APP_VERSION = 'g63';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2117,6 +2117,25 @@ function addScan(grader, cert, opts) {
   if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
   if (busy) recDraw(); else render();
   return sl;
+}
+// A CERT TYPED ON A TABLE (g63, 2026-12-24; Brett: "Previously, I could add the following cert number, but now it's not letting
+// me"): it had been added four minutes before. The slab was listed at the top of the table, out of sight from the box at the
+// bottom, and nothing said so; typed again it is a duplicate, and a duplicate was passed over without a word, the number
+// left standing in the box. Now every Add says what became of it, and a slab this table already has is brought into view.
+function certAdd(grader, cert) {
+  const T = tableOf(UI.openTable); if (!T) return render();
+  const had = slabsArr().find(q => !q.demo && q.grader === grader && q.cert === cert);
+  if (had && !tableOf(had.t)) { had.t = T.id; save(); }     // (its own table is gone: it comes to this one)
+  UI.addCert = '';
+  const sl = had || addScan(grader, cert, {table: T.id}); if (!sl) return render();
+  const took = sl.tookName;
+  try { readsApply(); } catch (e) { /* the next look */ }    // a slab read before (the same cert at an earlier show) is a card at once
+  render();
+  const link = linkOnly(sl), nm = link ? String(grader).toUpperCase() + ' ' + cert : gkLabelShort(sl), at = tableOf(sl.t) || T;
+  if (sl.t === T.id && had) setTimeout(() => { const r = [...document.querySelectorAll('#main [data-id]')].find(q => q.dataset.id === (link ? 'lk-' : '') + sl.id); if (r) { r.scrollIntoView({block: 'center'}); r.classList.add('hit'); } }, 30);
+  if (!took && sl.tookName) return;                          // (readsApply has just said that it took the place of the one added by name)
+  toast(!had ? 'Added to Table ' + T.n + ': ' + nm + '.' + (link ? ' It is at the top of the table until its cert page is read.' : '')
+    : sl.t === T.id ? 'Already on this table: ' + nm + '.' : 'Already on Table ' + at.n + ': ' + nm + '. A slab counts once a show.');
 }
 const gkLabelShort = sl => { const x = calc(sl); return x.name + (x.known && x.gk ? ' · ' + gkLabel(x.gk) : ''); };
 // what the iPhone app says while it films a table (it counts a number by its own rule - two readers, one place one code)
@@ -3504,9 +3523,7 @@ async function act(a, ds, el) {
     case 'addcert': {
       const v = String(UI.addCert || '').replace(/\D/g, ''), k = certOf(v, 'Code128');
       if (!k) return toast('A PSA cert is 8-9 digits, a CGC cert 10 (or 13 starting 1401).');
-      UI.addCert = ''; addScan(k[0], k[1], {table: UI.openTable});
-      if (UI.rec && UI.tab !== 'scan') render();          // (browsing while another table is recorded: the box is emptied and the slab listed now, not at the next quiet moment)
-      return;
+      return certAdd(k[0], k[1]);
     }
     case 'open': UI.sheet = ds.id; UI.card = null; UI.picBig = false; UI.view = 'slab'; UI.q = ''; UI.pickGk = null; break;
     case 'close': UI.sheet = null; UI.card = null; break;
@@ -3708,6 +3725,7 @@ document.addEventListener('keydown', e => {
   else if (e.target.id === 'recname' && UI.modal) { e.preventDefault(); act('recshowgo', {}); }   // Enter = Record
   else if (e.target.id === 'cards-q') { e.preventDefault(); e.target.blur(); }                       // Enter = the keyboard away, the list in view
   else if (/^(num:|hmdN$)/.test((e.target.dataset && e.target.dataset.in) || '')) { e.preventDefault(); e.target.blur(); }                       // Enter = done typing
+  else if (e.target.dataset && e.target.dataset.in === 'addCert') { e.preventDefault(); act('addcert', {}); }                                    // Enter = Add
   else if (e.target.dataset && e.target.dataset.in === 'tableTcg') { e.preventDefault(); e.target.blur(); const a = $('tcg-go'); if (a) a.click(); }      // Enter = Check: the store opens
 });
 document.addEventListener('focusin', e => {             // a typed box (% under, bar, slabs to buy, min sales): its number selected, so typing replaces it
