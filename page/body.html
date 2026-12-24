@@ -533,18 +533,18 @@
   </div>
 </div>
 
-<!-- the PriceCharting tab's graded Trend popup (2026-10-28): PriceCharting and Card Ladder lines for up to three grades -->
+<!-- the graded Trend pop-up (2026-10-28; its present look 2026-12-24): PriceCharting and Card Ladder lines, up to four; graded.js draws all of it -->
 <div class="ov" id="gov">
-  <div class="modal">
-    <button class="close" id="gclose" title="Close">✕</button>
-    <h2 id="gtitle"></h2>
-    <div class="sub" id="gsub"></div>
-    <div class="bar"><span class="dim">Lines from:</span> <span id="gsrc"></span> <span class="dim">Window:</span> <span id="gzoom"><button class="zb" data-z="6">6m</button><button class="zb" data-z="12">1y</button><button class="zb" data-z="24">2y</button><button class="zb" data-z="60">5y</button><button class="zb" data-z="all">All</button></span> <button class="zb" id="glog" title="Log scale: equal percentage moves at equal heights - a $70 card and a $900 card both get room, and a 20% rise looks the same size on both. Off: equal dollar steps.">Log</button><button class="zb" id="gpct" title="% Change From First Month: every line as its change since its own first month on the chart, so all lines start at 0% and grades far apart in price (or PC against CL) compare by how much they grew. The window (6m / 1y / 2y / 5y / All) sets that first month; each line's chip shows its change over the window. Works with Log. The hover gives each line's change from the month before.">% Change From First Month</button></div>
-    <div class="gpick" id="ggrades"></div>
-    <div class="bar" id="gchips"></div>
-    <svg id="gsvg" class="gsvg" viewBox="0 0 860 340" preserveAspectRatio="xMidYMid meet"></svg>
+  <div class="modal gtm">
+    <div class="gt-head"><div><h2 id="gtitle"></h2><div class="sub" id="gsub"></div></div><button class="close" id="gclose" title="Close" aria-label="Close"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>
+    <div class="gt-chips" id="gchips"></div>
+    <div class="gt-ctl" id="gctl"></div>
+    <svg id="gsvg" class="gsvg" viewBox="0 0 860 340" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Monthly prices and sales of the lines chosen"></svg>
+    <button type="button" class="gt-grow" id="ggrow" data-ga="big" hidden><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 1.5h4v4M12.5 1.5L8 6M5.5 12.5h-4v-4M1.5 12.5L6 8"/></svg><span>Tap the Graph to Enlarge</span></button>
     <div class="pctbox" id="gtable"></div>
   </div>
+  <div id="gpick" hidden></div>
+  <div id="gbig" hidden></div>
 </div>
 <div class="ov" id="hov">
   <div class="modal narrow">

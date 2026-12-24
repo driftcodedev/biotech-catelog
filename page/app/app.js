@@ -1386,7 +1386,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g64';
+const APP_VERSION = 'g65';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -3403,7 +3403,13 @@ function rvHide(fromBack) {
   clearTimeout(RV.drop); RV.drop = setTimeout(rvDrop, 600000);
   if (!UI.rec || UI.tab !== 'scan') render(); else miniCover();
 }
-window.addEventListener('popstate', () => { if (RV.open) rvHide(true); });
+window.addEventListener('popstate', () => {
+  if (!RV.open) return;
+  let inner = false;                                        // Back inside a Trend (g65): its sheet of lines or its large graph goes first, the pop-up stays
+  try { inner = RV.ready && !!RV.frame.contentWindow.gtStepBack(); } catch (e) {}
+  if (inner) { try { history.pushState({ssc: 'rv'}, ''); } catch (e) {} return; }
+  rvHide(true);
+});
 function rvMsg(m) {
   if (m === 'ready') { RV.ready = true; if (RV.open && RV.want) { const k = RV.want; RV.want = null; rvCall(k); } }
   else if (m === 'opened') { if (RV.open) { $('rvload').hidden = true; clearTimeout(RV.wait); } }
