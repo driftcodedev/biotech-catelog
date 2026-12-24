@@ -45,7 +45,7 @@ Trend shards and the eBay live file use, so the page can read them):
   <out>/graded_m.bin      the phone version of graded.bin (write_phone, 2026-12-09): the rows with a Card Ladder standard
   <out>/gdet/s<n>.bin     {pc id: {c: card, rows: [...]}} - a card in whole, fetched by Review on a phone (same shards as gtrend)
   <out>/graded_hist.bin   the graded Forecast History's replay (graded_forecast.build_hist): months, odds known then, candidates
-  <out>/gtrend/s<n>.bin   {pc id: {cl: {gk: [[YYYY-MM, n, avg]]}, pc: {gk: [[YYYY-MM, price]]}, ps: {gk: [[YYYY-MM, n, Hodges-Lehmann]]},
+  <out>/gtrend/s<n>.bin   {pc id: {cl: {gk: [[YYYY-MM, n, price, Card Ladder's value]]}, pc: {gk: [[YYYY-MM, price]]}, ps: {gk: [[YYYY-MM, n, Hodges-Lehmann]]},
                           pm: {grade_9_5 | grade_9 | grade_8 | grade_7: [first YYYY-MM, [price or null a month]]},
                           pd: [[date, PSA 10]]}} - 300 cards a file (cards[id].sh says which), loaded when a Trend popup opens
 
@@ -857,7 +857,8 @@ def load_pc_sales(cd, ids, today):
 def pm_lines(lines):
     """The blended PriceCharting lines (Grade 9.5 / 9 / 8 / 7) of one card for its trend file, compactly: {line: [first
     month, [price or null, one a month]]} (Pre-Sales Spotcheck, 2026-11-05: the page ranks a slab from its own line, month
-    by month; PSA 10's line is already in tr["pc"]). Not drawn on the Trend chart (they blend every grader)."""
+    by month; PSA 10's line is already in tr["pc"]). The Trend chart draws the four together behind one toggle, "9.5, 9, 8, 7"
+    (2026-12-24, Brett) - each blends every grader."""
     out = {}
     for c, v in (lines or {}).items():
         if c == "psa_10" or not v:
@@ -1738,10 +1739,10 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
             ma = None
         if ma and ma.get("v") in (0, 1):
             cards[str(cid)]["ma"] = {"v": ma["v"], "t": ma["t"], "note": (ma.get("note") or "")[:300]}
-        tr = {"cl": ({k: cl_sales.monthly(*v) for k, v in Pg["s"].items() if k in GI} if Pg else   # [YYYY-MM, n, Hodges-Lehmann]
+        tr = {"cl": ({k: cl_sales.monthly(*v, cl_sales.own_values(Pg, k)) for k, v in Pg["s"].items() if k in GI} if Pg else   # [YYYY-MM, n, Hodges-Lehmann, Card Ladder's value at the month's end]
                      {k: [[x[0], x[1], x[2]] for x in v] for k, v in mon.items() if k in GI}),          # (no sales on file: CL's averages)
               "pc": {PC_LINES[c]: v for c, v in (pmon.get(cid) or {}).items() if c == "psa_10"},   # the 9 / 9.5 / 8 / 7 lines blend every grader
-              "ps": {}, "pm": pm_lines(pmon.get(cid))}           # ... kept apart for Pre-Sales Spotcheck (not drawn)
+              "ps": {}, "pm": pm_lines(pmon.get(cid))}           # ... kept apart: Pre-Sales Spotcheck, and the chart's one toggle for the four
         for k, sl in (psales.get(cid) or {}).items():
             by = {}
             for d, p in sl:

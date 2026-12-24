@@ -213,15 +213,33 @@ def ym_of(mi):
     return f"{int(mi) // 12}-{int(mi) % 12 + 1:02d}"
 
 
-def monthly(days, prices):
-    """[[YYYY-MM, n, Hodges-Lehmann], ...] - the Trend chart's Card Ladder line and Pre-Sales Spotcheck's months."""
+def own_values(P, gk):
+    """{month index: (read day, value)}: Card Ladder's own value of the grade at the newest read of each month (on file
+    since 2026-10-29)."""
+    out = {}
+    for rd, _, cv in P.get("cv") or []:                     # oldest read first: the newest of a month stays
+        v = cv.get(gk)
+        if rd and v and v[0]:
+            out[int(rd[:4]) * 12 + int(rd[5:7]) - 1] = (day_no(rd), float(v[0]))
+    return out
+
+
+def monthly(days, prices, own=None):
+    """[[YYYY-MM, n, Hodges-Lehmann, value], ...] - the Trend chart's Card Ladder line and Pre-Sales Spotcheck's months.
+    value (2026-12-24, the chart's CL Value line) = what Card Ladder's value stood at when the month ended: its last sale
+    of the month - Card Ladder's value follows the latest sale -, or Card Ladder's own value (own: own_values) when a
+    read of that month came after the last sale. A month of one sale whose value is that sale leaves it out (the page
+    reads the price), which keeps the trend files small."""
     if not len(days):
         return []
     mi = month_index(days)
     cut = np.flatnonzero(np.diff(mi)) + 1
     out = []
     for a, b in zip(np.r_[0, cut], np.r_[cut, len(mi)]):
-        out.append([ym_of(mi[a]), int(b - a), round(hl(prices[a:b]), 2)])
+        row = [ym_of(mi[a]), int(b - a), round(hl(prices[a:b]), 2)]
+        v = (own or {}).get(int(mi[a]))
+        val = round(v[1] if v and v[0] >= int(days[b - 1]) else float(prices[b - 1]), 2)
+        out.append(row if b - a == 1 and val == row[2] else row + [val])
     return out
 
 

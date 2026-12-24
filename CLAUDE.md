@@ -6882,6 +6882,29 @@ and the site password once), and the old screen's two other jobs kept as small b
   the title bar (ebHead), rows in place of sentences (Hard Search / Listings Read / Without a Cert Number; a miss still never says "not on
   eBay"). Tests on stand-ins: t_eb.py (the collector's side, 19), t13.js (the phone, 27), s13.js (every state at 412 - 320 px). Not tried on
   the real eBay before it went out.
+- **THE TREND CHART'S NEW LOOK, CL VALUE ON IT, THE LARGE GRAPH (2026-12-24, patch g127; the website's pop-up, so the phone apps have it
+  too; phone app g65, sw.js ssc-v86).** Brett, with a phone picture of Pikachu #SWSH020's Trend: remove the paragraph about PriceCharting's
+  blended lines; "instead of having a separate toggle for 9, 8, and 7 ... just have one toggle"; "when I just tap my finger on the
+  graph, it'll just automatically pop up. and become larger. But I still want it to be interactable"; "for the top part where the
+  buttons are, I would prefer if those were designed better"; "incorporate the ... CL price value versus CL price"; the graph and the
+  table "looks good as it is". Mock first (artifact "Trend chart mock"), then "Looks good. Please incorporate."
+  THE POP-UP (page/graded.js "the Trend pop-up", body.html #gov, style.css .gt-* / .gp-* / .gb-*): the name, then set · PSA id · Card
+  Ladder link; the lines (chips with ✕) + "+ Add Line"; the range 6M 1Y 2Y 5Y All; CL Value / Log Scale / % Change; the small graph as
+  it was (860 x 340); the table, with a CL Value column. + Add Line opens a sheet (#gpick): Card Ladder PSA, Card Ladder CGC (grades
+  with sales only), PriceCharting (the 10s, and "9.5, 9, 8, 7"). GT_SEL keys as before plus 'pc|mix' = the four blended lines (tr.pm),
+  shades of one colour, counted as one of the four lines. PriceCharting has no monthly line under Grade 7 (so 1 and 3 are not in it);
+  a lower or half grade's recorded sales are offered only for the grade the pop-up was opened on. A 9.5 / 9 / 8 / 7 opens on Card
+  Ladder's line alone (with PriceCharting's toggle it would open on five lines); every other grade on both sides as before.
+  CL VALUE (GT_VAL, on at first, localStorage gtr-val): a dashed line beside each CL line. The figure is a 4th element of the trend
+  files' cl months (cl_sales.monthly(days, prices, own) -> [YYYY-MM, n, price, value]): the month's last sale - Card Ladder's value
+  follows it (research E180) -, or Card Ladder's own value when a read of that month came after the last sale (own_values; on file
+  since 2026-10-29). Left out when the month has one sale and the value is that sale: the page then reads the price; a month of more
+  sales without it has no value (gtValPts). 5% more bytes. In % Change the value is divided by the PRICE's first month, so the gap stays.
+  THE LARGE GRAPH (#gbig, inside #gov; GT_BIG '' | 'big' | 'side', GT_AT = the month read): a tap or click on the small one (a drag still
+  reads it: pointer events, touch-action pan-y), drawn at the screen's own size (gtPlot big), the month's figures above it with "CL Price
+  Is 10.4% Over CL Value"; Turn Sideways = a CSS quarter turn on an upright phone (months then run down the screen: gtBigMove uses
+  clientY); a wide screen gets the wide layout by itself. Esc, and Back in the phone app (app.js popstate -> the frame's gtStepBack()),
+  shut the sheet, then the large graph, then the pop-up. Checks: work/site/g126_t1.js (39), older website tests unchanged.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect

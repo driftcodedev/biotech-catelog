@@ -1,0 +1,627 @@
+diff --git a/page/app/app.js b/page/app/app.js
+index 6d9e9855..1d5b76e6 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -1386,7 +1386,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g64';
++const APP_VERSION = 'g65';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -3403,7 +3403,13 @@ function rvHide(fromBack) {
+   clearTimeout(RV.drop); RV.drop = setTimeout(rvDrop, 600000);
+   if (!UI.rec || UI.tab !== 'scan') render(); else miniCover();
+ }
+-window.addEventListener('popstate', () => { if (RV.open) rvHide(true); });
++window.addEventListener('popstate', () => {
++  if (!RV.open) return;
++  let inner = false;                                        // Back inside a Trend (g65): its sheet of lines or its large graph goes first, the pop-up stays
++  try { inner = RV.ready && !!RV.frame.contentWindow.gtStepBack(); } catch (e) {}
++  if (inner) { try { history.pushState({ssc: 'rv'}, ''); } catch (e) {} return; }
++  rvHide(true);
++});
+ function rvMsg(m) {
+   if (m === 'ready') { RV.ready = true; if (RV.open && RV.want) { const k = RV.want; RV.want = null; rvCall(k); } }
+   else if (m === 'opened') { if (RV.open) { $('rvload').hidden = true; clearTimeout(RV.wait); } }
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 528b61c0..98ff8bb9 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -3,7 +3,7 @@
+    The card data (data.bin) and the slabs' own sales (certsales.bin): asked for with ?c=1 (the app's start, 2026-12-23) the
+    copy on the phone at once, when there is one; asked for plainly, the network when it answers within 6 seconds, else that
+    copy. An answer from the phone's copy says so (x-ssc-kept), so the app knows a newer file may still be out there. */
+-const CACHE = 'ssc-v85';
++const CACHE = 'ssc-v86';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ const DATA = ['data.bin', 'certsales.bin'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+diff --git a/page/body.html b/page/body.html
+index 396c30b6..8657759e 100644
+--- a/page/body.html
++++ b/page/body.html
+@@ -533,18 +533,18 @@
+   </div>
+ </div>
+ 
+-<!-- the PriceCharting tab's graded Trend popup (2026-10-28): PriceCharting and Card Ladder lines for up to three grades -->
++<!-- the graded Trend pop-up (2026-10-28; its present look 2026-12-24): PriceCharting and Card Ladder lines, up to four; graded.js draws all of it -->
+ <div class="ov" id="gov">
+-  <div class="modal">
+-    <button class="close" id="gclose" title="Close">✕</button>
+-    <h2 id="gtitle"></h2>
+-    <div class="sub" id="gsub"></div>
+-    <div class="bar"><span class="dim">Lines from:</span> <span id="gsrc"></span> <span class="dim">Window:</span> <span id="gzoom"><button class="zb" data-z="6">6m</button><button class="zb" data-z="12">1y</button><button class="zb" data-z="24">2y</button><button class="zb" data-z="60">5y</button><button class="zb" data-z="all">All</button></span> <button class="zb" id="glog" title="Log scale: equal percentage moves at equal heights - a $70 card and a $900 card both get room, and a 20% rise looks the same size on both. Off: equal dollar steps.">Log</button><button class="zb" id="gpct" title="% Change From First Month: every line as its change since its own first month on the chart, so all lines start at 0% and grades far apart in price (or PC against CL) compare by how much they grew. The window (6m / 1y / 2y / 5y / All) sets that first month; each line's chip shows its change over the window. Works with Log. The hover gives each line's change from the month before.">% Change From First Month</button></div>
+-    <div class="gpick" id="ggrades"></div>
+-    <div class="bar" id="gchips"></div>
+-    <svg id="gsvg" class="gsvg" viewBox="0 0 860 340" preserveAspectRatio="xMidYMid meet"></svg>
++  <div class="modal gtm">
++    <div class="gt-head"><div><h2 id="gtitle"></h2><div class="sub" id="gsub"></div></div><button class="close" id="gclose" title="Close" aria-label="Close"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>
++    <div class="gt-chips" id="gchips"></div>
++    <div class="gt-ctl" id="gctl"></div>
++    <svg id="gsvg" class="gsvg" viewBox="0 0 860 340" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Monthly prices and sales of the lines chosen"></svg>
++    <button type="button" class="gt-grow" id="ggrow" data-ga="big" hidden><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 1.5h4v4M12.5 1.5L8 6M5.5 12.5h-4v-4M1.5 12.5L6 8"/></svg><span>Tap the Graph to Enlarge</span></button>
+     <div class="pctbox" id="gtable"></div>
+   </div>
++  <div id="gpick" hidden></div>
++  <div id="gbig" hidden></div>
+ </div>
+ <div class="ov" id="hov">
+   <div class="modal narrow">
+diff --git a/page/graded.js b/page/graded.js
+index e0865c03..7c8f131d 100644
+--- a/page/graded.js
++++ b/page/graded.js
+@@ -1090,27 +1090,43 @@ for (const id of ['pcg', 'pca', 'fcg']) {
+   });
+ }
+ 
+-/* ---- the PSA Trend popup: PriceCharting's and Card Ladder's lines for the grades you pick, at most 3 at once ----
+-   (Brett: "toggle PC PSA 10 and CL PSA 10, select a time frame, then both graph will overlay each other ... a maximum
+-   of 3 because any more may make the volume bars messy"). Lines: price per month (right axis); bars: sales per month
+-   (left axis), side by side. PC lines: its chart's monthly PSA 10 and grade 9 / 8 / 7 (every grader blended) with its
+-   recorded sales of that exact grade as the bars; CL lines: Card Ladder's monthly average of every sale and the count. */
+-/* 2026-11-03 (Brett): up to 4 lines; the grades in a PSA and a CGC dropdown (tick several); it opens on the row's own
+-   grade; the price axis fits the lines shown in the window (it always did - opening on the row's grade keeps a PSA 10
+-   line from stretching a PSA 1 chart); a Log switch puts equal percentage moves at equal heights, for overlays of grades
+-   far apart in price. */
++/* ---- the Trend pop-up: PriceCharting's and Card Ladder's lines for the grades you pick, at most 4 at once ----
++   Lines: price per month (right axis); bars: sales per month (left axis), side by side. PC lines: PSA 10's own monthly line,
++   the recorded sales of CGC's 10s; CL lines: the going price of each month's Card Ladder sales and their count.
++   2026-11-03 (Brett): up to 4 lines; it opens on the row's own grade; the price axis fits the lines shown in the window; Log
++   puts equal percentage moves at equal heights; % Change divides every line by its own first price in the window.
++   THE NEW LOOK (2026-12-24, patch g127, from the mock Brett approved; "for the top part where the buttons are, I would
++   prefer if those were designed better. Right now it kind of looks sloppy"): three rows on top - the lines with + Add Line
++   (a sheet of grades instead of the two dropdowns), the range, and CL Value / Log Scale / % Change; the paragraph about
++   PriceCharting's blended lines is gone. The small graph and the table are as they were.
++   ONE TOGGLE FOR PRICECHARTING'S 9.5, 9, 8, 7 ("instead of having a separate toggle for 9, 8, and 7 ... just have one toggle"):
++   its monthly lines of those grades (tr.pm), each blending every grader, drawn together in shades of one colour and counted
++   as one of the four lines. PriceCharting has no monthly line under 7; a lower or half grade's recorded sales are offered
++   only for the grade the pop-up was opened on.
++   CL VALUE (GT_VAL; "plot card ladder value over card ladder price ... as a toggleable feature"): a dashed line beside each
++   Card Ladder line - where Card Ladder's value stood as each month ended (cl_sales.monthly: the month's last sale, or Card
++   Ladder's own value when a read came after it). In % Change it is measured from the price's first month, like the price, so
++   the gap between the two stays what it is.
++   THE LARGE GRAPH ("when I just tap my finger on the graph, it'll just automatically pop up ... But I still want it to be
++   interactable"): a tap or click on the small graph (a drag still reads it) opens #gbig over the pop-up, drawn at the
++   screen's own size, with the month under the finger read out above it; Turn Sideways (a phone held upright) turns it. */
+ const GT_COLORS = ['#3b82f6', '#f59e0b', '#22c55e', '#a855f7'];
++const GT_SHADES = {                                        // per line colour, lightest or darkest first (the page's dark / light look): 9.5, 9, 8, 7; the second is the CL Value line's
++  dark: [['#dbeafe', '#93c5fd', '#60a5fa', '#3b82f6'], ['#fef3c7', '#fcd34d', '#fbbf24', '#f59e0b'], ['#dcfce7', '#86efac', '#4ade80', '#22c55e'], ['#f3e8ff', '#d8b4fe', '#c084fc', '#a855f7']],
++  light: [['#172554', '#1d4ed8', '#2563eb', '#60a5fa'], ['#451a03', '#92400e', '#b45309', '#f59e0b'], ['#052e16', '#166534', '#15803d', '#4ade80'], ['#3b0764', '#6b21a8', '#7e22ce', '#c084fc']]};
++const gtShade = (j, q) => GT_SHADES[window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'][j][q];
+ const GT_MAX = 4;
+-let GT_SEL = grLS('gtr-sel', ['cl|psa|g10', 'pc|psa|g10']);
++const GT_MIX = 'pc|mix';
++const GT_MIXG = [['9.5', 'grade_9_5'], ['9', 'grade_9'], ['8', 'grade_8'], ['7', 'grade_7']];
++let GT_SEL = [];
+ let GT_LOG = grLS('gtr-log', false);
+-/* % change (2026-11-03, Brett: "a delta % increase in value toggle ... may even be more insightful than the log toggle. We
+-   can still keep log toggle"): every line divided by its own first price in the window, so all lines start at 0% and
+-   each line's end is its return over the window (6m / 1y / 2y / 5y / All set the starting month); the chips say it.
+-   With Log on too the axis is log of that ratio (+100% and -50% the same height). */
+ let GT_PCT = grLS('gtr-pct', false);
+-let GT_OPEN = '';                                            // the open grade dropdown ('psa' / 'cgc'), kept across redraws
+-let GT_SRC = grLS('gtr-src', 'cl');
++let GT_VAL = grLS('gtr-val', true);
+ let GT_ZOOM = grLS('gtr-zoom', '24');
++let GT_BIG = '';                                             // the large graph: '' shut, 'big' open, 'side' turned sideways
++let GT_AT = null;                                            // the month it reads ('YYYY-MM'; null = the newest)
++let GT_BST = null;                                           // what is drawn in it (gtPlot's st)
++let GT_PICK = false;                                         // the sheet of grades
+ async function grTrendData(cid) {
+   if (GR.trend.has(cid)) return GR.trend.get(cid);
+   const n0 = grShardOf(cid), n = n0 != null ? n0 : Math.floor(cid / ((GR.doc && GR.doc.shard) || 300));
+@@ -1129,99 +1145,135 @@ function gtSeries(tr, key) {                                 // key 'pc|psa|g10'
+   const pts = [...by.keys()].sort().map(ym => [ym, by.get(ym), counts.has(ym) ? counts.get(ym)[1] : null]);
+   return {label: 'PC ' + grLabel(gk), pts};                // only this grade and grader's own sales (and PSA 10's own line) since 2026-10-29
+ }
++const gtValPts = (tr, gk) => ((tr.cl || {})[gk] || []).map(x => [x[0], x.length > 3 ? x[3] : x[1] === 1 ? x[2] : null, null]).filter(p => p[1] != null);   // (a month of one sale: its price is the value)
++function gtMixPts(tr, col) {                                 // one of PriceCharting's blended lines: [first month, [price | null, one a month]]
++  const L = (tr.pm || {})[col]; if (!L || !L[1]) return [];
++  let [y, m] = L[0].split('-').map(Number); const out = [];
++  for (const v of L[1]) { if (v != null) out.push([y + '-' + String(m).padStart(2, '0'), v, null]); if (++m > 12) { m = 1; y++; } }
++  return out;
++}
++const gtMixG = tr => GT_MIXG.filter(([, c]) => gtMixPts(tr, c).length);
++const gtHas = (tr, k) => !!tr && (k === GT_MIX ? gtMixG(tr).length > 0 : gtSeries(tr, k).pts.some(p => p[1] != null));
++const gtName = (tr, k) => k === GT_MIX ? 'PC ' + ((tr && gtMixG(tr).map(g => g[0]).join(', ')) || '9.5, 9, 8, 7') : (k.startsWith('cl|') ? 'CL ' : 'PC ') + grLabel(k.slice(3));
++const gtMonth = m => MONTHS_S[+m.slice(5) - 1] + ' ' + m.slice(0, 4);
++const gtPrev = mo => { const [y, m] = mo.split('-').map(Number); return m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0'); };
++const gtPt = (l, mo) => { const p = l.by.get(mo); return p && p[1] != null ? p : null; };
++function gtLines(tr) {                                       // what is drawn, in the order added: [{k, j (its colour), label, pts, by, ref (what % Change divides by), c, cl | val | end}]
++  const out = [], nCl = GT_SEL.filter(k => k.startsWith('cl|')).length;
++  const add = o => { o.by = new Map(o.pts.map(p => [p[0], p])); o.ref = o.ref || o.by; out.push(o); return o; };
++  GT_SEL.forEach((k, j) => {
++    if (k === GT_MIX) { GT_MIXG.forEach(([g, c], q) => { const pts = gtMixPts(tr, c); if (pts.length) add({k, j, label: 'PC ' + g, end: g, pts, c: gtShade(j, q)}); }); return; }
++    const s = gtSeries(tr, k), cl = k.startsWith('cl|'), line = add({k, j, label: s.label, pts: s.pts, c: GT_COLORS[j], cl, n: true});
++    if (cl && GT_VAL) { const v = gtValPts(tr, k.slice(3)); if (v.length) add({k, j, label: nCl > 1 ? 'Value ' + grLabel(k.slice(3)) : 'CL Value', pts: v, ref: line.by, c: gtShade(j, 1), val: true}); }
++  });
++  return out;
++}
++function gtMonths(ser) {
++  let months = [...new Set(ser.flatMap(s => s.pts.map(p => p[0])))].sort();
++  if (GT_ZOOM !== 'all' && months.length) {
++    const [y, m] = months[months.length - 1].split('-').map(Number), n = +GT_ZOOM, d = new Date(Date.UTC(y, m - n, 1));
++    const from = d.toISOString().slice(0, 7); months = months.filter(x => x >= from);
++  }
++  return months;
++}
+ async function grOpenTrend(key) {
+   const r = grRowOfKey(key); if (!r) return;
+-  GR.cur = r;
+-  $('gtitle').textContent = r[1] + ' — ' + String(r[2] || '').replace('Pokemon ', '');
+-  $('gsub').innerHTML = '<span class="dim">Loading…</span>';
++  GR.cur = r; GR.curTr = null; GT_BIG = ''; GT_AT = null; GT_PICK = false; GT_SEL = [];
++  gtPaint(); $('gsub').textContent = 'Loading…';
+   $('gov').classList.add('open');
+-  try { GR.curTr = await grTrendData(r[0]); } catch (e) { GR.curTr = null; $('gsub').innerHTML = '<span class="warn">' + esc(e.message) + '</span>'; }
++  let tr = null;
++  try { tr = await grTrendData(r[0]); } catch (e) { if (GR.cur === r) $('gsub').innerHTML = '<span class="warn">' + esc(e.message) + '</span>'; return; }
++  if (GR.cur !== r) return;                                 // (another slab's Trend was opened meanwhile)
+   // answered Not the same card: Card Ladder's page is another card, so no CL lines (the cache keeps them for Same card)
+-  if (GR.curTr && grMatchV(r[0]) === 0) GR.curTr = Object.assign({}, GR.curTr, {cl: {}});
+-  // the row's own grade, both sides (the ones with points; both when neither has any)
+-  const own = ['pc|' + r[50], 'cl|' + r[50]], withPts = GR.curTr ? own.filter(k => gtSeries(GR.curTr, k).pts.some(p => p[1] != null)) : [];
+-  GT_SEL = withPts.length ? withPts : own; grSave('gtr-sel', GT_SEL);
++  GR.curTr = tr && grMatchV(r[0]) === 0 ? Object.assign({}, tr, {cl: {}}) : tr;
++  // the row's own grade, both sides (the ones with points). A 9.5, 9, 8 or 7 opens on Card Ladder's line alone: PriceCharting's
++  // are one toggle of four lines now, a tap away
++  const pc = /\|g(9_5|9|8|7)$/.test(r[50]) ? GT_MIX : 'pc|' + r[50], cl = 'cl|' + r[50], has = k => gtHas(GR.curTr, k);
++  GT_SEL = pc === GT_MIX && has(cl) ? [cl] : [pc, cl].filter(has);
++  if (!GT_SEL.length) GT_SEL = [cl];
+   gtPaint();
+ }
++const GT_ICON = {
++  x: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2L2 10"/></svg>',
++  close: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>',
++  turn: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 8a5.200 5.200 0 1 1-1.600-3.750M13.400 1.800v3h-3"/></svg>'};
++const gtSegHtml = () => '<div class="gt-seg" role="group" aria-label="Range">' + [['6', '6M'], ['12', '1Y'], ['24', '2Y'], ['60', '5Y'], ['all', 'All']].map(([z, t]) =>
++  '<button type="button" data-gz="' + z + '" aria-pressed="' + (GT_ZOOM === z) + '">' + t + '</button>').join('') + '</div>';
++const gtTogHtml = () => { const noCl = !GT_SEL.some(k => k.startsWith('cl|'));
++  return '<div class="gt-tog">' + [['val', 'CL Value', GT_VAL, 'Card Ladder’s value beside its price: a dashed line, where the value stood as each month ended'],
++    ['log', 'Log Scale', GT_LOG, 'Equal percentage moves at equal heights: a $70 card and a $900 card both get room, and a 20% rise looks the same on both'],
++    ['pct', '% Change', GT_PCT, 'Every line as its change since the first month shown, so all start at 0%; the range sets that month']].map(([k, t, on, tip]) =>
++    '<button type="button" data-gt="' + k + '" aria-pressed="' + !!on + '"' + (k === 'val' && noCl ? ' disabled title="Add a Card Ladder line first"' : ' title="' + tip + '"') + '><i></i>' + t + '</button>').join('') + '</div>'; };
+ function gtPaint() {
+   const r = GR.cur, tr = GR.curTr; if (!r) return;
+-  const gk = grGK(), pcGrades = gk.filter(k => k === 'psa|g10' || (tr && ((tr.ps || {})[k] || []).length));   // PriceCharting: PSA 10's line and the grades it recorded sales of
+-  const list = GT_SRC === 'pc' ? pcGrades : gk;
+-  $('gsrc').innerHTML = ['pc', 'cl'].map(s => '<button type="button" class="zb' + (GT_SRC === s ? ' on' : '') + '" data-s="' + s + '">' + (s === 'pc' ? 'PriceCharting' : 'Card Ladder') + '</button>').join('');
+-  const has = k => { if (!tr) return false; const s = gtSeries(tr, k); return s.pts.some(p => p[1] != null); };
+-  const cb = k => { const full = GT_SRC + '|' + k, on = GT_SEL.includes(full), ok = has(full);
+-    return '<label class="' + (ok ? '' : 'dim') + '"><input type="checkbox" data-k="' + full + '"' + (on ? ' checked' : '') + (!on && GT_SEL.length >= GT_MAX ? ' disabled' : '') + '> ' + esc(grLabel(k)) + '</label>'; };
+-  const dd = (g, keys, none) => { const n = keys.filter(k => GT_SEL.includes(GT_SRC + '|' + k)).length;
+-    return '<details class="gdd" data-g="' + g + '"' + (GT_OPEN === g ? ' open' : '') + '><summary>' + (GT_SRC === 'pc' ? 'PC ' : 'CL ') + g.toUpperCase() + ' grades <span class="dim">(' + n + ' on)</span> ▾</summary><div class="gddp">' +
+-      (keys.map(cb).join('') || '<span class="dim">' + none + '</span>') + '</div></details>'; };
+-  $('ggrades').innerHTML = dd('psa', list.filter(k => k.startsWith('psa|')), 'no PSA ' + (GT_SRC === 'pc' ? 'sales recorded' : 'grades')) + dd('cgc', list.filter(k => k.startsWith('cgc|')), 'no CGC ' + (GT_SRC === 'pc' ? 'sales recorded' : 'grades')) +
+-    (GT_SRC === 'pc' ? '<small class="dim">PriceCharting: PSA 10’s monthly line, and each grade’s own recorded sales (its Grade 9 / 8 / 7 lines blend every grader, so they are not drawn)</small>' : '');
+-  $('gchips').innerHTML = GT_SEL.map((k, i) => '<span class="gchip" style="border-color:' + GT_COLORS[i] + '"><span class="sw" style="background:' + GT_COLORS[i] + '"></span>' + esc(tr ? gtSeries(tr, k).label : k) + '<span class="groi" data-j="' + i + '"></span> <button type="button" data-k="' + esc(k) + '" title="Remove this line">✕</button></span>').join('') +
+-    '<span class="dim">' + (GT_SEL.length >= GT_MAX ? 'Four lines at most — remove one to add another.' : (GT_MAX - GT_SEL.length) + ' more line(s) can be added.') + '</span>';
+-  $('gzoom').querySelectorAll('.zb').forEach(b => b.classList.toggle('on', b.dataset.z === GT_ZOOM));
+-  if ($('glog')) $('glog').classList.toggle('on', !!GT_LOG);
+-  if ($('gpct')) $('gpct').classList.toggle('on', !!GT_PCT);
+-  $('gsub').innerHTML = r[75] === 'no match' ? 'Card Ladder: <span class="dim" title="' + esc(grClsTip((GR.doc && GR.doc.cards[String(r[0])]) || {}, 'no match', r[0])) + '">no match</span>' + (r[27] ? ' · ' + esc(r[27]) : '')
+-    : r[27] ? 'Card Ladder: <a href="' + esc(r[31]) + '" target="_blank" rel="noopener">' + esc(r[30] || 'profile') + '</a> · ' + esc(r[27]) : '';
+-  gtDraw();
+-}
+-function gtDraw() {
+-  const tr = GR.curTr, svg = $('gsvg'), tab = $('gtable');
+-  if (!tr) { svg.innerHTML = ''; tab.innerHTML = ''; return; }
+-  const ser = GT_SEL.map(k => gtSeries(tr, k));
+-  let months = [...new Set(ser.flatMap(s => s.pts.map(p => p[0])))].sort();
+-  if (GT_ZOOM !== 'all' && months.length) {
+-    const [y, m] = months[months.length - 1].split('-').map(Number), n = +GT_ZOOM, d = new Date(Date.UTC(y, m - n, 1));
+-    const from = d.toISOString().slice(0, 7); months = months.filter(x => x >= from);
+-  }
+-  const W = 860, H = 340, L = 56, R = 64, T = 20, B = 46;
+-  // % change: each line against its own first price in the window (base); val() is what the line plots
+-  const base = ser.map(sr => { for (const m of months) { const p = sr.pts.find(q => q[0] === m); if (p && p[1] != null) return [m, p[1]]; } return null; });
+-  const pc = !!GT_PCT, val = (j, v) => pc ? (base[j] ? v / base[j][1] : null) : v;
+-  const pv = ser.flatMap((s, j) => s.pts.filter(p => months.includes(p[0]) && p[1] != null).map(p => val(j, p[1]))).filter(v => v != null);
+-  const nv = ser.flatMap(s => s.pts.filter(p => months.includes(p[0]) && p[2] != null).map(p => p[2]));
+-  if (!months.length || !pv.length) { svg.innerHTML = '<text x="20" y="40" fill="currentColor">No points for these lines in this window.</text>'; tab.innerHTML = ''; return; }
++  const at = document.activeElement, mark = at && $('gov').contains(at) ? ['gz', 'gt', 'gk', 'ga', 'gx'].map(a => at.dataset && at.dataset[a] != null ? '[data-' + a + '="' + CSS.escape(at.dataset[a]) + '"]' : '').find(Boolean) : '', box = at && at.closest && at.closest('#gbig, #gpick, .gtm');
++  const ser = tr ? gtLines(tr) : [], months = gtMonths(ser);
++  $('gtitle').textContent = $('gtitle').title = r[1];
++  const id = r[27] ? esc(r[27]) : '', set = esc(String(r[2] || '').replace('Pokemon ', ''));
++  $('gsub').innerHTML = [set && '<span class="gt-set">' + set + '</span>', id && '<span>' + id + '</span>', r[75] === 'no match' ? '<span title="' + esc(grClsTip((GR.doc && GR.doc.cards[String(r[0])]) || {}, 'no match', r[0])) + '">No Card Ladder Match</span>'
++    : r[31] ? '<a href="' + esc(r[31]) + '" target="_blank" rel="noopener" title="' + esc([r[29], r[30]].filter(Boolean).join(' · ')) + '">Card Ladder ↗</a>' : ''].filter(Boolean).join('<span>·</span>');
++  $('gchips').innerHTML = GT_SEL.map((k, j) => { const L = ser.filter(l => l.k === k && !l.val), l = L.length === 1 ? L[0] : null;
++    const pm = l && GT_PCT ? months.filter(m => gtPt(l, m)) : [], a = pm.length ? gtPt(l, pm[0])[1] : null, z = pm.length ? gtPt(l, pm[pm.length - 1])[1] : null, c = a ? z / a : null;   // % Change: the line's change over the window
++    return '<span class="gt-chip"><i style="background:' + GT_COLORS[j] + '"></i>' + esc(gtName(tr, k)) + (c != null ? ' <b class="' + (c > 1 ? 'up' : c < 1 ? 'down' : 'dim') + '" title="' + esc(gtMonth(pm[0]) + ' ' + fmtMoneyPlain(a) + ' → ' + gtMonth(pm[pm.length - 1]) + ' ' + fmtMoneyPlain(z)) + '">' + gtPctTxt(c) + '</b>' : '') +
++      '<button type="button" data-gx="' + esc(k) + '" aria-label="Remove ' + esc(gtName(tr, k)) + '" title="Remove This Line">' + GT_ICON.x + '</button></span>'; }).join('') +
++    '<button type="button" class="gt-add" data-ga="pick"' + (tr ? '' : ' disabled') + '>+ Add Line</button>';
++  $('gctl').innerHTML = gtSegHtml() + gtTogHtml();
++  gtDraw(ser, months);
++  gtPickPaint(); gtBigPaint(ser, months);
++  if (mark && box) { const b = document.querySelector((box.id ? '#' + box.id : '.gtm') + ' ' + mark); if (b && b !== document.activeElement) b.focus({preventScroll: true}); }
++}
++/* The drawing, small (the pop-up's 860 x 340, as it always was) and large (o.big: the box's own size in screen dots, so its
++   words are 12.5 px whatever the screen; the bars keep to the lower part). -> {s: the SVG's inside, st: what the hover needs} */
++function gtPlot(ser, months, o) {
++  const big = !!o.big, fs = big ? 12.5 : 11, W = o.W, H = o.H, L = o.L, T = o.T, B = o.B; let R = o.R;
++  const base = ser.map(l => { for (const m of months) { const p = l.ref.get(m); if (p && p[1] != null) return p[1]; } return null; });
++  const pc = !!GT_PCT, val = (j, v) => pc ? (base[j] ? v / base[j] : null) : v;
++  const pv = ser.flatMap((l, j) => months.map(m => gtPt(l, m)).filter(Boolean).map(p => val(j, p[1]))).filter(v => v != null);
++  const nv = ser.flatMap(l => l.n ? months.map(m => l.by.get(m)).filter(p => p && p[2] != null).map(p => p[2]) : []);
++  if (!months.length || !pv.length) return null;
+   const lg = !!GT_LOG && pv.every(v => v > 0);                // Log: equal percentage moves at equal heights
+   const pv1 = pc ? pv.concat([1]) : pv;                        // % change: 0% always on the axis
+   const pad = pc && !lg ? (Math.max(...pv1) - Math.min(...pv1)) * 0.08 || 0.05 : 0;
+   const pmax = lg ? Math.max(...pv1) * 1.15 : pc ? Math.max(...pv1) + pad : Math.max(...pv) * 1.08;
+-  const pmin = lg ? Math.min(...pv1) / 1.15 : pc ? Math.max(0, Math.min(...pv1) - pad) : Math.max(0, Math.min(...pv) * 0.9), nmax = Math.max(1, ...nv) * 1.15;
++  const pmin = lg ? Math.min(...pv1) / 1.15 : pc ? Math.max(0, Math.min(...pv1) - pad) : Math.max(0, Math.min(...pv) * 0.9);
++  const ntop = Math.max(1, ...nv), nmax = ntop * (big ? 2.6 : 1.15);
++  const pTicks = pc ? (lg && pmax / pmin >= 3 ? gtLogTicks(pmin, pmax) : gtNiceTicks((pmin - 1) * 100, (pmax - 1) * 100).map(t => 1 + t / 100))
++    : lg ? gtLogTicks(pmin, pmax) : big ? gtNiceTicks(pmin, pmax) : [0, 1, 2, 3, 4].map(k => pmin + (pmax - pmin) * k / 4);
++  const tickT = v => pc ? gtPctTxt(v) : '$' + (big ? (Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : +v.toFixed(2)) : v < 10 && lg ? +v.toPrecision(2) : Math.round(v)).toLocaleString('en-US');
++  if (big) R = Math.max(44, 16 + 7.2 * Math.max(...pTicks.map(v => tickT(v).length)));
+   const x = i => L + (months.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (months.length - 1));
+   const yp = lg ? v => T + (H - T - B) * (1 - (Math.log(v) - Math.log(pmin)) / (Math.log(pmax) - Math.log(pmin) || 1))
+     : v => T + (H - T - B) * (1 - (v - pmin) / (pmax - pmin || 1)), yn = v => H - B - (H - T - B) * v / nmax;
+-  const bw = Math.max(2, Math.min(18, (W - L - R) / Math.max(1, months.length) / (ser.length + 1)));
++  const cnt = ser.filter(l => l.n), bw = Math.max(2, Math.min(18, (W - L - R) / Math.max(1, months.length) / (cnt.length + 1)));
+   let s = '';
+-  const pTicks = pc ? (lg && pmax / pmin >= 3 ? gtLogTicks(pmin, pmax) : gtNiceTicks((pmin - 1) * 100, (pmax - 1) * 100).map(t => 1 + t / 100))
+-    : lg ? gtLogTicks(pmin, pmax) : [0, 1, 2, 3, 4].map(k => pmin + (pmax - pmin) * k / 4);
+   for (const v of pTicks) { const y = yp(v), zero = pc && Math.abs(v - 1) < 1e-9;
+-    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="currentColor" stroke-opacity="' + (zero ? '.4' : '.08') + '"' + (zero ? ' stroke-dasharray="4 3"' : '') + '/><text x="' + (W - R + 6) + '" y="' + (y + 4) + '" font-size="11" fill="currentColor" fill-opacity=".7">' +
+-      (pc ? gtPctTxt(v) : '$' + (v < 10 && lg ? +v.toPrecision(2) : Math.round(v)).toLocaleString('en-US')) + '</text>'; }
+-  for (let k = 0; k <= 4; k++) { const v = nmax * k / 4, y = yn(v); s += '<text x="' + (L - 8) + '" y="' + (y + 4) + '" font-size="11" text-anchor="end" fill="currentColor" fill-opacity=".5">' + Math.round(v) + '</text>'; }
+-  const step = Math.ceil(months.length / 12);
+-  months.forEach((m, i) => { if (i % step === 0 || i === months.length - 1) s += '<text x="' + x(i) + '" y="' + (H - B + 16) + '" font-size="11" text-anchor="middle" fill="currentColor" fill-opacity=".7">' + MONTHS_S[+m.slice(5) - 1] + ' ' + m.slice(2, 4) + '</text>'; });
+-  ser.forEach((sr, j) => {
+-    const by = new Map(sr.pts.map(p => [p[0], p]));
+-    months.forEach((m, i) => { const p = by.get(m); if (p && p[2]) s += '<rect x="' + (x(i) - bw * ser.length / 2 + j * bw) + '" y="' + yn(p[2]) + '" width="' + (bw - 1) + '" height="' + (H - B - yn(p[2])) + '" fill="' + GT_COLORS[j] + '" fill-opacity=".28"><title>' + esc(sr.label) + ' · ' + m + ': ' + p[2] + ' sales</title></rect>'; });
++    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="currentColor" stroke-opacity="' + (zero ? '.4' : '.08') + '"' + (zero ? ' stroke-dasharray="4 3"' : '') + '/><text x="' + (W - R + (big ? 8 : 6)) + '" y="' + (y + 4) + '" font-size="' + fs + '" fill="currentColor" fill-opacity="' + (big ? '.8' : '.7') + '">' + tickT(v) + '</text>'; }
++  if (cnt.length) for (const v of big ? [...new Set([0, Math.round(ntop / 2), ntop])] : [0, 1, 2, 3, 4].map(k => nmax * k / 4)) s += '<text x="' + (L - 8) + '" y="' + (yn(v) + 4) + '" font-size="' + fs + '" text-anchor="end" fill="currentColor" fill-opacity="' + (big ? '.65' : '.5') + '">' + Math.round(v) + '</text>';
++  const step = Math.ceil(months.length / (big ? Math.max(2, Math.floor((W - L - R) / 52)) : 12)), last = months.length - 1;
++  months.forEach((m, i) => { if ((last - i) % step === 0) s += '<text x="' + x(i) + '" y="' + (H - B + (big ? 20 : 16)) + '" font-size="' + fs + '" text-anchor="middle" fill="currentColor" fill-opacity="' + (big ? '.8' : '.7') + '">' + MONTHS_S[+m.slice(5) - 1] + ' ' + m.slice(2, 4) + '</text>'; });
++  cnt.forEach((l, q) => months.forEach((m, i) => { const p = l.by.get(m); if (p && p[2]) s += '<rect x="' + (x(i) - bw * cnt.length / 2 + q * bw) + '" y="' + yn(p[2]) + '" width="' + (bw - 1) + '" height="' + (H - B - yn(p[2])) + '" fill="' + l.c + '" fill-opacity=".28"/>'; }));
++  const ends = [];
++  ser.forEach((l, j) => {
++    const pts = months.map((m, i) => { const p = gtPt(l, m), v = p ? val(j, p[1]) : null; return v != null ? [x(i), yp(v)] : null; }).filter(Boolean);
++    if (pts.length > 1) s += '<polyline fill="none" stroke="' + l.c + '" stroke-width="' + (big ? (l.val ? 2.2 : 2.6) : 2) + '" stroke-linejoin="round"' + (l.val ? ' stroke-dasharray="' + (big ? '6 5' : '7 5') + '"' : '') + ' points="' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ') + '"/>';
++    if (!l.val || big || pts.length === 1) { const r = big ? (months.length > 30 ? 2.2 : 3.6) * (l.val ? 0.8 : 1) : 3; pts.forEach(p => { s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + r + '" fill="' + l.c + '"/>'; }); }
++    if (l.end && pts.length) ends.push({x: pts[pts.length - 1][0] - 8, y: pts[pts.length - 1][1] - 8, t: l.end, c: l.c});
+   });
+-  ser.forEach((sr, j) => {
+-    const pts = months.map((m, i) => { const p = sr.pts.find(q => q[0] === m), v = p && p[1] != null ? val(j, p[1]) : null; return v != null ? [x(i), yp(v), p, m, v] : null; }).filter(Boolean);
+-    if (pts.length > 1) s += '<polyline fill="none" stroke="' + GT_COLORS[j] + '" stroke-width="2" points="' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ') + '"/>';
+-    pts.forEach(p => { s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="' + GT_COLORS[j] + '"><title>' + esc(sr.label) + ' · ' + p[3] + ': $' + p[2][1].toLocaleString('en-US') + (pc ? ' (' + gtPctTxt(p[4]) + ')' : '') + (p[2][2] != null ? ' (' + p[2][2] + ' sales)' : '') + '</title></circle>'; });
+-  });
+-  s += '<text x="' + L + '" y="12" font-size="11" fill="currentColor" fill-opacity=".6">sales per month</text><text x="' + (W - R) + '" y="12" font-size="11" text-anchor="end" fill="currentColor" fill-opacity=".6">' + (pc ? '% change since each line’s first month shown' : 'price per month') + (lg ? ' (log scale)' : '') + '</text>';
+-  s += '<g id="gt-hover" style="display:none;pointer-events:none"></g><rect id="gt-hit" x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (H - T - B) + '" fill="transparent"/>';
+-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.innerHTML = s;
+-  svg._gt = {months, ser, x, yp, W, H, L, R, T, B, pc, val};
+-  // the chips: each line's change over the window (first month shown -> last), in % change mode
+-  document.querySelectorAll('#gchips .groi').forEach(el => { const j = +el.dataset.j, sr = ser[j], b = base[j];
+-    let last = null; if (pc && sr && b) for (const m of months) { const p = sr.pts.find(q => q[0] === m); if (p && p[1] != null) last = [m, p[1]]; }
+-    const r = last ? last[1] / b[1] : null;
+-    el.className = 'groi' + (r == null ? '' : r > 1 ? ' up' : r < 1 ? ' down' : '');
+-    el.textContent = r == null ? '' : ' ' + gtPctTxt(r);
+-    el.title = r == null ? '' : MONTHS_S[+b[0].slice(5) - 1] + ' ' + b[0].slice(0, 4) + ' ' + fmtMoneyPlain(b[1]) + ' → ' + MONTHS_S[+last[0].slice(5) - 1] + ' ' + last[0].slice(0, 4) + ' ' + fmtMoneyPlain(last[1]); });
+-  if (!svg._gtBound) { svg._gtBound = true; svg.addEventListener('mousemove', gtHover); svg.addEventListener('mouseleave', () => { const g = $('gt-hover'); if (g) g.style.display = 'none'; }); }
+-  tab.innerHTML = '<table><thead><tr><th>Month</th>' + ser.map((sr, j) => '<th class="num" style="color:' + GT_COLORS[j] + '">' + esc(sr.label) + '</th>').join('') + '</tr></thead><tbody>' +
+-    months.slice().reverse().map(m => '<tr><td>' + MONTHS_S[+m.slice(5) - 1] + ' ' + m.slice(0, 4) + '</td>' + ser.map((sr, j) => { const p = sr.pts.find(q => q[0] === m), v = pc && p && p[1] != null ? val(j, p[1]) : null; return '<td class="num">' + (p && p[1] != null ? fmtMoneyPlain(p[1]) : '-') + (v != null ? ' <span class="' + (v > 1 ? 'up' : v < 1 ? 'down' : 'dim') + '">' + gtPctTxt(v) + '</span>' : '') + (p && p[2] != null ? ' <span class="dim">(' + p[2] + ')</span>' : '') + '</td>'; }).join('') + '</tr>').join('') + '</tbody></table>';
++  ends.sort((a, b) => a.y - b.y).forEach((e, i) => { if (i && e.y < ends[i - 1].y + fs) e.y = ends[i - 1].y + fs; });   // the blended lines' grades, kept off each other
++  ends.forEach(e => { s += '<text x="' + e.x + '" y="' + e.y.toFixed(1) + '" font-size="' + (big ? 12.5 : 12) + '" font-weight="600" text-anchor="end" fill="' + e.c + '" stroke="var(--bg)" stroke-width="3" paint-order="stroke">' + e.t + '</text>'; });
++  s += big ? '<text x="0" y="' + (T - 16) + '" font-size="' + fs + '" fill="currentColor" fill-opacity=".7">' + (cnt.length ? 'Sales per Month' : '') + '</text><text x="' + W + '" y="' + (T - 16) + '" font-size="' + fs + '" text-anchor="end" fill="currentColor" fill-opacity=".7">' + (pc ? '% Change' : 'Price per Month') + (lg ? ' (Log)' : '') + '</text>'
++    : '<text x="' + L + '" y="12" font-size="11" fill="currentColor" fill-opacity=".6">sales per month</text><text x="' + (W - R) + '" y="12" font-size="11" text-anchor="end" fill="currentColor" fill-opacity=".6">' + (pc ? '% change since each line’s first month shown' : 'price per month') + (lg ? ' (log scale)' : '') + '</text>';
++  return {s, st: {months, ser, x, yp, W, H, L, R, T, B, pc, val}};
++}
++function gtDraw(ser, months) {
++  const svg = $('gsvg'), tab = $('gtable'), P = gtPlot(ser, months, {W: 860, H: 340, L: 56, R: 64, T: 20, B: 46});
++  svg._gt = P && P.st;
++  svg.innerHTML = P ? P.s + '<g id="gt-hover" style="display:none;pointer-events:none"></g>' : '<text x="20" y="40" font-size="' + (window.innerWidth < 700 ? 26 : 14) + '" fill="currentColor">' + (!GR.curTr ? '' : !GT_SEL.length ? 'Add a line to see its graph.' : 'No sales for these lines in this range.') + '</text>';
++  $('ggrow').hidden = !P; tab.hidden = !P;
++  if (!P) { tab.innerHTML = ''; return; }
++  const {pc, val} = P.st;
++  tab.innerHTML = '<table><thead><tr><th>Month</th>' + ser.map(l => '<th class="num" style="color:' + l.c + '">' + esc(l.label) + '</th>').join('') + '</tr></thead><tbody>' +
++    months.slice().reverse().map(m => '<tr><td>' + gtMonth(m) + '</td>' + ser.map((l, j) => { const p = l.by.get(m), v = pc && p && p[1] != null ? val(j, p[1]) : null; return '<td class="num">' + (p && p[1] != null ? fmtMoneyPlain(p[1]) : '-') + (v != null ? ' <span class="' + (v > 1 ? 'up' : v < 1 ? 'down' : 'dim') + '">' + gtPctTxt(v) + '</span>' : '') + (p && p[2] != null ? ' <span class="dim">(' + p[2] + ')</span>' : '') + '</td>'; }).join('') + '</tr>').join('') + '</tbody></table>';
+ }
+ function gtPctTxt(ratio) {                                    // 1.234 -> +23%, 0.95 -> -5%, 1.004 -> +0.4%
+   const p = (ratio - 1) * 100, a = Math.abs(p), t = a >= 10 || a === 0 ? String(Math.round(a)) : String(+a.toFixed(1));
+@@ -1242,46 +1294,120 @@ function gtLogTicks(lo, hi) {                                // 1 / 2 / 5 x 10^n
+   }
+   return out.length >= 3 ? out : gtNiceTicks(lo, hi, 4);   // a narrow range: plain round steps (log is near straight there)
+ }
+-/* A vertical line that follows the cursor with every line's value that month (2026-10-29, Brett: "a hover vertical line
+-   and move with cursor feature to see values on trend charts similar to how pc charts do it") */
++const gtNear = (st, X) => { let i = 0, best = Infinity; st.months.forEach((mo, j) => { const d = Math.abs(st.x(j) - X); if (d < best) { best = d; i = j; } }); return i; };
++function gtChange(l, mo) {                                   // a line's change from the month before, in % (2026-11-05, Brett: red when down, green when up; null when either month has no price)
++  const q = gtPt(l, mo), q0 = gtPt(l, gtPrev(mo)); if (!q || !q0 || !q0[1]) return null;
++  const ch = (q[1] / q0[1] - 1) * 100; return Math.abs(ch) < 0.05 ? 0 : ch;
++}
++const gtChT = ch => (ch > 0 ? '+' : ch < 0 ? '−' : '') + Math.abs(ch).toFixed(1) + '%';
++/* A vertical line that follows the cursor - or a finger drawn along the graph - with every line's value that month (2026-10-29,
++   Brett: "a hover vertical line and move with cursor feature to see values on trend charts similar to how pc charts do it") */
+ function gtHover(e) {
+   const svg = $('gsvg'), st = svg._gt, g = $('gt-hover'); if (!st || !g || !st.months.length) return;
+   const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+   const m = svg.getScreenCTM(); if (!m) return;
+   const p = pt.matrixTransform(m.inverse());
+-  if (p.x < st.L - 6 || p.x > st.W - st.R + 6) { g.style.display = 'none'; return; }
+-  let i = 0, best = Infinity;
+-  st.months.forEach((mo, j) => { const d = Math.abs(st.x(j) - p.x); if (d < best) { best = d; i = j; } });
+-  const mo = st.months[i], X = st.x(i);
+-  const lines = st.ser.map((sr, j) => { const q = sr.pts.find(z => z[0] === mo), v = q && q[1] != null ? st.val(j, q[1]) : null;
+-    // the change from the month before (2026-11-05, Brett: in the hover, red when down, green when up; nothing when the
+-    // line has no price that month)
+-    const [yy, mm] = mo.split('-').map(Number), pm = mm === 1 ? (yy - 1) + '-12' : yy + '-' + String(mm - 1).padStart(2, '0');
+-    const q0 = sr.pts.find(z => z[0] === pm), ch = q && q[1] != null && q0 && q0[1] ? (q[1] / q0[1] - 1) * 100 : null;
+-    const flat = ch != null && Math.abs(ch) < 0.05, chT = ch == null ? '' : ' · ' + (flat ? '' : ch > 0 ? '+' : '−') + Math.abs(ch).toFixed(1) + '% vs ' + MONTHS_S[+pm.slice(5) - 1];
+-    return {c: GT_COLORS[j], t: sr.label + ': ' + (q && q[1] != null ? fmtMoneyPlain(q[1]) : '-') + (st.pc && v != null ? ' (' + gtPctTxt(v) + ')' : '') + (q && q[2] != null ? ' · ' + q[2] + ' sale' + (q[2] === 1 ? '' : 's') : ''), ch: chT, cc: ch == null || flat ? '#e6edf3' : ch > 0 ? '#4ade80' : '#f87171', y: v != null ? st.yp(v) : null}; });
+-  const head = MONTHS_S[+mo.slice(5) - 1] + ' ' + mo.slice(0, 4), wBox = Math.max(head.length, ...lines.map(l => (l.t + l.ch).length)) * 6.6 + 22, hBox = 22 + lines.length * 17;
+-  const bx = X + 12 + wBox > st.W - st.R ? X - 12 - wBox : X + 12, by = st.T + 4;
++  if (p.x < st.L - 6 || p.x > st.W - st.R + 6) { if (e.pointerType === 'mouse') { g.style.display = 'none'; return; } }
++  const i = gtNear(st, p.x), mo = st.months[i], X = st.x(i), prev = MONTHS_S[+gtPrev(mo).slice(5) - 1];
++  // on a phone the graph is drawn at under half its size: the box's words grow to make up for it, and drop the change from the month before when that would not fit
++  let k = Math.max(1, Math.min(1.7, 0.75 / (m.a || 1)));
++  k = Math.min(k, (st.H - st.T - 8) / (22 + st.ser.length * 17));
++  const mk = full => st.ser.map((l, j) => { const q = l.by.get(mo), has = q && q[1] != null, v = has ? st.val(j, q[1]) : null, ch = full ? gtChange(l, mo) : null;
++    return {c: l.c, t: l.label + ': ' + (has ? fmtMoneyPlain(q[1]) : '-') + (st.pc && v != null ? ' (' + gtPctTxt(v) + ')' : '') + (q && q[2] != null ? ' · ' + q[2] + ' sale' + (q[2] === 1 ? '' : 's') : ''), ch: ch == null ? '' : ' · ' + gtChT(ch) + ' vs ' + prev, cc: !ch ? '#e6edf3' : ch > 0 ? '#4ade80' : '#f87171', y: v != null ? st.yp(v) : null}; });
++  const head = gtMonth(mo), wOf = L => (Math.max(head.length, ...L.map(l => (l.t + l.ch).length)) * 6.6 + 22) * k;
++  let lines = mk(true); if (wOf(lines) > (st.W - st.L - st.R) * 0.62) lines = mk(false);
++  const wBox = wOf(lines), hBox = (22 + lines.length * 17) * k, right = X + 12 + wBox <= st.W - 4 || X < st.W / 2;
++  const bx = Math.max(4, Math.min(st.W - 4 - wBox, right ? X + 12 : X - 12 - wBox)), by = st.T + 4;
+   let h = '<line x1="' + X + '" x2="' + X + '" y1="' + st.T + '" y2="' + (st.H - st.B) + '" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="3 3"/>';
+-  lines.forEach(l => { if (l.y != null) h += '<circle cx="' + X + '" cy="' + l.y + '" r="5" fill="none" stroke="' + l.c + '" stroke-width="2"/>'; });
++  lines.forEach(l => { if (l.y != null) h += '<circle cx="' + X + '" cy="' + l.y + '" r="' + 5 * k + '" fill="none" stroke="' + l.c + '" stroke-width="2"/>'; });
+   h += '<rect x="' + bx + '" y="' + by + '" width="' + wBox + '" height="' + hBox + '" rx="6" fill="#2b2f36" fill-opacity=".94" stroke="currentColor" stroke-opacity=".25"/>' +
+-    '<text x="' + (bx + 10) + '" y="' + (by + 16) + '" font-size="12" font-weight="600" fill="#e6edf3">' + esc(head) + '</text>';
+-  lines.forEach((l, j) => { h += '<circle cx="' + (bx + 14) + '" cy="' + (by + 31 + j * 17) + '" r="4" fill="' + l.c + '"/><text x="' + (bx + 24) + '" y="' + (by + 35 + j * 17) + '" font-size="12" fill="#e6edf3">' + esc(l.t) + (l.ch ? '<tspan fill="' + l.cc + '">' + esc(l.ch) + '</tspan>' : '') + '</text>'; });
++    '<text x="' + (bx + 10 * k) + '" y="' + (by + 16 * k) + '" font-size="' + 12 * k + '" font-weight="600" fill="#e6edf3">' + esc(head) + '</text>';
++  lines.forEach((l, j) => { h += '<circle cx="' + (bx + 14 * k) + '" cy="' + (by + (31 + j * 17) * k) + '" r="' + 4 * k + '" fill="' + l.c + '"/><text x="' + (bx + 24 * k) + '" y="' + (by + (35 + j * 17) * k) + '" font-size="' + 12 * k + '" fill="#e6edf3">' + esc(l.t) + (l.ch ? '<tspan fill="' + l.cc + '">' + esc(l.ch) + '</tspan>' : '') + '</text>'; });
+   g.innerHTML = h; g.style.display = '';
+ }
++/* the sheet of grades (+ Add Line): Card Ladder's PSA and CGC grades with sales, then PriceCharting's lines */
++function gtPickPaint() {
++  const el = $('gpick'), tr = GR.curTr; el.hidden = !(GT_PICK && tr); if (el.hidden) { el.innerHTML = ''; return; }
++  const own = GR.cur[50], full = GT_SEL.length >= GT_MAX, cl = g => grGK().filter(k => k.startsWith(g + '|') && gtHas(tr, 'cl|' + k));
++  const tile = (k, t, aria) => { const j = GT_SEL.indexOf(k), on = j >= 0;
++    return '<button type="button" data-gk="' + esc(k) + '" aria-pressed="' + on + '" aria-label="' + esc(aria) + '"' + (on ? ' style="border-color:' + GT_COLORS[j] + ';background:' + GT_COLORS[j] + '33"' : full ? ' disabled' : '') + '>' + esc(t) + '</button>'; };
++  const short = k => grLabel(k).replace(/^\w+ /, ''), pcs = grGK().filter(k => (/\|g10/.test(k) || (k === own && !/\|g(9_5|9|8|7)$/.test(k))) && gtHas(tr, 'pc|' + k));
++  const mix = gtMixG(tr).map(g => g[0]), groups = [
++    ['Card Ladder · PSA', cl('psa').map(k => tile('cl|' + k, short(k), 'Card Ladder ' + grLabel(k)))], ['Card Ladder · CGC', cl('cgc').map(k => tile('cl|' + k, short(k), 'Card Ladder ' + grLabel(k)))],
++    ['PriceCharting', pcs.map(k => tile('pc|' + k, grLabel(k), 'PriceCharting ' + grLabel(k))).concat(mix.length ? [tile(GT_MIX, mix.join(', '), 'PriceCharting grades ' + mix.join(', ') + ', every grader together')] : [])]].filter(g => g[1].length);
++  el.innerHTML = '<button type="button" class="gp-back" data-ga="pickdone" tabindex="-1" aria-label="Close the list of lines"></button><div class="gp-sheet" role="dialog" aria-label="Lines"><div class="gp-head"><h3>Lines <span>' + GT_SEL.length + ' of ' + GT_MAX + ' On</span></h3><button type="button" class="gp-done" data-ga="pickdone">Done</button></div>' +
++    (groups.map(([n, t]) => '<div class="gp-grp"><h4>' + n + '</h4><div>' + t.join('') + '</div></div>').join('') || '<p class="dim">No monthly prices on file for this card yet.</p>') + '</div>';
++}
++/* the large graph */
++function gtBigPaint(ser, months) {
++  const el = $('gbig'); el.hidden = !(GT_BIG && GR.curTr); if (el.hidden) { el.innerHTML = ''; GT_BST = null; return; }
++  const vw = el.clientWidth, vh = el.clientHeight, turned = GT_BIG === 'side' && vh > vw, land = turned || vw > vh || vw >= 700;
++  if (!months.includes(GT_AT)) GT_AT = null;
++  const x = '<button type="button" class="gb-x" data-ga="bigclose" aria-label="Back to the small graph" title="Back to the Small Graph">' + GT_ICON.close + '</button>', head = '<h2>' + esc(GR.cur[1]) + '</h2>';
++  el.innerHTML = '<div class="gb' + (land ? ' land' : '') + (land && (turned ? vw : vh) < 520 ? ' short' : '') + '"' + (turned ? ' style="width:' + vh + 'px;height:' + vw + 'px;transform:translate(' + vw + 'px,0) rotate(90deg)"' : '') + '><div class="gb-head">' + head +
++    (land ? gtSegHtml() + gtTogHtml() : '<button type="button" class="gb-turn" data-ga="side">' + GT_ICON.turn + 'Turn Sideways</button>') + x + '</div><div class="gb-read"></div><div class="gb-graph"></div>' + (land ? '' : '<div class="gb-ctl">' + gtSegHtml() + gtTogHtml() + '</div>') + '</div>';
++  GT_BST = {ser, months, turned}; gtBigRead();
++  const box = el.querySelector('.gb-graph'), W = box.clientWidth, H = box.clientHeight, P = gtPlot(ser, months, {big: true, W, H, L: 30, R: 58, T: 36, B: 28});
++  if (!P) { box.innerHTML = '<p class="dim">No sales for these lines in this range.</p>'; GT_BST = null; return; }
++  box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Monthly prices and sales, enlarged">' + P.s + '<g class="gb-hov"></g></svg>';
++  GT_BST = Object.assign(P.st, {turned}); gtBigRead();
++}
++function gtBigRead() {                                       // the month read: its line and circles on the graph, its figures above
++  const el = $('gbig'), st = GT_BST; if (!st) return;
++  const mo = GT_AT || st.months[st.months.length - 1], read = el.querySelector('.gb-read'), hov = el.querySelector('.gb-hov');
++  if (mo && read) {
++    const P = st.ser.find(l => l.cl && st.ser.some(v => v.val && v.k === l.k)), V = P && st.ser.find(v => v.val && v.k === P.k), a = P && gtPt(P, mo), b = V && gtPt(V, mo), g = a && b ? a[1] / b[1] - 1 : null, many = st.ser.filter(l => l.cl).length > 1, eq = g != null && Math.abs(g) < 0.0005;
++    read.innerHTML = '<div class="gb-mo"><b>' + gtMonth(mo) + '</b>' + (g == null ? '' : '<span class="' + (eq ? 'dim' : g > 0 ? 'up' : 'down') + '">' + (many ? grLabel(P.k.slice(3)) + ' Price' : 'CL Price') + (eq ? ' Equals ' : ' Is ' + Math.abs(g * 100).toFixed(1) + '% ' + (g > 0 ? 'Over ' : 'Under ')) + 'CL Value</span>') + '</div>' +
++      '<div class="gb-rows' + (st.ser.length > 6 ? ' tight' : '') + '">' + st.ser.map(l => { const q = l.by.get(mo), p = q && q[1] != null, ch = gtChange(l, mo);
++        return '<div><i style="border-top:3px ' + (l.val ? 'dashed ' : 'solid ') + l.c + '"></i><span class="gb-l">' + esc(l.label) + (q && q[2] ? ' <small>' + q[2] + (q[2] === 1 ? ' Sale' : ' Sales') + '</small>' : '') + '</span>' +
++          '<span class="gb-c ' + (!ch ? 'dim' : ch > 0 ? 'up' : 'down') + '" title="Against the month before">' + (ch == null ? '' : gtChT(ch)) + '</span><b>' + (p ? fmtMoneyPlain(q[1]) : '-') + '</b></div>'; }).join('') + '</div>';
++  }
++  if (hov && st.x) { const X = st.x(st.months.indexOf(mo));
++    hov.innerHTML = '<line x1="' + X + '" x2="' + X + '" y1="' + (st.T - 8) + '" y2="' + (st.H - st.B) + '" stroke="currentColor" stroke-opacity=".55" stroke-dasharray="4 4"/>' + st.ser.map((l, j) => { const p = gtPt(l, mo), v = p ? st.val(j, p[1]) : null; return v == null ? '' : '<circle cx="' + X + '" cy="' + st.yp(v) + '" r="5.5" fill="var(--bg)" stroke="' + l.c + '" stroke-width="2.5"/>'; }).join(''); }
++}
++function gtBigMove(e) {                                      // a finger drawn along the large graph, or the mouse over it
++  const box = e.target.closest && e.target.closest('.gb-graph'), st = GT_BST; if (!box || !st || !st.x) return;
++  if (e.type === 'pointerdown') { try { box.setPointerCapture(e.pointerId); } catch (x) {} }
++  const q = box.getBoundingClientRect(), f = st.turned ? (e.clientY - q.top) / q.height : (e.clientX - q.left) / q.width, mo = st.months[gtNear(st, f * st.W)];
++  if (mo !== (GT_AT || st.months[st.months.length - 1])) { GT_AT = mo; gtBigRead(); }
++}
++function gtStepBack() {                                      // Esc, or Back in the phone app: the sheet, then the large graph, before the pop-up itself. true = something was shut
++  if (!$('gov').classList.contains('open')) return false;
++  if (GT_PICK) { GT_PICK = false; gtPaint(); return true; }
++  if (GT_BIG) { GT_BIG = ''; GT_AT = null; gtPaint(); return true; }
++  return false;
++}
+ if ($('gov')) {
+   // Esc closes the Trend popup alone when it is open (it sits over Review): the page's own Esc closes the rest
+-  window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('gov').classList.contains('open')) { $('gov').classList.remove('open'); e.stopPropagation(); } }, true);
++  window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('gov').classList.contains('open')) { if (!gtStepBack()) $('gov').classList.remove('open'); e.stopPropagation(); } }, true);
+   $('gclose').addEventListener('click', () => $('gov').classList.remove('open'));
+-  $('gov').addEventListener('click', e => { if (e.target.id === 'gov') $('gov').classList.remove('open'); });
+-  $('gsrc').addEventListener('click', e => { const b = e.target.closest('.zb'); if (!b) return; GT_SRC = b.dataset.s; grSave('gtr-src', GT_SRC); gtPaint(); });
+-  $('ggrades').addEventListener('input', e => { const i = e.target; if (!i.dataset.k) return; if (i.checked) { if (GT_SEL.length < GT_MAX && !GT_SEL.includes(i.dataset.k)) GT_SEL.push(i.dataset.k); } else GT_SEL = GT_SEL.filter(k => k !== i.dataset.k); grSave('gtr-sel', GT_SEL); gtPaint(); });
+-  $('ggrades').addEventListener('toggle', e => { const d = e.target; if (!d.classList || !d.classList.contains('gdd')) return;   // one dropdown open at a time
+-    if (d.open) { GT_OPEN = d.dataset.g; $('ggrades').querySelectorAll('details.gdd[open]').forEach(o => { if (o !== d) o.open = false; }); } else if (GT_OPEN === d.dataset.g) GT_OPEN = ''; }, true);
+-  if ($('glog')) $('glog').addEventListener('click', () => { GT_LOG = !GT_LOG; grSave('gtr-log', GT_LOG); gtPaint(); });
+-  if ($('gpct')) $('gpct').addEventListener('click', () => { GT_PCT = !GT_PCT; grSave('gtr-pct', GT_PCT); gtPaint(); });
+-  $('gchips').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; GT_SEL = GT_SEL.filter(k => k !== b.dataset.k); grSave('gtr-sel', GT_SEL); gtPaint(); });
+-  $('gzoom').addEventListener('click', e => { const b = e.target.closest('.zb'); if (!b) return; GT_ZOOM = b.dataset.z; grSave('gtr-zoom', GT_ZOOM); gtPaint(); });
++  $('gov').addEventListener('click', e => {
++    if (e.target.id === 'gov') { $('gov').classList.remove('open'); return; }
++    const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
++    if (d.gz) { GT_ZOOM = d.gz; grSave('gtr-zoom', GT_ZOOM); }
++    else if (d.gt === 'val') { GT_VAL = !GT_VAL; grSave('gtr-val', GT_VAL); }
++    else if (d.gt === 'log') { GT_LOG = !GT_LOG; grSave('gtr-log', GT_LOG); }
++    else if (d.gt === 'pct') { GT_PCT = !GT_PCT; grSave('gtr-pct', GT_PCT); }
++    else if (d.gx) GT_SEL = GT_SEL.filter(k => k !== d.gx);
++    else if (d.gk) { if (GT_SEL.includes(d.gk)) GT_SEL = GT_SEL.filter(k => k !== d.gk); else if (GT_SEL.length < GT_MAX) GT_SEL.push(d.gk); }
++    else if (d.ga === 'pick') GT_PICK = true;
++    else if (d.ga === 'pickdone') GT_PICK = false;
++    else if (d.ga === 'big') GT_BIG = 'big';
++    else if (d.ga === 'side') GT_BIG = 'side';
++    else if (d.ga === 'bigclose') { GT_BIG = ''; GT_AT = null; }
++    else return;
++    gtPaint();
++  });
++  // the small graph: the mouse over it or a finger drawn along it reads it; a tap or a click opens the large one
++  { const svg = $('gsvg'); let d = null;
++    svg.addEventListener('pointerdown', e => { d = {x: e.clientX, y: e.clientY, moved: false}; });
++    svg.addEventListener('pointermove', e => { if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 7) d.moved = true; if (e.pointerType === 'mouse' || (d && d.moved)) gtHover(e); });
++    svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { const g = $('gt-hover'); if (g) g.style.display = 'none'; } });
++    svg.addEventListener('click', () => { const drag = d && d.moved; d = null; if (!drag && svg._gt) { GT_BIG = 'big'; gtPaint(); } });
++    if (window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) $('ggrow').lastChild.textContent = 'Click the Graph to Enlarge'; }
++  $('gbig').addEventListener('pointerdown', gtBigMove);
++  $('gbig').addEventListener('pointermove', gtBigMove);
++  let t = 0; window.addEventListener('resize', () => { if (!GT_BIG || !$('gov').classList.contains('open')) return; cancelAnimationFrame(t); t = requestAnimationFrame(gtPaint); });
+ }
+ 
+ grShowMode();
+diff --git a/page/graded_help.js b/page/graded_help.js
+index 0192cf47..39015105 100644
+--- a/page/graded_help.js
++++ b/page/graded_help.js
+@@ -58,7 +58,7 @@ Object.assign(HELP, {
+   g_e2pc: {t: 'eBay to PC Difference', f: '(eBay − PC) / PC × 100', m: 'Shows - until graded eBay data exists.', e: ''},
+   g_hits: {t: 'Hits 30d', f: 'none for graded copies yet', m: 'Shows - until graded eBay data exists.', e: ''},
+   g_hitpct: {t: 'Hit %', f: 'none for graded copies yet', m: 'Shows - until graded eBay data exists.', e: ''},
+-  g_trend: {t: 'PSA Trend', f: 'PriceCharting’s and Card Ladder’s monthly price and sales for the grades you pick (up to 4 lines)', m: 'It opens on the row’s own grade. PriceCharting / Card Ladder picks whose lines the PSA and CGC grade dropdowns choose; tick PC PSA 10 and CL PSA 10 to lay the two over each other. Bars = sales per month (left axis), lines = price per month (right axis, fitted to the lines shown). Log: equal percentage moves at equal heights. % change: each line as its change since its own first month in the window (all start at 0%; the chip shows the change over the window) - the window buttons set the starting month.', e: ''},
++  g_trend: {t: 'PSA Trend', f: 'PriceCharting’s and Card Ladder’s monthly price and sales for the grades you pick (up to 4 lines)', m: 'It opens on the row’s own grade. + Add Line lists the grades with sales: Card Ladder’s PSA and CGC grades, then PriceCharting’s. PriceCharting’s 9.5, 9, 8 and 7 are one toggle: its monthly lines of those grades mix every grader (PSA, CGC, BGS ...), are drawn in shades of one colour and count as one line; it has no monthly line for grades 1 to 6. Bars = sales per month (left axis), lines = price per month (right axis, fitted to the lines shown). CL Value: a dashed line beside each Card Ladder line, where Card Ladder’s value stood as each month ended - the month’s last sale, which its value follows, or its own value when the page was read after that sale (on file since the end of October 2026). Log Scale: equal percentage moves at equal heights. % Change: each line as its change since the first month shown (the price and its CL Value both from the price’s first month, so the gap between them stays) - the range sets that month. Tap or click the graph to enlarge it; move along either graph to read a month.', e: 'Pikachu #SWSH020, PSA 10, September 2026: 9 Card Ladder sales with a going price of $676.38, the last one $612.75 → the CL price is 10.4% over the CL value.'},
+   g_review: {t: 'Review', f: 'PriceCharting’s card beside Card Ladder’s and the grader’s (PC Cert)', m: 'Above the three sides: a Trend button, the number graded last month and the PC to CL % difference. Each side then shows only its own source: pictures, release year, set, name, card / set number, rarity · finish, illustrator, series, era, last month’s sales, the grade, last month’s price (PC Cert: the card Card Hedge matched to the cert and how it found it), the cert and the IDs (PC Cert: PSA’s spec). Red = the sides disagree; amber = one side says nothing. At the top, a box says when the match is in doubt (unsure match / likely wrong match) and why. Same card / Not the same card answer for the whole card (every grade): Not the same card keeps its rows listed, with “no match” on the Card Ladder side. Flags are set in the Flag column, not here.', e: ''},
+   g_flag: {t: 'Flag', f: 'your own flag on this card × grade, with a reason and a note', m: 'One flag per graded card × grade, the same on the PriceCharting tab’s graded rows and on the four graded Forecast pages (History’s slab lists too): flag it in one place and it is red wherever it shows. Click the flag for a short menu (set / name / number / variant mismatch, language, other, a note); click a red flag to change it or take it off. Flagging hides nothing: the ⚑ Flags button above the table shows only the flagged rows, and its count is every flagged graded row - the same number everywhere. It is separate from everything else - it does not answer Review (Same card / Not the same card stays its own answer) and it never appears in the eBay tabs’ Flags. Saved in this browser at once and sent to the collector; the next site build files it in card-data/data/ids/marks.csv.', e: ''},
+ });
+diff --git a/page/style.css b/page/style.css
+index c041c8dd..63d8b771 100644
+--- a/page/style.css
++++ b/page/style.css
+@@ -1,6 +1,6 @@
+-  :root { --bg:#fff; --fg:#111; --muted:#666; --line:#e3e3e3; --head:#f5f5f5; --hline:#fff; --band:#e6eaf0; --hover:#f0f6ff; --link:#0b5cad; --up:#15803d; --down:#b91c1c; }
++  :root { --bg:#fff; --fg:#111; --muted:#666; --line:#e3e3e3; --head:#f5f5f5; --hline:#fff; --band:#e6eaf0; --hover:#f0f6ff; --link:#0b5cad; --up:#15803d; --down:#b91c1c; --seg:#d3e3f6; }
+   @media (prefers-color-scheme: dark) {
+-    :root { --bg:#111417; --fg:#e8e8e8; --muted:#9aa; --line:#2a2f35; --head:#1a1e23; --hline:#2a2f35; --band:#262d38; --hover:#1c2733; --link:#7fb3ff; --up:#4ade80; --down:#f87171; }
++    :root { --bg:#111417; --fg:#e8e8e8; --muted:#9aa; --line:#2a2f35; --head:#1a1e23; --hline:#2a2f35; --band:#262d38; --hover:#1c2733; --link:#7fb3ff; --up:#4ade80; --down:#f87171; --seg:#34465e; }
+   }
+   * { box-sizing:border-box; }
+   body { margin:0; font:14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; background:var(--bg); color:var(--fg); }
+@@ -571,23 +571,78 @@ table tbody tr.sel > td:first-child { box-shadow: inset 3px 0 0 var(--link, #3b8
+   .gpick label.dim { opacity:.55; }
+   .gpick small { margin-top:4px; }
+   .gpick .gp-grp { align-self:flex-start; margin-top:8px; }   /* Select all / Deselect all under each grader's list (2026-11-05) */
+-  #ggrades.gpick { max-height:210px; overflow:auto; }
+-  #ggrades.gpick > div { flex-direction:row; flex-wrap:wrap; gap:4px 12px; max-width:620px; }
+-  #ggrades.gpick h4 { width:100%; }
+-  #ggrades.gpick { overflow:visible; max-height:none; align-items:flex-start; gap:10px; }   /* the PSA / CGC grade dropdowns (2026-11-03) */
+-  .gdd { position:relative; }
+-  .gdd > summary { list-style:none; cursor:pointer; font-size:13px; padding:4px 11px; border:1px solid var(--line); border-radius:6px; background:var(--head); user-select:none; }
+-  .gdd > summary::-webkit-details-marker { display:none; }
+-  .gdd[open] > summary { border-color:var(--link); }
+-  .gdd .gddp { position:absolute; z-index:5; top:calc(100% + 4px); left:0; min-width:180px; max-height:260px; overflow:auto; padding:8px 10px;
+-    background:var(--bg, #fff); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.25); display:flex; flex-direction:column; gap:4px; }
+-  #ggrades small { flex-basis:100%; }
+-  .gchip { display:inline-flex; align-items:center; gap:6px; padding:3px 6px 3px 9px; border:1.5px solid var(--line); border-radius:999px; font-size:12.5px; margin-right:6px; }
+-  .gchip .groi { font-weight:600; font-variant-numeric:tabular-nums; }   /* the line's change over the window (% change) */
+-  .gchip button { border:none; background:none; color:var(--muted); cursor:pointer; font-size:12px; padding:0 3px; }
+-  .gchip .sw, #gov .sw { display:inline-block; width:10px; height:10px; border-radius:2px; }
+-  .gsvg { width:100%; height:auto; max-height:360px; display:block; margin:6px 0; }
+-  #gzoom .zb.on, #gsrc .zb.on { background:var(--link); color:#fff; border-color:var(--link); }
++  /* the graded Trend pop-up (2026-12-24, patch g127): three tidy rows on top, the graph, the table; the sheet of grades; the large graph */
++  .gtm { display:flex; flex-direction:column; gap:12px; }
++  .gtm > * { flex:none; }
++  .gt-head { display:flex; align-items:flex-start; gap:8px; }
++  .gt-head > div { flex:1; min-width:0; }
++  .gt-head h2, .gt-head .sub { margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
++  .gt-head h2 { font-size:19px; line-height:1.3; }
++  .gt-head .sub { display:flex; gap:5px; } .gt-head .sub > * { flex:none; } .gt-head .sub > .gt-set { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; } .gt-head .sub > .warn { flex:0 1 auto; white-space:normal; }
++  .gt-head a { color:var(--link); text-decoration:none; } .gt-head a:hover { text-decoration:underline; }
++  .gt-head .close { float:none; flex:none; width:44px; height:44px; margin:-6px -10px -6px 0; padding:0; display:flex; align-items:center; justify-content:center; }
++  .gt-chips { display:flex; flex-wrap:wrap; gap:8px; }
++  .gt-chip { display:inline-flex; align-items:center; height:38px; padding-left:10px; box-sizing:border-box; border:1px solid var(--line); border-radius:10px; background:var(--head); font-size:14px; font-weight:500; white-space:nowrap; }
++  .gt-chip i { width:10px; height:10px; border-radius:3px; margin-right:7px; }
++  .gt-chip b { margin-left:6px; font-weight:600; font-variant-numeric:tabular-nums; }
++  .gt-chip button { width:30px; height:36px; padding:0; border:0; background:none; color:var(--muted); cursor:pointer; display:flex; align-items:center; justify-content:center; }
++  .gt-chip button:hover { color:var(--fg); }
++  .gt-add { height:38px; padding:0 12px; box-sizing:border-box; border:1px dashed var(--muted); border-radius:10px; background:none; color:var(--link); font:inherit; font-size:14px; font-weight:500; white-space:nowrap; cursor:pointer; }
++  .gt-ctl, .gb-ctl { display:flex; flex-wrap:wrap; gap:10px 12px; }
++  .gt-seg { flex:1 1 300px; display:flex; box-sizing:border-box; padding:2px; border:1px solid var(--line); border-radius:11px; background:var(--head); }
++  .gt-seg button { flex:1; min-width:0; height:36px; padding:0; border:0; border-radius:8px; background:none; color:var(--muted); font:inherit; font-size:14px; font-weight:500; cursor:pointer; }
++  .gt-seg button[aria-pressed=true] { background:var(--seg); color:var(--fg); font-weight:600; }
++  .gt-tog { flex:1 1 340px; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
++  .gt-tog button { height:42px; padding:0; box-sizing:border-box; border:1px solid var(--line); border-radius:10px; background:var(--head); color:var(--muted); font:inherit; font-size:14px; font-weight:500; white-space:nowrap; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; }
++  .gt-tog i { flex:none; width:8px; height:8px; box-sizing:border-box; border:1.5px solid var(--muted); border-radius:50%; }
++  .gt-tog button[aria-pressed=true]:not(:disabled) { border-color:var(--link); background:var(--hover); color:var(--fg); }
++  .gt-tog button[aria-pressed=true]:not(:disabled) i { border-color:var(--link); background:var(--link); }
++  .gt-tog button:disabled { opacity:.45; cursor:default; }
++  .gsvg { width:100%; height:auto; max-height:360px; display:block; touch-action:pan-y; cursor:zoom-in; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
++  .gt-grow { align-self:center; height:36px; margin:-6px 0; padding:0 14px; border:0; background:none; color:var(--link); font:inherit; font-size:13px; font-weight:500; display:flex; align-items:center; gap:8px; cursor:pointer; }
++  .gt-grow[hidden], #gpick[hidden], #gbig[hidden], #gtable[hidden] { display:none; }
++  #gtable th.num { white-space:nowrap; }
++  #gpick { position:fixed; inset:0; z-index:3; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; background:rgba(4,7,10,.6); }
++  #gpick .gp-back { position:absolute; inset:0; width:100%; height:100%; border:0; padding:0; background:none; cursor:default; }
++  .gp-sheet { position:relative; width:100%; max-width:560px; max-height:88%; overflow:auto; box-sizing:border-box; padding:18px 16px 24px; border:1px solid var(--line); border-bottom:0; border-radius:20px 20px 0 0; background:var(--bg); display:flex; flex-direction:column; gap:18px; }
++  .gp-head { display:flex; align-items:center; gap:10px; }
++  .gp-head h3 { flex:1; margin:0; font-size:19px; } .gp-head h3 span { font-size:14px; font-weight:400; color:var(--muted); }
++  .gp-done { height:40px; padding:0 18px; border:0; border-radius:10px; background:var(--link); color:var(--bg); font:inherit; font-size:15px; font-weight:600; cursor:pointer; }
++  .gp-grp h4 { margin:0 0 9px; font-size:14px; font-weight:600; }
++  .gp-grp > div { display:flex; flex-wrap:wrap; gap:8px; }
++  .gp-grp button { min-width:44px; height:44px; padding:0 12px; box-sizing:border-box; border:2px solid var(--line); border-radius:10px; background:var(--head); color:var(--fg); font:inherit; font-size:15px; font-weight:500; white-space:nowrap; cursor:pointer; }
++  .gp-grp button:disabled { opacity:.45; cursor:default; }
++  #gbig { position:fixed; inset:0; z-index:2; overflow:hidden; background:var(--bg); color:var(--fg); }
++  .gb { position:absolute; left:0; top:0; width:100%; height:100%; box-sizing:border-box; padding:10px 16px 16px; transform-origin:0 0; display:flex; flex-direction:column; }
++  .gb > * { flex:none; }
++  .gb-head { display:flex; align-items:center; gap:8px; height:44px; }
++  .gb-head h2 { flex:1 1 60px; min-width:0; margin:0; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
++  .gb-turn { flex:none; height:38px; padding:0 12px; border:1px solid var(--line); border-radius:10px; background:var(--head); color:var(--fg); font:inherit; font-size:13px; font-weight:500; white-space:nowrap; cursor:pointer; display:flex; align-items:center; gap:7px; }
++  .gb-x { flex:none; width:44px; height:44px; margin-right:-10px; padding:0; border:0; background:none; color:var(--muted); cursor:pointer; display:flex; align-items:center; justify-content:center; }
++  .gb-mo { height:28px; display:flex; align-items:baseline; gap:10px; white-space:nowrap; font-size:14px; } .gb-mo b { font-size:16px; } .gb-mo span { font-weight:500; }
++  .gb-rows > div { display:flex; align-items:center; height:26px; font-size:15px; white-space:nowrap; font-variant-numeric:tabular-nums; }
++  .gb-rows.tight > div { height:21px; font-size:13.5px; }
++  .gb-rows i { flex:none; width:16px; margin-right:8px; } .gb-rows small { font-size:13px; color:var(--muted); }
++  .gb-l { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
++  .gb-c { width:60px; text-align:right; font-size:13px; } .gb-rows b { min-width:88px; margin-left:8px; text-align:right; font-weight:600; }
++  .gb .up { color:var(--up); } .gb .down { color:var(--down); } .gb .dim { color:var(--muted); }
++  .gb-graph { flex:1 1 0; min-height:0; margin-top:4px; touch-action:none; cursor:crosshair; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
++  .gb-graph svg { display:block; }
++  .gb-ctl { flex-direction:column; flex-wrap:nowrap; gap:10px; padding-top:8px; } .gb-ctl > * { flex:none; }
++  .gb.land { padding:4px 16px 10px 20px; }
++  .gb.land .gt-seg { flex:0 1 250px; } .gb.land .gt-seg button { height:32px; }
++  .gb.land .gt-tog { flex:0 1 350px; gap:6px; } .gb.land .gt-tog button { height:38px; }
++  .gb.land .gb-read { display:flex; flex-wrap:wrap; gap:0 18px; align-items:center; font-size:14px; }
++  .gb.land .gb-mo { height:24px; font-size:14px; } .gb.land .gb-mo b { font-size:14px; }
++  .gb.land .gb-rows { display:flex; flex-wrap:wrap; gap:0 18px; } .gb.land .gb-rows > div { height:24px; font-size:14px; }
++  .gb.land .gb-l { flex:none; } .gb.land .gb-c { width:auto; margin-left:8px; } .gb.land .gb-rows b { min-width:0; margin-left:8px; }
++  .gb.short .gb-read { gap:0 14px; font-size:13px; } .gb.short .gb-mo, .gb.short .gb-rows { display:contents; } .gb.short .gb-mo b { font-size:13px; line-height:24px; } .gb.short .gb-mo span { order:2; line-height:24px; } .gb.short .gb-rows > div { order:1; font-size:13px; } .gb.short .gb-c, .gb.short small { display:none; }   /* a phone on its side: one line of figures */
++  @media (max-width: 340px) { .gb-mo { gap:7px; font-size:12.5px; } .gb-mo b { font-size:14px; } .gb-rows > div { font-size:14px; } .gb-rows small { font-size:11.5px; } .gb-c { width:50px; font-size:12px; } .gb-rows b { min-width:72px; } }
++  @media (max-width: 380px) { .gt-head .sub { font-size:12px; } .gt-tog, .gb .gt-tog { gap:6px; } .gt-tog button { font-size:13px; gap:6px; } }
++  @media (min-width: 900px) {
++    #gpick { justify-content:center; } .gp-sheet { max-width:480px; border-bottom:1px solid var(--line); border-radius:16px; }
++    #gbig { inset:20px; border:1px solid var(--line); border-radius:12px; box-shadow:0 0 0 40px rgba(0,0,0,.55); } .gb.land { padding:12px 24px 18px; }
++  }
+   .gflag { font:inherit; font-size:12px; border:1px solid var(--line); border-radius:6px; background:none; color:var(--muted); cursor:pointer; padding:2px 7px; white-space:nowrap; }
+   .gflag.on { color:var(--down); border-color:var(--down); }
+   .gflagbox { margin-bottom:10px; }
+@@ -881,6 +936,7 @@ html.ovsolo body > :not(.ov), html.shell body > :not(.ov) { display:none !import
+ html.ovsolo .ov, html.shell .ov { padding:0; align-items:flex-start; }
+ html.ovsolo .ov .modal, html.shell .ov .modal { border-radius:0; max-height:100vh; min-height:100vh; width:100%; }
+ html.shell, html.shell body { background:var(--bg); }
++html.ovsolo #gov .gtm, html.shell #gov .gtm { box-sizing:border-box; height:100vh; height:100dvh; min-height:0; } html.ovsolo #gtable, html.shell #gtable { flex:1 1 240px; min-height:240px; max-height:none; }   /* on a phone the Trend's table takes what the graph leaves */
+ .fh-rt { display:inline-flex; gap:6px; align-items:center; white-space:nowrap; }   /* a History slab's Review and Trend (2026-12-19) */
+ #fhc-pop .fhc-bar { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; }
+ .fhc-open { font:inherit; font-weight:600; padding:0; border:0; background:none; color:var(--link); cursor:pointer; text-align:left; }
