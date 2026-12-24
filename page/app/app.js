@@ -149,7 +149,7 @@ function demoCert(c, r) { const n = c.grader === 'PSA' ? 8 : 10; let s = ''; for
 
 /* ---------------- state ---------------- */
 function baseState() { return {settings: Object.assign({}, DEFAULTS), tables: [], slabs: {}, seq: 1, marks: {}}; }
-const DEMO_V = 2;                                           // raised when the sample show changes: a phone's old one is made again
+const DEMO_V = 3;                                           // raised when the sample show changes: a phone's old one is made again (3: g61, the rule since g59)
 function demoState(real) {                                 // real: the card data is on the phone
   const s = baseState(), r = mulberry(99), now = Date.now(); s.demoV = real ? DEMO_V : 0;
   const plan = [
@@ -1191,11 +1191,14 @@ function demoWorld() {
   if (!slabsArr().some(sl => sl.demo)) { if (RW.has('demo') || LS.get(REC_DEMO, null)) { RW.delete('demo'); LS.del(REC_DEMO); } return null; }
   const c = RW.get('demo'), real = !!(D && IDX); if (c && (c.rec.real || !real)) return c;
   let r = LS.get(REC_DEMO, null); if (r && r.off) return null;   // removed by hand (recRemove): back with the next Load Sample Show
-  if (!r || r.v !== 2 || !r.slabs || (real && !r.real)) {   // (made again once the card data is there)
+  // (made again once the card data is there; v 3, g61: the sample record is a show under the rule since g59 - Brett, of the shows
+  // recorded before: "we don't need them ... We just need to update the load sample so that the sample shows it" - every kind
+  // ticked and a Min ROI of 5%, so its To Buy and its rows show each slab's Total ROI at work)
+  if (!r || r.v !== 3 || !r.slabs || (real && !r.real)) {
     const d = demoState(real), back = 23 * 864e5;
     for (const t of d.tables) t.at -= back;
     for (const sl of Object.values(d.slabs)) sl.at -= back;
-    r = {v: 2, real, id: 'demo', t: Date.now() - back, name: 'Sample Show', settings: Object.assign({}, DEFAULTS, {hold: 3, under: 12, bar: 50, minRoi: 5}), tables: d.tables, slabs: d.slabs};
+    r = {v: 3, real, id: 'demo', t: Date.now() - back, name: 'Sample Show', settings: Object.assign({}, DEFAULTS, {hold: 3, under: 12, minRoi: 5, kmode: 'hand', kinds: 8191, rule: 2}), tables: d.tables, slabs: d.slabs};
     const w0 = {id: 'demo', demo: true, rec: r, S: {settings: r.settings, tables: r.tables, slabs: r.slabs, marks: {}, seq: 1}};
     inRec(w0, () => plan(true).chosen.map(o => o.sl).filter((sl, i) => i % 3 === 0)).forEach(sl => { sl.st = 'bought'; });
     LS.set(REC_DEMO, r);
@@ -1383,7 +1386,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g60';
+const APP_VERSION = 'g61';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
