@@ -6745,6 +6745,54 @@ and the site password once), and the old screen's two other jobs kept as small b
   be N% under the CL price"; each row showing its own ROI and its % under the CL price; the Kinds page counting the slabs priced
   above their value. Work files: /home/claude/work/clv (panel.py, model.py, hist.py, real.py, today.py).
 
+- **KINDS BY HAND ONLY, A MIN ROI ON SHOW, EVERY ROW ITS TOTAL ROI (2026-12-24, patch g121 = phone g59, ssc-v80).** What came
+  of E179 (the entry above) and a Design-canvas mock. Brett: "for the listings themselves on the cards tab ... maybe we can just
+  show the total ROI"; "in the specifications, we can list the kind ROI we will also list the CL percent under or above ROI.
+  And then the total ROI"; "the toggle option ... in the shows tab is probably unnecessary ... the percent under ... will be
+  specific to card value. But in terms of the ROI, we're taking CL price into account"; "by default cl value is selected but I
+  have the option to choos cl price. If I click it then percent vendors price section ... switches to that number ... the
+  chosen one cl value or cl price will turn green"; then "For the kinds I say we just have a hand pick. Then in the shows tab
+  we can have min roi option", and of the selling price moved a quarter of the way to a lower value: "I'd keep that more
+  careful figure. It makes sense." PHONE ONLY: page/app/app.js, app.css, sw.js. The website's Kinds pop-up keeps By minimums
+  and By hand; nothing of graded_fc.js changed.
+  THE RULE (app.js KINDS AND THE MINIMUM ROI, at kHand; settings.rule = 2 marks it): a slab is a buy when its kind is ticked
+  and its own TOTAL ROI is at or over Show's "Min ROI (Per Slab)" (0% to start: a predicted loss is never a buy; steps of 1,
+  typed to a tenth). Total ROI = x.roi as before: what the slab is expected to sell for (x.go, THE GOING PRICE of g44) after
+  the hold and eBay's fee, over what is paid (the ask under the CL VALUE unless a price is typed). It splits into Kind ROI (a
+  typical slab of the kind bought at this slab's %) and "CL Price vs Value" (the rest): Total = (going price / value) x (1 +
+  Kind ROI) - 1. Worked example given to Brett (2-month hold, kind +8.5%, CL price $125, CL value $100, ask 10%): pay $84.80 +
+  $5.20, going price $118.22, Total +28.3% = Kind +8.5% and CL Price vs Value +19.8%; the other way round (price $100, value
+  $110) Total -1.4%, not a buy. GONE under this rule: By minimums (the chance bar on each slab), and by hand's test "its price
+  is at your ask or better" - a typed vendor's price is judged on its ROI. roiLow / minRoiOf / roiTest are the one place.
+  A SHOW RECORDED BEFORE carries no mark and is judged as it was (kmode 'min': bar + minimum ROI; kmode 'hand': kind + price at
+  the ask, no minimum ROI) - plan() and whyNot() keep both; DEFAULTS still say kmode 'min' / minRoi 15 because a record's
+  settings are laid over them. Put in once ('ssc-rule2'): a phone by hand (Brett's) gets Min ROI 0; one by minimums keeps its
+  minimum ROI and has its kinds ticked from its two minimums once the odds are loaded (settings.kpend, done in kindStats /
+  kMask); a new phone gets Min ROI 0 and the kinds 55% / 15% pick.
+  WHERE IT SHOWS: (1) Show: the Min ROI box under the Ask; the Kinds row counts the slabs that clear it. (2) Kinds: ticks, All
+  and None only; five steps down to "That Clear Your Min ROI of N%"; each kind "723 Sold · 495 Clear Min ROI" (kindCount keeps
+  each kind's lines sorted by going price over value with running sums, kindPass is one look-up: a line clears when that ratio
+  is at or over (1 + Min ROI) / (1 + Kind ROI)); its lines are written smaller, then in a short form (data-short, kindsFit)
+  before they would break. (3) Rows on Tables, Buys and Cards: the pill is the Total ROI (it was the chance): green at or over
+  the minimum, blue a profit under it, grey a loss; a card's pill is its best grade's; a table's Best First goes by it.
+  (4) A slab's or card's page: the three boxes - CL Price and CL Value are buttons, the green one is what this slab's % is
+  measured on (sl.basis 'price'; calc's x.base / x.db; x.dv stays the % under the value, x.d under the price; kept with the
+  slab, with a card onto a table, and in a record - REC_KEYS); Show's ask is always under the value. Specifications ends with
+  Kind ROI, CL Price vs Value, Total ROI - the middle one is written as the difference of the two as shown, so they add up on
+  the screen; with CL Price green the Kind ROI is at the % under the price and the middle line is what the lower value takes.
+  (5) Slabs to Buy: the slabs still to find are the ones that clear the Min ROI, each standing over or under its value as one
+  of them does (kindRho draws one) - so Show's Predicted Net Profit is higher than the kind's ROI alone, and with no hold the
+  Range is two figures (which slabs you find). (6) History's replay applies the Min ROI to the kind's ROI (the replay file
+  holds no Card Ladder values); at 0% his figures are as before (Passes busy by hand: 1 mo 15 of 23 +4.7%, 2 mo 16 of 22
+  +14.6%, 3 mo 18 of 21 +23.1%), at 15% 10 months at 2 mo. (7) Sync From Website: never the mode; a plan By hand brings its
+  ticks and not its (unused) minimum ROI, one By minimums its minimum ROI and the kinds its minimums pick.
+  NOT CHANGED, AND SAID TO BRETT: nothing was asked of the website. Not touched though it now shows more often: the strip
+  "<Kind> Is Off in Kinds" is written at 11-13 px on a 412-428 px phone for the longest kind names.
+  TESTS (site/, test data of Dec 8): g121_t1 (88 checks: the one-time change on three kinds of phone, the money worked out
+  apart from calc, the rule, the boxes and the three lines, Kinds counted row by row, Slabs to Buy against a sum by hand,
+  Cards, records recorded before, Sync, History, 320-440 px), g121_t2 = g117's Slabs to Buy suite under the new rule (36).
+  The older suites' new failures are all expectations from By minimums or the chance pill; g119_t1 and g110_t3 as on g58.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
