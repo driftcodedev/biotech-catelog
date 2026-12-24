@@ -353,3 +353,6 @@ select.input{padding:0 8px;min-width:0;flex:1}
 .cardpic img{display:block;width:124px;height:200px;object-fit:contain;border-radius:8px}
 .cpw.big .cardpic{width:100%}
 .cpw.big .cardpic img{width:100%;height:70vh}
+/* the three boxes on top of a card's page: their small lines on one line (g51) */
+#sh-kpis .kpi{padding:10px 8px}
+#sh-kpis .kpi .s{letter-spacing:-.01em}

@@ -89,6 +89,10 @@ function gkLabel(gk) {
   return G + ' ' + k.slice(1).replace('_', '.');
 }
 const gkShort = gk => !gk ? '?' : gk.endsWith('pristine') ? '10P' : gk.endsWith('perfect') ? '10★' : gk.split('|')[1].slice(1).replace('_', '.');
+// EACH WORD WITH A CAPITAL (g51; Brett, as on Show: "I really don't like when the first letter of each word is not capital where it
+// makes sense"): the short lines of a card's page. Small words stay small, eBay stays eBay; whole sentences are left as they are.
+const CAP_SMALL = new Set(['a', 'an', 'in', 'of', 'to', 'for', 'by', 'the', 'or', 'and', 'at', 'on', 'from', 'mo']);
+const capW = s => String(s).replace(/(^|[^A-Za-z0-9’'$.])([a-z][A-Za-z’']*)/g, (m, b, w, i) => w === 'eBay' || (i > 0 && CAP_SMALL.has(w)) ? m : b + w[0].toUpperCase() + w.slice(1));
 const titleCase = s => String(s || '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
 // numbers typed in Show's boxes are kept as typed ("10,000") and read as numbers where used
 // the four stepped-or-typed boxes of Show: their limits [low, high, decimals], how they read, how a typed number is kept
@@ -99,7 +103,12 @@ const numSet = k => { const n = parseFloat(String(S.settings[k]).replace(/[$,\s]
 let TOAST_T = 0;
 function toast(msg) { const el = $('toast'); el.innerHTML = '<div class="toast">' + esc(msg) + '</div>'; clearTimeout(TOAST_T); TOAST_T = setTimeout(() => { el.innerHTML = ''; }, Math.min(9000, Math.max(3200, 55 * String(msg).length))); }   // (a long line stays long enough to read)
 
-/* ---------------- the sample show (invented prices; Brett: "lets keep the sample data so i have something to see") ---------------- */
+/* ---------------- the sample show (Brett: "lets keep the sample data so i have something to see") ----------------
+   PRICED BY TODAY'S CARD DATA (g51, 2026-12-23; Brett: "please adjust the sample show accordingly. It's outdated"): the vendors,
+   the tables and what you asked are made up, the cards are not. With the card data on the phone each sample slab is its real card
+   and grade (sl.cid, sl.gk: demoFit), so its page is a real slab's page - picture, prices, line, Will It Sell, price check -
+   and moves with the data; and a few slabs your own settings would buy that day are put among them (demoBuys), so Buys always
+   has something to show. Before the app is unlocked the invented prices below stand in (x.inv). Never sent, never recorded. */
 const SRC = [
   ['Umbreon VMAX', 'Evolving Skies', '215', 'PSA', '10', 1450], ['Umbreon VMAX', 'Evolving Skies', '215', 'PSA', '9', 720],
   ['Charizard ex', 'Obsidian Flames', '223', 'PSA', '10', 210], ['Pikachu with Grey Felt Hat', 'SVP Black Star', '085', 'PSA', '10', 640],
@@ -128,16 +137,20 @@ const POOL = SRC.map((p, i) => {
   const conf = 2 + Math.floor(r() * 4), clv = Math.round(std * (conf >= 4 ? 0.95 + r() * 0.12 : 0.78 + r() * 0.55));
   const pc = Math.round(std * (0.86 + r() * 0.26) * 100) / 100, soldPC = Math.max(0, Math.round(sold * (0.25 + r() * 0.6)));
   const grade = p[4] === '10P' ? '10' : p[4];
-  return {i, name: p[0], set: p[1], num: p[2], grader: p[3], grade, pristine: p[4] === '10P', std, pct, mu3, sd3, n30, sold, conf, clv, pc, soldPC, match: r() < 0.86 ? 'ok' : 'review'};
+  const kind = /Base Set|Neo|Jungle/.test(p[1]) ? 'Vintage' : /^EX /.test(p[1]) ? 'Classic / Mid Era' : 'Passes the Rules';
+  return {i, kind, name: p[0], set: p[1], num: p[2], grader: p[3], grade, pristine: p[4] === '10P', std, pct, mu3, sd3, n30, sold, conf, clv, pc, soldPC, match: r() < 0.86 ? 'ok' : 'review'};
 });
 function erf(x) { const s = x < 0 ? -1 : 1; x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return s * y; }
 const phi = x => 0.5 * (1 + erf(x / Math.SQRT2));
+// an invented slab's odds at a hold: the middle move, its spread, the chance at a price d under what it sells for
+function demoOdds(c, h) { const mu = c.mu3 * h / 3, sd = c.sd3 * Math.sqrt(h / 3); return {mu, sd, chance: d => { const be = (1 - d) / (1 - FEE) - 1; return h === 0 ? (be < -1e-9 ? 1 : 0) : Math.min(FC_P_CAP, Math.max(0.02, 1 - phi((be - mu) / sd))); }}; }
 function demoCert(c, r) { const n = c.grader === 'PSA' ? 8 : 10; let s = ''; for (let k = 0; k < n; k++) s += Math.floor(r() * 10); return s[0] === '0' ? '7' + s.slice(1) : s; }
 
 /* ---------------- state ---------------- */
 function baseState() { return {settings: Object.assign({}, DEFAULTS), tables: [], slabs: {}, seq: 1, marks: {}}; }
-function demoState() {
-  const s = baseState(), r = mulberry(99), now = Date.now();
+const DEMO_V = 2;                                           // raised when the sample show changes: a phone's old one is made again
+function demoState(real) {                                 // real: the card data is on the phone
+  const s = baseState(), r = mulberry(99), now = Date.now(); s.demoV = real ? DEMO_V : 0;
   const plan = [
     {vendor: 'Red Dragon Cards', ago: 95, cards: [[0, 'asked', 13], [3, 'new'], [9, 'new'], [12, 'agreed', 15], [16, 'new'], [21, 'new'], [25, 'declined', 8], [30, 'new'], [33, 'new']]},
     {vendor: 'Booth 214', ago: 52, cards: [[2, 'new'], [4, 'asked', 12], [7, 'new'], [10, 'new'], [18, 'new'], [22, 'new'], [27, 'new']]},
@@ -149,9 +162,40 @@ function demoState() {
     t.cards.forEach((c, k) => {
       const sid = 's' + (s.seq++);
       s.slabs[sid] = {id: sid, demo: true, c: c[0], t: id, cert: demoCert(POOL[c[0]], r), mode: 'pct', vd: c[2] != null ? c[2] : null, vp: null, st: c[1], at: now - t.ago * 60000 + k * 1500};
+      if (real) Object.assign(s.slabs[sid], demoFit(c[0]));
     });
   });
+  if (real) demoBuys(new Set(Object.values(s.slabs).map(sl => sl.cid))).forEach((b, k) => {
+    const T = s.tables[k % s.tables.length], sid = 's' + (s.seq++), g = b.gk.split('|')[0];
+    s.slabs[sid] = {id: sid, demo: true, cid: b.cid, gk: b.gk, grader: g, t: T.id, cert: demoCert({grader: g.toUpperCase()}, r), mode: 'pct', vd: null, vp: null, st: 'new', at: T.at + 20000 + k * 1500};
+  });
   return s;
+}
+function demoFit(i) {                                      // a sample's real card and grade -> {cid, gk, grader}, or nothing without a Card Ladder price
+  const t = demoTarget({c: i}); if (!t) return {};
+  const g = q => D.gk[q[1]], ok = q => (g(q) === t.gk ? 1e9 : 0) + (g(q).startsWith(t.gk.split('|')[0] + '|') ? 1e6 : 0) + (q[7] || 0);   // its own grade; else the best sold one, the same grader's first
+  const row = D.rows.filter(q => q[0] === t.cid && q[2] != null).sort((a, b) => ok(b) - ok(a))[0];
+  return row ? {cid: t.cid, gk: g(row), grader: g(row).split('|')[0]} : {};
+}
+function demoBuys(had) {                                   // up to five slabs your settings would buy now, the best sold first, one a card
+  cardsBuild();
+  const per = numSet('capital') * Math.min(1, 2 / slabsN()), L = [];
+  for (const o of CARDS.list) { if (had.has(o.cid)) continue;
+    const g = o.gs.filter(q => q.ok && q.pay <= per).map(q => ({cid: o.cid, gk: q.gk, n: (IDX.row.get(o.cid + '|' + q.gk) || [])[7] || 0})).sort((a, b) => b.n - a.n)[0]; if (g) L.push(g); }
+  return L.sort((a, b) => b.n - a.n || a.cid - b.cid).slice(0, 5);
+}
+// the sample slabs on Tables made again from the card data (when they are still the old, invented ones); your own tables stay
+function demoFresh() {
+  if (!D || !IDX || UI.rec || VREAD.on || (S.demoV || 0) >= DEMO_V || !slabsArr().some(sl => sl.demo)) return;
+  try { demoLoad(); } catch (e) { /* the sample must never keep the app from its card data */ }
+  if (UI.sheet && !S.slabs[UI.sheet] && !/^rec:/.test(UI.sheet)) UI.sheet = null;
+}
+function demoLoad() {
+  const d = demoState(!!(D && IDX)), isD = t => /^d\d+$/.test(t.id), mine = S.tables.filter(t => !isD(t));
+  if (!S.tables.some(isD) || mine.some(t => t.n <= d.tables.length)) mine.forEach(t => { t.n += d.tables.length; });   // your own tables after the sample's three
+  Object.values(S.slabs).filter(x => !x.demo).forEach(x => { d.slabs[x.id] = x; });
+  RW.delete('demo'); LS.del(REC_DEMO);
+  S.tables = d.tables.concat(mine); S.slabs = d.slabs; S.seq = Math.max(d.seq, S.seq || 1); S.demoV = d.demoV; save();
 }
 let S = LS.get(STATE_STORE, null) || demoState();
 S.settings = Object.assign({}, DEFAULTS, S.settings || {});
@@ -263,7 +307,7 @@ async function dataTick() {
     const doc = await decryptGz(buf, key);
     let cs = null; try { const r = await fetch('certsales.bin', {cache: 'no-cache'}); if (r.ok) cs = await decryptGz(new Uint8Array(await r.arrayBuffer()), key); } catch (e) {}
     if (KEY !== key || !dataIdle()) { DATA.tried = 0; return false; }   // something was opened meanwhile: again at the next quiet minute
-    D = doc; IDX = buildIdx(doc); DSTATE = 'ok'; DERR = ''; DATA.at = Date.now(); DATA.tag = tag; KST.key = '';
+    D = doc; IDX = buildIdx(doc); DSTATE = 'ok'; DERR = ''; DATA.at = Date.now(); DATA.tag = tag; KST.key = ''; demoFresh();
     if (cs && cs.certs) CS = cs;
     slabsArr().forEach(sl => { if (!sl.demo && (sl.look === 'wait' || (sl.look === 'manual' && sl.lookWhy === 'lock'))) sl.look = 'queued'; });
     try { readsApply(); } catch (e) {}
@@ -278,7 +322,7 @@ async function loadData(keyHex, first) {
     const buf = await fetchData(first), kept = DATA.kept;
     let doc;
     try { doc = await decryptGz(buf, keyHex); } catch (e) { if (kept) return await loadData(keyHex); DSTATE = 'locked'; DERR = 'That password did not open the card data.'; KEY = null; LS.del(KEY_STORE); return false; }   // (a damaged copy on the phone: the network's)
-    D = doc; IDX = buildIdx(doc); DSTATE = 'ok'; KEY = keyHex; LS.set(KEY_STORE, keyHex); DATA.at = kept ? 0 : Date.now(); DATA.tag = DATA.got; KST.key = '';
+    D = doc; IDX = buildIdx(doc); DSTATE = 'ok'; KEY = keyHex; LS.set(KEY_STORE, keyHex); DATA.at = kept ? 0 : Date.now(); DATA.tag = DATA.got; KST.key = ''; demoFresh();
     if (kept) setTimeout(dataTick, 2500);    // the phone's copy is on view: now the newer one, if there is one
     loadCertSales(keyHex, first);
     setTimeout(recFlush, 3000);              // recorded shows the website has not had yet
@@ -312,22 +356,6 @@ const certSales = sl => {
   for (const q of (rd && rd.own) || []) if (!L.some(x => (q[3] && x[2] === q[3]) || (x[0] === q[0] && Math.abs(x[1] - q[1]) <= 0.02 * q[1]))) L.push([q[0], q[1], q[3] || '', null, -1]);
   return L.length ? L.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0) : null;
 };
-// THE GRADER'S OWN RECORD OF THE CERT (step 4 of the price checks, 2026-12-09): once the slab's cert page has been read
-// (scans.csv -> Brett's reader -> the collector's reads), its read carries the grader's own pictures of the slab (im) and
-// what the label should say. A re-cased or relabelled slab carries a real cert number - but not that cert's card.
-function graderCard(sl) {
-  if (!sl || sl.demo || !sl.cert) return '';
-  const rd = READS.map.get(sl.grader + ':' + sl.cert); if (!rd || !((rd.im && rd.im.length) || rd.nm || rd.gt)) return '';
-  const g = String(sl.grader || '').toUpperCase(), kv = (k, v) => v == null || v === '' ? '' : '<div class="kv"><span class="k">' + esc(k) + '</span><span class="v">' + esc(String(v)) + '</span></div>';
-  const pics = (rd.im || []).filter(u => /^https:\/\//.test(u)).slice(0, 2).map((u, i) => '<a href="' + esc(u) + '" target="_blank" rel="noopener" style="flex:1;min-width:0"><img src="' + esc(u) + '" alt="' + g + '’s picture of this cert, ' + (i ? 'back' : 'front') + '" referrerpolicy="no-referrer" loading="lazy" style="width:100%;border-radius:10px;display:block"></a>').join('');
-  return '<div class="card stack" style="gap:8px"><span class="label">' + g + '’s own record of this cert</span>' +
-    (pics ? '<div style="display:flex;gap:8px">' + pics + '</div><span class="small"><b>Hold the slab beside ' + g + '’s picture.</b> The same card, the same label, the card sitting the same way in its case, the same marks on it. A slab that does not look like its picture is not this cert.</span>'
-      : '<span class="small muted">' + g + '’s page shows no picture of this cert. Check the label against the record below.</span>') +
-    kv('Card', [rd.yr, rd.st, rd.no ? '#' + rd.no : '', rd.nm, rd.vr].filter(Boolean).join(' ')) + kv('Grade', rd.gt) + kv('Label', rd.lb) +
-    kv('Population', rd.pop != null ? Number(rd.pop).toLocaleString('en-US') + (rd.ph != null ? ' · ' + Number(rd.ph).toLocaleString('en-US') + ' graded higher' : '') : null) +
-    kv(g + '’s estimate', rd.est != null ? money(rd.est) : null) +
-    '<a class="small" href="' + esc(scanLink(sl.grader, sl.cert)) + '" target="_blank" rel="noopener">Open ' + g + '’s page for this cert</a></div>';
-}
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dayShort = (d, yr) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || ''); return m ? MON3[+m[2] - 1] + ' ' + +m[3] + (yr ? ', ' + m[1] : '') : ''; };
 const soldHint = sl => { const L = certSales(sl); if (!L || !L.length) return ''; const q = L[L.length - 1]; return 'this slab sold ' + money(q[1]) + ' ' + dayShort(q[0]) + (L.length > 1 ? ' (' + L.length + ' sales)' : ''); };
@@ -337,9 +365,9 @@ function csCard(sl, x) {                                   // on a slab's sheet:
   const gkOf = i => CS.gk && CS.gk[i] ? gkLabel(CS.gk[i]) : '';
   const other = q => !identified(sl) || q[3] == null ? '' : q[3] !== sl.cid ? ' <span class="muted small">(filed under another card)</span>' : CS.gk && CS.gk[q[4]] !== sl.gk ? ' <span class="muted small">(filed as ' + esc(gkOf(q[4])) + ')</span>' : '';
   const lo = Math.min(...L.map(q => q[1])), hi = Math.max(...L.map(q => q[1]));
-  return '<div class="card stack" style="gap:6px"><span class="label">This exact slab on eBay</span>' +
+  return '<div class="card stack" style="gap:6px"><span class="label">This Exact Slab on eBay</span>' +
     '<span class="small muted">' + (L.length === 1 ? 'A sale' : L.length + ' sales') + ' of this very cert number - read off the sale’s photo, or named by PSA’s own list of recent sales:</span>' +
-    rows.map(q => '<div class="kv"><span class="k">' + esc(dayShort(q[0], 1)) + '</span><span class="v">' + money(q[1]) + (q[2] ? ' · <a href="' + esc(ebayItem(q[2])) + '" target="_blank" rel="noopener">listing</a>' : '') + other(q) + '</span></div>').join('') +
+    rows.map(q => '<div class="kv"><span class="k">' + esc(dayShort(q[0], 1)) + '</span><span class="v">' + money(q[1]) + (q[2] ? ' · <a href="' + esc(ebayItem(q[2])) + '" target="_blank" rel="noopener">Listing</a>' : '') + other(q) + '</span></div>').join('') +
     (L.length > 1 ? '<span class="small muted">Sold ' + L.length + ' times in ' + days(L[0][0], L[L.length - 1][0]) + ' days' + (hi >= lo * 1.15 ? ': ' + money(L[0][1]) + ' first, ' + money(L[L.length - 1][1]) + ' last. One slab at two prices in a short time can mean an earlier sale did not complete - or that it was bought and sold on' : '') + '.</span>' : '') +
     '<span class="small muted">What the slab last went for is the nearest thing to what it cost the vendor.</span></div>';
 }
@@ -423,14 +451,19 @@ function kindCount() {                                    // the pool and each k
   KST.key = key; KST.cnt = {all, band, pool, by};
   return KST.cnt;
 }
+// a kind's chance and middle ROI for a slab at its Card Ladder price, d under it: the Kinds pop-up's figures and a card page's Line rows
+function kindFig(fc, t, d) {
+  const be = (1 - d) / (1 - FEE) - 1;
+  return {chance: !t ? null : t[6] ? (be < -1e-9 ? 1 : 0) : Math.round(Math.min(capOf(fc), Math.max(0, 1 - cdf(fc, [0, t[1]], be))) * 1000) / 1000,   // as calc()
+    roi: !t || d >= 1 ? null : netOf(1, midOf(fc, t), d) / (1 - d)};
+}
 function kindStats() {                                    // every kind's chance, ROI, slabs and whether it is on - or null without the odds
   const fc = D && D.fc; if (!fc || !fc.sig || !fc.tables) return null;
-  const s = S.settings, h = s.hold, d = (+s.under || 0) / 100, be = (1 - d) / (1 - FEE) - 1, cap = capOf(fc), cnt = kindCount(), lv = regOf(fc), hand = kHand(), mask = kMask();
+  const s = S.settings, h = s.hold, d = (+s.under || 0) / 100, cap = capOf(fc), cnt = kindCount(), lv = regOf(fc), hand = kHand(), mask = kMask();
   const minC = Math.min(cap, (+s.bar || 0) / 100), minR = Math.max(0, +s.minRoi || 0) / 100;
   const kinds = kindList().map(k => {
     const t = tabFor(fc, h, k.g), c = cnt.by[k.g] || {n: 0, s: 0, sb: 0};
-    const chance = !t ? null : t[6] ? (be < -1e-9 ? 1 : 0) : Math.round(Math.min(cap, Math.max(0, 1 - cdf(fc, [0, t[1]], be))) * 1000) / 1000;   // as calc()
-    const roi = !t || d >= 1 ? null : netOf(1, midOf(fc, t), d) / (1 - d);
+    const {chance, roi} = kindFig(fc, t, d);
     const meets = chance != null && chance >= minC - 1e-9 && roi != null && roi >= minR - 1e-9;
     return Object.assign({}, k, {t, chance, roi, lines: c.n, sold: c.s - c.sb, beyond: c.sb, meets, on: hand ? !!((mask >> k.g) & 1) : meets, own: !!(t && !t[6] && fc.tables[h + '|' + lv + '|' + k.g] === t)});
   });
@@ -439,14 +472,6 @@ function kindStats() {                                    // every kind's chance
 const kindMask = (st, f) => st ? st.kinds.reduce((m, k) => m | (f(k) ? 1 << k.g : 0), 0) : 0;
 const shareS = (a, b) => !(b > 0) ? '-' : a > 0 && a / b < 0.01 ? (a / b * 100).toFixed(1) + '%' : Math.round(a / b * 100) + '%';
 const kModeWord = () => kHand() ? 'picked by hand' : 'by minimums ' + setTxt('bar') + ' / ' + setTxt('minRoi');
-function flagWords(f) {                      // a line's flags in words (graded_forecast.F_*)
-  const o = [];
-  if (f & 1) o.push('extended (up 16%+ last month, or 28%+ above its 6-month average)');
-  if (f & 2) o.push('still falling (down 7%+ last month)');
-  if (f & 4) o.push('its segment is up 22%+ in 3 months');
-  if (f & 32) o.push('under 3 sales in each of the last two months: its rules cannot be read');
-  return o;
-}
 function cdf(fc, t, x) {                     // P(return <= x) off the 1..99% grid (graded_fc.js fcgCdf)
   const qs = fc.qs, q = t[1], n = q.length;
   if (x < q[0]) return Math.max(0, qs[0] * (1 - (q[0] - x) / Math.max(1e-6, q[1] - q[0])));
@@ -481,8 +506,9 @@ const rngOf = (fc, t, c) => !t || t[6] ? null : [draw(fc, t, 1 - c), draw(fc, t,
 // one slab's figures: identity, prices, and its money at the vendor's price (or your ask)
 function calc(sl) {
   const s = S.settings, ship = numSet('ship'), h = s.hold;
-  const x = {sl, demo: !!sl.demo};
-  if (sl.demo) {
+  const inv = !!sl.demo && sl.c != null && !(sl.cid != null && sl.gk && IDX && IDX.row.get(sl.cid + '|' + sl.gk));   // a sample slab without its real card: the invented figures
+  const x = {sl, demo: !!sl.demo, inv};
+  if (inv) {
     const c = POOL[sl.c];
     Object.assign(x, {name: c.name, sub: c.set + ' #' + c.num, grader: c.grader, gk: c.grader.toLowerCase() + '|g' + (c.pristine ? '10pristine' : c.grade.replace('.', '_')),
       std: c.std, win: '30 days', n: c.n30, clv: c.clv, conf: c.conf, pc: c.pc, sold: c.sold, soldPC: c.soldPC, pct: c.pct / 100, known: true, img: null});
@@ -522,10 +548,9 @@ function calc(sl) {
   x.dg = x.go == null || x.go === std || !(x.go > 0) || x.pay == null ? x.d : 1 - (x.pay + ship) / x.go;
   x.hasVendor = sl.vp != null || sl.vd != null;
   if (std == null) { x.chance = x.net = x.roi = null; return x; }
-  if (sl.demo) {
-    const c = POOL[sl.c], mu = c.mu3 * h / 3, sd = c.sd3 * Math.sqrt(h / 3), be = (1 - x.dg) / (1 - FEE) - 1;
-    x.chance = h === 0 ? (be < -1e-9 ? 1 : 0) : Math.min(FC_P_CAP, Math.max(0.02, 1 - phi((be - mu) / sd)));
-    x.net = x.go * ((1 + mu) * (1 - FEE) - (1 - x.dg));
+  if (inv) {
+    const o = demoOdds(POOL[sl.c], h);
+    x.chance = o.chance(x.dg); x.net = x.go * ((1 + o.mu) * (1 - FEE) - (1 - x.dg));
   } else {
     const fc = D && D.fc, g = x.cell == null ? null : x.cell, t = fc && (h === 0 || !(x.flags & 256)) ? tabFor(fc, h, g) : null;   // 256: beyond the history - no odds (no hold needs none)
     const be = (1 - x.dg) / (1 - FEE) - 1, cap = capOf(fc), one = q => Math.min(cap, Math.max(0, 1 - cdf(fc, [0, q], be)));
@@ -567,20 +592,15 @@ const pkOk = (sl, x) => { const o = sl.pkOk, p = x.pk; if (!o || !p) return fals
    - "Price looks fine" on the sheet (sl.pkOk) counts the price as it is: no mark's cut, and back in your buys if kept out. */
 const PK_HI = new Set(['an', 'fh', 'h2', 'ra', 'rw']), PK_LO = new Set(['nl', 'l2', 'lb', 'fl']), PK_NOHIST = new Set(['ak', 'aw', 'cr', 'rl']);
 const pkOut = pk => !!(pk && pk[0] >= 2 && pk[1].some(q => PK_NOHIST.has(q[0])));            // a row's price check keeps it out (before any "looks fine")
-const susMark = (sl, x) => !!(!sl.demo && x.pk && x.pk[0] >= 2 && !pkOk(sl, x));               // marked "suspect price"
+const susMark = (sl, x) => !!(x.pk && x.pk[0] >= 2 && !pkOk(sl, x));               // marked "suspect price"
 const susOf = (sl, x) => susMark(sl, x) && pkOut(x.pk);                                         // kept out of your buys
-const markOf = (sl, x) => sl.demo || !x.pk || pkOk(sl, x) ? '' : x.pk[1].some(q => PK_HI.has(q[0])) ? 'hi' : x.pk[1].some(q => PK_LO.has(q[0])) ? 'lo' : '';
+const markOf = (sl, x) => !x.pk || pkOk(sl, x) ? '' : x.pk[1].some(q => PK_HI.has(q[0])) ? 'hi' : x.pk[1].some(q => PK_LO.has(q[0])) ? 'lo' : '';
 function goingOf(std, val, mark) {
   if (!(std > 0)) return std;
   const vs = val > 0 ? val / std : 1, w = mark === 'hi' ? (vs < 0.4 ? 0.75 : 0.5) : 0.25;
   return std * (vs < 1 ? Math.pow(vs, w) : 1) * (mark === 'lo' ? 0.92 : mark === 'hi' ? 0.95 : 1);
 }
 const goCut = x => x.go != null && x.std > 0 && x.go < x.std * 0.9995;                           // assumed to sell under its CL price
-function goWhy(x) {                                        // how the going price came about, in a few words
-  const low = x.val > 0 && x.val < x.std, way = x.mark === 'hi' ? (x.val / x.std < 0.4 ? 'three quarters of the way' : 'halfway') : 'a quarter of the way';
-  const cut = x.mark === 'lo' ? '8% off: the recent sales are lower' : x.mark === 'hi' ? '5% off: a few high sales may be holding the price up' : '';
-  return low ? 'The CL price moved ' + way + ' to the value' + (cut ? ', then ' + cut : '') + '.' : cut ? 'The CL price, ' + cut + '.' : '';
-}
 function pkWords(x) {                        // each sign in a sentence (the website's fcgSignWords)
   const p = x.pk; if (!p) return [];
   const m = money, std = x.std, gl = i => { const k = D && D.gk ? D.gk[i] : null; return k ? gkLabel(k) : 'the next grade up'; };
@@ -614,8 +634,8 @@ function plan(free) {
   // per slab went on 2026-12-21: Brett, "we can probably just remove ... the min net per slab. I don't think it's really needed".)
   const minR = hand ? 0 : Math.max(0, +s.minRoi || 0) / 100;
   // THE KINDS, BY HAND (2026-12-20): no minimum chance or ROI - a slab qualifies when its kind is ticked (Show > Kinds) and its
-  // price is at your ask or better (0.05 of a point of slack); offk[id] = why not ('kind' | 'price'). A sample has no kind.
-  const offOf = o => !hand ? '' : !o.sl.demo && !(o.x.cell != null && (mask >> o.x.cell) & 1) ? 'kind' : o.x.dv != null && o.x.dv < ask - 5e-4 ? 'price' : '';
+  // price is at your ask or better (0.05 of a point of slack); offk[id] = why not ('kind' | 'price'). An invented sample has no kind.
+  const offOf = o => !hand ? '' : !o.x.inv && !(o.x.cell != null && (mask >> o.x.cell) & 1) ? 'kind' : o.x.dv != null && o.x.dv < ask - 5e-4 ? 'price' : '';
   const offk = {};
   const lowOf = x => minR > 0 && !(x.roi != null && x.roi >= minR - 1e-9);
   const picks = {}, chosen = [], missed = [], few = {}, few12 = {}, low = {}, blocked = [], sus = {};
@@ -627,13 +647,13 @@ function plan(free) {
     .sort(order).forEach(o => {
       if (susOf(o.sl, o.x)) return;                         // kept out for its price (a sign the history cannot test): on its table, never in your buys
       if ((o.x.sold || 0) < minS) { few[o.sl.id] = 1; return; }
-      if (!o.sl.demo && minS12 > 0 && (o.x.n12 || 0) < minS12) { few12[o.sl.id] = 1; return; }   // under your min sales a year (2026-12-19; a sample has no year)
+      if (!o.x.inv && minS12 > 0 && (o.x.n12 || 0) < minS12) { few12[o.sl.id] = 1; return; }   // under your min sales a year (2026-12-19; an invented sample has no year)
       if (offOf(o)) return;                                 // by hand: its kind is not ticked, or its price is over your ask
       if (lowOf(o.x)) { low[o.sl.id] = 1; return; }
-      if (gated && !o.sl.demo) { blocked.push(o); return; }
+      if (gated && !o.x.inv) { blocked.push(o); return; }
       if (o.x.pay <= per && o.x.pay <= left) { picks[o.sl.id] = 1; left -= o.x.pay; chosen.push(o); } else missed.push(o);
     });
-  all.forEach(o => { if ((o.x.sold || 0) < minS && o.x.std != null) few[o.sl.id] = 1; if (!o.sl.demo && minS12 > 0 && (o.x.n12 || 0) < minS12 && o.x.std != null && !few[o.sl.id]) few12[o.sl.id] = 1; if (o.x.chance != null && lowOf(o.x)) low[o.sl.id] = 1; if (o.sl.st !== 'bought' && susOf(o.sl, o.x)) sus[o.sl.id] = 1; if (hand && o.x.chance != null && o.sl.st !== 'bought' && offOf(o)) offk[o.sl.id] = offOf(o); });
+  all.forEach(o => { if ((o.x.sold || 0) < minS && o.x.std != null) few[o.sl.id] = 1; if (!o.x.inv && minS12 > 0 && (o.x.n12 || 0) < minS12 && o.x.std != null && !few[o.sl.id]) few12[o.sl.id] = 1; if (o.x.chance != null && lowOf(o.x)) low[o.sl.id] = 1; if (o.sl.st !== 'bought' && susOf(o.sl, o.x)) sus[o.sl.id] = 1; if (hand && o.x.chance != null && o.sl.st !== 'bought' && offOf(o)) offk[o.sl.id] = offOf(o); });
   return {all, picks, chosen, missed, few, few12, low, sus, offk, hand, blocked, gated, spent, left, cap, per, minS, minS12, minR};
 }
 
@@ -980,7 +1000,7 @@ function recFlush() {
    A CHANGE on the sheet (the price, the status) goes into the record: its figures at once, the phone's store within half a
    second, the website a few seconds after the last one (the same id: it replaces the record there). When it is the show still
    on the Tables tab, the same slab there gets the same change - or the next Record Show would put the old price back. */
-const REC_DEMO = 'ssc-rec-demo', REC_KEYS = ['st', 'vd', 'vp', 'vpTxt', 'mode', 'pkOk', 'chk'];
+const REC_DEMO = 'ssc-rec-demo', REC_KEYS = ['st', 'vd', 'vp', 'vpTxt', 'mode', 'pkOk'];
 const RW = new Map(), RWQ = new Map();
 let RW_ON = null, RW_LIVE = null;                          // the record standing in now; what it stands in for
 function inRec(w, fn) {
@@ -1014,8 +1034,8 @@ function recWorld(id) {                                    // -> the record read
   })().finally(() => RWQ.delete(id)));
   return RWQ.get(id);
 }
-// one slab of a list: [slab, card (a sample: -1 - its place in the samples), the grade it is priced as, paid, predicted net, CL price, "price looks fine"]
-const recItem = x => [x.sl.id, x.sl.demo ? -1 - x.sl.c : x.sl.cid, x.down || x.gk, r2(x.pay), r2(x.net), r2(x.std), x.sl.pkOk || 0];
+// one slab of a list: [slab, card (an invented sample: -1 - its place in the samples), the grade it is priced as, paid, predicted net, CL price, "price looks fine"]
+const recItem = x => [x.sl.id, x.inv ? -1 - x.sl.c : x.sl.cid, x.down || x.gk, r2(x.pay), r2(x.net), r2(x.std), x.sl.pkOk || 0];
 function recLists() {                                      // To buy and Bought of the show standing (the app's, or inside inRec a record's)
   const mine = o => RW_ON && RW_ON.demo ? true : !o.sl.demo, P = plan(true);
   return {buy: P.chosen.filter(mine).map(o => recItem(o.x)), red: P.blocked.filter(mine).length, got: P.all.filter(o => mine(o) && o.sl.st === 'bought' && identified(o.sl) && o.x.std != null && o.x.pay > 0).sort((a, b) => a.sl.at - b.sl.at).map(o => recItem(o.x))};
@@ -1031,7 +1051,7 @@ function recUpgrade(q) {                                   // a record from befo
 function itemNow(q, it) {
   const [sid, cid, gk, pay, , , ok] = it; let go = null;
   if (cid < 0) { const x = calc({demo: true, c: -1 - cid, st: 'bought', vp: pay}); go = x.go * demoDrift(-1 - cid); }
-  else { if (!D || !IDX || !gk) return null; go = calc({id: sid, cid, gk, grader: String(gk).split('|')[0], look: 'ok', st: 'bought', vp: pay, pkOk: ok || undefined}).go; }
+  else { if (!D || !IDX || !gk) return null; go = calc({id: sid, cid, gk, grader: String(gk).split('|')[0], look: 'ok', st: 'bought', vp: pay, pkOk: ok || undefined}).go; if (q.demo && go != null) go *= demoDrift(cid % 9973); }
   return go == null || !(pay > 0) ? null : {net: go * (1 - FEE) - q.ship - pay, out: pay + q.ship};
 }
 function listFigs(q, L) {                                  // a list added up: {n, pay, pred (ROI), now (ROI), net}
@@ -1049,7 +1069,6 @@ function recAct(R, a, ds) {
     else if (a === 'pctstep') setPct(sl, Math.round(calc(sl).dv * 1000) / 10 + parseFloat(ds.d));
     else if (a === 'resetask') { sl.vd = null; sl.vp = null; sl.vpTxt = null; }
     else if (a === 'st') sl.st = sl.st === ds.v ? 'new' : ds.v;
-    else if (a === 'chk') { sl.chk = sl.chk || {}; if (sl.chk[ds.v]) delete sl.chk[ds.v]; else sl.chk[ds.v] = 1; }
     else if (a === 'pkok') { const x = calc(sl); if (x.pk && !pkOk(sl, x)) sl.pkOk = {s: x.std, c: x.pk[1].map(q => q[0]).join(','), t: Date.now()}; else delete sl.pkOk; }
   });
   recEdited(R, was);
@@ -1061,7 +1080,7 @@ function recType(R, k, v) {                                // the % or the price
   if (sl.st === 'new') sl.st = 'asked';
   recEdited(R, was); paintSheetNumbers();
 }
-const REC_ACT = new Set(['mode', 'pct', 'pctstep', 'resetask', 'st', 'chk', 'pkok']);
+const REC_ACT = new Set(['mode', 'pct', 'pctstep', 'resetask', 'st', 'pkok']);
 const recSnap = sl => REC_KEYS.map(k => JSON.stringify(sl[k]));
 function recEdited(R, was) {
   const {w, sl} = R, now = recSnap(sl), ch = REC_KEYS.filter((k, i) => now[i] !== was[i]); if (!ch.length) return;
@@ -1086,20 +1105,20 @@ async function recKeep(w) {                                // the changed record
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) for (const w of RW.values()) if (w && w.tm) recKeep(w); });   // the app put away right after a change
 /* THE SAMPLE RECORD (g49; Brett: "for the sample show... I would like it to populate with sample record"). While the sample show is
-   on the phone (its slabs on Tables), History has a record of a sample show of three weeks before: the same invented cards, a few
-   of them bought (at minimums low enough for the invented odds to pass some), each price moved a little since (invented too, the same every time). It opens and changes like any record, is
+   on the phone (its slabs on Tables), History has a record of a sample show of three weeks before: the same cards, a few
+   of them bought (at minimums low enough to pass some), each price moved a little since (invented too, the same every time). It opens and changes like any record, is
    kept on this phone only, is never sent, and goes with the sample show. */
 const demoDrift = c => { const r = mulberry(9100 + c * 37); return 1.06 + ((r() + r() + r()) / 3 - 0.5) * 0.9; };
 function demoWorld() {
   if (RW_ON) return RW.get('demo') || null;
   if (!slabsArr().some(sl => sl.demo)) { if (RW.has('demo') || LS.get(REC_DEMO, null)) { RW.delete('demo'); LS.del(REC_DEMO); } return null; }
-  if (RW.get('demo')) return RW.get('demo');
+  const c = RW.get('demo'), real = !!(D && IDX); if (c && (c.rec.real || !real)) return c;
   let r = LS.get(REC_DEMO, null);
-  if (!r || r.v !== 1 || !r.slabs) {
-    const d = demoState(), back = 23 * 864e5;
+  if (!r || r.v !== 2 || !r.slabs || (real && !r.real)) {   // (made again once the card data is there)
+    const d = demoState(real), back = 23 * 864e5;
     for (const t of d.tables) t.at -= back;
     for (const sl of Object.values(d.slabs)) sl.at -= back;
-    r = {v: 1, id: 'demo', t: Date.now() - back, name: 'Sample show', settings: Object.assign({}, DEFAULTS, {hold: 3, under: 12, bar: 50, minRoi: 5}), tables: d.tables, slabs: d.slabs};
+    r = {v: 2, real, id: 'demo', t: Date.now() - back, name: 'Sample Show', settings: Object.assign({}, DEFAULTS, {hold: 3, under: 12, bar: 50, minRoi: 5}), tables: d.tables, slabs: d.slabs};
     const w0 = {id: 'demo', demo: true, rec: r, S: {settings: r.settings, tables: r.tables, slabs: r.slabs, marks: {}, seq: 1}};
     inRec(w0, () => plan(true).chosen.map(o => o.sl).filter((sl, i) => i % 3 === 0)).forEach(sl => { sl.st = 'bought'; });
     LS.set(REC_DEMO, r);
@@ -1283,7 +1302,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g50';
+const APP_VERSION = 'g51';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2588,7 +2607,7 @@ function planHtml() {
     return '<div class="group"><div class="ghead"><span class="h2">Table ' + t.n + (t.vendor ? ' · ' + esc(t.vendor) : '') + '</span><span class="small muted">' + rows.length + ' · ' + money(rows.reduce((a, o) => a + o.x.pay, 0)) + '</span></div>' + rows.map(o => rowHtml(o, P, false)).join('') + '</div>';
   }).join('');
   return '<div class="stack" style="gap:14px">' + h1 + buysCard(P) +
-    (P.gated && P.all.some(o => !o.sl.demo) ? '<div class="warnbox"><b>The graded market is red</b> (below its 12-month average) and “Buy Only in a Green or Amber Market” is on (Show tab), so ' + (P.blocked.length ? P.blocked.length + ' real slab' + (P.blocked.length > 1 ? 's that qualify are' : ' that qualifies is') + ' left out - as on the website.' : 'nothing is added to your buys.') + '</div>' : '') +
+    (P.gated && P.all.some(o => !o.x.inv) ? '<div class="warnbox"><b>The graded market is red</b> (below its 12-month average) and “Buy Only in a Green or Amber Market” is on (Show tab), so ' + (P.blocked.length ? P.blocked.length + ' real slab' + (P.blocked.length > 1 ? 's that qualify are' : ' that qualifies is') + ' left out - as on the website.' : 'nothing is added to your buys.') + '</div>' : '') +
     (groups || (bought.length ? '' : '<div class="empty">' + (P.hand ? 'Nothing qualifies yet. Scan a table, or tick more kinds in Show > Kinds (a slab also has to be at your ask or better).' : 'Nothing clears your minimums yet. Scan a table, or lower the minimums in Show > Kinds or the min sales on Show (a longer hold lets more through).') + '</div>')) +
     '<div class="stack" style="gap:8px"><button class="btn green" data-a="record" id="rec-show">Record Show</button>' + recMsgHtml() + '</div>' +
     (bought.length ? '<div class="group"><div class="ghead"><span class="h2">Bought</span><span class="small muted">' + bought.length + ' · ' + money(P.spent) + '</span></div>' + bought.map(o => rowHtml(o, P, true)).join('') + '</div>' : '') +
@@ -2651,7 +2670,7 @@ function slabsStats() {
   const item = o => {                                    // a real slab's odds: its own kind's, at its own price
     const x = o.x; if (x.std == null || x.net == null) return null;
     const gs = x.go != null ? x.go : x.std, gd = x.go != null ? x.dg : x.d;   // its going price and the % under it (g44)
-    if (o.sl.demo) { const c = POOL[o.sl.c]; return {std: gs, d: gd, pay: x.pay, mid: x.net, nm: [c.mu3 * h / 3, c.sd3 * Math.sqrt(h / 3)]}; }
+    if (x.inv) { const q = demoOdds(POOL[o.sl.c], h); return {std: gs, d: gd, pay: x.pay, mid: x.net, nm: [q.mu, q.sd]}; }
     return x.t ? {std: gs, d: gd, pay: x.pay, mid: x.net, t: x.t} : null;
   };
   const got = P.all.filter(o => o.sl.st === 'bought' && o.x.pay > 0);
@@ -2721,15 +2740,18 @@ function slabsBody() {                                     // [what stands over 
     fig('Range (' + Math.round(rngC() * 100) + '%)', !o.cnt ? '-' : signed(o.bad) === signed(o.good) ? part(o.bad) : part(o.bad) + ' to ' + part(o.good), '') + '</div>' +
     [why].concat(notes).filter(Boolean).map((t, i) => line(t, 'note sbwarn', i ? '' : 'sb-why')).join('')];   // only when something is missing (g47, Brett: "we could remove this part as well")
 }
-// a line that does not fit its room is written a little smaller, never broken over two (Show only; down to 10 px, then it may break between its parts)
+// a line that does not fit its room is written a little smaller, never broken over two (Show, and the three boxes on top of
+// a card's page; down to 10 px, then it may break between its parts)
 function oneLine() {
   if (UI.tab !== 'show') return;
-  document.querySelectorAll('#main .one, #main .frow > span:first-child, #main .kbtn .small').forEach(el => {
-    el.style.fontSize = ''; el.style.whiteSpace = 'nowrap'; el.style.minWidth = '0'; let f = parseFloat(getComputedStyle(el).fontSize);
-    for (let i = 0; i < 24 && el.scrollWidth > el.clientWidth + 0.5 && f > 10; i++) { f = Math.max(10, f - 0.5); el.style.fontSize = f + 'px'; }
-    if (el.scrollWidth > el.clientWidth + 0.5) el.style.whiteSpace = '';
-  });
+  document.querySelectorAll('#main .one, #main .frow > span:first-child, #main .kbtn .small').forEach(fitLine);
 }
+function fitLine(el) {
+  el.style.fontSize = ''; el.style.whiteSpace = 'nowrap'; el.style.minWidth = '0'; let f = parseFloat(getComputedStyle(el).fontSize);
+  for (let i = 0; i < 24 && el.scrollWidth > el.clientWidth + 0.5 && f > 10; i++) { f = Math.max(10, f - 0.5); el.style.fontSize = f + 'px'; }
+  if (el.scrollWidth > el.clientWidth + 0.5) el.style.whiteSpace = '';
+}
+const kpisFit = () => document.querySelectorAll('#sh-kpis .s').forEach(fitLine);
 const slabsHtml = () => { const b = slabsBody(); return '<div class="sbuy">' + miniBox('slabs', 'Slabs to Buy') + '<div class="sbbody" id="sbuy"><div class="sbbody" id="sb-a">' + b[0] + '</div><div class="sbrng">' + miniBox('rng', 'Range') + '</div><div class="sbbody" id="sb-b">' + b[1] + '</div></div></div>'; };
 function slabsPaint() { const a = document.getElementById('sb-a'), b = document.getElementById('sb-b'); if (!a || !b) return; const t = slabsBody(); a.innerHTML = t[0]; b.innerHTML = t[1]; oneLine(); }   // while typing: the figures only, never the box being typed in
 // THE KINDS POP-UP: its frame is drawn once (the two typed boxes are never redrawn under the finger), its figures every time
@@ -2859,7 +2881,7 @@ function drawSheet(sl) {
   const x = calc(sl), t = tableOf(sl.t) || {}, oldPic = $('cardpicw');
   const head = '<div class="grab"></div><div class="shead">' + badge(x) +
     '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="font:600 18px \'Space Grotesk\',Inter,sans-serif">' + esc(x.name) + '</span>' +
-    '<span class="rsub">' + esc(x.sub) + (x.gk ? ' · ' + esc(gkLabel(x.gk)) : '') + '</span><span class="rsub">' + (sl.virt ? 'Not on a table yet' : 'Table ' + (t.n || '?') + (t.vendor ? ' · ' + esc(t.vendor) : '') + (sl.cert ? ' · read ' + hhmm(sl.at) + ' · ' + esc((sl.grader || x.grader || '').toUpperCase() + ' ' + sl.cert) : ' · added by name ' + hhmm(sl.at))) + '</span></div>' +
+    '<span class="rsub">' + esc(x.sub) + (x.gk ? ' · ' + esc(gkLabel(x.gk)) : '') + '</span><span class="rsub">' + (sl.virt ? 'Not on a Table Yet' : 'Table ' + (t.n || '?') + (t.vendor ? ' · ' + esc(t.vendor) : '') + (sl.cert ? ' · Read ' + hhmm(sl.at) + ' · ' + esc((sl.grader || x.grader || '').toUpperCase() + ' ' + sl.cert) : ' · Added by Name ' + hhmm(sl.at))) + '</span></div>' +
     '<button class="xbtn" data-a="close" aria-label="Close">' + ICON.x + '</button></div>';
   const body = sl.virt ? cardSheetHtml(sl, x) : UI.view === 'review' ? reviewHtml(sl, x) : UI.view === 'search' ? searchHtml(sl, x) : slabHtml(sl, x);
   const ob = $('sbody'), keep = ob && box.dataset.sl === sl.id + '|' + UI.view ? ob.scrollTop : 0;
@@ -2869,23 +2891,16 @@ function drawSheet(sl) {
   box.innerHTML = '<div class="sheetwrap" data-a="closebg"><div class="sheet" role="dialog" aria-label="Slab">' + head + recLine + '<div class="sbody" id="sbody">' + body + '</div></div></div>';
   const pic = $('cardpicw'); if (pic && oldPic && pic.dataset.u === oldPic.dataset.u) pic.replaceWith(oldPic);   // the same picture stays: a redraw does not load it again
   if (keep) { const nb = $('sbody'); if (nb) nb.scrollTop = keep; }
+  kpisFit();
 }
 function kpisHtml(x) {
-  return '<div class="kpi"><div class="label">CL price</div><div class="v">' + money(x.std) + '</div><div class="s">' + (x.std == null ? 'no Card Ladder price' : (x.down ? gkLabel(x.down) + ' ↓ (its own line is thin) · ' : '') + (x.n || '?') + ' sales, ' + (x.win || '30 days')) + '</div></div>' +
-    '<div class="kpi"><div class="label">Chance of profit</div><div class="v" style="color:' + (x.chance == null ? 'var(--mu)' : x.chance >= 0.6 ? 'var(--grt)' : x.chance >= S.settings.bar / 100 ? 'var(--blt)' : 'var(--mu)') + '">' + (x.chance == null ? '-' : pctS(x.chance)) + '</div><div class="s">' + S.settings.hold + '-month hold</div></div>' +
-    '<div class="kpi"><div class="label">You pay</div><div class="v">' + money(x.pay) + '</div><div class="s">' + (x.std == null ? '' : Math.abs(x.dv * 100).toFixed(1) + '% ' + (x.dv < -5e-4 ? 'over ' : 'under ') + (x.onVal ? 'CL value' : 'CL price')) + '</div></div>';
-}
-// under the vendor's price: the value the % is taken off, and the same price against the CL price (what the odds are read at)
-function valLine(x) {
-  if (x.std == null || x.pay == null) return '';
-  const cut = goCut(x), dg = x.dg != null ? x.dg : x.d;    // (g44) the chance goes by the going price
-  return (x.onVal ? 'Card Ladder value ' + money(x.val) : 'No Card Ladder value: the CL price ' + money(x.std) + ' stands in') + ' · ' +
-    (cut ? 'expected to sell for about ' + money(x.go) + ' (CL price ' + money(x.std) + ') · ' + money(x.pay) + ' is ' + Math.abs(dg * 100).toFixed(1) + '% ' + (dg < 0 ? 'over' : 'under') + ' that'
-      : money(x.pay) + ' is ' + Math.abs(dg * 100).toFixed(1) + '% ' + (dg < 0 ? 'over' : 'under') + ' the CL price' + (x.onVal ? ' of ' + money(x.std) : '')) + ' - the chance goes by that.';
+  return '<div class="kpi"><div class="label">CL Price</div><div class="v">' + money(x.std) + '</div><div class="s">' + (x.std == null ? 'No Card Ladder Price' : (x.down ? gkLabel(x.down) + ' ↓ (Its Own Line Is Thin) · ' : '') + (x.n || '?') + ' Sales, ' + capW(x.win || '30 days')) + '</div></div>' +
+    '<div class="kpi"><div class="label">CL Value</div><div class="v">' + (x.clv > 0 ? money(x.clv) : '-') + '</div><div class="s">' + (x.clv > 0 ? (x.conf ? 'Confidence ' + x.conf + '/5' : 'Card Ladder’s Value') : 'No Card Ladder Value') + '</div></div>' +
+    '<div class="kpi"><div class="label">You Pay</div><div class="v">' + money(x.pay) + '</div><div class="s">' + (x.std == null ? '' : Math.abs(x.dv * 100).toFixed(1) + '% ' + (x.dv < -5e-4 ? 'Over ' : 'Under ') + (x.onVal ? 'Value' : 'Price')) + '</div></div>';
 }
 function resultHtml(x) {
-  return '<div><div class="k">You pay</div><div class="v">' + money(x.pay) + '</div></div><div><div class="k">Chance of profit</div><div class="v">' + (x.chance == null ? '-' : pctS(x.chance)) + '</div></div>' +
-    '<div><div class="k">Predicted net (middle)</div><div class="v">' + signed(x.net) + '</div>' + (x.netLo != null ? '<div class="small muted">' + signed(x.netLo) + ' to ' + signed(x.netHi) + ' · ' + rngOdds() + ' did worse, ' + rngOdds() + ' better</div>' : '') + '</div><div><div class="k">ROI over the hold</div><div class="v">' + (x.roi == null ? '-' : pctS(x.roi, 1)) + '</div>' + (x.roiLo != null ? '<div class="small muted">' + pctS(x.roiLo, 1) + ' to ' + pctS(x.roiHi, 1) + '</div>' : '') + '</div>';
+  return '<div><div class="k">You Pay</div><div class="v">' + money(x.pay) + '</div></div><div><div class="k">Chance of Profit</div><div class="v">' + (x.chance == null ? '-' : pctS(x.chance)) + '</div></div>' +
+    '<div><div class="k">Predicted Net (Middle)</div><div class="v">' + signed(x.net) + '</div>' + (x.netLo != null ? '<div class="small muted">' + signed(x.netLo) + ' to ' + signed(x.netHi) + ' · ' + rngOdds() + ' Did Worse, ' + rngOdds() + ' Better</div>' : '') + '</div><div><div class="k">ROI Over the Hold</div><div class="v">' + (x.roi == null ? '-' : pctS(x.roi, 1)) + '</div>' + (x.roiLo != null ? '<div class="small muted">' + pctS(x.roiLo, 1) + ' to ' + pctS(x.roiHi, 1) + '</div>' : '') + '</div>';
 }
 function planLine(sl, x) {
   const P = plan(!!RW_ON), s = S.settings;
@@ -2899,13 +2914,13 @@ function planLine(sl, x) {
   if (P.sus && P.sus[sl.id]) return 'Suspect price - kept out of your buys (see below)';
   if (P.few[sl.id]) return 'Only ' + (x.sold || 0) + ' Card Ladder sale' + (x.sold === 1 ? '' : 's') + ' last month (your min is ' + s.minSales + ')';
   if (P.few12 && P.few12[sl.id]) return 'Only ' + (x.n12 || 0) + ' Card Ladder sale' + (x.n12 === 1 ? '' : 's') + ' in the last 12 months (your min is ' + s.minSales12 + ' a year)';
-  if (!sl.demo && (x.flags || 0) & 256) return 'No chance given: its era has run beyond anything in the history';
-  if (!sl.demo && x.chance == null) return 'No chance for this slab - not in your buys';
+  if (!x.inv && (x.flags || 0) & 256) return 'No chance given: its era has run beyond anything in the history';
+  if (!x.inv && x.chance == null) return 'No chance for this slab - not in your buys';
   if (P.offk && P.offk[sl.id] === 'kind') return 'Its kind (' + (cellWord(x.cell) || 'not read') + ') is not ticked in Kinds (Show)';
   if (P.offk && P.offk[sl.id] === 'price') return 'Price is ' + (x.dv * 100).toFixed(1) + '% under; your plan says ' + (+s.under).toFixed(1) + '% (kinds picked by hand)';
   if (!P.hand && x.chance != null && x.chance < Math.min(capOf(D && D.fc), s.bar / 100)) return 'Chance ' + pctS(x.chance) + ' is under your ' + s.bar + '% minimum (Show > Kinds)';
   if (P.low && P.low[sl.id]) return 'Predicted ' + (x.roi == null ? 'ROI -' : pctS(x.roi, 1) + ' ROI') + ', ' + signed(x.net) + ' net ' + (s.hold ? 'over ' + s.hold + ' mo' : 'with no hold') + ' - under your minimum (' + (Math.round(P.minR * 1000) / 10) + '% ROI, Show > Kinds)';
-  if (P.gated && !sl.demo) return 'Left out: the market is red and the gate is on';
+  if (P.gated && !x.inv) return 'Left out: the market is red and the gate is on';
   return x.pay > P.per ? 'Not in your buys: ' + money(x.pay) + ' is over the most one slab may take (' + money(P.per) + ', twice the average of your ' + slabsN() + ' slabs to buy)' : 'Not in your buys (over the money left)';
 }
 function chipsHtml(x) {
@@ -2915,37 +2930,52 @@ function chipsHtml(x) {
 // what the vendor asks (a % under or a price) and what comes of it: on a slab's sheet, and as a what-if on a card's (g42)
 function priceCard(sl, x, foot) {
   const mode = sl.mode || 'pct', cur = Math.round(x.dv * 1000) / 10;
-  return x.std == null ? '' : '<div class="card stack" style="gap:12px"><div class="spread" style="align-items:center"><span class="label">The vendor’s price</span><div class="seg" style="width:150px" role="group" aria-label="Price as">' +
-      '<button class="' + (mode === 'pct' ? 'on' : '') + '" data-a="mode" data-v="pct">% under</button><button class="' + (mode === 'usd' ? 'on' : '') + '" data-a="mode" data-v="usd">$ price</button></div></div>' +
-      (mode === 'pct' ? '<div class="stepper"><button class="stepbtn" data-a="pctstep" data-d="-0.5" aria-label="Half a percent less">−</button><div class="stepval"><div class="pctwrap"><input class="pctin" type="text" inputmode="decimal" value="' + cur.toFixed(1) + '" data-in="pct" data-ch="pct" aria-label="Percent under the Card Ladder price"><span class="pctsign">%</span></div><div class="small muted">under CL value · tap to type</div></div><button class="stepbtn" data-a="pctstep" data-d="0.5" aria-label="Half a percent more">+</button></div>' +
+  return x.std == null ? '' : '<div class="card stack" style="gap:12px"><div class="spread" style="align-items:center"><span class="label">The Vendor’s Price</span><div class="seg" style="width:150px" role="group" aria-label="Price as">' +
+      '<button class="' + (mode === 'pct' ? 'on' : '') + '" data-a="mode" data-v="pct">% Under</button><button class="' + (mode === 'usd' ? 'on' : '') + '" data-a="mode" data-v="usd">$ Price</button></div></div>' +
+      (mode === 'pct' ? '<div class="stepper"><button class="stepbtn" data-a="pctstep" data-d="-0.5" aria-label="Half a percent less">−</button><div class="stepval"><div class="pctwrap"><input class="pctin" type="text" inputmode="decimal" value="' + cur.toFixed(1) + '" data-in="pct" data-ch="pct" aria-label="Percent under the Card Ladder price"><span class="pctsign">%</span></div><div class="small muted">Under CL Value · Tap to Type</div></div><button class="stepbtn" data-a="pctstep" data-d="0.5" aria-label="Half a percent more">+</button></div>' +
         '<div class="chips" id="sh-chips">' + chipsHtml(x) + '</div>'
-        : '<label class="field"><span class="small muted">What the vendor will take</span><input class="input" style="height:56px;font:700 26px \'Space Grotesk\',Inter,sans-serif" type="text" inputmode="decimal" placeholder="' + esc(money(x.val * (1 - S.settings.under / 100) - numSet('ship'))) + '" value="' + esc(sl.vpTxt != null ? sl.vpTxt : sl.vp != null ? sl.vp : '') + '" data-in="usd"></label>') +
-      '<div class="small muted" id="sh-val">' + esc(valLine(x)) + '</div>' +
+        : '<label class="field"><span class="small muted">What the Vendor Will Take</span><input class="input" style="height:56px;font:700 26px \'Space Grotesk\',Inter,sans-serif" type="text" inputmode="decimal" placeholder="' + esc(money(x.val * (1 - S.settings.under / 100) - numSet('ship'))) + '" value="' + esc(sl.vpTxt != null ? sl.vpTxt : sl.vp != null ? sl.vp : '') + '" data-in="usd"></label>') +
       '<div class="result" id="sh-result">' + resultHtml(x) + '</div>' + foot + '</div>';
 }
 function pricesCard(sl, x) {
   const gap = x.clv && x.std ? x.clv / x.std - 1 : 0;
-  return '<div class="card"><div class="label" style="margin-bottom:4px">Prices</div>' +
-    '<div class="kv"><span class="k">Card Ladder price</span><span class="v">' + money(x.std) + (x.std != null ? ' <span class="muted small">(' + (x.n || '?') + ' sales, ' + esc(x.win || '30 days') + ')</span>' : '') + '</span></div>' +
-    '<div class="kv"><span class="k">Card Ladder value</span><span class="v">' + money(x.clv) + (x.conf ? ' (confidence ' + x.conf + '/5)' : '') + (Math.abs(gap) >= 0.25 ? '<span class="flag">≠ CLV</span>' : '') + '</span></div>' +
-    (x.std != null && x.go != null ? '<div class="kv"><span class="k">Expected to sell for</span><span class="v">' + money(x.go) + (goCut(x) ? '' : ' <span class="muted small">(the CL price)</span>') + '</span></div>' +
-      (goCut(x) ? '<div class="small muted" id="sh-go" style="margin:-2px 0 4px">' + esc(goWhy(x)) + ' The chance, the net and the ROI go by this; what you pay does not change.</div>' : '') : '') +
-    '<div class="kv"><span class="k">PriceCharting (reference)</span><span class="v">' + money(x.pc) + '</span></div>' +
-    '<div class="kv"><span class="k">Sold last month</span><span class="v">CL ' + (x.sold == null ? '-' : x.sold) + ' · PC ' + (x.soldPC == null ? '-' : x.soldPC) + '</span></div>' +
-    (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder sales a year</span><span class="v">' + x.n12 + '</span></div>' : '') + '</div>';
+  return '<div class="card"><div class="label" style="margin-bottom:4px">Specifications</div>' +
+    '<div class="kv"><span class="k">Card Ladder Price</span><span class="v">' + money(x.std) + (x.std != null ? ' <span class="muted small">(' + (x.n || '?') + ' Sales, ' + esc(capW(x.win || '30 days')) + ')</span>' : '') + '</span></div>' +
+    '<div class="kv"><span class="k">Card Ladder Value</span><span class="v">' + money(x.clv) + (x.conf ? ' (Confidence ' + x.conf + '/5)' : '') + (Math.abs(gap) >= 0.25 ? '<span class="flag">≠ CLV</span>' : '') + '</span></div>' +
+    (x.std != null && x.go != null ? '<div class="kv"><span class="k">Expected to Sell For</span><span class="v">' + money(x.go) + (goCut(x) ? '' : ' <span class="muted small">(CL Price)</span>') + '</span></div>' : '') +
+    '<div class="kv"><span class="k">PriceCharting (Reference)</span><span class="v">' + money(x.pc) + '</span></div>' +
+    '<div class="kv"><span class="k">Sold Last Month</span><span class="v">CL ' + (x.sold == null ? '-' : x.sold) + ' · PC ' + (x.soldPC == null ? '-' : x.soldPC) + '</span></div>' +
+    (x.n12 != null ? '<div class="kv"><span class="k">Card Ladder Sales a Year</span><span class="v">' + x.n12 + '</span></div>' : '') + lineRows(sl, x) + '</div>';
+}
+// THE LINE, IN SPECIFICATIONS (g51, 2026-12-23; Brett: "We can remove the line part of each pokemon card and just show the line name
+// in specifications. Along with line chance and roi"): the kind's own chance and ROI at Show's % under and hold - the Kinds
+// pop-up's figures. The slab's own, at the vendor's price, are in the card above. A warning about the line is a small tag.
+const LINE_TAGS = [[256, 'Beyond History'], [1, 'Extended'], [2, 'Still Falling'], [4, 'Segment Ran'], [32, 'Too Few Sales']];
+function lineRows(sl, x) {
+  const kv = (k, v) => '<div class="kv"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>', s = S.settings, d = (+s.under || 0) / 100;
+  const roiS = v => v == null ? '-' : '<span style="color:var(--' + (v >= 0 ? 'grt' : 'rdt') + ')">' + (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + '%</span>';
+  let word, tags = '', q = {chance: null, roi: null};
+  if (x.inv) { const o = demoOdds(POOL[sl.c], s.hold); word = POOL[sl.c].kind; q = {chance: o.chance(d), roi: ((1 + o.mu) * (1 - FEE) - (1 - d)) / (1 - d)}; }
+  else if (x.cell == null) word = 'Not Read';
+  else {
+    const fc = D && D.fc, f = x.flags || 0; word = capW(cellWord(x.cell) || '-');
+    tags = LINE_TAGS.filter(t => f & t[0]).map(t => ' <span class="flag">' + t[1] + '</span>').join('');
+    if (fc && fc.tables && !(f & 256)) q = kindFig(fc, tabFor(fc, s.hold, x.cell), d);   // 256: beyond the history - no odds
+  }
+  return '<div class="kv" id="sh-line"><span class="k">Line</span><span class="v">' + esc(word) + tags + '</span></div>' + kv('Line Chance of Profit', q.chance == null ? '-' : pctS(q.chance)) + kv('Line ROI', roiS(q.roi));
 }
 // a recorded show's slab (g49): the same sheet, with what the record says of it on top. Left out: the eBay check (it asks about
 // today) and finding another card or taking the slab off (the record's data holds the show's own cards only)
 function recSlabHtml(sl, x) {
-  const status = [['asked', 'Asked'], ['declined', 'No deal'], ['agreed', 'Agreed'], ['bought', 'Bought']].map(q => '<button class="' + (sl.st === q[0] ? 's-' + q[0] : '') + '" data-a="st" data-v="' + q[0] + '">' + q[1] + '</button>').join('');
+  const status = [['asked', 'Asked'], ['declined', 'No Deal'], ['agreed', 'Agreed'], ['bought', 'Bought']].map(q => '<button class="' + (sl.st === q[0] ? 's-' + q[0] : '') + '" data-a="st" data-v="' + q[0] + '">' + q[1] + '</button>').join('');
   return picHtml(sl, x) + '<div class="card stack" style="gap:8px" id="sh-rec">' + recBoxHtml(sl, x) + '</div>' + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
-    priceCard(sl, x, '<div class="status" role="group" aria-label="Status">' + status + '</div><div class="spread" style="align-items:center"><span class="small muted" id="sh-plan">' + esc(planLine(sl, x)) + '</span></div>') +
-    pricesCard(sl, x) + sellCard(sl, x) + realCard(sl, x) + graderCard(sl) + pkCard(sl, x) + csCard(sl, x) + lineCard(sl, x);
+    priceCard(sl, x, '<div class="status" role="group" aria-label="Status">' + status + '</div><div class="spread" style="align-items:center"><span class="small muted" id="sh-plan">' + esc(capW(planLine(sl, x))) + '</span></div>') +
+    pricesCard(sl, x) + sellCard(sl, x) + pkCard(sl, x) + csCard(sl, x);
 }
 function recBoxHtml(sl, x) {                               // Predicted (as of the show) and So far (today) for this one slab
-  const w = RW_ON, ship = numSet('ship'), it = recItem(x), n = x.std == null ? null : outRec(() => itemNow({ship}, it)), d = new Date(w.demo ? w.rec.t : w.rec.id), up = v => v > 0 ? 'kup' : 'kdn';
+  const w = RW_ON, ship = numSet('ship'), it = recItem(x), n = x.std == null ? null : outRec(() => itemNow({ship, demo: w.demo}, it)), d = new Date(w.demo ? w.rec.t : w.rec.id), up = v => v > 0 ? 'kup' : 'kdn';
   return '<div class="spread"><span class="label">' + esc(w.rec.name) + '</span><span class="small muted">' + MONS[d.getMonth()] + ' ' + d.getDate() + '</span></div>' +
-    '<div class="recbig"><div><span>Predicted</span><b>' + sPct(x.roi) + '</b> <i>' + signed(x.net) + '</i></div><div><span>So far</span>' + (n ? '<b class="' + up(n.net) + '">' + sPct(n.net / n.out) + '</b> <i>' + signed(n.net) + '</i>' : '<b>-</b>') + '</div></div>' +
+    '<div class="recbig"><div><span>Predicted</span><b>' + sPct(x.roi) + '</b> <i>' + signed(x.net) + '</i></div><div><span>So Far</span>' + (n ? '<b class="' + up(n.net) + '">' + sPct(n.net / n.out) + '</b> <i>' + signed(n.net) + '</i>' : '<b>-</b>') + '</div></div>' +
     '<span class="small muted">The prices below are from the day of the show. A price or status you change here is saved to this record' + (w.demo ? ' (a sample, on this phone only).' : ', here and on the website.') + '</span>';
 }
 function slabHtml(sl, x) {
@@ -2954,9 +2984,9 @@ function slabHtml(sl, x) {
   if (!sl.demo && sl.look !== 'ok') {
     if (sl.look === 'queued' || sl.look === 'looking') idbox = '<div class="note">Waiting for its cert page to be read…</div>';
     else if (sl.look === 'check') idbox = '<div class="warnbox">' + (sl.how === 'spec' ? 'PSA’s spec fits ' + (sl.cands || []).length + ' catalog cards; this is the first.' : 'Best guess from PSA’s label (card number and name) - not a spec match.') + ' Confirm it below, or find the right one.</div>';
-    else idbox = '<div class="warnbox">' + esc(WHY[sl.lookWhy] || 'Not identified yet.') + '</div><button class="btn primary" data-a="search">Find the card</button>';
+    else idbox = '<div class="warnbox">' + esc(WHY[sl.lookWhy] || 'Not identified yet.') + '</div><button class="btn primary" data-a="search">Find the Card</button>';
   }
-  const status = [['asked', 'Asked'], ['declined', 'No deal'], ['agreed', 'Agreed'], ['bought', 'Bought']].map(q => '<button class="' + (sl.st === q[0] ? 's-' + q[0] : '') + '" data-a="st" data-v="' + q[0] + '">' + q[1] + '</button>').join('');
+  const status = [['asked', 'Asked'], ['declined', 'No Deal'], ['agreed', 'Agreed'], ['bought', 'Bought']].map(q => '<button class="' + (sl.st === q[0] ? 's-' + q[0] : '') + '" data-a="st" data-v="' + q[0] + '">' + q[1] + '</button>').join('');
   if (!sl.demo && sl.look === 'ok' && (sl.alt || []).length)   // the name leaves a choice between listings (the tap, g36)
     idbox += '<div class="note" style="display:flex;gap:10px;align-items:center"><span style="flex:1">' + (sl.sh
       ? 'One of ' + (sl.alt.length + 1) + ' listings on the same Card Ladder page: the Card Ladder price is the same whichever it is.'
@@ -2969,11 +2999,11 @@ function slabHtml(sl, x) {
   }
   return picHtml(sl, x) + idbox + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' + ebBox(sl) +
     priceCard(sl, x, '<div class="status" role="group" aria-label="Status">' + status + '</div>' +
-      '<div class="spread" style="align-items:center"><span class="small muted" id="sh-plan">' + esc(planLine(sl, x)) + '</span>' + (x.hasVendor ? '<button class="linkbtn" data-a="resetask">Back to my ask</button>' : '') + '</div>') +
+      '<div class="spread" style="align-items:center"><span class="small muted" id="sh-plan">' + esc(capW(planLine(sl, x))) + '</span>' + (x.hasVendor ? '<button class="linkbtn" data-a="resetask">Back to My Ask</button>' : '') + '</div>') +
     pricesCard(sl, x) + sellCard(sl, x) +
     (!sl.demo && identified(sl) ? nativeReviewHtml(sl, x) : '') +   // (Review itself is at the top of the sheet, beside Trend: rtBarHtml)
-    realCard(sl, x) + graderCard(sl) + pkCard(sl, x) + csCard(sl, x) + lineCard(sl, x) +
-    '<button class="linkbtn" style="color:var(--rdt);align-self:flex-start" data-a="remove">Remove this slab from the table</button>';
+    pkCard(sl, x) + csCard(sl, x) +
+    '<button class="linkbtn" style="color:var(--rdt);align-self:flex-start" data-a="remove">Remove This Slab from the Table</button>';
 }
 // WILL IT SELL? A BUYER WITHIN A WEEK, WITHIN A MONTH (g45, 2026-12-22; Brett: "what I'm really looking for ... is like a sale
 // within a week", then of the mock: "we could do within a week and then also within a month ... add that to the mobile app").
@@ -3002,7 +3032,7 @@ function wkAhead(x) {                                      // the copies on eBay
   return {k: a[0] || 0, known: true, at: x.std, cheap: a[2] != null ? a[2] : null, near: a[1]};
 }
 function wkOf(sl, x) {                                     // -> {w, m (0..1), days, n, ...} or null
-  if (sl.demo || x.std == null) return null;
+  if (x.inv || x.std == null) return null;
   const c = wkCell(D && D.fc, x.sold, x.n12); if (!c) return null;
   const ah = wkAhead(x), ki = Math.min(3, ah.k), after = (D.fc.wk.after || 60);
   return {w: c[0][1][ki] / 1000, m: c[0][2][ki] / 1000, days: c[0][3][ki], late: c[0][3][ki] > after, after, n: c[0][0], yb: c[1], lb: c[2], ah, ki};
@@ -3019,14 +3049,14 @@ function wkAheadLine(x, ah) {
     : ah.k + ' copies on eBay are at or under its Card Ladder price (' + at + ')' + cheap + '. Yours waits for the ' + nth[ah.k] + ' buyer.';
 }
 function sellCard(sl, x) {
-  if (sl.demo || x.std == null) return '';
+  if (x.inv || x.std == null) return '';
   const f = wkOf(sl, x), fc = D && D.fc;
-  if (!f) return '<div class="card stack" style="gap:6px" id="sh-sell"><span class="label">Will it sell?</span><span class="small muted">' +
+  if (!f) return '<div class="card stack" style="gap:6px" id="sh-sell"><span class="label">Will It Sell?</span><span class="small muted">' +
     (fc && !fc.wk ? 'The week and month figures come with the next update of the card data on this phone.' : 'No past months of lines like this one to go by.') + '</span><span class="small muted">' + esc(wkAheadLine(x, wkAhead(x))) + '</span></div>';
   const tag = wkTag(f.w), tile = (id, k, v) => '<div class="kpi"><div class="label">' + k + '</div><div class="v" id="' + id + '">' + pctS(v) + '</div><div class="wbar"><i style="width:' + Math.round(v * 100) + '%"></i></div></div>';
-  return '<div class="card stack" style="gap:10px" id="sh-sell"><div class="spread" style="align-items:center"><span class="label">Will it sell?</span><span class="tag ' + tag[1] + '" id="sh-sell-tag">' + tag[0] + '</span></div>' +
-    '<div class="kpis two">' + tile('sh-sell-w', 'Buyer within a week', f.w) + tile('sh-sell-m', 'Buyer within a month', f.m) + '</div>' +
-    '<span class="small" id="sh-sell-wait">Typical wait ' + (f.late ? 'over ' + f.after + ' days' : 'about ' + f.days + ' day' + (f.days === 1 ? '' : 's') + (f.ah.k >= 3 ? ' or more' : '')) + '</span>' +
+  return '<div class="card stack" style="gap:10px" id="sh-sell"><div class="spread" style="align-items:center"><span class="label">Will It Sell?</span><span class="tag ' + tag[1] + '" id="sh-sell-tag">' + tag[0] + '</span></div>' +
+    '<div class="kpis two">' + tile('sh-sell-w', 'Buyer Within a Week', f.w) + tile('sh-sell-m', 'Buyer Within a Month', f.m) + '</div>' +
+    '<span class="small" id="sh-sell-wait">Typical Wait ' + (f.late ? 'Over ' + f.after + ' Days' : 'About ' + f.days + ' Day' + (f.days === 1 ? '' : 's') + (f.ah.k >= 3 ? ' or More' : '')) + '</span>' +
     '<span class="small muted" id="sh-sell-why">' + esc(wkAheadLine(x, f.ah)) + '</span>' +
     '<span class="small muted" id="sh-sell-base">Of ' + f.n.toLocaleString('en-US') + ' past months of lines like it: ' + WK_LM_WORD[f.lb] + ' Card Ladder sales in the month' +
       (f.yb >= 0 ? ', ' + WK_YR_WORD[f.yb] + ' in the 12 months to it' + (x.n12 != null && f.yb !== stBucket(x.n12, (fc.wk.yr || WK_YR)) ? ' (the nearest group with enough cases)' : '') : '') +
@@ -3034,36 +3064,22 @@ function sellCard(sl, x) {
 }
 // the price check on a slab's sheet: why its price is suspect (or only worth a look), what that does, and the way to count it as it is
 function pkCard(sl, x) {
-  if (sl.demo || !x.pk) return '';
+  if (!x.pk) return '';
   const ok = pkOk(sl, x), out = susOf(sl, x), sus = susMark(sl, x), mk = markOf(sl, x), w = pkWords(x);
-  return '<div class="' + (sus ? 'warnbox' : 'card') + ' stack" style="gap:8px"><span class="label">' + (ok ? 'Price check - you counted it' : out ? 'Suspect price - kept out' : sus ? 'Suspect price' : 'Price check') + '</span>' +
+  return '<div class="' + (sus ? 'warnbox' : 'card') + ' stack" style="gap:8px"><span class="label">' + (ok ? 'Price Check - You Counted It' : out ? 'Suspect Price - Kept Out' : sus ? 'Suspect Price' : 'Price Check') + '</span>' +
     '<span class="small">' + (ok ? 'It had a warning sign; you count its price as it is.'
       : out ? 'Kept out of your buys: one of its signs is one the history cannot test yet.'
       : sus ? 'It still counts' + (mk ? ', but it is expected to sell for ' + money(x.go) + ', not ' + money(x.std) + '.' : '.')
       : mk ? 'One weaker sign - it still counts, at a slightly lower selling price (' + money(x.go) + ').' : 'One weaker sign - it still counts.') + '</span>' +
     w.map(q => '<span class="small"><b>' + esc(q[0]) + ':</b> ' + esc(q[1]) + '</span>').join('') +
     '<span class="small muted">' + (x.pk[1].every(q => q[0] === 'ak' || q[0] === 'aw') ? 'A new sign, not yet tested on history: copies that cheap would have been bought if the price were real.' : x.pk[0] >= 2 ? 'Slabs with signs like these fell 25% or more within 2-4 months in about one case in five, against one in twenty for the rest. Bought under Card Ladder’s value they were still good buys once a lower selling price was assumed.' : 'A weaker sign: such slabs did a little worse than the rest.') + ' A suspicion, not proof - check the recent sales on Card Ladder.</span>' +
-    (!sl.virt && (ok || out || mk) ? '<button class="btn" data-a="pkok">' + (ok ? 'Undo - mark it again' : out ? 'Price looks fine - count it' : 'Price looks fine - count it as it is') + '</button>' : '') + '</div>';
-}
-// the slab's line as the model reads it (it was the dip rank until the model of 2026-11-23): the kind of line, its warnings,
-// and the market's level (the chance's range went 2026-12-11, as on the website)
-function lineCard(sl, x) {
-  if (sl.demo) return '<div class="card stack" style="gap:6px"><span class="label">Line</span><span style="font-weight:600">Sample slab</span><span class="small muted">A sample has no Card Ladder line: its chance is made up for the demo.</span></div>';
-  const fc = D && D.fc, lv = levelOf(fc);
-  if (x.cell == null) return '<div class="card stack" style="gap:6px"><span class="label">Line</span><span style="font-weight:600">Not read</span><span class="small muted">' + (fc && !fc.sig ? 'The card data on this phone is from before the new model: it updates the next time the app is online.' : 'Card Ladder has too few sales of this grade to price it, so the model has nothing to read.') + '</span></div>';
-  if ((x.flags || 0) & 256) { const b = (fc.level && fc.level.beyond) || [], pc0 = v => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
-    return '<div class="card stack" style="gap:6px"><span class="label">Line</span><span style="font-weight:600">' + esc(cellWord(x.cell) || '-') + ' <span class="flag">beyond history</span></span><span class="small muted">No chance is given: this slab’s era has risen more in 3 months than any era did in the months the odds were measured on' +
-      (b.length ? ' (' + esc(b.map(y => y[0] + ' ' + pc0(y[1])).join(', ')) + ', against ' + pc0(Math.max(...b.map(y => y[2]))) + ' for the largest past run)' : '') + '. The past has no case like it. It comes back by itself once the run cools.</span></div>'; }
-  const fw = flagWords(x.flags || 0), ext = (x.flags || 0) & 1;
-  return '<div class="card stack" style="gap:6px"><span class="label">Line</span><span style="font-weight:600">' + esc(cellWord(x.cell) || '-') + (ext ? ' <span class="flag">extended</span>' : '') + '</span>' +
-    '<span class="small muted">' + esc(cellNote(x.cell) || '') + (fw.length ? ' Now: ' + esc(fw.join('; ')) + '.' : '') + '</span>' +
-    (x.chance != null ? '<span class="small muted">Chance of profit ' + pctS(x.chance) + (lv ? ': how often such lines made money after ' + (lv === 'amber' ? 'an' : 'a') + ' ' + lv + ' month, 2022 on' : '') + '. No chance is shown above ' + Math.round(capOf(fc) * 100) + '%.</span>' : '') + '</div>';
+    (!sl.virt && (ok || out || mk) ? '<button class="btn" data-a="pkok">' + (ok ? 'Undo - Mark It Again' : out ? 'Price Looks Fine - Count It' : 'Price Looks Fine - Count It as It Is') + '</button>' : '') + '</div>';
 }
 // inside the iPhone app: the website's own Review button (its look, its same / not-the-same colours), and beside it the two
 // jobs the old Review screen did that the website's cannot - confirming PSA's best guess, and picking another card
 function nativeReviewHtml(sl, x) {
-  return '<div class="nrv">' + (sl.look === 'check' ? '<button class="btn sm green" data-a="confirm">Yes, this card</button><button class="btn sm" data-a="search">No - find it</button>' : '') +
-    '<button class="linkbtn" data-a="search">Wrong card? Find the right one</button></div>';
+  return '<div class="nrv">' + (sl.look === 'check' ? '<button class="btn sm green" data-a="confirm">Yes, This Card</button><button class="btn sm" data-a="search">No - Find It</button>' : '') +
+    '<button class="linkbtn" data-a="search">Wrong Card? Find the Right One</button></div>';
 }
 /* REVIEW AND TREND, FIRST THING ON A SLAB'S SHEET (2026-12-19, Brett: "in the phone app, and website, i want the review button and
    trend button for each slab available for me to click and review"; then, the same day: "I want the buttons, when I click them, to
@@ -3078,7 +3094,7 @@ function rtBarHtml(sl, x) {
 }
 const rtMini = (cid, gk, name) => '<span class="rtmini"><button class="rvb" data-a="siteopen" data-cid="' + esc(cid) + '" data-gk="' + esc(gk) + '" data-nm="' + esc(name) + '">Review</button>' +
   '<button class="tbtn" data-a="siteopen" data-t="1" data-cid="' + esc(cid) + '" data-gk="' + esc(gk) + '" data-nm="' + esc(name) + '">Trend</button></span>';
-// a sample slab's real card and grade (the sample show's cards are real cards with invented prices): by its number, name and set
+// a sample slab's real card and grade (the sample show's cards are real cards): by its number, name and set
 function demoTarget(sl) {
   const c = POOL[sl.c]; if (!c || !IDX) return null;
   const gk = c.grader.toLowerCase() + '|g' + (c.pristine ? '10pristine' : c.grade.replace('.', '_'));
@@ -3094,7 +3110,7 @@ function demoTarget(sl) {
 // which card and grade a slab's Review / Trend opens: its own grade's row (for a Trend, a half grade without one: the grade it is priced as)
 function slabTarget(sl, trend) {
   if (!sl) return null;
-  if (sl.demo) return demoTarget(sl);
+  if (sl.demo && sl.cid == null) return demoTarget(sl);
   if (sl.cid == null) return null;
   const x = calc(sl), gk = !trend || (x.gk && IDX && IDX.row.get(sl.cid + '|' + x.gk)) ? x.gk : x.down || x.gk;
   return gk ? {cid: sl.cid, gk, name: x.name + ' · ' + gkLabel(gk)} : null;
@@ -3162,7 +3178,7 @@ function rvMsg(m) {
 }
 function reviewHtml(sl, x) {
   const back = '<button class="back" data-a="view" data-v="slab">' + ICON.back + 'Slab</button>';
-  if (sl.demo) {
+  if (x.inv) {
     const c = POOL[sl.c];
     return back + '<div class="sides">' + sideHtml('PriceCharting', null, [c.name + ' #' + c.num, c.set, 'Price ' + money(c.pc) + ' · sold ' + c.soldPC + ' last month']) +
       sideHtml('Card Ladder', null, [c.name + ' · ' + c.set + ' #' + c.num, 'Price ' + money(c.std) + ' · sold ' + c.sold + ' last month']) +
@@ -3184,7 +3200,7 @@ function reviewHtml(sl, x) {
       : sideHtml('Slab', null, [(sl.grader || '').toUpperCase() + ' ' + sl.cert, gkLabel(sl.gk)])) + '</div>';
   if (c[5]) h += '<span class="label">Card Ladder’s card = PriceCharting’s card?</span><div class="ans"><button class="btn same' + (mark === 1 ? ' on' : '') + '" data-a="mark" data-v="1">Same card</button><button class="btn notsame' + (mark === 0 ? ' on' : '') + '" data-a="mark" data-v="0">Not the same card</button></div>' +
     '<p class="note">Answers go to the website’s Review, the same as answering it there.</p>';
-  h += '<button class="linkbtn" style="align-self:flex-start" data-a="search">Wrong card? Find the right one</button>';
+  h += '<button class="linkbtn" style="align-self:flex-start" data-a="search">Wrong Card? Find the Right One</button>';
   return h;
 }
 function sideHtml(title, img, lines, diffLine) {
@@ -3233,11 +3249,10 @@ function paintSheetNumbers() {                // while typing: the numbers only,
 function paintSheet(sl) {
   const x = calc(sl);
   if (RW_ON && $('sh-rec')) $('sh-rec').innerHTML = recBoxHtml(sl, x);
-  if ($('sh-kpis')) $('sh-kpis').innerHTML = kpisHtml(x);
+  if ($('sh-kpis')) { $('sh-kpis').innerHTML = kpisHtml(x); kpisFit(); }
   if ($('sh-result')) $('sh-result').innerHTML = resultHtml(x);
-  if ($('sh-val')) $('sh-val').textContent = valLine(x);
   if ($('sh-chips')) $('sh-chips').innerHTML = chipsHtml(x);
-  if ($('sh-plan')) { const el = $('sh-plan'); if (sl.virt) { const v = cardVerdict(x); el.textContent = v[0]; el.style.color = v[1] ? 'var(--grt)' : ''; } else el.textContent = planLine(sl, x); }
+  if ($('sh-plan')) { const el = $('sh-plan'); if (sl.virt) { const v = cardVerdict(x); el.textContent = capW(v[0]); el.style.color = v[1] ? 'var(--grt)' : ''; } else el.textContent = capW(planLine(sl, x)); }
 }
 // what cannot be done while a table is recorded says so (the page can be browsed meanwhile: sscNativeIn.mini)
 function recBusy() { const t = UI.rec ? tableOf(UI.recTable) : null; toast(VREAD.on ? 'Stop reading the video first.' : 'Tap Done on Table ' + (t ? t.n : '') + ' first - it is still being recorded.'); }
@@ -3245,7 +3260,6 @@ async function act(a, ds, el) {
   const R = recOn();
   if (R && REC_ACT.has(a)) { recAct(R, a, ds); return render(); }                                  // the price or status of a recorded show's slab
   if (R && (a === 'sitereview' || a === 'sitetrend')) { const T = inRec(R.w, () => slabTarget(R.sl, a === 'sitetrend')); if (T) return rvOpen(T.cid, T.gk, a === 'sitetrend', T.name); }
-  if (R && a === 'sellerslab' && !tableOf(R.sl.t)) return toast('That table is not on this phone any more.');
   const sl = openSl(), s = S.settings;
   switch (a) {
     case 'tab': if (VREAD.on || (UI.rec && !UI.recMini)) return toast(VREAD.on ? 'Stop reading the video first.' : 'Stop recording first.'); UI.test = false; cardsLeave(ds.v); UI.tab = ds.v; UI.openTable = null;
@@ -3348,7 +3362,6 @@ async function act(a, ds, el) {
     case 'gate': s.gate = !s.gate; save(); planChanged('gate'); break;
     case 'order': s.order = ds.v === 'chance' ? 'chance' : 'money'; save(); planChanged('order'); break;
     case 'sellercheck': { const T = tableOf(UI.openTable); if (T) sellerAsk(T, !!ds.force); break; }
-    case 'sellerslab': if (sl) { UI.sheet = null; UI.tab = 'tables'; UI.openTable = sl.t; } break;
     case 'readsnow': return readsNow();
     case 'tcgopen': { const T = tableOf(UI.openTable); if (!T) break; if (!tcgName(T.tcg).s) { toast('Type the vendor’s TCGplayer store name first (or paste the store’s link).'); break; }
       const r = tcgOf(T.tcg); if (ds.again && r) T.tcgf = {pct: r.pct == null ? '' : String(r.pct), sales: r.sales + (r.sp ? '+' : ''), yrs: r.yrs == null ? '' : String(r.yrs), gold: !!r.gold, hobby: !!r.hobby, label: r.label || 'none'};
@@ -3357,7 +3370,6 @@ async function act(a, ds, el) {
     case 'tcglabel': { const T = tableOf(UI.openTable); if (T) { T.tcgf = T.tcgf || {}; T.tcgf.label = ds.v === 'new' || ds.v === 'stale' ? ds.v : 'none'; UI.tcgErr = ''; save(); } break; }
     case 'tcgcancel': UI.tcgForm = null; UI.tcgErr = ''; break;
     case 'tcgcheck': { const T = tableOf(UI.openTable); if (T) tcgCheck(T); break; }
-    case 'chk': if (sl) { sl.chk = sl.chk || {}; if (sl.chk[ds.v]) delete sl.chk[ds.v]; else sl.chk[ds.v] = 1; save(); } break;
     case 'recline': { const k = ds.id + ':' + ds.v; if (HIST.sub[k]) delete HIST.sub[k]; else HIST.sub[k] = 1; LS.set(HIST_OPEN, HIST); break; }   // a record's To buy or Bought, open or shut
     case 'recslab': {                                      // one of its slabs: the sheet, as on Tables
       const w = await recWorld(ds.id).catch(() => null); if (!w || !w.S.slabs[ds.s]) return toast('This phone no longer has the details of that show, so its slabs cannot be opened.');
@@ -3400,8 +3412,7 @@ async function act(a, ds, el) {
       UI.unlocking = false; if (ok) { UI.unlock = false; LS.set('ssc-seen', 1); toast('Unlocked - real slabs are priced now.'); }
       break;
     }
-    case 'demo': { if (UI.rec || VREAD.on) return recBusy(); const d = demoState(); d.settings = S.settings; d.marks = S.marks; RW.delete('demo'); LS.del(REC_DEMO); if (S.rec) d.rec = S.rec; Object.values(S.slabs).filter(x => !x.demo).forEach(x => { d.slabs[x.id] = x; });
-      S.tables.filter(t => !t.id.startsWith('d')).forEach(t => { t.n += 3; d.tables.push(t); }); S = d; save(); UI.tab = 'tables'; UI.openTable = null; break; }
+    case 'demo': if (UI.rec || VREAD.on) return recBusy(); demoLoad(); UI.tab = 'tables'; UI.openTable = null; break;
     case 'newshow': if (UI.rec || VREAD.on) return recBusy(); UI.modal = {kind: 'newshow'}; break;
     case 'rmtable': if (VREAD.on || (UI.rec && UI.openTable === UI.recTable)) return; if (tableOf(UI.openTable)) UI.modal = {kind: 'rmtable', id: UI.openTable}; break;
     case 'rmtablego': {                                  // the table and its slabs off this phone; the next New table takes its number again if it was the last
@@ -3690,8 +3701,8 @@ const histHtml = () => '<div class="stack" style="gap:14px"><h1 class="h1">Histo
    p: the dearest slab on the table}); the collector asks eBay (seller_check.py: GetUser and GetFeedback with your eBay sign-in, the
    seller's live listings) and judges the account against a big-time seller of graded Pokemon slabs: Trusted / Be careful / Not
    trusted, with a reason for each fact. The answer comes back on the scan topic in seconds (and in scan.bin, so the website has it
-   too); kept on this phone by name. On a slab's sheet, "Real or fake?" puts the checks together: the vendor's eBay verdict, a price
-   far under the market, the grader's photo, the slab itself (a checklist kept on the slab), and paying by credit card. */
+   too); kept on this phone by name. (Until g51 a slab's sheet had a "Real or fake?" card with this verdict, a checklist and the
+   grader's photo of the slab; Brett had it taken off, 2026-12-23. The check is on the table's page.) */
 const SELLER_STORE = 'ssc-sellers';
 const SELLERS = LS.get(SELLER_STORE, {}) || {};
 const SELLER_WORD = {green: 'Trusted seller', amber: 'Be careful', red: 'Not trusted', unknown: 'Could not check'};
@@ -3876,26 +3887,6 @@ function tcgBox(T) {
     (r && !open ? tcgResultHtml(r, T.tcg) : '') +
     (!r && !open ? '<p class="note" style="margin:0">For a vendor who sells on TCGplayer instead of eBay. Type their store name and tap Check: their store’s page opens. TCGplayer cannot be read by an app, so you type in the three numbers under the store’s name and tick its badges - the app says whether it looks like a real dealer.</p>' : '') + '</div>';
 }
-const REAL_CHECKS = [['holo', 'The hologram shifts color when you tilt it (PSA: on the label; CGC: the foil on the back)'], ['see', 'PSA: hold the label up to a light - you can read the print on its back side through it'],
-  ['case', 'The case edges are clean: no cloudiness (frosting), cracks or glue, and the case doesn’t flex'], ['print', 'The label print is sharp, the fonts look right, and the label style fits the case'],
-  ['photo', 'The card matches the grader’s photo: the same centering, corners and marks'], ['uv', 'Under a UV light the security marks glow (if you carry one)']];
-function realCard(sl, x) {
-  if (sl.demo || !sl.cert) return '';
-  const T = tableOf(sl.t) || {}, r = sellerOf(T.ebay), g = String(sl.grader || '').toUpperCase(), chk = sl.chk || {};
-  const items = REAL_CHECKS.filter(c => !(c[0] === 'see' && g !== 'PSA')), done = items.filter(c => chk[c[0]]).length;
-  const rd = READS.map.get(sl.grader + ':' + sl.cert), pics = !!(rd && rd.im && rd.im.length);
-  const under = x.hasVendor && x.std && x.d != null ? x.d : null, lvl = under == null ? null : under >= 0.35 ? 'red' : under >= 0.25 ? 'amber' : null;
-  const firstBad = r && (r.why || []).find(w => w[0] === r.v);
-  const rt = tcgOf(T.tcg), jt = rt ? tcgJudge(rt) : null, tBad = jt && jt.why.find(w => w[0] === jt.v);
-  return '<div class="card stack" style="gap:8px"><div class="spread"><span class="label">Real or fake?</span><span class="small muted">' + done + ' of ' + items.length + ' checked</span></div>' +
-    '<div class="small"><b>The seller:</b> ' + (r ? (rt ? 'eBay ' : '') + sellerTag(r) + (firstBad && r.v !== 'green' ? ' - ' + esc(firstBad[1]) : '') : '') + (r && rt ? ' · ' : '') + (rt ? 'TCGplayer ' + sellerTag({v: jt.v}) + (tBad && jt.v !== 'green' ? ' - ' + esc(tBad[1]) : '') : '') + (r || rt ? '' : 'not checked yet') +
-      ' <button class="linkbtn" data-a="sellerslab">' + (r || rt ? 'see why' : 'check the vendor’s eBay or TCGplayer account') + '</button></div>' +
-    (lvl ? '<div class="small" style="color:' + SELLER_COLOR[lvl] + '"><b>The price:</b> the vendor’s price is ' + Math.round(under * 100) + '% under Card Ladder’s. Deals this deep are the most common sign of a fake label, a swapped card or another problem - check this slab twice.</div>' : '') +
-    '<div class="small"><b>The grader’s photo:</b> ' + (pics ? g + '’s own picture of this cert is below - hold the slab beside it.' : '<a href="' + esc(scanLink(sl.grader, sl.cert)) + '" target="_blank" rel="noopener">Open ' + g + '’s page for cert ' + esc(sl.cert) + '</a> and compare its photo with the slab in your hand.') + ' A fake label carries a real cert number, so the number alone proves little; every card is one of a kind (centering, corners, marks), so the photo is the real test. Older certs have no photo: then compare the label with the record.</div>' +
-    '<div class="stack" style="gap:4px">' + items.map(c => '<button class="chkrow' + (chk[c[0]] ? ' on' : '') + '" data-a="chk" data-v="' + c[0] + '"><span class="chkbox">' + (chk[c[0]] ? '✓' : '') + '</span><span>' + esc(c[1]) + '</span></button>').join('') + '</div>' +
-    '<div class="small muted"><b>Pay by credit card</b> where the vendor takes it: a slab that turns out fake can be disputed with your card; cash and Zelle give nothing back. Get a receipt with the vendor’s name and booth.</div></div>';
-}
-
 /* ---------------- IS THIS SLAB ON EBAY? (g40, 2026-12-22) ----------------
    Brett: on a slab's sheet, "something that tells me whether or not that cert number for that card is on eBay ... provide the
    link ... the asking price" - a vendor who says he has no eBay store, and a price nobody can haggle about. Show's "Check eBay":
@@ -4002,11 +3993,11 @@ function ebBox(sl) {                                       // the sheet's line (
   const r = ebRec(sl), k = ebKey(sl), on = ebMode() !== 'off', old = r && r.d !== ebDay(), wait = EBW.wait.has(k);
   if (!r && !on) return '';
   const box = (t, more) => '<div class="card stack" id="sh-ebay" style="gap:6px"><div class="spread" style="align-items:center;gap:10px"><span class="small">' + t + '</span>' +
-    (wait || !on || (r && !old && (r.st === 'f' || r.h)) || (r && !old && !ebCard(sl)) ? '' : '<button class="btn sm" style="flex:none" data-a="eblook">' + (ebCard(sl) ? 'Look harder' : 'Check eBay') + '</button>') + '</div>' + (more || '') + '</div>';
+    (wait || !on || (r && !old && (r.st === 'f' || r.h)) || (r && !old && !ebCard(sl)) ? '' : '<button class="btn sm" style="flex:none" data-a="eblook">' + (ebCard(sl) ? 'Look Harder' : 'Check eBay') + '</button>') + '</div>' + (more || '') + '</div>';
   if (r && r.st === 'f') {
-    const bid = r.b === 'a', ship = r.s == null ? '' : r.s > 0 ? ' + ' + money(r.s) + ' shipping' : ', free shipping', keep = r.p != null ? (r.p + (r.s || 0)) * (1 - FEE) - 5 : null;
-    return box('<b>On eBay' + (bid ? ' (auction)' : '') + (r.p == null ? '' : ': ' + (bid ? 'bid now ' : '') + money(r.p)) + '</b>' + esc(ship) + (r.u ? ' · store <b>' + esc(r.u) + '</b>' : '') +
-      (/^\d{9,15}$/.test(r.i || '') ? ' · <a href="' + esc(ebayItem(r.i)) + '" target="_blank" rel="noopener">open</a>' : '') + (old ? ' <span class="muted">(checked ' + esc(dayShort(r.d, 1)) + ')</span>' : ''),
+    const bid = r.b === 'a', ship = r.s == null ? '' : r.s > 0 ? ' + ' + money(r.s) + ' Shipping' : ', Free Shipping', keep = r.p != null ? (r.p + (r.s || 0)) * (1 - FEE) - 5 : null;
+    return box('<b>On eBay' + (bid ? ' (Auction)' : '') + (r.p == null ? '' : ': ' + (bid ? 'Bid Now ' : '') + money(r.p)) + '</b>' + esc(ship) + (r.u ? ' · Store <b>' + esc(r.u) + '</b>' : '') +
+      (/^\d{9,15}$/.test(r.i || '') ? ' · <a href="' + esc(ebayItem(r.i)) + '" target="_blank" rel="noopener">Open</a>' : '') + (old ? ' <span class="muted">(checked ' + esc(dayShort(r.d, 1)) + ')</span>' : ''),
       bid || !(r.p > 0) ? '' : '<div class="spread" style="align-items:center;gap:10px"><span class="small muted">Sold there, they’d keep about ' + money(keep) + ' after eBay’s fee and shipping.</span><button class="linkbtn" style="flex:none" data-a="ebprice">Use ' + money(r.p) + ' as the price</button></div>');
   }
   if (wait) return box(r && r.st === 'n' ? 'Looking harder on eBay… (5 to 20 seconds)' : 'Checking eBay…');
@@ -4036,9 +4027,9 @@ const picOk = u => u && !(Date.now() - (PIC_BAD.get(u) || 0) < 60000);
 function picBad(im) { PIC_BAD.set(im.getAttribute('src') || '', Date.now()); const w = im.closest('#cardpicw'); (w || im).remove(); }
 window.addEventListener('online', () => PIC_BAD.clear());
 function picHtml(sl, x) {                                  // first thing on a sheet: what the card looks like
-  const u = sl.demo || !x.card ? '' : clImg(x.card[7], 500); if (!picOk(u)) return '';
+  const u = !x.card ? '' : clImg(x.card[7], 500); if (!picOk(u)) return '';
   return '<div class="cpw' + (UI.picBig ? ' big' : '') + '" id="cardpicw" data-u="' + esc(u) + '"><button class="cardpic" data-a="pic" aria-label="Card Ladder’s picture of this card: tap to make it bigger or smaller"><img src="' + esc(u) + '" alt="" referrerpolicy="no-referrer" onerror="picBad(this)"></button>' +
-    '<span class="note">Card Ladder’s picture - it may show another grade.</span></div>';
+    '<span class="note">Card Ladder’s Picture - It May Show Another Grade</span></div>';
 }
 // why a grade could not be bought at this price ('' = it could): plan()'s tests in plan()'s order (a test holds the two together)
 function whyNot(x) {
@@ -4198,13 +4189,13 @@ function cardOpen(cid) {                                   // on its best grade 
 function cardSheetHtml(sl, x) {
   const o = CARDS.by.get(sl.cid), v = cardVerdict(x), T = UI.cardAdd ? tableOf(UI.cardAdd) : null, lab = esc(gkLabel(sl.gk));
   const add = T ? '<button class="btn primary" data-a="cardadd" data-id="' + esc(T.id) + '" id="card-add">Add ' + lab + ' to Table ' + T.n + '</button>'
-    : UI.cardPick ? '<div class="card stack" style="gap:8px" id="card-to"><span class="label">Add ' + lab + ' to</span>' + tablesSorted().reverse().map(t => '<button class="btn" data-a="cardadd" data-id="' + esc(t.id) + '">Table ' + t.n + (t.vendor ? ' · ' + esc(t.vendor) : '') + '</button>').join('') + '<button class="btn" data-a="cardadd" data-id="new">New table</button></div>'
-    : '<button class="btn primary" data-a="cardpick" id="card-add">Add to a table</button>';
-  return picHtml(sl, x) + '<div class="stack" style="gap:6px"><span class="label">Grade · ✓ could be bought at your ask</span><div class="gradepick" id="card-gks">' +
+    : UI.cardPick ? '<div class="card stack" style="gap:8px" id="card-to"><span class="label">Add ' + lab + ' to</span>' + tablesSorted().reverse().map(t => '<button class="btn" data-a="cardadd" data-id="' + esc(t.id) + '">Table ' + t.n + (t.vendor ? ' · ' + esc(t.vendor) : '') + '</button>').join('') + '<button class="btn" data-a="cardadd" data-id="new">New Table</button></div>'
+    : '<button class="btn primary" data-a="cardpick" id="card-add">Add to a Table</button>';
+  return picHtml(sl, x) + '<div class="stack" style="gap:6px"><span class="label">Grade · ✓ Could Be Bought at Your Ask</span><div class="gradepick" id="card-gks">' +
       ((o && o.gs) || []).map(g => '<button class="' + (g.gk === sl.gk ? 'on' : '') + '" data-a="cardgk" data-v="' + g.gk + '">' + esc(gkLabel(g.gk)) + (g.ok ? ' ✓' : '') + '</button>').join('') + '</div></div>' +
     rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
-    priceCard(sl, x, '<div class="spread" style="align-items:center"><span class="small muted" id="sh-plan"' + (v[1] ? ' style="color:var(--grt)"' : '') + '>' + esc(v[0]) + '</span>' + (x.hasVendor ? '<button class="linkbtn" data-a="resetask">Back to my ask</button>' : '') + '</div>') +
-    add + pricesCard(sl, x) + sellCard(sl, x) + pkCard(sl, x) + lineCard(sl, x);
+    priceCard(sl, x, '<div class="spread" style="align-items:center"><span class="small muted" id="sh-plan"' + (v[1] ? ' style="color:var(--grt)"' : '') + '>' + esc(capW(v[0])) + '</span>' + (x.hasVendor ? '<button class="linkbtn" data-a="resetask">Back to My Ask</button>' : '') + '</div>') +
+    add + pricesCard(sl, x) + sellCard(sl, x) + pkCard(sl, x);
 }
 function cardAddTo(id) {                                   // the slab on the table: no cert, so no scans.csv, no cert page and no eBay check
   const c = UI.cardSl, back = !!UI.cardAdd; if (!UI.card || !c) return;
