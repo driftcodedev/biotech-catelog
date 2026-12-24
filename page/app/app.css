@@ -418,6 +418,12 @@ select.input{padding:0 8px;min-width:0;flex:1}
 .sec-pk .kv .small{font-size:.87em}.sec-pk .kpi .s{white-space:nowrap}.sec-pk .kpis.two .v{margin-bottom:1px}
 @media (max-width:340px){.sec-pk .kpis.two .kpi{padding:10px 6px}.sec-pk .kpis.two .label{letter-spacing:-.035em}.pksign{padding:4px 9px 2px}.pkname{font-size:12px}.sec-pk .kv{gap:6px}.sec-pk .kv .small{letter-spacing:-.01em}}
 
+/* On eBay and This Exact Slab on eBay, sections like the others (2026-12-24, g64): one colour for eBay */
+.sec-eb{--sc:226,126,176;--sl:#F0B0D0}
+.sec-eb .sechead.ctl{padding:4px 10px 4px 14px}.sec-eb .sechead .btn{flex:none;text-decoration:none}
+#sh-ebay:not(.stack) .kv,#sh-cs .kv{padding:9px 0}.sec-eb .ebnote{font-size:13px;line-height:1.45;color:var(--mu);padding-top:10px}
+.t-eb{background:rgba(var(--sc),.18);color:var(--sl)}
+
 /* DETAILS (2026-12-24, g62): Show's notes, a list of pages and one page at a time. Blue is always the CL Price, amber always the CL Value */
 .dt{--p:#3987E5;--v:#C98500}
 .dt p{margin:0;font-size:14px;line-height:1.5;color:#CBD4DE}

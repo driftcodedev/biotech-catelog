@@ -379,11 +379,11 @@ function csCard(sl, x) {                                   // on a slab's sheet:
   const gkOf = i => CS.gk && CS.gk[i] ? gkLabel(CS.gk[i]) : '';
   const other = q => !identified(sl) || q[3] == null ? '' : q[3] !== sl.cid ? ' <span class="muted small">(filed under another card)</span>' : CS.gk && CS.gk[q[4]] !== sl.gk ? ' <span class="muted small">(filed as ' + esc(gkOf(q[4])) + ')</span>' : '';
   const lo = Math.min(...L.map(q => q[1])), hi = Math.max(...L.map(q => q[1]));
-  return '<div class="card stack" style="gap:6px"><span class="label">This Exact Slab on eBay</span>' +
-    '<span class="small muted">' + (L.length === 1 ? 'A sale' : L.length + ' sales') + ' of this very cert number - read off the sale’s photo, or named by PSA’s own list of recent sales:</span>' +
+  return '<div class="card sec sec-eb" id="sh-cs"><div class="spread sechead"><span class="label">This Exact Slab on eBay</span><span class="tag t-eb">' + L.length + (L.length === 1 ? ' Sale' : ' Sales') + '</span></div>' +
     rows.map(q => '<div class="kv"><span class="k">' + esc(dayShort(q[0], 1)) + '</span><span class="v">' + money(q[1]) + (q[2] ? ' · <a href="' + esc(ebayItem(q[2])) + '" target="_blank" rel="noopener">Listing</a>' : '') + other(q) + '</span></div>').join('') +
-    (L.length > 1 ? '<span class="small muted">Sold ' + L.length + ' times in ' + days(L[0][0], L[L.length - 1][0]) + ' days' + (hi >= lo * 1.15 ? ': ' + money(L[0][1]) + ' first, ' + money(L[L.length - 1][1]) + ' last. One slab at two prices in a short time can mean an earlier sale did not complete - or that it was bought and sold on' : '') + '.</span>' : '') +
-    '<span class="small muted">What the slab last went for is the nearest thing to what it cost the vendor.</span></div>';
+    '<div class="ebnote">' + (L.length === 1 ? 'A sale' : L.length + ' sales') + ' of this very cert number, read off the sale’s photo or named by PSA’s own list of recent sales. ' +
+    (L.length > 1 ? 'Sold ' + L.length + ' times in ' + days(L[0][0], L[L.length - 1][0]) + ' days' + (hi >= lo * 1.15 ? ': ' + money(L[0][1]) + ' first, ' + money(L[L.length - 1][1]) + ' last. One slab at two prices in a short time can mean an earlier sale did not complete - or that it was bought and sold on' : '') + '. ' : '') +
+    'What the slab last went for is the nearest thing to what it cost the vendor.</div></div>';
 }
 
 /* ---------------- the money (the website's Recording math) ---------------- */
@@ -1386,7 +1386,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g63';
+const APP_VERSION = 'g64';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -3101,9 +3101,13 @@ function priceCard(sl, x, foot) {
       (RW_ON ? '' : '<div class="spread" id="sh-ask" style="align-items:center;margin:-4px 0">' + askHtml(x) + '</div>') +
       '<div class="stack" style="gap:6px" id="sh-result">' + resultHtml(x) + '</div>' + foot + '</div>';
 }
+// THE CERT NUMBER, FIRST IN SPECIFICATIONS (g64, 2026-12-24; Brett: "we should add the cert number to the specifications"): a tap
+// opens the grader's own page of it. None for a slab added by name or a card's page; a sample slab's is made up, so it has no link.
+const certRow = sl => !sl.cert ? '' : '<div class="kv one" id="sh-cert"><span class="k">Cert Number</span><span class="v">' + esc(String(sl.grader || '').toUpperCase()) + ' ' +
+  (sl.demo ? esc(sl.cert) : '<a href="' + esc(scanLink(sl.grader, sl.cert)) + '" target="_blank" rel="noopener">' + esc(sl.cert) + '</a>') + '</span></div>';
 function pricesCard(sl, x) {
   const gap = x.clv && x.std ? x.clv / x.std - 1 : 0;
-  return '<div class="card sec sec-spec"><div class="sechead"><span class="label">Specifications</span></div>' +
+  return '<div class="card sec sec-spec"><div class="sechead"><span class="label">Specifications</span></div>' + certRow(sl) +
     '<div class="kv one"><span class="k">Card Ladder Price</span><span class="v">' + money(x.std) + (x.std != null ? ' <span class="muted small">(' + (x.n || '?') + ' Sales, ' + esc(capW(x.win || '30 days')) + ')</span>' : '') + '</span></div>' +
     '<div class="kv one"><span class="k">Card Ladder Value</span><span class="v">' + money(x.clv) + (x.conf ? ' (Confidence ' + x.conf + '/5)' : '') + (Math.abs(gap) >= 0.25 ? '<span class="flag">≠ CLV</span>' : '') + '</span></div>' +
     (x.std != null && x.go != null ? '<div class="kv one"><span class="k">Expected to Sell For</span><span class="v">' + money(x.go) + (goCut(x) ? '' : ' <span class="muted small">(CL Price)</span>') + '</span></div>' : '') +
@@ -4192,6 +4196,7 @@ const ebDay = () => new Date(Date.now() - 8 * 3600000).toISOString().slice(0, 10
 const ebMode = () => ['quick', 'buys'].includes(S.settings.ebay) ? S.settings.ebay : 'off';
 const ebKey = sl => sl.grader + ':' + sl.cert;
 const ebRec = sl => sl.demo ? null : EB.recs[ebKey(sl)] || null;
+const ebItem = r => !r ? '' : r.st === 'f' ? String(r.i || '') : String(r.li || '');   // the item number a slab was found on, now or before
 const ebFound = sl => { const r = ebRec(sl); return r && r.st === 'f' ? r : null; };
 const ebSave = () => LS.set(EB_STORE, EB);
 const ebUsed = () => EB.d === ebDay() ? EB.n : 0;
@@ -4202,7 +4207,11 @@ function ebTake(m) {                                       // an answer of the c
   for (const r of m.r || []) {
     if (!r || !r.g || !r.c) continue;
     const k = r.g + ':' + r.c, o = EB.recs[k], w = EBW.wait.get(k);
-    if (r.st === 'f' || r.st === 'n') { if (!o || (r.t || 0) > (o.t || 0)) { EB.recs[k] = r; delete EBW.err[k]; ch = true; } if (w && r.d === ebDay()) { EBW.wait.delete(k); ch = true; } }
+    if (r.st === 'f' || r.st === 'n') {                     // (only a newer answer ends a wait: scan.bin still carries the old one while Look Again runs)
+      if (o && (r.t || 0) <= (o.t || 0)) continue;
+      if (r.st === 'n' && ebItem(o)) r.li = ebItem(o);      // the listing it was on before is remembered: it is read first the next time
+      EB.recs[k] = r; delete EBW.err[k]; ch = true; if (w && r.d === ebDay()) EBW.wait.delete(k);
+    }
     else if (w && (r.t || 0) > w - 120000) { if (r.st === 'l') EB.lim = r.d; else EBW.err[k] = r.w || 'no answer from eBay'; EBW.wait.delete(k); ch = true; }
   }
   const ks = Object.keys(EB.recs); if (ks.length > 1000) ks.sort((a, b) => (EB.recs[a].t || 0) - (EB.recs[b].t || 0)).slice(0, ks.length - 1000).forEach(k => delete EB.recs[k]);
@@ -4214,7 +4223,7 @@ function ebScan(sl) {                                      // a real slab scanne
   if (ebMode() === 'off' || sl.demo || !KEY) return;
   sl.eb = ebDay(); save();
   const r = ebRec(sl); if (r && r.d === ebDay()) return;
-  if (!EB.q.some(x => x[0] === sl.grader && x[1] === sl.cert)) EB.q.push([sl.grader, sl.cert]);
+  if (!EB.q.some(x => x[0] === sl.grader && x[1] === sl.cert)) EB.q.push([sl.grader, sl.cert, ebItem(r)]);
   EBW.wait.set(ebKey(sl), Date.now()); ebSave();
   if (!EBW.t) EBW.t = setTimeout(ebSendQ, 400);
 }
@@ -4235,13 +4244,14 @@ async function ebSendQ() {
   EBW.sending = false;
 }
 const ebGrade = gk => { const m = /\|g(\d+)(?:_(\d))?/.exec(gk || ''); return m ? m[1] + (m[2] ? '.' + m[2] : '') : ''; };
-const ebCard = sl => { const c = D && sl.cid != null ? D.cards[String(sl.cid)] : null; return c && identified(sl) ? [sl.grader, sl.cert, c[0], ebGrade(sl.gk), String(c[2] || '')] : null; };
+const ebCard = sl => { const c = D && sl.cid != null ? D.cards[String(sl.cid)] : null; return c && identified(sl) ? [sl.grader, sl.cert, c[0], ebGrade(sl.gk), String(c[2] || ''), String(c[1] || ''), ebItem(ebRec(sl))] : null; };
 async function ebAsk(sl) {                                 // the button: Look harder (or, for a slab with no card yet, the quick search)
   if (!KEY) return toast('Unlock the app first (Show tab).');
   const k = ebKey(sl), card = ebCard(sl), r = ebRec(sl);
   if (!card && r && r.d === ebDay()) return toast('Look harder needs to know the card first.');
   delete EBW.err[k]; EBW.wait.set(k, Date.now()); render();
-  try { await alSend({type: 'ebay', t: nextT(), k: card ? 'h' : 'q', m: ebMode(), c: [card || [sl.grader, sl.cert]]}); }
+  const again = r && r.d === ebDay() && r.st === 'n' && r.h;   // Look Again: today's miss is not taken for an answer
+  try { await alSend(Object.assign({type: 'ebay', t: nextT(), k: card ? 'h' : 'q', m: ebMode(), c: [card || [sl.grader, sl.cert, ebItem(r)]]}, again ? {f: 1} : {})); }
   catch (e) { EBW.wait.delete(k); const w = await sendWhy(e); render(); toast(w ? 'Not sent: ' + w + '.' : 'Not sent (no signal) - try again.'); }
 }
 async function ebAuto() {                                  // Quick + buys: a buy the quick search missed gets Look harder, once
@@ -4265,7 +4275,7 @@ function ebSet(v) {
 setInterval(() => {
   if (document.visibilityState !== 'visible' || !KEY) return;
   let late = false;
-  EBW.wait.forEach((t, k) => { if (Date.now() - t > 90000 && !EB.q.some(x => x[0] + ':' + x[1] === k)) { EBW.wait.delete(k); if (!EB.recs[k]) EBW.err[k] = 'no answer yet - try again'; late = true; } });
+  EBW.wait.forEach((t, k) => { if (Date.now() - t > 90000 && !EB.q.some(x => x[0] + ':' + x[1] === k)) { EBW.wait.delete(k); if (!EB.recs[k] || EB.recs[k].st !== 'f') EBW.err[k] = 'no answer yet - try again'; late = true; } });
   if (late) readsRedraw();
   if (ebMode() !== 'off' && Date.now() - EBW.modeAt > 2 * 3600000) { EBW.modeAt = Date.now(); alSend({type: 'ebay', t: nextT(), k: 'mode', m: ebMode()}).catch(() => { EBW.modeAt = 0; }); }   // the collector keeps lookups free while the phone is about
   if (EB.q.length && !EBW.t) EBW.t = setTimeout(ebSendQ, 400);
@@ -4289,31 +4299,31 @@ function ebStoreHtml(sl, u) {                              // the store it is li
    on eBay minus percent eBay ... minus shipping and whatever that equals will be an option to use that as price. Also ... use the
    found store name in the check eBay store section"; of the mock: "Looks really good"). The shipping is Show's eBay Shipping (it
    was a flat $5); an auction has no math - its price is not known yet. */
+const ebHead = (name, right) => '<div class="spread sechead' + (right ? ' ctl' : '') + '"><span class="label">' + name + '</span>' + right + '</div>';   // the title bar of a page's section (g58), its button in the bar as The Vendor's Price has its switch
 function ebBox(sl) {                                       // the sheet's line (none for a slab added by name: the check is by its cert)
   if (sl.demo || !sl.cert) return '';
   const r = ebRec(sl), k = ebKey(sl), on = ebMode() !== 'off', old = r && r.d !== ebDay(), wait = EBW.wait.has(k);
   if (!r && !on) return '';
-  const again = wait || !on || (r && !old && (r.st === 'f' || r.h)) || (r && !old && !ebCard(sl)) ? '' : '<button class="btn sm" style="flex:none" data-a="eblook">' + (r && r.st === 'f' ? 'Check Again' : ebCard(sl) ? 'Look Harder' : 'Check eBay') + '</button>';
-  const box = t => '<div class="card stack" id="sh-ebay" style="gap:8px"><div class="spread" style="align-items:center;gap:10px"><span class="label">On eBay</span>' + again + '</div><span class="small muted">' + t + '</span></div>';
+  const again = wait || !on || (r && !old && (r.st === 'f' || !ebCard(sl))) ? '' : '<button class="btn sm" data-a="eblook">' + (r && r.st === 'f' ? 'Check Again' : r && !old && r.h ? 'Look Again' : ebCard(sl) ? 'Look Harder' : 'Check eBay') + '</button>';
+  const kv = (a, b) => '<div class="kv one"><span class="k">' + a + '</span><span class="v">' + b + '</span></div>';
+  const box = t => '<div class="card sec sec-eb" id="sh-ebay">' + ebHead('On eBay', again) + t + '</div>', none = 'Not Found by Cert';
   if (r && r.st === 'f') {
     const bid = r.b === 'a', p = r.p > 0 ? ebMath(r) : null, row = (a, sub, v, cls) => '<div class="kv one' + (cls ? ' ' + cls : '') + '"><span class="k">' + a + (sub ? ' <span class="small muted">· ' + sub + '</span>' : '') + '</span><span class="v">' + v + '</span></div>';
     const free = r.s == null ? '' : r.s > 0 ? '' : 'Free Shipping', less = v => '<span class="kdn">−' + cents(v) + '</span>';
     const use = (v, a, w) => '<button class="btn sm one' + (sl.vp != null && Math.abs(sl.vp - v) < 0.005 ? ' sel' : '') + '" data-a="ebprice" data-v="' + a + '">' + w + '</button>';
-    return '<div class="card stack" id="sh-ebay" style="gap:8px"><div class="spread" style="align-items:center"><span class="label">On eBay' + (bid ? ' · Auction' : '') + '</span>' +
-        (/^\d{9,15}$/.test(r.i || '') ? '<a class="small" href="' + esc(ebayItem(r.i)) + '" target="_blank" rel="noopener">Open Listing</a>' : '') + '</div>' +
+    return '<div class="card stack sec sec-eb" id="sh-ebay" style="gap:8px">' + ebHead('On eBay' + (bid ? ' · Auction' : ''),
+        /^\d{9,15}$/.test(r.i || '') ? '<a class="btn sm" href="' + esc(ebayItem(r.i)) + '" target="_blank" rel="noopener">Open Listing</a>' : '') +
       (!p ? '' : '<div class="ebmath">' + (bid ? row('Bid Now', free, cents(p.ask)) + (p.ch ? row('Shipping They Charge', '', '+' + cents(p.ch)) : '')
         : row('Asking Price', free, cents(p.ask)) + (p.ch ? row('Shipping They Charge', '', '+' + cents(p.ch)) : '') + row('eBay Fee', (FEE * 100).toFixed(1) + '%', less(p.fee)) + row('Shipping', '', less(p.ship)) + row('They’d Keep', '', '<b>' + cents(p.keep) + '</b>', 'sum')) + '</div>') +
       (!p || bid ? '' : '<div class="ebuse">' + (p.keep > 0 ? use(p.keep, 'keep', 'Use ' + cents(p.keep) + ' as Price') : '') + use(p.ask, 'ask', 'Use ' + (p.ask % 1 ? cents(p.ask) : '$' + p.ask.toLocaleString('en-US')) + (p.keep > 0 ? '' : ' as Price')) + '</div>') +
       (r.u ? ebStoreHtml(sl, r.u) : '') +
       (old ? '<div class="spread" style="align-items:center"><span class="note">Checked ' + esc(dayShort(r.d, 1)) + '</span>' + (wait ? '<span class="note">Checking…</span>' : again) + '</div>' : '') + '</div>';
   }
-  if (wait) return box(r && r.st === 'n' ? 'Looking harder on eBay… (5 to 20 seconds)' : 'Checking eBay…');
-  if (EBW.err[k]) return box('Could not check eBay: ' + esc(EBW.err[k]) + '.');
-  if (r && !old) return box(!r.h ? 'Not found on eBay by its cert (quick search).'
-    : r.x === 1 ? 'Not found by its cert in the first ' + r.n + ' listings of this card and grade.'
-    : !r.n ? 'Not found by its cert: no listing of this card and grade came up.'
-    : 'Not found by its cert: ' + r.n + ' listing' + (r.n === 1 ? '' : 's') + ' of this card and grade read' + (r.k ? ', ' + r.k + ' of them state' + (r.k === 1 ? 's' : '') + ' no cert' : '') + (r.x === 2 ? ' (eBay has more than were looked through)' : '') + '.');
-  return box(EB.lim === ebDay() ? 'Not checked: today’s automatic eBay lookups are used up.' : 'Not checked on eBay' + (old ? ' today' : '') + '.');
+  if (wait) return box(r && r.st === 'n' ? kv('Looking Harder…', '5 to 20 Seconds') : kv('Checking eBay…', 'A Few Seconds'));
+  if (EBW.err[k]) return box('<div class="ebnote">Could not check eBay: ' + esc(EBW.err[k]) + '.</div>');
+  // a miss never says "not on eBay": what was looked at, and how many of those listings state no cert number
+  if (r && !old) return box(!r.h ? kv('Quick Search', none) : kv('Hard Search', none) + kv('Listings Read', r.n ? r.n + (r.x ? ' · eBay Has More' : '') : 'None Came Up') + (r.n && r.k ? kv('Without a Cert Number', r.k) : ''));
+  return box(kv('This Cert', EB.lim === ebDay() ? 'Not Checked · Lookups Used Up' : 'Not Checked' + (old ? ' Today' : '')));
 }
 
 /* ---------------- THE CARDS TAB (2026-12-22, g42) ----------------
