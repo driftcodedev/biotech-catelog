@@ -489,3 +489,26 @@ select.input{padding:0 8px;min-width:0;flex:1}
 .dt .dtstep b{color:var(--tx)}
 @media (max-width:389px){.dt-v .dtform{font-size:13px;gap:4px 5px;padding:14px 4px}.dt-v .frac{font-size:12px}.dttag{padding:4px 7px;font-size:10.5px}.dth{font-size:15px}}
 @media (max-width:340px){.dt .label{letter-spacing:.02em}.dth{font-size:14px}.dttab>*{font-size:12.5px;padding:9px 3px}.dtgrid{font-size:11.5px;gap:3px}.dtform{font-size:14px;gap:4px 6px}.dt-v .dtform{font-size:11px;gap:4px}.dt-v .frac{font-size:10.5px}.dt-p .dth,.dt-v .dth{font-size:13px}.dtconf span{font-size:10px}.dtsplit{gap:6px;font-size:12px}}
+/* Details, page 2: Detecting Fraud (g69) - the sections in the colours the app gives the same things on a slab's page */
+.dt-s{--sc:167,139,250}.dt-e{--sc:226,126,176}
+.dt p b{color:var(--tx);font-weight:600}.dt .dtnote a{color:var(--blt)}
+.dtwho{display:grid;grid-template-columns:minmax(0,1fr) auto auto;font-size:13.5px}
+.dtwho>*{padding:8px 0;border-bottom:1px solid #222A35;white-space:nowrap;display:flex;align-items:center}.dtwho>:nth-last-child(-n+3){border-bottom:0;padding-bottom:2px}
+.dtwho .k{color:var(--mu)}.dtwho>:nth-child(3n+2){font-weight:600;justify-content:flex-end;padding-left:8px}
+.dtwho i{font:600 11px Inter,sans-serif;justify-content:flex-end;padding-left:12px}.dtwho i.you{color:#C3B4F5}.dtwho i.by{color:#9CC8FA}
+.dtli{display:grid;grid-template-columns:auto minmax(0,1fr)}
+.dtli>*{padding:9px 0;border-bottom:1px solid #222A35}.dtli>:nth-last-child(-n+2){border-bottom:0;padding-bottom:2px}.dtli>:nth-child(-n+2){padding-top:2px}
+.dtli>b{font-size:13px;line-height:21px;font-weight:600;color:rgb(var(--sc));filter:brightness(1.15);white-space:nowrap;padding-right:14px}
+.dtchips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;font-variant-numeric:tabular-nums}
+.dtchips span{padding:8px 0;border-radius:9px;background:var(--s2);text-align:center;font-size:13px;font-weight:600;color:#CBD4DE}.dtchips .on{background:rgba(242,184,75,.2);color:#F3CF85;box-shadow:inset 0 0 0 1px rgba(242,184,75,.45)}
+.dtstk.one1{grid-template-columns:minmax(0,1fr)}.dtstk i.r,.dtleg i.r,.dtbar.r i{background:#C7404A}.dtstk i.r{color:#fff}.dtbar.e i{background:#C96A9B}
+.dtsig{display:grid;grid-template-columns:minmax(0,1fr) auto;font-size:15px;font-variant-numeric:tabular-nums}
+.dtsig>*{padding:9px 0;border-bottom:1px solid #222A35;text-align:right;font-weight:600}
+.dtsig .k{text-align:left;font-weight:400;padding-right:12px}.dtsig .k b{display:block;font-size:13.5px;font-weight:600;color:var(--tx);white-space:nowrap}.dtsig .k small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--mu)}
+.dtsig .g{grid-column:1/-1;text-align:left;padding:18px 0 7px;font-size:12px;color:#F3CF85;border-bottom-color:rgba(242,184,75,.35)}
+.dtsig .nt{font-size:12px;font-weight:500;color:var(--mu);white-space:nowrap}.dtsig>:nth-child(-n+2),.dtsig>:nth-last-child(-n+2){border-bottom:0}.dtsig>:nth-child(-n+2){padding:0}.dtsig>:nth-last-child(-n+2){padding-bottom:2px}
+.dt4{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));font-size:13px;font-variant-numeric:tabular-nums}
+.dt4>*{padding:9px 0 9px 6px;border-bottom:1px solid #222A35;text-align:center;white-space:nowrap;font-weight:600}.dt4>:nth-child(4n+1){text-align:left;padding-left:0}.dt4 .k{color:var(--mu);font-weight:400}
+.dt4>b{font-size:12px;padding-top:0}.dt4 .am{color:#F3CF85}.dt4>:nth-last-child(-n+4){border-bottom:0;padding-bottom:2px}
+@media (max-width:389px){.dtwho{font-size:12.5px}.dt4{font-size:12px}.dt4>b{font-size:11px}.dt4>*{padding-left:4px}.dtsig .k b{font-size:13px}.dtsig .k small{font-size:12px}.dtli>b{padding-right:11px}}
+@media (max-width:340px){.dtwho{font-size:11.5px}.dtwho i{font-size:10px;padding-left:8px}.dt4{font-size:10.5px}.dt4>b{font-size:10px}.dt4>*{padding-left:2px}.dtsig .k b{font-size:12px}.dtsig .k small{font-size:11.5px}.dtsig{font-size:14px}.dtchips span{font-size:12px}.dtchips{gap:4px}}
