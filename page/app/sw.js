@@ -3,7 +3,7 @@
    The card data (data.bin) and the slabs' own sales (certsales.bin): asked for with ?c=1 (the app's start, 2026-12-23) the
    copy on the phone at once, when there is one; asked for plainly, the network when it answers within 6 seconds, else that
    copy. An answer from the phone's copy says so (x-ssc-kept), so the app knows a newer file may still be out there. */
-const CACHE = 'ssc-v98';
+const CACHE = 'ssc-v99';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
 const DATA = ['data.bin', 'certsales.bin'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

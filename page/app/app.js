@@ -1417,7 +1417,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g77';
+const APP_VERSION = 'g78';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -3055,12 +3055,25 @@ function drawSheet(sl) {
 // THE GREEN BOX IS WHAT THE % IS MEASURED ON (g59; Brett: "by default cl value is selected but I have the option to choos cl price
 // ... the chosen one cl value or cl price will turn green"): CL Value to start with; a tap on CL Price puts this slab's % under
 // the CL price (calc: sl.basis), a tap on CL Value puts it back. With no Card Ladder value there is nothing to choose.
+/* MOST YOU CAN PAY (g78, 2026-12-25; Brett: "Yes, you can add the most you can pay. Add it next to the you pay box. And the most you can
+   pay will be whatever the shows tab says"): the vendor's price at which this slab's Total ROI is exactly Show's Min ROI (none on Show: 0,
+   it breaks even), at Show's hold - what the slab brings in after the fee (x.net + all you put in, the same at any price) over
+   1 + Min ROI, less the shipping; rounded down as money() writes it, so the price shown always clears. Red when You Pay is over it. */
+function mostPay(x) {                                       // -> the vendor's price, or null: no odds, or nothing is left to pay
+  if (x.net == null || x.pay == null) return null;
+  const ship = numSet('ship'), m = (x.net + x.pay + ship) / (1 + minRoiOf()) - ship, u = m >= 100 ? 1 : 100;
+  return m > 0 ? Math.floor(m * u + 1e-6) / u : null;
+}
 function kpisHtml(x) {
   const pick = x.std != null && x.onVal, box = (k, lab, v, s) => { const on = x.std != null && x.basis === k, inner = '<div class="label">' + lab + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div>';
     return pick ? '<button class="kpi kpick' + (on ? ' on' : '') + '" data-a="basis" data-v="' + k + '" aria-pressed="' + on + '" aria-label="' + lab + ': measure the percent on it">' + inner + '</button>' : '<div class="kpi' + (on ? ' on' : '') + '">' + inner + '</div>'; };
   return box('price', 'CL Price', money(x.std), x.std == null ? 'No Card Ladder Price' : (x.down ? gkLabel(x.down) + ' ↓ (Its Own Line Is Thin) · ' : '') + (x.n || '?') + ' Sales, ' + capW(x.win || '30 days')) +
     box('value', 'CL Value', x.clv > 0 ? money(x.clv) : '-', x.clv > 0 ? (x.conf ? 'Confidence ' + x.conf + '/5' : 'Card Ladder’s Value') : 'No Card Ladder Value') +
-    '<div class="kpi"><div class="label">You Pay</div><div class="v">' + money(x.pay) + '</div><div class="s">' + (x.std == null ? '' : Math.abs(x.db * 100).toFixed(1) + '% ' + (x.db < -5e-4 ? 'Over ' : 'Under ') + (x.basis === 'value' ? 'Value' : x.basis === 'sales' ? 'Avg' : 'Price')) + '</div></div>';
+    '<div class="kpi"><div class="label">You Pay</div><div class="v">' + money(x.pay) + '</div><div class="s">' + (x.std == null ? '' : Math.abs(x.db * 100).toFixed(1) + '% ' + (x.db < -5e-4 ? 'Over ' : 'Under ') + (x.basis === 'value' ? 'Value' : x.basis === 'sales' ? 'Avg' : 'Price')) + '</div></div>' + mostHtml(x);
+}
+function mostHtml(x) {
+  const m = mostPay(x), R = minRoiOf(), over = m != null && x.pay > m + 0.005;
+  return '<div class="kpi" id="sh-most"><div class="label">Most You Can Pay</div><div class="v' + (m == null ? '' : over ? ' kdn' : ' kup') + '">' + (m == null ? '-' : money(m)) + '</div><div class="s">' + (m == null ? 'No Prediction' : R > 0 ? 'For ' + String(Math.round(R * 1000) / 10) + '% Min ROI' : 'To Break Even') + '</div></div>';
 }
 /* THE VENDOR'S PRICE, EASIER TO READ (g53, 2026-12-24; Brett circled the figures and the line under the buttons: "Could we maybe
    make this part look a little better", then of the mock: "you may proceed with the full build"): one line a figure, named as on
