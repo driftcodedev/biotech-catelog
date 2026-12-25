@@ -6999,6 +6999,21 @@ and the site password once), and the old screen's two other jobs kept as small b
   22.8% (the old way promised more than came). Read as upper bounds: the going price's weights were chosen on these months, and
   a vendor who knows the recent sales will not always sell under a low value. Show needed nothing (Total ROI there since g59).
 
+- **DETAILS, PAGE 4: ROI PER SLAB (2026-12-24, patch g134; phone app g72, sw.js ssc-v93; the phone only).** Brett: "add ROI Per Slab. Explain
+  which variables the card ROI is dependent on. Then show two numerical examples ... explain how that correction factor is applied, why we
+  use it ... Feel free to make interactive ... explain ebay tax, tcg tax, and why we chose 10% by default instead of 14.1% ... looking up a
+  cert and seeing if its on ebay, and then demanding a 14.1%". HE KEEPS THE HISTORY TAB FOR A PAGE OF ITS OWN: nothing of it is here.
+  app.js dtRoiPage(), one entry more in DETAILS ('roi'). What ROI Depends On (and what only chooses slabs: capital, slabs to buy, min sales,
+  buy first, min ROI; shipping cancels out at a % ask, since it comes off the offer). Two real slabs that STAND STILL (DTI: Roaring Moon ex
+  #162 PSA 10, price $592.24 / value $496, and Tyranitar V #155 PSA 10, $603.78 / $650, Card Ladder's reads of 12-20 and 12-22; Passes busy,
+  2 months, amber: +13.68%, 2,907 cases, chances 85% and 51% from that day's odds): +23.9% and +0.8% at his settings ($20,000, 20 slabs,
+  10%, min ROI 5%). The Correction (goingOf) on his $125 / $100 example, with card-data research E183 for why. Try It Yourself and When to
+  Ask for 14.1%: sliders (DTR, dtKnob, dtKnobs, dtTap; data-rr / act 'roistep' 'roiset' 'roiwarn'); a slider is never redrawn, only what
+  it comes to; nothing touches Show's settings and nothing is sent. The offer rule: 14.1% off the vendor's eBay price beats 10% under the
+  CL value while that price is under 1.048 x the value (0.9 / 0.859). Fees checked 2026-12-25: eBay 13.25% + $0.40, on the sales tax too;
+  TCGplayer 10.75% (at most $75 a card) + 2.5% of the order with tax + $0.30. IF goingOf, FEE, THE DEFAULT ASK, ebMath OR A FEE CHANGES,
+  CHANGE THE PAGE TOO. Test site/g134_t1.js (30): every line by hand and through calc(), the other pages to the letter, 320-430 px.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
