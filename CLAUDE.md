@@ -7025,6 +7025,20 @@ and the site password once), and the old screen's two other jobs kept as small b
   careful and counts it so. OPEN, BRETT IS ASKED: FC_RHO 0.7 makes "Chance Your N Slabs Profit Together" say 84% at 10 slabs where 94%
   profited; 0.3 fits (backlog B34). IF THE CAP, slabsRec OR FC_RHO CHANGES, CHANGE THE PAGE TOO. Test t16.js (44).
 
+- **DETAILS, PAGE 6: MODEL PERFORMANCE (2026-12-25, patch g136; phone app g74, sw.js ssc-v95; the phone only).** Brett: "the last page we
+  need is for the history ... name it model performance ... I circled some things that should be made known and specified ... how the
+  months profited differs from the chance the plan profits ... what variables on the shows tab that the history is dependent on and how
+  those variables might affect it". app.js dtPerf(), DTP (the figures, standing still), DTPS (the toy's plans, the setting on view), one entry
+  more in DETAILS ('perf'); act 'mpdot' / 'mppre' / 'mpset' draw only their own box. The History tab's code is untouched. His own screen
+  line by line (6-month hold, 40 months back: 23 finished, 7 still holding, 10 red). MONTHS PROFITED = months whose average of 200 plans made
+  money (one yes or no a month); CHANCE (actual) = the share of all the plans that did; real months to show it: 2026-08 +1.3% on average with
+  127 of 200 plans winning, 2025-08 -2.7% with 32 of 200. CHANGE ONE SETTING = hmdRun on the replay file of 2026-12-24, all 59 months, one
+  setting changed from $20,000 / 20 slabs / 10% / 2 months / Min ROI 5% / 3 and 48 sales / every kind / gate on (site/g136_run.js): Min ROI is the
+  strongest (0 / 5 / 10 / 20%: +13.9 / 17.8 / 22.6 / 35.5%); shipping and Buy First change nothing. TWO THINGS IT SHOWED, both told to Brett:
+  (1) a replay plan does not stop at Slabs to Buy, it fills the capital - about 112 slabs at $20,000 -, so its Chance is that of a big plan (page
+  5: a 20-slab plan loses more often); (2) with the market switch off all 29 red months profited too (+24% on average, about 70 slabs passing
+  a month). Neither is changed. IF THE REPLAY'S RULES CHANGE, CHANGE THE PAGE TOO. Test site/g136_t1.js.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
