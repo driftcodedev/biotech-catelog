@@ -6929,6 +6929,22 @@ and the site password once), and the old screen's two other jobs kept as small b
   on Enter or on leaving; 1 to 999. The range row and the switches are now made once and only their states change (gtSync), and the
   large graph keeps its frame while a number is being typed (a phone's keyboard changes the screen's height, and a rebuilt box would
   lose the keyboard). On an iPhone the box's words are 16 px: smaller ones make Safari zoom the page. Checks: g128_t1.js (22), g126_t1.js.
+- **DETAILS: "USING THE GAP" UNDER CL PRICE VS CL VALUE (2026-12-24, patch g129; phone app g67, sw.js ssc-v88; the phone only).** Brett:
+  "add to this section so it describes the differences between CL price and CL value ... I don't know how many cards of our pool have a
+  CL value below CL price or vice versa ... buy cards when the CL price is way above the CL value. Well, then should I also sell when
+  the CL value is super high ... should I apply it to all kinds ... if the number of cards that have been sold matters ... if I'll be
+  able to sell it at the CL price after a 2-month hold ... show any math that's involved, show the tables ... but don't change that
+  which is already there" (the ROI page is to be its own section, not this one). app.js dtUse(), appended to the page (DETAILS
+  html: dtPrice() + dtUse(); dtPrice untouched - the test compares its words with g66's): a heading, then nine sections - Your Pool
+  Today (LIVE: dtGapNow() = kindCount's pool with a value on file, slabs sold last month by ln(price / value) against ln 1.1, for the
+  pool and for the ticked kinds; the page is drawn again when new card data arrives: detSig in render's dg), Which Predicts the Next
+  Sale (E181 A / B), Why the Gap Pays (ROI = CL Price x (1 - fee) / (CL Value x 0.9) - 1; no gap = -4.6%, break-even 4.8%), Buying by
+  the Gap (E181 C + the eight steps), Selling at CL Price, Selling When Value Is Higher (no gain), Kind by Kind, Thin or Busy Slabs,
+  What to Do. THE NEW FIGURES = card-data research E182 (notes/23), on E181 C's base (73,205 buys 2022-01 on, every month and kind,
+  0.9 x the value paid, sold 2 months on less the fee): price 10%+ above the value made money in 85-91% of Passes / Vintage / Classic
+  / CGC older, 78% Fails only its own rule, 69% CGC newer, 65% Market ran, 44% NEW (still a loss: -3.3%); by the month's sales 81 / 83
+  / 77 / 59% (the 30+ lines are 47% New / Market ran; without those 79%); the sale 2 months on: -1.3% against the CL price of the buy
+  day, 47% at or over it, 70% within 10% under, 84% over the value. Nothing in the buying rule changed. Checks: g129_t1.js (29).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
