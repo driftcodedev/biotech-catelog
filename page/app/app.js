@@ -1386,7 +1386,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g67';
+const APP_VERSION = 'g68';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -4646,10 +4646,10 @@ function dtPrice() {
    know if I'll be able to sell it at the CL price after a 2-month hold ... show any math that's involved, show the tables".
    "Price 10%+ Above" = ln(price / value) over ln 1.1 everywhere; "Value 10%+ Above" = the same the other way.
    THE FIGURES (card-data research; the latest sale of a month stands in for the value before 2026-10-29): what sold next = E181
-   A / B; the three groups and selling by the gap = E181 C (73,205 buys 2022-01 on, every month and kind, 0.9 x the value paid,
+   A / B (two tests: the very next sale after a read, 2 days on at the median, with Card Ladder's own values; the next month's price, with the stand-in); the three groups and selling by the gap = E181 C (73,205 buys 2022-01 on, every month and kind, 0.9 x the value paid,
    sold 2 months on at that month's CL price less the fee); the steps of the gap, where the sale lands, kind by kind and by
    the month's sales = E182; the value moving 82% and the price 16% of a gap = E180. The pool today is counted here, live. */
-const DTG = {key: '', v: null};
+const DTG = {key: '', v: null}, DTG_EX = [676.38, 612.75], DTG_EXN = 700;   // the example of a miss: Pikachu #SWSH020 (PriceCharting 1098357) PSA 10, September 2026's CL price and value, October's CL price
 function dtGapNow() {                                      // the pool today by the gap, in slabs sold last month: kindCount's pool (one line once, $50-5,000, your sales minimums, not kept out for its price) with a value on file
   if (!D || !D.rows || !IDX) return null;
   const s = S.settings, fc = D.fc, minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0), sig = fc && fc.sig, mask = sig && fc.tables ? kMask() : 0;
@@ -4675,6 +4675,9 @@ function dtUse() {
   const leg = (name, items) => '<span class="label">' + name + '</span><div class="dtleg l2">' + items.map(q => '<span><i class="' + q[0] + '"></i>' + q[1] + '</span>').join('') + '</div>';
   const bar = (c, v, t) => '<span class="dtbar ' + c + '"><i style="width:calc(var(--bw,.62)*' + v + '%)"></i><em>' + v + '%' + (t ? ' <small>' + t + '</small>' : '') + '</em></span>';
   const pair = rows => '<div class="dtbars">' + rows.map(q => '<span class="k">' + q[0] + '</span><span>' + bar('n', q[1], sg(q[2], 0)) + bar('p', q[3], sg(q[4], 0)) + '</span>').join('') + '</div>';
+  // 2. the two accuracy tests (g68: apart, each saying what it is measured against; Brett: "I didn't know the hold was after month to measure a miss or next sale or what")
+  const acc = (name, sub, rows) => '<span class="label dtex">' + name + '</span><p class="dtnote">' + sub + '</p><div class="dttab w"><span class="k h">Typical Miss</span><b class="p">CL Price</b><b class="v">CL Value</b>' +
+    ['Every Slab', 'Price 10%+ Above', 'Value 10%+ Above', 'Closer More Often'].map((k, i) => '<span class="k">' + k + '</span><span>' + rows[i][0] + '</span><span>' + rows[i][1] + '</span>').join('') + '</div>';
   // 1. the pool today
   const now = dtGapNow(), stk = (name, a) => { const t = a[0] + a[1] + a[2], w = a.map(v => Math.round(v / t * 100)); w[1] = 100 - w[0] - w[2];
     return '<div class="dtstk"><span class="k">' + name + '</span><div>' + ['p', 'n', 'v'].map((c, i) => !a[i] ? '' : '<i class="' + c + '" style="flex-grow:' + (a[i] / t * 100).toFixed(1) + '">' + w[i] + '%</i>').join('') + '</div></div>'; };
@@ -4693,10 +4696,14 @@ function dtUse() {
   const step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>';
   return '<div class="dtpart"><h2>Using the Gap</h2><p>The gap is how far CL Price sits above or below CL Value. “Price 10%+ Above” means CL Price is at least 10% over CL Value.</p></div>' +
     dtSec('dt-n', 'Your Pool Today', 'Live', pool) +
-    dtSec('dt-n', 'Which Predicts the Next Sale', '', '<span class="label">Typical Miss Against What Sold Next</span>' +
-      '<div class="dttab w"><span></span><b class="p">CL Price</b><b class="v">CL Value</b>' + [['The Next Sale', '15.0%', '17.3%'], ['Next Month’s Price', '9.3%', '12.6%'], ['Price 10%+ Above', '9.9%', '20.0%'], ['Value 10%+ Above', '11.0%', '17.6%'], ['Closer More Often', '58%', '39%']].map(q => '<span class="k">' + q[0] + '</span><span>' + q[1] + '</span><span>' + q[2] + '</span>').join('') + '</div>' +
-      '<p>CL Price wins every row, and by most when the two disagree. The next sale then lands between them, about a fifth of the way from the price to the value.</p>' +
-      '<p class="dtnote">From 87,741 months of slab sales since 2022 and 4,819 of Card Ladder’s own values.</p>') +
+    dtSec('dt-n', 'Which Predicts Better', '2 Tests', '<p>We went back to past dates and wrote down both numbers. Then we checked what the slab sold for later. The miss is how far off each number was.</p>' +
+      '<p>This only checks accuracy. Nothing is bought or held here.</p>' +
+      '<span class="label dtex">Example: Pikachu #SWSH020, PSA 10</span>' + tab('c4', ['2026', 'September', 'October', 'Miss'], DTG_EX.map((v, i) => [['CL Price', 'CL Value'][i], usd(v), usd(DTG_EXN), ((DTG_EXN / v - 1) * 100).toFixed(1) + '%'])) +
+      '<p class="dtnote dtc">$' + DTG_EXN + ' is October’s CL Price.<br>$' + DTG_EXN + ' ÷ ' + usd(DTG_EX[0]) + ' = ' + (DTG_EXN / DTG_EX[0]).toFixed(3) + ', so CL Price was ' + ((DTG_EXN / DTG_EX[0] - 1) * 100).toFixed(1) + '% off.</p>' +
+      acc('Test 1: The Very Next Sale', 'Usually 2 days later. One sale, so the misses are bigger.', [['15.0%', '17.3%'], ['17.1%', '21.0%'], ['17.0%', '24.0%'], ['56%', '43%']]) +
+      acc('Test 2: One Month Later', 'Against next month’s CL Price, the middle of that month’s sales.', [['9.3%', '12.6%'], ['9.9%', '20.0%'], ['11.0%', '17.6%'], ['58%', '39%']]) +
+      '<p>CL Price wins every row of both tests. When the two disagree, the next sale lands between them, closer to CL Price.</p>' +
+      '<p class="dtnote">The misses are the middle ones: half were smaller, half were bigger. Test 1: 4,819 slabs, with Card Ladder’s own values. Test 2: 87,741 monthly checks since 2022, where the month’s last sale stands in for CL Value.</p>') +
     dtSec('dt-p', 'Why the Gap Pays', 'Math', '<div class="dtform sm"><span>ROI</span><span>=</span><span class="frac"><i>CL Price × ' + keepPc + '%</i><i>CL Value × 90%</i></span><span>− 1</span></div>' +
       '<p class="dtnote dtc">' + keepPc + '% is what eBay’s fee leaves. 90% is paying 10% under CL Value.</p>' +
       '<span class="label dtex">Example: CL Value $100, You Pay $90</span>' + tab('c4', ['CL Price', 'After Fee', 'Profit', 'ROI'], ex) +
@@ -4711,6 +4718,7 @@ function dtUse() {
       '<span class="label">Share That Sold</span><div class="dtbars">' + sell.map(q => '<span class="k">' + q[0] + '</span><span>' + bar('p', q[1]) + '</span>').join('') + '</div>' +
       '<p>So expect about CL Price, a little under, and rarely as low as CL Value. The price gives back a sixth of the gap on average. The app takes off a quarter, to be careful.</p>') +
     dtSec('dt-v', 'Selling When Value Is Higher', '', tab('c3', ['Sold After', 'Typical ROI', 'Made Money'], [['Value Caught Up', sg(17.1), '77%'], ['Value Still Lower', sg(16.8), '77%']]) +
+      '<p class="dtnote">Bought with the price 10%+ above, sold 2 to 3 months later.</p>' +
       '<p>Waiting for CL Value to catch up with CL Price gains nothing. A month later the gap is gone, whatever it was. It is the value that moves: 82% of the way, against 16% for the price.</p>' +
       '<p>Sell when your hold is up.</p>') +
     dtSec('dt-n', 'Kind by Kind', '2-Month Hold', leg('Made Money · Typical ROI', [['n', 'Every Slab'], ['p', 'Price 10%+ Above']]) + pair(kinds) +

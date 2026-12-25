@@ -470,7 +470,7 @@ select.input{padding:0 8px;min-width:0;flex:1}
 .dt-g{--sc:61,214,140}
 .dtpart{margin-top:10px;padding-top:18px;border-top:1px solid var(--ln);display:flex;flex-direction:column;gap:6px}.dtpart h2{margin:0;font:600 20px 'Space Grotesk',Inter,sans-serif}
 .dt .up{color:var(--grt)}.dt .dn{color:var(--rdt)}
-.dttab.w{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr)}
+.dttab.w{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr)}.dttab .k.h{font-size:12px;font-weight:600;border-bottom-width:2px;border-bottom-color:var(--ln)}
 .dtt{display:grid;column-gap:12px;font-variant-numeric:tabular-nums;font-size:14px}.dtt.c3{grid-template-columns:minmax(0,1fr) auto auto}.dtt.c4{grid-template-columns:repeat(4,auto);justify-content:space-between}
 .dtt>*{padding:9px 0;border-bottom:1px solid #222A35;white-space:nowrap;font-weight:600}.dtt>b{font-size:12px;color:var(--mu);border-bottom-width:2px;border-bottom-color:var(--ln)}
 .dtt .k{color:#CBD4DE;font-weight:400}.dtt .r{text-align:right}.dtt.c4>*{text-align:right}.dtt.c4>:nth-child(4n+1){text-align:left}
