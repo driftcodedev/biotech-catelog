@@ -1386,7 +1386,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g73';
+const APP_VERSION = 'g74';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -3602,6 +3602,7 @@ async function act(a, ds, el) {
     case 'details': return detGo('list');
     case 'detpage': return detGo(ds.v);
     case 'detback': return detBack();
+    case 'mpdot': case 'mppre': case 'mpset': return dtPerfTap(a, ds);   // Details > Model Performance
     case 'roistep': case 'roiset': case 'roiwarn': return dtTap(a, ds);   // the sliders of Details > ROI Per Slab
     case 'syncweb': return syncFromWebsite();
     case 'newshowgo': {                                  // the erase after this show's waiting slabs, then a clean phone
@@ -5082,12 +5083,93 @@ function dtMix() {
       step(4, '<b>Mix older and newer eras.</b> Tick both under Kinds on Show.') + step(5, '<b>Split your money over 2 or 3 shows.</b>' + (ok ? ' For ' + nf(cap) + ', that is about ' + nf(cap / 3) + ' at each of 3.' : '')) + step(6, '<b>Never lower Min ROI</b> to get more slabs.')) +
     dtSec('dt-n', 'Good to Know', '', li([['Show’s Chance', 'Chance Your Slabs Profit Together rises less than this when you add slabs. To be careful, it counts 70% of a slab’s swing as the market’s.'], ['Limits', 'These were mostly good months, and vendors will not always sell that low. Expect somewhat worse. It is not a promise.']]));
 }
+/* 6. MODEL PERFORMANCE (g74, 2026-12-25). Brett: "the last page we need is for the history ... you can name it model performance ...
+   I circled some things that should be made known and specified, like what they are. And then particularly maybe touch on how the
+   months profited differs from the chance the plan profits because that part can be particularly confusing ... Then also explain
+   like what variables on the shows tab that the history is dependent on and how those variables might affect it".
+   It explains History > How The Model Performs (hmdRun / hmdCell above). WHERE IT COMES FROM: DTP.you = his own screen of 2026-12-24 (a
+   6-month hold, 40 months back). DTP.set = that very code run on the replay file of 2026-12-24, all 59 months, from DTP.base with ONE setting
+   changed at a time: [the setting, average ROI %, months profited, months with a result, chance (actual) %]; the row marked 1 is the base.
+   DTP.mo = four of its months at the base. They stand still: nothing here is worked out on the phone. IF THE REPLAY'S RULES CHANGE (200 plans, what
+   counts as profited, the capital filled to the end, the gate), CHANGE THE PAGE TOO; the figures: site/g136_run.js. */
+const DTP = {
+  you: {n: 40, k: 23, pend: 7, red: 10, h: 6}, base: '$20,000, 20 slabs, 10% under, a 2-month hold, Min ROI 5%, 3 sales a month and 48 a year, every kind', k: 27, plan: 112,
+  mo: [['Jun 26', 14.1, -6.1, 41.2, 16.7], ['Aug 25', 14.7, -6.2, 49.1, -2.7], ['Sep 25', 15.2, -5.9, 55.4, -8.8]],
+  set: {
+    hold: ['Hold', [['1 Month', 14.6, 27, 28, 96], ['2 Months', 17.8, 25, 27, 92, 1], ['3 Months', 22, 24, 26, 92], ['6 Months', 39.7, 23, 23, 99]], 'A longer hold makes more on each plan, but less for each month you wait: 14.6% in 1 month, against about 6% a month over 6.'],
+    ask: ['Ask', [['0%', 18.4, 24, 27, 88], ['10%', 17.8, 25, 27, 92, 1], ['14.1%', 19.6, 25, 27, 93], ['20%', 24.4, 26, 27, 95]], 'Paying less mostly lets more slabs pass: 244 a month at 0%, 656 at 10% and 930 at 14.1%. ROI moves little, because Min ROI already drops the ones that cost too much.'],
+    roi: ['Min ROI', [['0%', 13.9, 25, 27, 90], ['5%', 17.8, 25, 27, 92, 1], ['10%', 22.6, 26, 27, 95], ['20%', 35.5, 27, 27, 100]], 'The strongest setting. A higher bar earns more and loses less often, but fewer slabs pass: 946 a month at 0%, 656 at 5%, 438 at 10% and 178 at 20%.'],
+    kinds: ['Kinds', [['Every Kind', 17.8, 25, 27, 92, 1], ['Passes', 15.8, 19, 22, 88], ['Vintage', 19.2, 22, 22, 100], ['Classic / Mid', 23.3, 24, 26, 92], ['New', 22.9, 21, 26, 81], ['CGC', 18.9, 22, 24, 92]], 'Vintage never had a losing month here. New slabs were the shakiest: only 60% of them made money. A month with no slab of the kind is not counted.'],
+    gate: ['Market', [['On', 17.8, 25, 27, 92, 1], ['Off', 21.2, 54, 56, 96]], 'Off adds the 29 red months, nearly all from 2022 to early 2024. They did well here too, but only about 70 slabs passed a month, against 656.'],
+    sales: ['Min Sales', [['None', 19.1, 25, 27, 93], ['3 and 48', 17.8, 25, 27, 92, 1], ['10 and 120', 16.4, 24, 27, 89]], 'Changes little here, because the test assumes every slab sells when your hold ends. A slab that rarely sells may not. That is why you keep the minimum.'],
+    cap: ['Capital', [['$2,000', 21.3, 26, 27, 97], ['$5,000', 18.7, 25, 27, 94], ['$20,000', 17.8, 25, 27, 92, 1], ['$50,000', 17.4, 24, 27, 90]], 'More money buys more slabs, and dearer ones: with 20 Slabs to Buy, the most for one slab goes from $200 to $5,000. The cheaper slabs did a little better.'],
+    slabs: ['Slabs to Buy', [['5', 17.7, 24, 27, 91], ['10', 17.6, 24, 27, 91], ['20', 17.8, 25, 27, 92, 1], ['40', 18.4, 25, 27, 93]], 'Slabs to Buy only sets the most one slab may cost. The test does not stop at that number. It buys until the capital is gone, which is about 112 slabs with $20,000.'],
+    rng: ['Range', [['80%', '+1.5%', '+36.3%', '89%'], ['90%', '−4.8%', '+50.2%', '93%', 1], ['95%', '−9.5%', '+61.3%', '100%']], 'Only changes how wide the blue band is, so only Months in or Above Range moves. Profit stays the same.']}};
+const DTPS = {m: [6, 6, 6].map(w => Array.from({length: 10}, (_, i) => i < w)), set: 'hold'};     // the plans of Try It Yourself (true: made money) and the setting on view
+const DTPS_PRE = {close: [6, 6, 6], bad: [10, 10, 1], good: [10, 10, 10]};
+function dtToyHtml() {                                     // three months of ten plans, and the two figures they come to
+  const W = DTPS.m.map(m => m.filter(Boolean).length), won = W.reduce((a, b) => a + b, 0), mo = W.filter(w => w > 5).length, lost = 30 - won, sh = (a, b) => Math.round(a / b * 100) + '%';
+  const say = !lost ? 'Every plan made money, so both say 100%.' : '<b>' + lost + ' of 30 plans lost money.</b> ' + (mo === 3 ? 'Months Profited still says 100%.' : 'Months Profited shows only ' + (3 - mo) + ' losing month' + (mo === 2 ? '' : 's') + '.');
+  return DTPS.m.map((m, i) => { const a = (W[i] * 2 - 10) * 100; return '<div class="mpm"><div class="spread"><b>Month ' + (i + 1) + '</b><span>Average ' + (a > 0 ? '+' : a < 0 ? '−' : '') + '$' + Math.abs(a).toLocaleString('en-US') + ' · <b class="' + (a > 0 ? 'up' : 'dn') + '">' + (a > 0 ? 'Profited' : 'Did Not') + '</b></span></div><div class="mpd">' +
+      m.map((v, j) => '<button data-a="mpdot" data-m="' + i + '" data-j="' + j + '" aria-pressed="' + v + '" aria-label="Month ' + (i + 1) + ', plan ' + (j + 1) + ': ' + (v ? 'made money' : 'lost money') + '"><i class="' + (v ? 'g' : 'r') + '"></i></button>').join('') + '</div></div>'; }).join('') +
+    '<div class="dtoffer"><div><small>Months Profited</small><b>' + sh(mo, 3) + '</b><span>' + mo + ' of 3 Months</span></div><div class="on"><small>Chance the Plan Profits</small><b>' + sh(won, 30) + '</b><span>' + won + ' of 30 Plans</span></div></div><p>' + say + '</p>';
+}
+function dtSetHtml() {                                     // Change One Setting: the figures of the setting on view
+  const [, rows, say] = DTP.set[DTPS.set], rng = DTPS.set === 'rng', col = v => '<span class="' + (v > 0 ? 'up' : 'dn') + '">' + dtPct(v) + '</span>';
+  return '<div class="dt4 mps">' + ['', rng ? 'Low End' : 'Avg ROI', rng ? 'High End' : 'Months', rng ? 'In or Above' : 'Chance'].map(h => '<b>' + h + '</b>').join('') +
+    rows.map(r => { const on = r[r.length - 1] === 1 && r.length > (rng ? 4 : 5) ? ' on' : ''; return '<span class="k' + on + '">' + r[0] + '</span>' + (rng ? r.slice(1, 4).map(v => '<span class="' + on + '">' + v + '</span>').join('') : '<span class="' + on + '">' + col(r[1]) + '</span><span class="' + on + '">' + r[2] + ' of ' + r[3] + '</span><span class="' + on + '">' + r[4] + '%</span>'); }).join('') + '</div><p>' + say + '</p>';
+}
+function dtPerfTap(a, ds) {                                // a plan turned over, a ready-made set of months, another setting: only the box it is in is drawn again
+  if (a === 'mpset') { if (DTP.set[ds.v]) DTPS.set = ds.v; const el = $('mp-set'); if (el) el.innerHTML = dtSetHtml(); }
+  else { if (a === 'mpdot') DTPS.m[ds.m][ds.j] = !DTPS.m[ds.m][ds.j]; else DTPS.m = DTPS_PRE[ds.v].map(w => Array.from({length: 10}, (_, i) => i < w)); const el = $('mp-toy'); if (el) el.innerHTML = dtToyHtml(); }
+  dtPerfOn();
+}
+function dtPerfOn() {
+  const W = DTPS.m.map(m => m.filter(Boolean).length).join();
+  document.querySelectorAll('[data-a="mppre"]').forEach(q => q.classList.toggle('on', DTPS_PRE[q.dataset.v].join() === W));
+  document.querySelectorAll('[data-a="mpset"]').forEach(q => { const on = q.dataset.v === DTPS.set; q.classList.toggle('on', on); q.setAttribute('aria-pressed', on); });
+}
+function dtPerf() {
+  const Y = DTP.you, step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>', ex = t => '<span class="label dtex">' + t + '</span>', part = (t, p) => '<div class="dtpart"><h2>' + t + '</h2><p>' + p + '</p></div>', li = rows => '<div class="dtli">' + rows.map(r => '<b>' + r[0] + '</b><p>' + r[1] + '</p>').join('') + '</div>';
+  const line = (lab, p, a, c) => '<span>' + lab + '</span><span class="r">' + p + '</span><b class="r' + (c || '') + '">' + a + '</b>', term = (t, v, p) => '<div class="mpt"><div class="spread"><b>' + t + '</b><b class="v">' + v + '</b></div><p>' + p + '</p></div>';
+  const lo = -12, hi = 60, X = v => ((v - lo) / (hi - lo) * 100).toFixed(1), row = q => { const [nm, p, a, b, r] = q, c = r > 0 ? 'gr' : r >= a ? 'am' : 'rd'; return '<div class="hmo"><span class="hname"><i class="hdot" style="background:var(--am)"></i>' + nm + '</span><span class="hn muted">' + dtPct(p) + '</span><span class="htrack"><i class="hzero" style="left:' + X(0) + '%"></i><i class="hband" style="left:' + X(a) + '%;width:' + (X(b) - X(a)).toFixed(1) + '%"></i><i class="hpred" style="left:' + X(p) + '%"></i><i class="hdot" style="left:' + X(r) + '%;background:var(--' + c + ')"></i></span><b class="hn ' + (r > 0 ? 'up' : 'dn') + '">' + dtPct(r) + '</b></div>'; };
+  return '<p class="dtlead">How The Model Performs, on the History tab, asks one question: if you had bought in past months with today’s settings, would you have made money?</p>' +
+    dtSec('dt-o', 'How It Works', '', step(1, 'Go back to a past month.') + step(2, 'Keep the slabs that pass your settings on Show.') + step(3, 'Spend your capital on them, at your ask under CL Value. Do this 200 times, each time with other slabs.') + step(4, 'Hold them. Then sell at the price each slab really had, less eBay’s fee.') + step(5, 'Compare what the app predicted with what happened.') +
+      '<p><b>A plan</b> is one of those 200 tries: the slabs your capital could buy that month. It takes 200 because nobody knows which slabs the vendors will have.</p>') +
+    dtSec('dt-o', 'Why ' + Y.n + ' Months Shows ' + Y.k, 'Your Screen', '<div class="dtbill mpb"><i class="y" style="flex-grow:' + Y.k + '"></i><i class="v" style="flex-grow:' + Y.pend + '"></i><i class="q" style="flex-grow:' + Y.red + '"></i></div><div class="dtkey bl mpb"><span><i class="y"></i>Finished: These Count</span><b>' + Y.k + '</b><span><i class="v"></i>Still Holding</span><b>' + Y.pend + '</b><span><i class="q"></i>Red Market: No Plan</span><b>' + Y.red + '</b></div>' +
+      '<p>With a ' + Y.h + '-month hold, the newest ' + Y.pend + ' months have not sold yet. The red months are skipped because Buy Only in a Green or Amber Market is on.</p><p class="dtnote">From 2022 to April 2024, every month was red. So looking back past May 2024 adds nothing while that switch is on.</p>') +
+    dtSec('dt-o', 'Your Screen, Line by Line', 'Dec 24', '<div class="dtout mpy"><div><div class="spread"><span><b class="hbig">23 of 23</b> <span class="muted">Months Profited</span></span><b class="up">100%</b></div><div class="hwon"><i style="width:100%"></i></div></div><div class="hsec htab"><span></span><span class="r hh">Predicted</span><span class="r hh">Actual</span>' +
+        line('Average ROI per 6-Month Hold', '+40.6%', '+56.3%', ' up') + line('Chance the Plan Profits', '85%', '100%') + line('Slabs That Profited', '81%', '85%') + line('Months in or Above Range', '90%', '100%') + '</div></div>' +
+      '<p><b>Predicted</b> is what the app would have told you that month. <b>Actual</b> is what really happened.</p>' +
+      term('Months Profited', '23 of 23', 'In each of the 23 finished months, the average of its 200 plans made money.') +
+      term('Average ROI per 6-Month Hold', '+56.3%', 'What a plan made for each dollar put in. It is for the whole 6 months, not a year, and averaged over the 23 months.') +
+      term('Chance the Plan Profits', '100%', 'How many of all the plans made money: 200 in each month, 4,600 in all. Predicted stops at 85%, because the app never says more than that.') +
+      term('Slabs That Profited', '85%', 'Every slab that passed, one by one. So 15% of the slabs lost money. The other slabs in the plan made up for them.') +
+      term('Months in or Above Range', '100%', 'How often a month ended inside the predicted range or better. Predicted is your Range setting, 90%. So 1 month in 10 may fall short.')) +
+    part('Months Profited or Chance?', 'They sound alike, but they count different things.') +
+    dtSec('dt-o', 'What Each One Counts', '', '<div class="dtdefs mpdf"><div class="dtdef"><span class="dtk">Months Profited</span><b>Counts Months</b><span class="small">Did the average of the 200 plans make money? One yes or no for each month.</span></div><div class="dtdef v"><span class="dtk">Chance the Plan Profits</span><b>Counts Plans</b><span class="small">How many of the 200 plans made money? 200 answers for each month.</span></div></div>' +
+      '<p>A month can count as profited even when many of its plans lost.</p><p><b>Look at Chance first.</b> At a show you get one plan, not the average of 200.</p>') +
+    dtSec('dt-o', 'Try It Yourself', 'Interactive', '<p>Each dot is a plan. Green made $1,000 and red lost $1,000. Tap a dot to change it.</p><div class="seg" role="group" aria-label="Start from">' + [['close', 'Close Months'], ['bad', 'One Bad'], ['good', 'All Good']].map(q => '<button data-a="mppre" data-v="' + q[0] + '">' + q[1] + '</button>').join('') + '</div><div class="dtout" id="mp-toy">' + dtToyHtml() + '</div>') +
+    dtSec('dt-o', 'Two Real Months', '2-Month Hold', '<div class="dtt c3">' + ['', 'Aug 2026', 'Aug 2025'].map((h, i) => '<b' + (i ? ' class="r"' : '') + '>' + h + '</b>').join('') + [['Average Plan', dtCol(1.3), dtCol(-2.7)], ['Month Profited', '<span class="up">Yes</span>', '<span class="dn">No</span>'], ['Winning Plans', '127 of 200', '32 of 200'], ['Chance', '64%', '16%']].map(r => r.map((c, i) => '<span class="' + (i ? 'r' : 'k') + '">' + c + '</span>').join('')).join('') + '</div>' +
+      '<p>August 2026 counts as a full win, yet 73 of its 200 plans lost money. August 2025 counts as a loss, yet 32 plans made money.</p>') +
+    part('The List of Months', 'Under the numbers, each month has its own line.') +
+    dtSec('dt-o', 'How to Read a Month', '2-Month Hold', '<div class="mprows"><div class="hmo hh"><span>Month</span><span class="hn">Predicted</span><span style="text-align:center">Range</span><span class="hn">Actual</span></div>' + DTP.mo.map(row).join('') + '</div>' +
+      li([['Blue Band', 'The range we predicted for one plan.'], ['White Line', 'The ROI we predicted.'], ['Big Dot', 'What the average plan really made. Green is a profit. Yellow is a loss inside the range. Red is a loss below it.'], ['Small Dot', 'The market that month: green, amber or red.']]) + '<p>Tap a month to see its slabs, and why each one passed.</p>') +
+    part('Your Show Settings', 'History always uses what is on your Show tab now. Change a setting there, and every month is worked out again.') +
+    dtSec('dt-o', 'Change One Setting', 'Interactive', '<div class="mpc" role="group" aria-label="Setting">' + Object.keys(DTP.set).map(k => '<button data-a="mpset" data-v="' + k + '">' + DTP.set[k][0] + '</button>').join('') + '</div><div class="dtout" id="mp-set">' + dtSetHtml() + '</div>' +
+      '<p class="dtnote">What really happened, with only that setting changed. Months is Months Profited, and Chance is Chance the Plan Profits. The highlighted row is the start: ' + DTP.base + '. January 2022 to November 2026, measured December 24. Your screen will differ.</p>') +
+    dtSec('dt-n', 'What Does Not Change It', '', li([['Buy First', 'The test buys slabs in a random order, not yours.'], ['eBay Shipping', 'It comes off your offer to the vendor, so ROI stays the same.'], ['eBay Check', 'Past months have no vendor listings to check.']])) +
+    dtSec('dt-n', 'How Much to Trust It', '', li([['Best Case', 'The app’s rules were built on these same months. Expect somewhat worse.'], ['Few Tests', 'Months overlap. With a 6-month hold, 23 months are more like 4 separate tests.'], ['Good Times', 'Since 2024, prices have mostly gone up.'], ['Big Plans', 'With $20,000, each test plan holds about 100 slabs. If you buy 20, luck plays a bigger part.'], ['Vendors', 'It assumes they sell at your ask. Many will not.'], ['CL Value', 'We only have it since October 2026. For older months, the last sale of the month stands in.']]) +
+      '<p>So 100% does not mean you cannot lose. Use it to compare settings, not as a promise.</p>') +
+    dtSec('dt-n', 'Records', 'Same Tab', '<p>Records, at the top of History, is something else: your own shows, not a test.</p>' + li([['Predicted', 'The ROI the app gave when you recorded the show.'], ['So Far', 'The ROI if you sold today.'], ['Net', 'The same, in dollars.']]));
+}
 const DETAILS = [
   {k: 'price', t: 'CL Price vs CL Value', s: 'What Each One Is and Which to Trust', c: '90,169,255', html: () => dtPrice() + dtUse()},
   {k: 'fraud', t: 'Detecting Fraud', s: 'Fake Slabs, Fake Prices and Bad Sellers', c: '240,112,112', html: () => dtFraud()},
   {k: 'kinds', t: 'The 13 Kinds', s: 'What They Are, and Chance, ROI and Range', c: '167,139,250', html: () => dtKinds()},
   {k: 'roi', t: 'ROI Per Slab', s: 'What It Depends On, With Two Real Slabs', c: '61,214,140', html: () => { setTimeout(dtKnobs, 0); return dtRoiPage(); }},
   {k: 'mix', t: 'Diversifying Portfolio', s: 'How Many Slabs, Which Ones and When', c: '79,201,196', html: () => dtMix()},
+  {k: 'perf', t: 'Model Performance', s: 'How History Works, and What Changes It', c: '240,150,90', html: () => { setTimeout(dtPerfOn, 0); return dtPerf(); }},
 ];
 
 /* ---------------- start ----------------
