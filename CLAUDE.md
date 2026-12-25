@@ -7089,6 +7089,13 @@ and the site password once), and the old screen's two other jobs kept as small b
   and 10%+ under it only 6% - and then the price has dropped to it (sold 9.9% under the CL price 2 months on, 50% made money); one low latest
   sale is luck (22% of the time; 1.6% under, 78%). Moving the 5 sales by the market index changes 1% and predicts no better. Test g139_t1.js.
 
+- **MOST YOU CAN PAY, BESIDE YOU PAY (2026-12-25 night, patch g140; phone app g78, sw.js ssc-v99).** Brett: "Yes, you can add the most you can pay. Add
+  it next to the you pay box. And the most you can pay will be whatever the shows tab says." A fourth price box on a slab's and a card's page
+  (kpisHtml -> mostHtml, mostPay): the vendor's price at which the slab's Total ROI is exactly Show's Min ROI at Show's hold ("For 10% Min ROI";
+  Min ROI 0: "To Break Even"), rounded down so that the price shown clears; the same whatever the ask is under and whatever price is typed. Green
+  while You Pay is at or under it, red over it; a dash without odds. The boxes stand two by two now (four in a row would not fit a phone).
+  Example: Mewtwo GX #78 PSA 8, 2 months: $612 at 10%, $674 at 0. Test site/g140_t1.js.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
