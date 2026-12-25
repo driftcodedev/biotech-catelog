@@ -136,6 +136,68 @@ def standard(days, prices, end):
     return None, None, int(len(window(days, prices, end, WINDOWS[-1])))
 
 
+# THE LAST FIVE SALES (2026-12-25, Brett: "when someone goes to open up their card in card ladder, they'll look at the price, but
+# they'll also be presented with the 5 most recent sales"; "I'm thinking we should do average for those 5 ... If I tell them, oh, the
+# Hodges of the 5, they're not going to know what that is"). The phone app's CL Price since g76: the plain average of the slab's
+# last N sales (Show's Sales in CL Price, 5 to start with), none older than RECENT_DAYS. Against the next 30 days' median, 74,694
+# month-ends 2024-01..2026-10 of lines with 3+ sales in the month and 48+ in the year: the average of the last 5 9.1% off (hl() of
+# them 8.7%), of the last 3 9.6%, the last sale alone 11.6%, standard() above 9.2%. standard() stays what the website shows, and
+# what the price checks and the model are measured on.
+RECENT_N, RECENT_DAYS = 5, 90
+_NAMED = re.compile(r"\b(PSA|CGC|BGS|BECKETT|SGC|TAG|ACE)\s*[-:]?\s*(?:GEM\s*(?:MINT|MT)\s*|MINT\s*|NM-?MT\s*|PRISTINE\s*|PERFECT\s*|GRADED\s*|GRADE\s*)?(10|[1-9](?:\.5)?)(?![\d./])", re.I)
+
+
+def recent_avg(days, prices, end, ns=(2, 3, 4, 5)):
+    """The average of the last n sales to day end, for each n (fewer when RECENT_DAYS holds fewer; nan: none)."""
+    lo, hi = np.searchsorted(days, end - RECENT_DAYS + 1, side="left"), np.searchsorted(days, end, side="right")
+    return [float(np.mean(prices[max(lo, hi - n):hi])) if hi > lo else float("nan") for n in ns]
+
+
+def named_grades(name):
+    """The graders and grades a sale's name says: {"PSA 8"}. A number the 80-character limit may have cut is not read."""
+    t = str(name or "")
+    out = {f"{'BGS' if g.upper() == 'BECKETT' else g.upper()} {n}" for g, n in _NAMED.findall(t)}
+    if len(t) >= 78 and out:
+        m = list(_NAMED.finditer(t))[-1]
+        if m.end() >= len(t) - 1:
+            out.discard(f"{m.group(1).upper()} {m.group(2)}")
+    return out
+
+
+def wrong_grade(name, gk):
+    """Does the sale's own name say another grade than the line it is filed under? (Brett: "sometimes Card Ladder mistakenly
+    puts a wrong grade of that card in their recent sales".) Only when it names one and never this one."""
+    g, k = gk.split("|", 1)
+    k = re.sub(r"[a-z]+$", "", k[1:]).replace("_", ".")
+    said = named_grades(name)
+    return bool(said) and re.fullmatch(r"\d+(\.\d)?", k) is not None and f"{g.upper()} {k}" not in said
+
+
+def last_sales(days, prices, mins, end, gk, names=None, n=RECENT_N):
+    """The slab's n newest sales, newest first: [[days before end, price, name or "", 1 = its name says another grade]]."""
+    hi, out = np.searchsorted(days, end, side="right"), []
+    for i in range(hi - 1, max(-1, hi - 1 - n), -1):
+        nm = (names or {}).get((int(mins[i]), int(round(float(prices[i]) * 100))), "")
+        out.append([int(end - days[i]), round(float(prices[i]), 2), nm, 1 if wrong_grade(nm, gk) else 0])
+    return out
+
+
+def load_recent_names(recent_dir, page):
+    """card-data cardladder/recent/ (tools/clingest/cl_recent.py) -> {page(pid): {gk: {(minute, cents): the sale's name}}}."""
+    out = {}
+    for f in sorted(glob.glob(os.path.join(recent_dir, "base*.jsonl.gz"))) + sorted(glob.glob(os.path.join(recent_dir, "*", "cl_recent_*.jsonl.gz"))):
+        with gzip.open(f, "rt", encoding="utf-8") as fh:
+            for line in fh:
+                r = json.loads(line)
+                D = out.setdefault(page(r.get("pid")), {})
+                for gk, L in (r.get("s") or {}).items():
+                    d = D.setdefault(gk, {})
+                    for m, p, nm in L:
+                        if nm:
+                            d[(int(m), int(round(float(p) * 100)))] = nm
+    return out
+
+
 def last_month(days, prices, last_m):
     """Last calendar month (YYYY-MM): (Hodges-Lehmann of its sales or None, how many)."""
     y, m = int(last_m[:4]), int(last_m[5:7])

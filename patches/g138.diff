@@ -1,0 +1,858 @@
+diff --git a/page/app/app.css b/page/app/app.css
+index a95d696b..89a4cd10 100644
+--- a/page/app/app.css
++++ b/page/app/app.css
+@@ -589,3 +589,26 @@ select.input{padding:0 8px;min-width:0;flex:1}
+ @media (max-width:389px){.lkbox{padding:12px 9px}.lkbox .kpis.two{gap:7px}.lkbox .kpis.two .kpi{padding:10px 6px}.lkbox .kpis.two .label{font-size:10.3px;letter-spacing:-.01em}.lkbox .kv{font-size:13px}.dtbars.lk .k{font-size:13px}}
+ @media (max-width:350px){.lkbox{padding:11px 7px}.lkbox .kpis.two{gap:6px}.lkbox .kpis.two .kpi{padding:9px 5px}.lkbox .kpis.two .label{font-size:9.2px;letter-spacing:-.02em}.lkbox .kv{font-size:12px}}
+ @media (max-width:330px){.lkbox .kpis.two .label{font-size:8.6px;letter-spacing:-.03em}.lkbox .kpis.two .kpi{padding:9px 4px}}
++
++/* Last 5 Sales, a section of a slab's and a card's page (g76) */
++.sec-last{--sc:94,206,140;--sl:#9FE0BC}
++.slist{margin:-10px -14px 0}
++.slrow{display:grid;grid-template-columns:34px 54px 82px 58px minmax(0,1fr);align-items:center;gap:0 6px;width:100%;min-height:44px;padding:0 12px 0 14px;border:0;border-bottom:1px solid #222A35;background:none;color:var(--tx);font:500 14px Inter,sans-serif;text-align:left;cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
++.slrow b{font:600 14.5px Inter,sans-serif}.slrow .sld{color:var(--mu);font-size:13px}.slrow .slg{font-size:12.5px;color:var(--mu)}
++.slrow .sln{font-size:12px;color:#7F8B99;overflow:hidden;text-overflow:ellipsis}
++.slsw{width:30px;height:18px;border-radius:9px;background:#39434F;position:relative;transition:background .12s}
++.slsw::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#C6CED8;transition:left .12s}
++.slrow.on .slsw{background:var(--gr)}.slrow.on .slsw::after{left:14px;background:#0D1117}
++.slrow:not(.on) b,.slrow:not(.on) .sld{color:#7F8B99}.slrow.bad .slg{color:var(--rdt);font-weight:600}
++.sec-last .kup{color:var(--grt)}.sec-last .kv:first-child{padding-top:2px}.sec-last .kv.one{padding:8px 0}
++.btn.slon{border-color:var(--gr);background:rgba(61,214,140,.12);color:var(--grt)}
++.btn.slon svg{width:16px;height:16px;vertical-align:-3px}
++@media (max-width:389px){.slrow{grid-template-columns:32px 50px 78px 54px minmax(0,1fr);font-size:13.5px;gap:0 5px}.slrow b{font-size:14px}}
++@media (max-width:340px){.slrow{grid-template-columns:30px 46px 72px 50px minmax(0,1fr);gap:0 4px;padding-right:8px}.slrow b{font-size:13px}.slrow .sld{font-size:12px}.slrow .slg{font-size:11.5px}}
++#szoom{position:fixed;inset:0;z-index:90;background:var(--bg);overflow:hidden}
++.szb{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;padding:16px 20px;display:flex;flex-direction:column;gap:10px}
++.szh{display:flex;align-items:center;justify-content:space-between;font:600 16px 'Space Grotesk',Inter,sans-serif}
++.szt{display:grid;grid-template-columns:max-content max-content minmax(max-content,1fr);gap:0 18px;font-size:15px;overflow:hidden;font-variant-numeric:tabular-nums;white-space:nowrap}
++.szt>*{padding:.7em 0;border-bottom:1px solid #222A35}.szt>span:first-child,.szt>span:nth-child(3n+1){color:var(--mu)}.szt .bad{color:var(--rdt)}
++@media (max-width:374px) { #sh-kpis .kpi:last-child .s { font-size:10px; letter-spacing:-.02em; white-space:nowrap; } }
++@media (max-width:349px) { #sh-kpis .kpi { padding-left:7px; padding-right:4px; } #sh-kpis .kpi:last-child .s { font-size:9.5px; letter-spacing:-.035em; } }
+diff --git a/page/app/app.js b/page/app/app.js
+index 099c2978..4f6f61c2 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -60,7 +60,7 @@ const capOf = fc => (fc && fc.cap) || FC_P_CAP;
+ const KEY_STORE = 'ssc-key', STATE_STORE = 'ssc-state-1';
+ const SCANQ = 'ssc-scan-q', SCANN = 'ssc-scan-n';   // cert links waiting for the collector / sent so far (scans.csv)
+ const READS_STORE = 'ssc-reads', SHOW_N = 'ssc-show-n', SYNC_STORE = 'ssc-sync', GSET_DAY = 'ssc-gset-day';   // the reads of the scans; shows recorded; Sync from website; the plan sent today (2026-11-14)
+-const DEFAULTS = {ebay: 'off', show: 'Saturday Card Show', capital: 10000, hold: 3, under: 10, ship: 5.2, bar: 55, slabs: 10, minSales: 3, minSales12: 48, minRoi: 15, gate: true, order: 'money', lens: 'main', kmode: 'min', kinds: 0, rng: 90};   // order: Buy first (money | chance); rng: Show's Range, % (2026-12-10; off the phone from g46, back as a typed box since g48); slabs: Slabs to buy (2026-12-21: it took the place of share - At most per slab, % - and minNet)
++const DEFAULTS = {ebay: 'off', show: 'Saturday Card Show', capital: 10000, hold: 3, under: 10, ship: 5.2, bar: 55, slabs: 10, minSales: 3, minSales12: 48, minRoi: 15, recent: 5, gate: true, order: 'money', lens: 'main', kmode: 'min', kinds: 0, rng: 90};   // order: Buy first (money | chance); rng: Show's Range, % (2026-12-10; off the phone from g46, back as a typed box since g48); slabs: Slabs to buy (2026-12-21: it took the place of share - At most per slab, % - and minNet)
+ // How the model did (History, g48; until then a card on Buys, 2026-12-10): the months, the replay, the month opened
+ const HMD_N = 'ssc-hmd-n';
+ const HMD = {n: Math.max(1, +LS.get(HMD_N, 12) || 12), doc: null, st: 'idle', err: '', key: '', res: null, busy: false, bad: '', mo: '', all: false};
+@@ -97,9 +97,9 @@ const capW = s => String(s).replace(/(^|[^A-Za-z0-9’'$.])([a-z][A-Za-z’']*)/
+ const titleCase = s => String(s || '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+ // numbers typed in Show's boxes are kept as typed ("10,000") and read as numbers where used
+ // the four stepped-or-typed boxes of Show: their limits [low, high, decimals], how they read, how a typed number is kept
+-const SET_LIM = {rng: [55, 95, 0], under: [0, 60, 1], bar: [5, 85, 1], slabs: [1, 999, 0], minSales: [0, 999, 0], minSales12: [0, 9999, 0], minRoi: [0, 500, 1]};   // the bar stops at the chance's cap (85%); minRoi (%): the minimum per slab, 0 = none; slabs: Slabs to buy
++const SET_LIM = {rng: [55, 95, 0], under: [0, 60, 1], bar: [5, 85, 1], slabs: [1, 999, 0], minSales: [0, 999, 0], minSales12: [0, 9999, 0], minRoi: [0, 500, 1], recent: [1, 5, 0]};   // the bar stops at the chance's cap (85%); minRoi (%): the minimum per slab, 0 = none; slabs: Slabs to buy
+ const setClamp = (k, n) => { const L = SET_LIM[k], f = Math.pow(10, L[2]); return Math.max(L[0], Math.min(L[1], Math.round(n * f) / f)); };
+-const setTxt = k => { const v = +S.settings[k] || 0; return k === 'minSales' || k === 'minSales12' || k === 'slabs' ? String(Math.round(v)) : (k === 'under' ? v.toFixed(1) : String(Math.round(v * 10) / 10)) + '%'; };
++const setTxt = k => { const v = +S.settings[k] || 0; return k === 'minSales' || k === 'minSales12' || k === 'slabs' || k === 'recent' ? String(Math.round(v)) : (k === 'under' ? v.toFixed(1) : String(Math.round(v * 10) / 10)) + '%'; };
+ const numSet = k => { const n = parseFloat(String(S.settings[k]).replace(/[$,\s]/g, '')); return isFinite(n) ? n : 0; };
+ let TOAST_T = 0;
+ function toast(msg) { const el = $('toast'); el.innerHTML = '<div class="toast">' + esc(msg) + '</div>'; clearTimeout(TOAST_T); TOAST_T = setTimeout(() => { el.innerHTML = ''; }, Math.min(9000, Math.max(3200, 55 * String(msg).length))); }   // (a long line stays long enough to read)
+@@ -286,6 +286,32 @@ async function fetchData(first, have) {
+   return new Uint8Array(await res.arrayBuffer());
+ }
+ const dataWait = () => DSTATE === 'loading' && !D;          // the card data is on its way: "Loading", never $0.00
++/* THE CL PRICE = THE AVERAGE OF THE LAST FEW SALES (g76, 2026-12-25). Brett: "when someone goes to open up their card in card ladder,
++   they'll look at the price, but they'll also be presented with the 5 most recent sales"; "in the Shows tab, we can have an option
++   where I select the number of most recent sales I would like to evaluate. By default, we will have it as 5"; "I'm thinking we should
++   do average for those 5 ... if I tell them, oh, the Hodges of the 5, they're not going to know what that is, nor are they going to know
++   how to calculate it". Until g74 it was the Hodges-Lehmann middle of the last 30 days (60, 90 when thin).
++   A row's 14th field (r[13]) = its last five sales, newest first: [days before the page's read, price, ...], a minus price where
++   the sale's name says another grade (never counted). recentApply writes the average of the first N of them that count, none older
++   than 90 days, over the row's CL price (r[2]), so everything that reads a row follows Show's Sales in CL Price; what the file said is
++   kept in r[14] = [the 30-day price, its window, its sales] - the price check is measured on that one. A row without the field (older
++   card data) keeps the file's price. cl_sales.py RECENT_N has the measurements. */
++const RECENT_DAYS = 90, recentN = () => { const n = Math.round(+S.settings.recent); return n >= 1 && n <= 5 ? n : DEFAULTS.recent; };
++const avgSales = P => P.length ? P.reduce((a, b) => a + b, 0) / P.length : null;
++function recentPrice(L, n) {                                // -> [the average of the last n sales that count, how many] or null
++  const P = []; for (let i = 0; L && i < L.length && P.length < n; i += 2) if (L[i + 1] > 0 && L[i] < RECENT_DAYS) P.push(L[i + 1]);
++  return P.length ? [r2(avgSales(P)), P.length] : null;
++}
++function recentApply(d) {
++  const n = recentN(); if (!d || !d.rows || d.nr === n) return;
++  if (d !== D) for (const k in SNAMES) delete SNAMES[k];     // new card data: the sale names are asked for again
++  for (const r of d.rows) {
++    if (!r[13]) continue;
++    if (!r[14]) r[14] = [r[2], r[3], r[4]];
++    const q = r[14][0] == null ? null : recentPrice(r[13], n); if (q) { r[2] = q[0]; r[4] = q[1]; } else { r[2] = r[14][0]; r[4] = r[14][2]; }
++  }
++  d.nr = n; KST.key = ''; DTG.key = ''; DTF.key = '';
++}
+ function buildIdx(d) {
+   const gk = d.gk, row = new Map(), spec = new Map(), list = [];
+   for (const r of d.rows) row.set(r[0] + '|' + gk[r[1]], r);
+@@ -321,7 +347,7 @@ async function dataTick() {
+     const doc = await decryptGz(buf, key);
+     let cs = null; try { const r = await fetch('certsales.bin', {cache: 'no-cache'}); if (r.ok) cs = await decryptGz(new Uint8Array(await r.arrayBuffer()), key); } catch (e) {}
+     if (KEY !== key || !dataIdle()) { DATA.tried = 0; return false; }   // something was opened meanwhile: again at the next quiet minute
+-    D = doc; IDX = buildIdx(doc); DSTATE = 'ok'; DERR = ''; DATA.at = Date.now(); DATA.tag = tag; KST.key = ''; demoFresh();
++    recentApply(doc); D = doc; IDX = buildIdx(doc); DSTATE = 'ok'; DERR = ''; DATA.at = Date.now(); DATA.tag = tag; KST.key = ''; demoFresh();
+     if (cs && cs.certs) CS = cs;
+     slabsArr().forEach(sl => { if (!sl.demo && (sl.look === 'wait' || (sl.look === 'manual' && sl.lookWhy === 'lock'))) sl.look = 'queued'; });
+     try { readsApply(); } catch (e) {}
+@@ -336,7 +362,7 @@ async function loadData(keyHex, first) {
+     const buf = await fetchData(first), kept = DATA.kept;
+     let doc;
+     try { doc = await decryptGz(buf, keyHex); } catch (e) { if (kept) return await loadData(keyHex); DSTATE = 'locked'; DERR = 'That password did not open the card data.'; KEY = null; LS.del(KEY_STORE); return false; }   // (a damaged copy on the phone: the network's)
+-    D = doc; IDX = buildIdx(doc); DSTATE = 'ok'; KEY = keyHex; LS.set(KEY_STORE, keyHex); DATA.at = kept ? 0 : Date.now(); DATA.tag = DATA.got; KST.key = ''; demoFresh();
++    recentApply(doc); D = doc; IDX = buildIdx(doc); DSTATE = 'ok'; KEY = keyHex; LS.set(KEY_STORE, keyHex); DATA.at = kept ? 0 : Date.now(); DATA.tag = DATA.got; KST.key = ''; demoFresh();
+     if (kept) setTimeout(dataTick, 2500);    // the phone's copy is on view: now the newer one, if there is one
+     loadCertSales(keyHex, first);
+     setTimeout(recFlush, 3000);              // recorded shows the website has not had yet
+@@ -465,8 +491,8 @@ const minRoiOf = () => kRule2() || S.settings.kmode !== 'hand' ? Math.max(0, +S.
+ const roiTest = () => kRule2() || minRoiOf() > 0;         // is there one at all (before g59: none by hand, none at 0)
+ const roiLow = x => roiTest() && !(x.roi != null && x.roi >= minRoiOf() - 1e-9);
+ // a row's going price over its value (the app's goingOf, with no "price looks fine" of a slab's own): Total ROI = this x (1 + Kind ROI) - 1
+-const rowMark = pk => !pk ? '' : pk[1].some(q => PK_HI.has(q[0])) ? 'hi' : pk[1].some(q => PK_LO.has(q[0])) ? 'lo' : '';
+-const rowRho = r => { const std = r[2], val = r[10] > 0 ? r[10] : std; return goingOf(std, val, rowMark(r[11])) / val; };
++const rowMark = (pk, r5) => !pk ? '' : pk[1].some(q => PK_HI.has(q[0])) ? 'hi' : !r5 && pk[1].some(q => PK_LO.has(q[0])) ? 'lo' : '';   // r5: the price is made of the last sales - lower ones are in it already (THE GOING PRICE)
++const rowRho = r => { const std = r[2], val = r[10] > 0 ? r[10] : std; return goingOf(std, val, rowMark(r[11], r[14])) / val; };
+ let KPEND_ON = false;
+ const kMask = () => {                                     // the ticked kinds (a phone that came from By minimums: ticked from them first, once the odds are here)
+   const s = S.settings;
+@@ -474,7 +500,7 @@ const kMask = () => {                                     // the ticked kinds (a
+   return (+s.kinds || 0) & 8191;
+ };
+ function kindCount() {                                    // the pool and each kind's slabs sold last month (kept until the minimums or the data change)
+-  const s = S.settings, fc = D.fc, minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0), key = [minS, minS12, D.built, fc.month, D.rows.length].join('|');
++  const s = S.settings, fc = D.fc, minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0), key = [minS, minS12, D.built, fc.month, D.rows.length, D.nr].join('|');
+   if (KST.key === key && KST.cnt) return KST.cnt;
+   const seen = new Set(), by = {};
+   let all = 0, band = 0, pool = 0;
+@@ -590,7 +616,7 @@ function calc(sl) {
+       name: c ? c[0] : a.subject ? titleCase(a.subject) : (sl.grader || '').toUpperCase() + ' ' + sl.cert,
+       sub: c ? (c[1] + (c[2] ? ' #' + String(c[2]).replace(/\/none$/, '') : '')) : a.brand ? titleCase(a.brand) + (a.num ? ' #' + a.num : '')
+         : sl.look === 'queued' || sl.look === 'looking' ? 'Waiting for its cert page…' : dataWait() ? 'Loading card data…' : 'Tap to find the card',
+-      std: r ? r[2] : null, win: r && r[3] ? r[3] + ' days' : null, n: r ? r[4] : null, n12: r ? r[5] : null, conf: r ? r[6] : null,
++      std: r ? r[2] : null, win: r && r[3] ? r[3] + ' days' : null, n: r ? r[4] : null, s30: r && r[14] ? r[14][0] : r ? r[2] : null, r5: !!(r && r[14]), n12: r ? r[5] : null, conf: r ? r[6] : null,
+       sold: r ? r[7] : null, pc: r ? r[8] : null, soldPC: r ? r[9] : null, clv: r ? r[10] : null, card: c, row: r, img: c ? c[7] : null, down: pgk !== sl.gk ? pgk : null,
+       pk: r && r[11] ? r[11] : null});   // pk: the price check [tier, signs] of the line it is priced on (the website's Suspect prices, 2026-12-09)
+     const fc = D && D.fc, li = fc && fc.sig && pgk ? IDX.lines.indexOf(pgk) : -1, sv = li >= 0 ? (fc.sig[String(sl.cid)] || {})[li] : null;
+@@ -608,7 +634,11 @@ function calc(sl) {
+   // x.dv stays the % under the value, x.d the % under the CL price. Show's ask is always under the value.
+   const std = x.std, val = x.clv > 0 ? x.clv : std;
+   x.val = val; x.onVal = x.clv > 0 && std != null;
+-  x.basis = x.onVal && sl.basis !== 'price' ? 'value' : 'price'; const base = x.basis === 'value' ? val : std; x.base = base;
++  // PICKED SALES (g76): sl.basis 'sales' = the % is under the average of the last sales left on (Last 5 Sales): a vendor who
++  // turns down the value and points at his recent sales
++  if (sl.basis === 'sales') withSales(sl, x);
++  x.basis = std != null && sl.basis === 'sales' && x.mid > 0 ? 'sales' : x.onVal && sl.basis !== 'price' ? 'value' : 'price';
++  const base = x.basis === 'sales' ? x.mid : x.basis === 'value' ? val : std; x.base = base;
+   if (std != null && sl.vp != null && sl.vp > 0) { x.pay = sl.vp; x.db = 1 - (sl.vp + ship) / base; }
+   else { x.db = (sl.vd != null ? sl.vd : s.under) / 100; x.pay = std != null ? base * (1 - x.db) - ship : sl.vp || null; }
+   x.dv = base === val || std == null || x.pay == null ? x.db : 1 - (x.pay + ship) / val;
+@@ -661,12 +691,16 @@ const pkOk = (sl, x) => { const o = sl.pkOk, p = x.pk; if (!o || !p) return fals
+    - susMark: a suspect (tier 2) is marked on its row and its sheet and stays in your buys - unless one of its signs is one
+      the history cannot test (copies unsold on eBay under the price: ak aw; the same slab sold again for less: cr rl): then it
+      is kept out as before (susOf).
++     SINCE g76 THE CL PRICE IS THE LAST FEW SALES THEMSELVES: a recent-sales-lower mark takes nothing off any more (it would count the
++     same low sales twice: a month later those slabs sold 3.5% over the going price of the average of 5 against the unmarked ones,
++     5% under it against the old 30-day price; 76,546 past slabs). The high-sales mark still does (5.2% under). The quarter fits
++     the average of 5 at every size of the gap (within 1.4%).
+    - "Price looks fine" on the sheet (sl.pkOk) counts the price as it is: no mark's cut, and back in your buys if kept out. */
+ const PK_HI = new Set(['an', 'fh', 'h2', 'ra', 'rw']), PK_LO = new Set(['nl', 'l2', 'lb', 'fl']), PK_NOHIST = new Set(['ak', 'aw', 'cr', 'rl']);
+ const pkOut = pk => !!(pk && pk[0] >= 2 && pk[1].some(q => PK_NOHIST.has(q[0])));            // a row's price check keeps it out (before any "looks fine")
+ const susMark = (sl, x) => !!(x.pk && x.pk[0] >= 2 && !pkOk(sl, x));               // marked "suspect price"
+ const susOf = (sl, x) => susMark(sl, x) && pkOut(x.pk);                                         // kept out of your buys
+-const markOf = (sl, x) => !x.pk || pkOk(sl, x) ? '' : x.pk[1].some(q => PK_HI.has(q[0])) ? 'hi' : x.pk[1].some(q => PK_LO.has(q[0])) ? 'lo' : '';
++const markOf = (sl, x) => !x.pk || pkOk(sl, x) ? '' : rowMark(x.pk, x.row && x.row[14]);
+ function goingOf(std, val, mark) {
+   if (!(std > 0)) return std;
+   const vs = val > 0 ? val / std : 1, w = mark === 'hi' ? (vs < 0.4 ? 0.75 : 0.5) : 0.25;
+@@ -1075,7 +1109,7 @@ function recFlush() {
+    A CHANGE on the sheet (the price, the status) goes into the record: its figures at once, the phone's store within half a
+    second, the website a few seconds after the last one (the same id: it replaces the record there). When it is the show still
+    on the Tables tab, the same slab there gets the same change - or the next Record Show would put the old price back. */
+-const REC_DEMO = 'ssc-rec-demo', REC_KEYS = ['st', 'vd', 'vp', 'vpTxt', 'mode', 'pkOk', 'basis'];
++const REC_DEMO = 'ssc-rec-demo', REC_KEYS = ['st', 'vd', 'vp', 'vpTxt', 'mode', 'pkOk', 'basis', 'soff'];
+ const RW = new Map(), RWQ = new Map();
+ let RW_ON = null, RW_LIVE = null;                          // the record standing in now; what it stands in for
+ function inRec(w, fn) {
+@@ -1226,6 +1260,7 @@ function gsetSoon(now) {
+   GSET_T = setTimeout(() => { if (!KEY) return; alSend({type: 'gset', t: nextT(), src: 'ph', v: planOut()}).then(() => LS.set(GSET_DAY, todayStr())).catch(() => {}); }, now ? 50 : 2000);
+ }
+ function planChanged(k) {                                 // a box changed by hand: it is yours again, and the website hears of it
++  if (k === 'recent') recentApply(D);                       // the CL prices follow at once
+   const sy = LS.get(SYNC_STORE, null);
+   if (sy && sy.vals && k in sy.vals) { delete sy.vals[k]; if (Object.keys(sy.vals).length) LS.set(SYNC_STORE, sy); else LS.del(SYNC_STORE); }
+   gsetSoon();
+@@ -1386,7 +1421,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g75';
++const APP_VERSION = 'g76';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -2354,8 +2389,8 @@ function rowHtml(o, P, withTable) {
+   else if (isSus && sl.st !== 'declined') { tag = 'Kept out'; tc = 't-check'; }
+   const mk = !isSus && susMark(sl, x);                     // a suspect price that still counts, at a lower selling price (g44)
+   const t = withTable ? tableOf(sl.t) || {} : null, s = S.settings;
+-  const onP = x.onVal && x.basis === 'price';               // this slab's % is under the CL price (its CL Price box is green)
+-  const ask = sl.vp != null ? 'Vendor ' + money(sl.vp) : sl.vd != null ? 'Vendor ' + sl.vd.toFixed(1) + '% Under' + (onP ? ' Price' : '') : 'At Your ' + s.under.toFixed(1) + '%' + (onP ? ' Under Price' : '');
++  const onP = x.basis === 'sales' ? ' Sales' : x.onVal && x.basis === 'price' ? ' Price' : '';   // this slab's % is under the picked sales, or the CL price (its CL Price box is green)
++  const ask = sl.vp != null ? 'Vendor ' + money(sl.vp) : sl.vd != null ? 'Vendor ' + sl.vd.toFixed(1) + '% Under' + onP : 'At Your ' + s.under.toFixed(1) + '%' + (onP ? ' Under' + onP : '');
+   const line2 = x.std == null ? (dataWait() ? '' : identified(sl) ? 'No Card Ladder Price' + (x.pc != null ? ' · PC ' + money(x.pc) : '') : x.known || sl.auth ? (sl.grader || '').toUpperCase() + (sl.cert ? ' ' + sl.cert : '') : '')
+     : (withTable ? 'Table ' + (t.n || '?') + ' · ' : '') + ask + ' · Pay ' + money(x.pay) + (x.down ? ' · Priced as ' + gkLabel(x.down) + ' ↓' : '');
+   return '<button class="row' + (inPlan ? ' buy' : '') + (sl.st === 'declined' ? ' gone' : '') + (few && !inPlan ? ' few' : '') + '" data-a="open" data-id="' + esc(sl.id) + '">' +
+@@ -2933,7 +2968,7 @@ function showHtml() {
+     '<div class="frow" style="margin-top:8px"><span>Capital</span><input class="input" style="width:140px;text-align:right" type="text" inputmode="decimal" value="' + esc(s.capital) + '" data-in="set:capital" aria-label="Capital"></div>' +
+     '<div class="field" style="padding:12px 0;border-bottom:1px solid #222A35"><span>Hold Before Selling</span><div class="seg" role="group" aria-label="Hold in months">' +
+     [0, 1, 2, 3, 4, 5, 6].map(h => '<button class="' + (s.hold === h ? 'on' : '') + '" data-a="hold" data-v="' + h + '"' + (h ? '' : ' title="No hold: sold the day you buy it - a check of the % under, not a forecast"') + '>' + (h ? h + ' Mo' : 'None') + '</button>').join('') + '</div></div>' +
+-    mini('under', 'Ask (% Under CL Value)') + mini('minRoi', 'Min ROI (Per Slab)') + kindsRowHtml() + slabsHtml() +
++    mini('under', 'Ask (% Under CL Value)') + mini('recent', 'Sales in CL Price') + mini('minRoi', 'Min ROI (Per Slab)') + kindsRowHtml() + slabsHtml() +
+     mini('minSales', 'Min Sales Last Month') + mini('minSales12', 'Min Sales Last Year') +
+     '<div class="frow"><span>eBay Shipping</span><input class="input" style="width:110px;text-align:right" type="text" inputmode="decimal" value="' + esc(s.ship) + '" data-in="set:ship" aria-label="eBay Shipping"></div>' +
+     '<div class="frow"><span>Buy Only in a Green or Amber Market</span><button class="btn" style="min-width:76px" data-a="gate">' + (s.gate ? 'On' : 'Off') + '</button></div>' +
+@@ -3027,9 +3062,9 @@ function drawSheet(sl) {
+ function kpisHtml(x) {
+   const pick = x.std != null && x.onVal, box = (k, lab, v, s) => { const on = x.std != null && x.basis === k, inner = '<div class="label">' + lab + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div>';
+     return pick ? '<button class="kpi kpick' + (on ? ' on' : '') + '" data-a="basis" data-v="' + k + '" aria-pressed="' + on + '" aria-label="' + lab + ': measure the percent on it">' + inner + '</button>' : '<div class="kpi' + (on ? ' on' : '') + '">' + inner + '</div>'; };
+-  return box('price', 'CL Price', money(x.std), x.std == null ? 'No Card Ladder Price' : (x.down ? gkLabel(x.down) + ' ↓ (Its Own Line Is Thin) · ' : '') + (x.n || '?') + ' Sales, ' + capW(x.win || '30 days')) +
++  return box('price', 'CL Price', money(x.std), x.std == null ? 'No Card Ladder Price' : (x.down ? gkLabel(x.down) + ' ↓ (Its Own Line Is Thin) · ' : '') + salesWord(x)) +
+     box('value', 'CL Value', x.clv > 0 ? money(x.clv) : '-', x.clv > 0 ? (x.conf ? 'Confidence ' + x.conf + '/5' : 'Card Ladder’s Value') : 'No Card Ladder Value') +
+-    '<div class="kpi"><div class="label">You Pay</div><div class="v">' + money(x.pay) + '</div><div class="s">' + (x.std == null ? '' : Math.abs(x.db * 100).toFixed(1) + '% ' + (x.db < -5e-4 ? 'Over ' : 'Under ') + (x.basis === 'value' ? 'Value' : 'Price')) + '</div></div>';
++    '<div class="kpi"><div class="label">You Pay</div><div class="v">' + money(x.pay) + '</div><div class="s">' + (x.std == null ? '' : Math.abs(x.db * 100).toFixed(1) + '% ' + (x.db < -5e-4 ? 'Over ' : 'Under ') + (x.basis === 'value' ? 'Value' : x.basis === 'sales' ? 'Sales' : 'Price')) + '</div></div>';
+ }
+ /* THE VENDOR'S PRICE, EASIER TO READ (g53, 2026-12-24; Brett circled the figures and the line under the buttons: "Could we maybe
+    make this part look a little better", then of the mock: "you may proceed with the full build"): one line a figure, named as on
+@@ -3090,9 +3125,79 @@ function chipsHtml(x) {
+   const cur = Math.round(x.db * 1000) / 10, s = S.settings;
+   return [6, 8, 10, 12, 14].map(p => '<button class="chipbtn' + (Math.abs(cur - p) < 0.05 ? ' on' : '') + (Math.abs(s.under - p) < 0.05 ? ' mine' : '') + '" data-a="pct" data-v="' + p + '">' + p + '%</button>').join('');
+ }
++/* LAST 5 SALES (g76, 2026-12-25; Brett: "that section will show the date of the most recent 5 sales and the price ... Then I can be left
++   with the option to toggle one or more ... it will show me the CL value % under ... and the new total ROI ... I'm given the option to
++   use that ROI for purchasing"; "maybe it could also show the name, because sometimes Card Ladder mistakenly puts a wrong grade";
++   "I would like the name to fit in one line ... if need be, I can do like a zoom"; of the bargaining: "first recommend to the vendor
++   the % on the basis of the most recent sale. They may reject when they see the 5 most recent sales ... I'll be given the
++   opportunity to select multiple ... and then provide them with a more reasonable %").
++   A row a sale: on or off, its day, its price, the grade its own name says (red: another grade, off from the start) and the start of
++   the name; See the Full Names lays the five out sideways over the whole screen. On to start with: the sales in the CL price. Under
++   them the average of the ones left on, how far the CL value is under it, what you would pay at your % under it and the Total ROI then
++   (what the slab sells for stays the CL price: bargaining does not change that). Use for the Vendor's Price: sl.basis 'sales'.
++   sl.soff / x.L5[].k: a sale switched by hand is kept by its day and price, so new sales coming in start on. */
++const salesWord = x => x.r5 || x.inv ? 'Last ' + (x.n === 1 ? 'Sale' : (x.n > 5 ? 5 : x.n || 5) + ' Sales') : (x.n || '?') + ' Sales, ' + capW(x.win || '30 days');
++const NAME_RX = /\b(PSA|CGC|BGS|BECKETT|SGC|TAG|ACE)\s*[-:]?\s*(?:GEM\s*(?:MINT|MT)\s*|MINT\s*|NM-?MT\s*|PRISTINE\s*|PERFECT\s*|GRADED\s*|GRADE\s*)?(10|[1-9](?:\.5)?)(?![\d.\/])/i;
++const nameGrade = t => { const m = NAME_RX.exec(t || ''); return m ? (/^beckett$/i.test(m[1]) ? 'BGS' : m[1].toUpperCase()) + ' ' + m[2] : ''; };
++const nameShort = t => String(t || '').replace(NAME_RX, ' ').replace(/^\s*(19|20)\d\d\s+/, '').replace(/pok[eé]mon( tcg| game| card)?/ig, ' ').replace(/[^\w\s#\/&'’.é-]/g, ' ').replace(/\s+/g, ' ').trim();   // the start of the name without what the page already says
++const salePrice = p => p < 10000 ? cents(p) : money(p);
++const dayBefore = (d, n) => { const t = Date.parse(d + 'T12:00:00Z'); return isFinite(t) ? new Date(t - n * 864e5).toISOString().slice(0, 10) : ''; };
++const readDay = x => (x.card && x.card[11]) || '';
++function last5(sl, x) {                                     // -> [{d day, p price, bad, k, on}] newest first, or null
++  const L = x.row && x.row[13]; if (!L || !L.length) return null;
++  const rd = readDay(x), off = sl.soff || {}, n = recentN(), out = [], seen = {}; let c = 0;
++  for (let i = 0; i < L.length; i += 2) {
++    const bad = L[i + 1] < 0, p = Math.abs(L[i + 1]), d = rd ? dayBefore(rd, L[i]) : '', k0 = (d || L[i]) + '|' + p, k = k0 + (seen[k0] ? '#' + seen[k0] : ''); seen[k0] = (seen[k0] || 0) + 1;
++    const inP = !bad && L[i] < RECENT_DAYS && c < n; if (inP) c++;                                   // in the CL price: on to start with
++    out.push({d, p, bad, k, on: off[k] == null ? inP : !off[k]});
++  }
++  return out;
++}
++const withSales = (sl, x) => { if (x.L5 === undefined) { x.L5 = x.std != null && !x.inv ? last5(sl, x) : null; x.mid = x.L5 ? r2(avgSales(x.L5.filter(q => q.on).map(q => q.p))) : null; } return x; };   // (only where they are shown or used: the Cards list prices thousands of slabs)
++const SNAMES = {};                                          // the names, a file for every card id % 128: {file: {card: {grade: [[day, price, name]]}}} | 'wait' | 'err'
++function saleNames(x) {                                     // -> [name or ''] for x.L5, or null while they are not here (asked for once)
++  const cid = x.sl.cid, f = cid % 128, at = SNAMES[f];
++  if (!at && KEY) {
++    SNAMES[f] = 'wait';
++    fetch('names/n' + f + '.bin', {cache: 'no-cache'}).then(async r => { SNAMES[f] = r.ok ? await decryptGz(new Uint8Array(await r.arrayBuffer()), KEY) : 'none'; }).catch(() => { SNAMES[f] = 'err'; setTimeout(() => { delete SNAMES[f]; }, 20000); }).then(() => {
++      const b = $('sh-sales'), sl = b && (openSl() || UI.cardSl); if (sl && sl.cid === cid) b.outerHTML = salesCard(sl, calc(sl)); });
++  }
++  if (!at || typeof at === 'string') return null;
++  const L = ((at[String(cid)] || {})[x.down || x.gk] || []).slice();
++  return x.L5.map(q => { const i = L.findIndex(n => n[0] === q.d && Math.abs(n[1] - q.p) < 0.006); return i < 0 ? '' : L.splice(i, 1)[0][2]; });
++}
++function salesFigs(sl, x) {                                 // the figures under the sales: at your % under the average of the ones left on
++  if (!(x.mid > 0)) return '<p class="note one" style="margin:0">Turn On at Least One Sale</p>';
++  const y = calc(Object.assign({}, sl, {basis: 'sales', vp: null})), n = x.L5.filter(q => q.on).length, u = x.clv > 0 ? 1 - x.clv / x.mid : null, on = x.basis === 'sales';
++  const kv = (k, v, id) => '<div class="kv one" id="' + id + '"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>', c = y.roi == null ? '' : y.roi >= 0 ? 'kup' : 'kdn';
++  return '<div>' + kv(n === 1 ? 'Price of 1 Sale' : 'Average of ' + n + ' Sales', '<b>' + money(x.mid) + '</b>', 'sl-mid') +
++      (u == null ? '' : kv('CL Value', Math.abs(u) < 5e-4 ? 'The Same' : Math.abs(u * 100).toFixed(1) + '% ' + (u > 0 ? 'Under' : 'Over') + ' It', 'sl-val')) +
++      kv('You Pay at ' + (y.db * 100).toFixed(1) + '% Under', money(y.pay), 'sl-pay') + kv('Total ROI', '<b class="' + c + '">' + sPct(y.roi) + '</b>', 'sl-roi') + '</div>' +
++    '<button class="btn' + (on ? ' slon' : '') + '" data-a="saleuse" id="sl-use" aria-pressed="' + on + '">' + (on ? ICON.check + ' Used for the Vendor’s Price' : 'Use for the Vendor’s Price') + '</button>';
++}
++function salesCard(sl, x) {
++  if (!withSales(sl, x).L5) return '';
++  const N = saleNames(x), rd = readDay(x), yr = rd.slice(0, 4), G = gkLabel(x.down || x.gk);
++  return '<div class="card stack sec sec-last" style="gap:10px" id="sh-sales"><div class="spread sechead"><span class="label">Last ' + x.L5.length + ' Sales</span>' + (rd ? '<span class="small muted one">As Of ' + dayShort(rd) + '</span>' : '') + '</div>' +
++    '<div class="slist">' + x.L5.map((q, i) => { const nm = N ? N[i] : '', g = nameGrade(nm);
++      return '<button class="slrow' + (q.on ? ' on' : '') + (q.bad ? ' bad' : '') + '" data-a="saletog" data-i="' + i + '" role="switch" aria-checked="' + q.on + '" aria-label="' + esc(money(q.p) + ' on ' + dayShort(q.d, 1)) + '"><i class="slsw"></i><span class="sld">' + (q.d ? dayShort(q.d) + (q.d.slice(0, 4) !== yr ? ' ’' + q.d.slice(2, 4) : '') : '-') + '</span><b>' + salePrice(q.p) + '</b><span class="slg">' +
++        (q.bad ? esc(g || 'Wrong Grade') : N ? esc(g || (nm ? 'No Grade' : '-')) : '') + '</span><span class="sln">' + esc(nm ? nameShort(nm) : N ? '' : SNAMES[sl.cid % 128] === 'wait' ? '…' : '') + '</span></button>'; }).join('') + '</div>' +
++    (x.L5.some(q => q.bad) ? '<p class="note" style="margin:0">Red: its name says another grade, not ' + esc(G) + '. It starts off.</p>' : '') +
++    (N && N.some(Boolean) ? '<button class="btn sm" data-a="salenames" id="sl-names">See the Full Names</button>' : '') + salesFigs(sl, x) + '</div>';
++}
++// the five names in full, one line each: laid sideways over the whole screen on an upright phone, as the Trend chart's
++function salesZoom() {
++  const old = $('szoom'), sl = openSl() || (UI.card ? UI.cardSl : null); if (old) old.remove(); if (!sl) return;
++  const x = withSales(sl, calc(sl)), N = x.L5 && saleNames(x); if (!N) return;
++  const vw = innerWidth, vh = innerHeight, turn = vh > vw, el = document.createElement('div'), yr = readDay(x).slice(0, 4); el.id = 'szoom'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'The last sales with their full names');
++  el.innerHTML = '<div class="szb"' + (turn ? ' style="width:' + vh + 'px;height:' + vw + 'px;transform:translate(' + vw + 'px,0) rotate(90deg)"' : '') + '><div class="szh"><b>' + esc(x.name) + ' · ' + esc(gkLabel(x.down || x.gk)) + '</b><button class="xbtn" aria-label="Close">' + ICON.x + '</button></div><div class="szt">' +
++    x.L5.map((q, i) => '<span class="' + (q.bad ? 'bad' : '') + '">' + dayShort(q.d) + (q.d.slice(0, 4) !== yr ? ' ’' + q.d.slice(2, 4) : '') + '</span><b class="' + (q.bad ? 'bad' : '') + '">' + salePrice(q.p) + '</b><span class="szn' + (q.bad ? ' bad' : '') + '">' + esc(N[i] || 'No Name on File') + '</span>').join('') + '</div></div>';
++  el.addEventListener('click', () => el.remove()); document.body.appendChild(el);
++  const t = el.querySelector('.szt'); for (let f = 15; f >= 8 && t.scrollWidth > t.clientWidth + 1; f -= 0.5) t.style.fontSize = f + 'px';
++}
+ // what the vendor asks (a % under or a price) and what comes of it: on a slab's sheet, and as a what-if on a card's (g42)
+ function priceCard(sl, x, foot) {
+-  const mode = sl.mode || 'pct', cur = Math.round(x.db * 1000) / 10, on = x.basis === 'value' ? 'CL Value' : 'CL Price';
++  const mode = sl.mode || 'pct', cur = Math.round(x.db * 1000) / 10, on = x.basis === 'value' ? 'CL Value' : x.basis === 'sales' ? 'Picked Sales' : 'CL Price';
+   return x.std == null ? '' : '<div class="card stack sec sec-price" style="gap:12px"><div class="spread sechead"><span class="label">The Vendor’s Price</span><div class="seg" style="width:150px" role="group" aria-label="Price as">' +
+       '<button class="' + (mode === 'pct' ? 'on' : '') + '" data-a="mode" data-v="pct">% Under</button><button class="' + (mode === 'usd' ? 'on' : '') + '" data-a="mode" data-v="usd">$ Price</button></div></div>' +
+       (mode === 'pct' ? '<div class="stepper"><button class="stepbtn" data-a="pctstep" data-d="-0.5" aria-label="Half a percent less">−</button><div class="stepval"><div class="pctwrap"><input class="pctin" type="text" inputmode="decimal" value="' + cur.toFixed(1) + '" data-in="pct" data-ch="pct" aria-label="Percent under the ' + on + '"><span class="pctsign">%</span></div><div class="small muted one" id="sh-on">Under ' + on + ' · Tap to Type</div></div><button class="stepbtn" data-a="pctstep" data-d="0.5" aria-label="Half a percent more">+</button></div>' +
+@@ -3108,7 +3213,7 @@ const certRow = sl => !sl.cert ? '' : '<div class="kv one" id="sh-cert"><span cl
+ function pricesCard(sl, x) {
+   const gap = x.clv && x.std ? x.clv / x.std - 1 : 0;
+   return '<div class="card sec sec-spec"><div class="sechead"><span class="label">Specifications</span></div>' + certRow(sl) +
+-    '<div class="kv one"><span class="k">Card Ladder Price</span><span class="v">' + money(x.std) + (x.std != null ? ' <span class="muted small">(' + (x.n || '?') + ' Sales, ' + esc(capW(x.win || '30 days')) + ')</span>' : '') + '</span></div>' +
++    '<div class="kv one"><span class="k">Card Ladder Price</span><span class="v">' + money(x.std) + (x.std != null ? ' <span class="muted small">(' + esc(salesWord(x)) + ')</span>' : '') + '</span></div>' +
+     '<div class="kv one"><span class="k">Card Ladder Value</span><span class="v">' + money(x.clv) + (x.conf ? ' (Confidence ' + x.conf + '/5)' : '') + (Math.abs(gap) >= 0.25 ? '<span class="flag">≠ CLV</span>' : '') + '</span></div>' +
+     (x.std != null && x.go != null ? '<div class="kv one"><span class="k">Expected to Sell For</span><span class="v">' + money(x.go) + (goCut(x) ? '' : ' <span class="muted small">(CL Price)</span>') + '</span></div>' : '') +
+     '<div class="kv one"><span class="k">PriceCharting (Reference)</span><span class="v">' + money(x.pc) + '</span></div>' +
+@@ -3137,7 +3242,7 @@ function lineRows(sl, x) {
+   }
+   const t1 = v => Math.round(v * 1000) / 10, gap = x.roi != null && q.roi != null ? (t1(x.roi) - t1(q.roi)) / 100 : null;
+   return '<div class="kv one" id="sh-line"><span class="k">Kind</span><span class="v">' + esc(word) + tags + '</span></div>' + kv('Kind’s Chance of Profit', q.chance == null ? '-' : pctS(q.chance)) +
+-    kv('Kind ROI', roiS(q.roi), 'sh-kroi') + kv('CL Price vs Value', roiS(gap), 'sh-gap') + kv('Total ROI', '<b>' + roiS(x.roi == null ? null : t1(x.roi) / 100) + '</b>', 'sh-troi');
++    kv('Kind ROI', roiS(q.roi), 'sh-kroi') + kv(x.basis === 'sales' ? 'CL Price vs Picked' : 'CL Price vs Value', roiS(gap), 'sh-gap') + kv('Total ROI', '<b>' + roiS(x.roi == null ? null : t1(x.roi) / 100) + '</b>', 'sh-troi');
+ }
+ // a recorded show's slab (g49): the same sheet, with what the record says of it on top. Left out: the eBay check (it asks about
+ // today) and finding another card or taking the slab off (the record's data holds the show's own cards only)
+@@ -3172,7 +3277,7 @@ function slabHtml(sl, x) {
+     idbox += '<div class="small muted" id="sh-nu" style="margin:-2px 2px 0">' + (sl.nu === 1 ? '✓ The name and ' + esc(G) + '’s own card number both point to this card.'
+       : '✓ Matched by ' + esc(G) + '’s own card number for this card.') + '</div>';
+   }
+-  return picHtml(sl, x) + idbox + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' + ebBox(sl) +
++  return picHtml(sl, x) + idbox + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' + ebBox(sl) + salesCard(sl, x) +
+     priceCard(sl, x, '<div class="status" role="group" aria-label="Status">' + status + '</div>' +
+       stripHtml(planCut(sl, x))) +
+     pricesCard(sl, x) + sellCard(sl, x) +
+@@ -3203,8 +3308,9 @@ function wkCell(fc, lm, yr) {                              // -> [cell, the year
+ }
+ function wkAhead(x) {                                      // the copies on eBay ahead of yours -> {k, known, at (the price they are counted against), cheap}
+   const a = x.row && x.row[12]; if (!a) return {k: 0, known: false, at: x.std, cheap: null};
++  const p5 = x.r5 ? recentPrice(x.row[13], 5) : null, at5 = p5 ? p5[0] : x.std;                    // the site counted them against the average of the last five sales, whatever Show says
+   if (a[0] > 0 && goCut(x) && a[2] != null && a[2] > x.go) return {k: 0, known: true, at: x.go, cheap: a[2], over: 1};
+-  return {k: a[0] || 0, known: true, at: x.std, cheap: a[2] != null ? a[2] : null, near: a[1]};
++  return {k: a[0] || 0, known: true, at: at5, cheap: a[2] != null ? a[2] : null, near: a[1]};
+ }
+ function wkOf(sl, x) {                                     // -> {w, m (0..1), days, n, ...} or null
+   if (x.inv || x.std == null) return null;
+@@ -3243,7 +3349,7 @@ function sellCard(sl, x) {
+   return '<div class="card stack sec sec-sell" style="gap:10px" id="sh-sell"><div class="spread sechead"><span class="label">Will It Sell?</span><span class="tag ' + tag[1] + '" id="sh-sell-tag">' + tag[0] + '</span></div>' +
+     '<div class="kpis two">' + tile('sh-sell-w', 'Buyer Within a Week', f.w) + tile('sh-sell-m', 'Buyer Within a Month', f.m) + '</div>' +
+     '<div>' + kv('Typical Wait', f.late ? 'Over ' + f.after + ' Days' : 'About ' + f.days + ' Day' + (f.days === 1 ? '' : 's') + (ah.k >= 3 ? ' or More' : ''), '', 'sh-sell-wait') +
+-      kv('Selling Price Used', money(ah.at), ah.over ? 'Expected Price' : 'CL Price') +
++      kv('Selling Price Used', money(ah.at), ah.over ? 'Expected Price' : ah.at === x.std ? 'CL Price' : 'Last 5 Sales') +
+       (ah.known ? kv('Cheaper Copies on eBay', ah.k, ['You’re Next', 'You’re 2nd', 'You’re 3rd', 'You’re 4th or Later'][Math.min(3, ah.k)], 'sh-sell-why') + (above == null ? '' : kv('Copies Priced Just Above', above))
+         : kv('Cheaper Copies on eBay', 'Not Tracked', x.std < 100 ? 'Under $100' : '', 'sh-sell-why')) +
+       kv('Based On', f.n.toLocaleString('en-US') + ' Similar Cases', '', 'sh-sell-base') + '</div>' +
+@@ -3257,10 +3363,10 @@ function sellCard(sl, x) {
+ const PK_STRONG = new Set(['nl', 'l2', 'an', 'ra', 'ak', 'cr']);                // one of these alone makes a suspect price (cl_sales.py STRONG_SIGNS)
+ function pkFacts(x) {                        // each sign -> [code, its name, [[label, value, small word]], what it means in plain words]
+   const p = x.pk; if (!p) return [];
+-  const m = money, std = x.std, gl = i => { const k = D && D.gk ? D.gk[i] : null; return k ? gkLabel(k) : ''; };
++  const m = money, std = x.s30 != null ? x.s30 : x.std, pw = x.r5 ? (parseInt(x.win, 10) || 30) + '-Day Price' : 'CL Price', gl = i => { const k = D && D.gk ? D.gk[i] : null; return k ? gkLabel(k) : ''; };
+   const rng = (a, b) => a === b ? m(a) : m(a) + ' to ' + m(b), pc = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%', of = q => q[1] + ' of ' + q[2], ofThe = q => q[1] + ' of the ' + q[2];
+   return p[1].map(q => { const c = q[0];
+-    return c === 'nl' ? [c, 'Newest Sales Are Lower', [['Two Newest Sales', m(q[1]) + ' · ' + m(q[2])], ['CL Price', m(std), '20%+ Above Them']],
++    return c === 'nl' ? [c, 'Newest Sales Are Lower', [['Two Newest Sales', m(q[1]) + ' · ' + m(q[2])], [pw, m(std), '20%+ Above Them']],
+         'The two newest sales (' + m(q[1]) + ' and ' + m(q[2]) + ') are well under the ' + m(std) + ' price. The price may already be on its way down.']
+       : c === 'l2' || c === 'lb' ? [c, 'Sales Well Under the Price', [['Low Sales', of(q)], ['They Sold For', rng(q[3], q[4]), '30%+ Under']],
+         ofThe(q) + ' sales behind the price (' + rng(q[3], q[4]) + ') are 30% or more under it. Buyers may be paying less than the price says.']
+@@ -3270,8 +3376,8 @@ function pkFacts(x) {                        // each sign -> [code, its name, [[
+         (gl(q[1]) ? gl(q[1]) + ' of this card' : 'The next grade up') + ' is ' + m(q[2]) + ', and this lower grade is ' + m(std) + '. A lower grade should not cost more than a better one.']
+       : c === 'ra' || c === 'rw' ? [c, c === 'ra' ? 'Rose Alone' : 'Rose More Than the Other Grades', [['This Grade, Past Year', pc(q[1])], ['The Card’s Other Grades', pc(q[2])]],
+         'This grade moved ' + pc(q[1]) + ' on the past year while the card’s other grades moved ' + pc(q[2]) + '. A grade that rises on its own comes back down more often.']
+-      : c === 'fh' ? [c, 'One Sale Far Above the Rest', [['Highest Sale', m(q[1])], ['CL Price', m(std)]], 'One sale (' + m(q[1]) + ') is far above the others and may be pulling the price up.']
+-      : c === 'fl' ? [c, 'One Sale Far Below the Rest', [['Lowest Sale', m(q[1])], ['CL Price', m(std)]], 'One sale (' + m(q[1]) + ') is far below the others.']
++      : c === 'fh' ? [c, 'One Sale Far Above the Rest', [['Highest Sale', m(q[1])], [pw, m(std)]], 'One sale (' + m(q[1]) + ') is far above the others and may be pulling the price up.']
++      : c === 'fl' ? [c, 'One Sale Far Below the Rest', [['Lowest Sale', m(q[1])], [pw, m(std)]], 'One sale (' + m(q[1]) + ') is far below the others.']
+       : c === 'rl' || c === 'cr' ? [c, c === 'rl' ? 'Same Slab Sold Again for Less' : 'Same Cert Sold Again for Less',
+         [['First Sale', m(q[1]), dayShort(q[3])], [c === 'rl' ? 'Same Slab Again' : 'Same Cert Again', m(q[2]), dayShort(q[4])]].concat(c === 'rl' ? [['First Sale in the Price?', 'No', 'Left Out']] : []),
+         'A copy of this card at this grade sold for ' + m(q[1]) + (q[3] ? ' on ' + dayShort(q[3]) : '') + '. The same slab sold again' + (q[4] ? ' on ' + dayShort(q[4]) : '') + ' for ' + m(q[2]) + '. That usually means the first sale did not go through, or was not a real sale.' +
+@@ -3479,7 +3585,7 @@ function renderOverlay() {
+ 
+ /* ---------------- what a tap does ---------------- */
+ function setSlab(id, fn) { const sl = S.slabs[id]; if (!sl) return; fn(sl); save(); render(); }
+-function setBasis(sl, v) { if (v === 'price') sl.basis = 'price'; else delete sl.basis; }   // what this slab's % is measured on: the CL value (the start) or the CL price
++function setBasis(sl, v) { if (v === 'price' || v === 'sales') sl.basis = v; else delete sl.basis; }   // what this slab's % is measured on: the CL value (the start), the CL price or the picked sales
+ function setPct(sl, v) { sl.vd = Math.max(0, Math.min(60, Math.round(v * 10) / 10)); sl.vp = null; sl.vpTxt = null; if (sl.st === 'new') sl.st = 'asked'; }
+ function paintSheetNumbers() {                // while typing: the numbers only, never the box being typed in
+   const sl = openSl(); if (!sl) return;
+@@ -3493,6 +3599,7 @@ function paintSheet(sl) {
+   if ($('sh-result')) $('sh-result').innerHTML = resultHtml(x);
+   if ($('sh-chips')) $('sh-chips').innerHTML = chipsHtml(x);
+   if ($('sh-ask')) $('sh-ask').innerHTML = askHtml(x);
++  if ($('sh-sales')) $('sh-sales').outerHTML = salesCard(sl, x);
+   if ($('sh-plan')) { const v = sl.virt ? cardVerdict(x) : planCut(sl, x); $('sh-plan').className = 'pstrip ' + v[0]; $('sh-plan').innerHTML = stripIn(v); }
+   kpisFit();
+ }
+@@ -3554,6 +3661,9 @@ async function act(a, ds, el) {
+     case 'mode': if (sl) { sl.mode = ds.v; save(); } break;
+     case 'pctstep': if (sl) { setPct(sl, Math.round(calc(sl).db * 1000) / 10 + parseFloat(ds.d)); save(); } break;
+     case 'basis': if (sl) { setBasis(sl, ds.v); save(); } break;
++    case 'saletog': if (sl) { const x = withSales(sl, calc(sl)), q = x.L5 && x.L5[+ds.i]; if (!q) return; sl.soff = Object.assign({}, sl.soff, {[q.k]: q.on ? 1 : 0}); save(); } break;   // one of the last sales on / off
++    case 'saleuse': if (sl) { if (calc(sl).basis === 'sales') setBasis(sl, 'value'); else { setBasis(sl, 'sales'); sl.vp = null; sl.vpTxt = null; } save(); } break;
++    case 'salenames': return salesZoom();
+     case 'pct': if (sl) { setPct(sl, parseFloat(ds.v)); save(); } break;
+     case 'resetask': if (sl) { sl.vd = null; sl.vp = null; sl.vpTxt = null; save(); } break;
+     case 'pkok': if (sl) { const x = calc(sl); if (x.pk && !pkOk(sl, x)) sl.pkOk = {s: x.std, c: x.pk[1].map(q => q[0]).join(','), t: Date.now()}; else delete sl.pkOk; save(); } break;   // a marked price counted as it is / marked again
+@@ -3655,7 +3765,7 @@ async function act(a, ds, el) {
+     case 'setslabs': s.slabs = setClamp('slabs', +ds.v || 10); save(); planChanged('slabs'); break;
+     case 'slabshow': { UI.slabsHow = !UI.slabsHow; const b = $('sb-exp'), q = $('sb-how'); if (b) b.hidden = !UI.slabsHow; if (q) { q.textContent = UI.slabsHow ? 'Hide the Explanation' : 'How Is This Worked Out?'; q.setAttribute('aria-expanded', String(!!UI.slabsHow)); } return; }
+     case 'bump': {
+-      const k = ds.k, d = +ds.d, step = {rng: 5, under: 0.5, bar: 5, slabs: 1, minSales: 1, minSales12: 6, minRoi: 1}[k];   // minRoi: steps of 1 (the Kinds pop-up, 2026-12-20; it was 5)
++      const k = ds.k, d = +ds.d, step = {rng: 5, under: 0.5, bar: 5, slabs: 1, minSales: 1, minSales12: 6, minRoi: 1, recent: 1}[k];   // minRoi: steps of 1 (the Kinds pop-up, 2026-12-20; it was 5)
+       KST.note = '';
+       if (!step) break;
+       const cur = +s[k] || 0;
+@@ -3785,7 +3895,9 @@ async function hmdLoad() {
+    % out is under it), Min ROI on its TOTAL ROI; its result is what the slab's price really was a hold later, after the fee,
+    on that same outlay (dp: the % out is under the CL price). A file from before has neither: value = price, as it was. */
+ function hmdBuy(c, P) {
+-  const std = c[2], val = c.length > 13 && c[13] > 0 ? std * c[13] / 1000 : std, out = val * (1 - P.disc), go = c.length > 13 ? goingOf(std, val, c[14] === 2 ? 'hi' : c[14] === 1 ? 'lo' : '') : std;
++  const std = c[2], val = c.length > 13 && c[13] > 0 ? std * c[13] / 1000 : std, out = val * (1 - P.disc);
++  const m5 = c.length > 18 ? (P.nr === 1 ? c[13] : c[13 + P.nr]) : 0, cl = m5 > 0 ? std * m5 / 1000 : std;   // the CL price as Show makes it (g76): the average of the last P.nr sales as that month ended (c[15..18]: 2, 3, 4, 5); a file from before: the month's price
++  const go = c.length > 13 ? goingOf(cl, val, c[14] === 2 ? 'hi' : c[14] === 1 && !m5 ? 'lo' : '') : std;
+   return {std, val, out, buy: out - P.ship, go, dg: 1 - out / go, dp: 1 - out / std};
+ }
+ const hmdReal = r => netOf(r.std, r.y, r.dp);              // what it really made: the price a hold later, less the fee, less the outlay
+@@ -3851,7 +3963,7 @@ function hmdCell(doc, mi, h, P) {
+ function hmdPlan() {                                      // Show's variables as the replay takes them; key: what a run stands for
+   const doc = HMD.doc, s = S.settings, h = Math.max(1, +s.hold || 0);
+   const P = {cap: numSet('capital'), disc: (+s.under || 0) / 100, ship: numSet('ship'), share: Math.min(1, 2 / slabsN()), bar: kHand() ? 0 : Math.min(capOf(D && D.fc), (+s.bar || 0) / 100), hand: kHand(), kinds: kHand() ? kMask() : 0,
+-             minR: minRoiOf(), roi: roiTest(), minS: Math.max(0, +s.minSales || 0), minS12: Math.max(0, +s.minSales12 || 0), gate: !!s.gate, order: s.order === 'chance' ? 'chance' : 'money', c: rngC()};
++             minR: minRoiOf(), roi: roiTest(), minS: Math.max(0, +s.minSales || 0), minS12: Math.max(0, +s.minSales12 || 0), nr: recentN(), gate: !!s.gate, order: s.order === 'chance' ? 'chance' : 'money', c: rngC()};
+   return {P, h, N: Math.min(HMD.n, doc.months.length), key: JSON.stringify(P) + '|' + h + '|' + HMD.n + '|' + doc.t};
+ }
+ function hmdRun() {                                      // the last N months at Show's plan; kept until the plan or N changes
+@@ -4400,7 +4512,7 @@ function rowOut(r, gk, minS, minS12) {
+   const fc = D.fc, li = fc && fc.sig ? IDX.lines.indexOf(gk) : -1;
+   return li < 0 || (fc.sig[String(r[0])] || {})[li] == null;
+ }
+-const cardsKey = () => { const s = S.settings; return JSON.stringify([s.under, s.hold, s.bar, s.minRoi, s.minSales, s.minSales12, s.kmode, s.kinds, s.gate, s.order, numSet('ship')]); };
++const cardsKey = () => { const s = S.settings; return JSON.stringify([s.under, s.hold, s.bar, s.minRoi, s.minSales, s.minSales12, s.kmode, s.kinds, s.gate, s.order, numSet('ship'), recentN()]); };
+ const foldTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+ // Buy first, as on Show (plan()'s order): the return on the money, or the chance of profit
+ const gByChance = (a, b) => (Math.round(b.ch * 100) - Math.round(a.ch * 100)) || ((b.pct || 0) - (a.pct || 0)) || ((b.std || 0) - (a.std || 0));
+@@ -4533,7 +4645,7 @@ function cardSheetHtml(sl, x) {
+     : '<button class="btn primary" data-a="cardpick" id="card-add">Add to a Table</button>';
+   return picHtml(sl, x) + '<div class="stack" style="gap:6px"><span class="label">Grade · ✓ Could Be Bought at Your Ask</span><div class="gradepick" id="card-gks">' +
+       ((o && o.gs) || []).map(g => '<button class="' + (g.gk === sl.gk ? 'on' : '') + '" data-a="cardgk" data-v="' + g.gk + '">' + esc(gkLabel(g.gk)) + (g.ok ? ' ✓' : '') + '</button>').join('') + '</div></div>' +
+-    rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
++    rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' + salesCard(sl, x) +
+     priceCard(sl, x, stripHtml(v)) +
+     add + pricesCard(sl, x) + sellCard(sl, x) + pkCard(sl, x);
+ }
+@@ -4541,7 +4653,7 @@ function cardAddTo(id) {                                   // the slab on the ta
+   const c = UI.cardSl, back = !!UI.cardAdd; if (!UI.card || !c) return;
+   const tid = id === 'new' ? newTable() : id, T = tableOf(tid); if (!T) return;
+   const sl = {id: 's' + (S.seq++) + '-' + Date.now().toString(36), t: tid, grader: c.grader, cert: '', at: Date.now(), look: 'ok', how: 'name', byName: 1, mode: c.mode, vd: c.vd, vp: c.vp, st: c.st, cid: c.cid, gk: c.gk};
+-  if (c.vpTxt != null) sl.vpTxt = c.vpTxt; if (c.pkOk) sl.pkOk = c.pkOk; if (c.basis) sl.basis = c.basis;
++  if (c.vpTxt != null) sl.vpTxt = c.vpTxt; if (c.pkOk) sl.pkOk = c.pkOk; if (c.basis) sl.basis = c.basis; if (c.soff) sl.soff = c.soff;
+   S.slabs[sl.id] = sl; save();
+   const one = mergeNamed(true).some(q => q.b === sl.id), nm = (D.cards[String(c.cid)] || [''])[0];
+   UI.card = null; UI.cardPick = false;
+@@ -4605,17 +4717,15 @@ function detHtml() {
+ // a box of a page: its name on the tinted bar, as the sections of a slab's page
+ const dtSec = (cls, name, tag, body) => '<div class="card stack sec ' + cls + '"><div class="sechead spread"><span class="dth">' + name + '</span>' + (tag ? '<span class="dttag">' + tag + '</span>' : '') + '</div>' + body + '</div>';
+ 
+-/* 1. CL PRICE VS CL VALUE. The CL Price = cl_sales.py standard() / hl(): 30 days, else 60, else 90, 3 sales at least; past 60
+-   sales the plain median. The CL Value = Card Ladder's own help pages ("What is Card Ladder Value", the white paper, the
+-   algorithm for graded cards without a Ladder Profile), said in our words. The accuracy figures = card-data research E173 (few
+-   of a busy month's sales against the whole month's; the last sale standing in for the value) and E180 (who closes the gap).
++/* 1. CL PRICE VS CL VALUE. The CL Price = THE CL PRICE = THE AVERAGE OF THE LAST FEW SALES above (g76; until then the Hodges-Lehmann
++   middle of 30 days). The CL Value = Card Ladder's own help pages ("What is Card Ladder Value", the white paper, the
++   algorithm for graded cards without a Ladder Profile), said in our words. The accuracy figures = card-data research E186 (a few
++   of a busy month's sales against the whole month's; one sale standing in for the value) and E186 F (who closes the gap).
+    The five sales are made up; every other figure of the example is worked out here from them. */
+ const DT_SALES = [100, 96, 110, 104, 150], DT_INDEX = [10000, 10200];
+ function dtPrice() {
+-  const X = DT_SALES.slice().sort((a, b) => a - b), n = X.length, L = DT_SALES[n - 1], usd = v => '$' + Math.round(v);
+-  const P = []; X.forEach((a, i) => X.slice(i).forEach(b => P.push((a + b) / 2))); P.sort((a, b) => a - b);
+-  const mid = P[(P.length - 1) / 2], low = P.filter(v => v < mid).length, avg = X.reduce((a, b) => a + b, 0) / n, val = L * DT_INDEX[1] / DT_INDEX[0], nf = v => v.toLocaleString('en-US');
+-  // the picture: five sales, the price through the middle of them, the value up with the last one
++  const n = DT_SALES.length, L = DT_SALES[n - 1], usd = v => '$' + Math.round(v), sum = DT_SALES.reduce((a, b) => a + b, 0), mid = sum / n, val = L * DT_INDEX[1] / DT_INDEX[0], nf = v => v.toLocaleString('en-US');
++  // the picture: five sales, the price through their average, the value up with the last one
+   const y = v => 24 + (160 - v) * 1.6, x = i => 34 + i * 68, tx = (X1, Y1, t, c, a) => '<text x="' + X1 + '" y="' + Y1 + '" class="' + c + '" text-anchor="' + (a || 'middle') + '">' + t + '</text>';
+   const pic = '<svg class="dtpic" viewBox="0 0 340 172" role="img" aria-label="Five sales: ' + DT_SALES.map(usd).join(', ') + '. The CL Price is ' + usd(mid) + ', the CL Value ' + usd(val) + '.">' +
+     '<line x1="8" x2="332" y1="' + y(mid) + '" y2="' + y(mid) + '" class="lp"/><line x1="8" x2="332" y1="' + y(val) + '" y2="' + y(val) + '" class="lv"/>' +
+@@ -4625,24 +4735,21 @@ function dtPrice() {
+   const def = (c, t, a, b) => '<div class="dtdef ' + c + '"><span class="dtk">' + t + '</span><b>' + a + '</b><span class="small muted">' + b + '</span></div>';
+   const row = (k, a, b) => '<span class="k">' + k + '</span><span>' + a + '</span><span>' + b + '</span>';
+   const step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>';
+-  const grid = '<div class="dtgrid" style="grid-template-columns:repeat(' + (n + 1) + ',minmax(0,1fr))"><span></span>' + X.map(v => '<b>' + usd(v) + '</b>').join('') +
+-    X.map((a, i) => '<b>' + usd(a) + '</b>' + X.map((b, j) => j < i ? '<span></span>' : '<i class="' + ((a + b) / 2 === mid ? 'on' : '') + '">' + usd((a + b) / 2) + '</i>').join('')).join('') + '</div>';
+   const bar = (c, v) => '<span class="dtbar ' + c + '"><i style="width:' + (v * 8.6) + '%"></i><em>' + v.toFixed(1) + '%</em></span>';
+-  const more = [[3, 4.7, 7.9], [5, 3.5, 8.2], [10, 2.4, 8.6], [20, 1.4, 8.7]];
+-  return '<p class="dtlead">Both say what a slab is worth today. CL Price uses all the recent sales. CL Value uses only the latest one.</p>' +
++  const more = [7.7, 5.7, 4.7, 4.2, 3.8];                   // the typical miss of an average of 1, 2, 3, 4, 5 sales
++  return '<p class="dtlead">Both say what a slab is worth today. CL Price averages the last 5 sales. CL Value uses only the latest one.</p>' +
+     '<div class="card stack"><span class="label">Example: Five Sales of One Slab</span>' + pic +
+-      '<div class="dtdefs">' + def('p', 'CL Price', 'The middle of all recent sales', 'This app works it out. Your predicted profit starts from it.') + def('v', 'CL Value', 'The latest sale, moved with the market', 'Card Ladder sets it. Vendors usually price from it.') + '</div></div>' +
++      '<div class="dtdefs">' + def('p', 'CL Price', 'The average of the last 5 sales', 'This app works it out. Your predicted profit starts from it.') + def('v', 'CL Value', 'The latest sale, moved with the market', 'Card Ladder sets it. Vendors usually price from it.') + '</div></div>' +
+     dtSec('dt-n', 'Why CL Price Is More Accurate', '', '<div class="dttab"><span></span><b class="p">CL Price</b><b class="v">CL Value</b>' +
+-      row('Sales Used', 'All Recent', 'Latest Only') + row('One Odd Sale', 'Small Effect', 'Full Effect') + row('Typical Miss', '2.4%', '8.6%') + row('Within 10%', '96%', '56%') + row('Off by 20%+', '0.3%', '19%') + '</div>' +
+-      '<p>When the two differ, the value usually comes back to the price. It covers about 80% of the gap within a month.</p>' +
+-      '<p class="dtnote">From 160,000 tests: 10 sales of a busy slab against its whole month of sales. The latest sale stands in for CL Value, which usually matches it.</p>') +
+-    dtSec('dt-p', 'How CL Price Is Calculated', 'Hodges-Lehmann', '<div class="dtform"><span>CL Price</span><span>=</span><span>median of</span><span class="frac"><i>x<sub>i</sub> + x<sub>j</sub></i><i>2</i></span></div>' +
+-      '<p class="dtnote dtc">x is a sale. Every pair counts, and each sale is also paired with itself.</p>' +
+-      step(1, 'Take the last 30 days of sales. With fewer than 3, look back 60 days, then 90.') + step(2, 'Average every pair of sales.') + step(3, 'Sort the averages. The middle one is the CL Price.') +
+-      '<span class="label dtex">Example: The Average of Every Pair</span>' + grid +
+-      '<div class="dtsplit"><span>' + low + ' Lower</span><b>' + usd(mid) + '</b><span>' + (P.length - low - 1) + ' Higher</span></div>' +
+-      '<p>A plain average says ' + usd(avg) + ', because the ' + usd(L) + ' sale pulls it up.</p>' +
+-      '<p class="dtnote">Fewer than 3 sales in 90 days: no CL Price. More than 60 sales: the middle sale itself, which is nearly the same.</p>') +
++      row('Sales Used', 'Last 5', 'Latest Only') + row('One Odd Sale', '1/5 Effect', 'Full Effect') + row('Typical Miss', '3.8%', '7.7%') + row('Within 10%', '86%', '60%') + row('Off by 20%+', '3%', '16%') + '</div>' +
++      '<p>When the two differ, the value usually comes back to the price. It covers about 90% of a big gap within a month.</p>' +
++      '<p class="dtnote">From 160,000 tests: 5 sales of a busy slab against its whole month of sales. One sale stands in for CL Value, which usually matches the latest one.</p>') +
++    dtSec('dt-p', 'How CL Price Is Calculated', 'Average', '<div class="dtform"><span>CL Price</span><span>=</span><span class="frac"><i>Last 5 Sales Added Up</i><i>5</i></span></div>' +
++      step(1, 'Take the last 5 sales, none older than 90 days.') + step(2, 'Leave out a sale whose name says another grade.') + step(3, 'Add them up and divide by how many there are.') +
++      '<span class="label dtex">Example: The Five Sales Above</span><div class="dtsum"><span>' + usd(sum) + ' ÷ ' + n + ' =</span><b>' + usd(mid) + '</b></div>' +
++      '<p>The ' + usd(L) + ' sale pulls it up. Without it, the average is ' + usd((sum - L) / (n - 1)) + '.</p>' +
++      '<p><b>Sales in CL Price</b> on Show sets how many sales count, from 1 to 5. Slabs to Buy and History follow it.</p>' +
++      '<p class="dtnote">Fewer than 3 sales in 90 days: no CL Price. Before, it was the middle of the last 30 days of sales. An average of 5 is about as accurate, and a vendor can check it.</p>') +
+     dtSec('dt-v', 'How CL Value Is Calculated', 'Card Ladder', '<div class="dtform"><span>CL Value</span><span>=</span><span>Latest Sale</span><span>×</span><span class="frac"><i>Index Today</i><i>Index on Sale Day</i></span></div>' +
+       '<p class="dtnote dtc">The index follows all of that Pokémon’s cards.</p>' +
+       '<span class="label dtex">Example: The Index Rose ' + Math.round((DT_INDEX[1] / DT_INDEX[0] - 1) * 100) + '% Since the Sale</span>' +
+@@ -4651,10 +4758,10 @@ function dtPrice() {
+       '<span class="label dtex">Confidence: How Recent the Latest Sale Is</span>' +
+       '<div class="dtconf">' + [[5, '2 Weeks'], [4, '1 Month'], [3, '3 Months'], [2, '6 Months'], [1, 'Older']].map(c => '<span style="--o:' + (c[0] * 0.09).toFixed(2) + '"><b>' + c[0] + '</b>' + c[1] + '</span>').join('') + '</div>' +
+       '<p class="dtnote">A 5 means the sale is recent. It does not mean the value is right. For some cards, Card Ladder first drops sales far out of line.</p>') +
+-    dtSec('dt-n', 'How the Number of Sales Matters', '', '<p>More sales make CL Price more accurate. CL Value does not improve, because it always uses one sale.</p>' +
++    dtSec('dt-n', 'How the Number of Sales Matters', '', '<p>Each extra sale makes CL Price more accurate. CL Value always uses one.</p>' +
+       '<div class="spread dtleg"><span class="label">Typical Miss</span><span><i class="p"></i>CL Price<i class="v"></i>CL Value</span></div>' +
+-      '<div class="dtbars">' + more.map(m => '<span class="k">' + m[0] + ' Sales</span><span>' + bar('p', m[1]) + bar('v', m[2]) + '</span>').join('') + '</div>' +
+-      '<p>With 3 sales, about 1 CL Price in 20 is off by 20% or more. The Min Sales boxes on Show guard against that.</p>');
++      '<div class="dtbars">' + more.map((m, i) => '<span class="k">' + (i + 1) + (i ? ' Sales' : ' Sale') + '</span><span>' + bar(i ? 'p' : 'v', m) + '</span>').join('') + '</div>' +
++      '<p>With 5 sales, about 1 CL Price in 40 is off by 20% or more. With 1 sale, it is 1 in 6. So keep Sales in CL Price at 5.</p>');
+ }
+ /* 1b. USING THE GAP (g67, 2026-12-24; added under what was there, which is unchanged). Brett: "I don't know how many cards of our
+    pool have a CL value below CL price or vice versa ... maybe I can use this to my advantage and buy cards when the CL price is
+@@ -4662,11 +4769,12 @@ function dtPrice() {
+    profit ... should I apply it to all kinds ... I want to know if the number of cards that have been sold matters. I want to
+    know if I'll be able to sell it at the CL price after a 2-month hold ... show any math that's involved, show the tables".
+    "Price 10%+ Above" = ln(price / value) over ln 1.1 everywhere; "Value 10%+ Above" = the same the other way.
+-   THE FIGURES (card-data research; the latest sale of a month stands in for the value before 2026-10-29): what sold next = E181
+-   A / B (two tests: the very next sale after a read, 2 days on at the median, with Card Ladder's own values; the next month's price, with the stand-in); the three groups and selling by the gap = E181 C (73,205 buys 2022-01 on, every month and kind, 0.9 x the value paid,
+-   sold 2 months on at that month's CL price less the fee); the steps of the gap, where the sale lands, kind by kind and by
+-   the month's sales = E182; the value moving 82% and the price 16% of a gap = E180. The pool today is counted here, live. */
+-const DTG = {key: '', v: null}, DTG_EX = [676.38, 612.75], DTG_EXN = 700;   // the example of a miss: Pikachu #SWSH020 (PriceCharting 1098357) PSA 10, September 2026's CL price and value, October's CL price
++   THE FIGURES (card-data research E186, with the CL price of g76 = the average of the last 5 sales; the latest sale stands in for
++   the value before 2026-10-29): what sold next = B / C (the very next sale after a read, 2 days on at the median, with Card
++   Ladder's own values; the next month's middle price, with the stand-in); the groups, the steps of the gap, where the sale lands, by
++   the month's sales = D (84,963 buys 2022-01 on, every kind, 0.9 x the value paid, sold 2 months on at that month's middle price
++   less the fee); kind by kind = E186 kinds (72,709 buys); selling by the gap and who closes it = F. The pool today is counted here, live. */
++const DTG = {key: '', v: null}, DTG_EX = [640.07, 612.75], DTG_EXN = 700;   // the example of a miss: Pikachu #SWSH020 (PriceCharting 1098357) PSA 10, the end of September 2026's CL price and value, the middle of October's 27 sales
+ function dtGapNow() {                                      // the pool today by the gap, in slabs sold last month: kindCount's pool (one line once, $50-5,000, your sales minimums, not kept out for its price) with a value on file
+   if (!D || !D.rows || !IDX) return null;
+   const s = S.settings, fc = D.fc, minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0), sig = fc && fc.sig, mask = sig && fc.tables ? kMask() : 0;
+@@ -4706,45 +4814,51 @@ function dtUse() {
+   const V = 100, pay = V * 0.9, ex = [100, 110, 120].map(P => { const keep = P * (1 - FEE); return ['$' + P, usd(keep), '<span class="' + (keep > pay ? 'up' : 'dn') + '">' + (keep > pay ? '+' : '') + usd(keep - pay) + '</span>', sg((keep / pay - 1) * 100)]; });
+   const even = (0.9 / (1 - FEE) - 1) * 100, keepPc = ((1 - FEE) * 100).toFixed(1);
+   // 4. made money by the size of the gap
+-  const lad = [['Price 30%+ Above', 90, 35.6, 'p'], ['Price 20-30%', 80, 16.7, 'p'], ['Price 10-20%', 69, 9.3, 'p'], ['Price 3-10%', 57, 3.0, 'p'], ['Within 3%', 48, -0.8, 'n'], ['Value 3-10%', 38, -5.0, 'v'], ['Value 10-20%', 28, -11.2, 'v'], ['Value 20%+ Above', 12, -26.7, 'v']];
+-  const sell = [['At or Above CL Price', 47], ['No More Than 5% Under', 59], ['No More Than 10% Under', 70], ['Above CL Value', 84]];
+-  const kinds = [['Classic / Mid Era', 65, 10.4, 91, 31.3], ['Vintage', 50, 0.2, 88, 21.0], ['Passes', 57, 3.6, 85, 20.0], ['CGC, Older Eras', 51, 0.2, 85, 23.6], ['No Era', 49, -0.2, 84, 18.7], ['Fails Own Rule', 50, -0.1, 78, 15.0], ['CGC, Newer Eras', 43, -4.7, 69, 13.9], ['Market Ran', 36, -7.1, 65, 9.7], ['New', 32, -11.0, 44, -3.3]];
+-  const busy = [['3-5 Sales', 50, -0.2, 81, 20.1], ['6-11 Sales', 50, 0.0, 83, 19.3], ['12-29 Sales', 46, -1.9, 77, 15.0], ['30+ Sales', 42, -4.2, 59, 4.9]];
+-  const step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>';
++  const lad = [['Price 30%+ Above', 84, 29.0, 'p'], ['Price 20-30%', 78, 16.4, 'p'], ['Price 10-20%', 70, 9.5, 'p'], ['Price 3-10%', 57, 2.9, 'p'], ['Within 3%', 46, -1.6, 'n'], ['Value 3-10%', 35, -6.4, 'v'], ['Value 10-20%', 25, -12.3, 'v'], ['Value 20%+ Above', 10, -26.8, 'v']];
++  const sell = [['At or Above CL Price', 45], ['No More Than 5% Under', 56], ['No More Than 10% Under', 66], ['Above CL Value', 82]];
++  const kinds = [['Classic / Mid Era', 62, 8.4, 84, 25.2], ['Vintage', 49, -0.4, 82, 17.2], ['Passes', 57, 3.7, 80, 19.3], ['CGC, Older Eras', 49, -0.6, 79, 18.6], ['No Era', 48, -1.0, 79, 17.6], ['Fails Own Rule', 50, -0.2, 79, 16.4], ['Market Ran', 35, -7.7, 67, 9.6], ['CGC, Newer Eras', 40, -6.0, 65, 10.0], ['New', 33, -10.1, 56, 3.0]];
++  const busy = [['3-5 Sales', 50, -0.3, 78, 18.0], ['6-11 Sales', 49, -0.4, 78, 16.7], ['12-29 Sales', 46, -2.3, 75, 13.7], ['30+ Sales', 41, -4.6, 67, 8.8]];
++  const step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>', barg = w => (goingOf(DTI.a.p, DTI.a.v, '') * (1 + DTI.r) * (1 - FEE) / (w * 0.9) - 1) * 100;   // the ROI of slab 1 of ROI Per Slab when you pay 10% under w
+   return '<div class="dtpart"><h2>Using the Gap</h2><p>The gap is how far CL Price sits above or below CL Value. “Price 10%+ Above” means CL Price is at least 10% over CL Value.</p></div>' +
+     dtSec('dt-n', 'Your Pool Today', 'Live', pool) +
+     dtSec('dt-n', 'Which Predicts Better', '2 Tests', '<p>We went back to past dates and wrote down both numbers. Then we checked what the slab sold for later. The miss is how far off each number was.</p>' +
+       '<p>This only checks accuracy. Nothing is bought or held here.</p>' +
+       '<span class="label dtex">Example: Pikachu #SWSH020, PSA 10</span>' + tab('c4', ['2026', 'September', 'October', 'Miss'], DTG_EX.map((v, i) => [['CL Price', 'CL Value'][i], usd(v), usd(DTG_EXN), ((DTG_EXN / v - 1) * 100).toFixed(1) + '%'])) +
+-      '<p class="dtnote dtc">$' + DTG_EXN + ' is October’s CL Price.<br>$' + DTG_EXN + ' ÷ ' + usd(DTG_EX[0]) + ' = ' + (DTG_EXN / DTG_EX[0]).toFixed(3) + ', so CL Price was ' + ((DTG_EXN / DTG_EX[0] - 1) * 100).toFixed(1) + '% off.</p>' +
+-      acc('Test 1: The Very Next Sale', 'Usually 2 days later. One sale, so the misses are bigger.', [['15.0%', '17.3%'], ['17.1%', '21.0%'], ['17.0%', '24.0%'], ['56%', '43%']]) +
+-      acc('Test 2: One Month Later', 'Against next month’s CL Price, the middle of that month’s sales.', [['9.3%', '12.6%'], ['9.9%', '20.0%'], ['11.0%', '17.6%'], ['58%', '39%']]) +
+-      '<p>CL Price wins every row of both tests. When the two disagree, the next sale lands between them, closer to CL Price.</p>' +
+-      '<p class="dtnote">The misses are the middle ones: half were smaller, half were bigger. Test 1: 4,819 slabs, with Card Ladder’s own values. Test 2: 87,741 monthly checks since 2022, where the month’s last sale stands in for CL Value.</p>') +
++      '<p class="dtnote dtc">$' + DTG_EXN + ' is the middle price of October’s sales.<br>$' + DTG_EXN + ' ÷ ' + usd(DTG_EX[0]) + ' = ' + (DTG_EXN / DTG_EX[0]).toFixed(3) + ', so CL Price was ' + ((DTG_EXN / DTG_EX[0] - 1) * 100).toFixed(1) + '% off.</p>' +
++      acc('Test 1: The Very Next Sale', 'Usually 2 days later. One sale, so the misses are bigger.', [['15.0%', '17.5%'], ['18.1%', '20.0%'], ['16.6%', '26.8%'], ['56%', '44%']]) +
++      acc('Test 2: One Month Later', 'Against the middle price of the next month’s sales.', [['9.5%', '12.8%'], ['11.4%', '19.0%'], ['10.8%', '19.7%'], ['60%', '39%']]) +
++      '<p>CL Price wins every row of both tests. When the two disagree, the next sales land closer to CL Price.</p>' +
++      '<p class="dtnote">The misses are the middle ones: half were smaller, half were bigger. Test 1: 4,914 slabs, with Card Ladder’s own values. Test 2: 89,466 monthly checks since 2022, where the month’s last sale stands in for CL Value.</p>') +
+     dtSec('dt-p', 'Why the Gap Pays', 'Math', '<div class="dtform sm"><span>ROI</span><span>=</span><span class="frac"><i>CL Price × ' + keepPc + '%</i><i>CL Value × 90%</i></span><span>− 1</span></div>' +
+       '<p class="dtnote dtc">' + keepPc + '% is what eBay’s fee leaves. 90% is paying 10% under CL Value.</p>' +
+       '<span class="label dtex">Example: CL Value $100, You Pay $90</span>' + tab('c4', ['CL Price', 'After Fee', 'Profit', 'ROI'], ex) +
+       '<p>With no gap you lose ' + Math.abs((1 - FEE) / 0.9 * 100 - 100).toFixed(1) + '%: the fee is bigger than your discount. You break even when CL Price is ' + even.toFixed(1) + '% above CL Value. Each extra 1% of gap adds about 1% of ROI.</p>' +
+       '<p class="dtnote">If the slab sells at today’s CL Price.</p>') +
+-    dtSec('dt-p', 'Buying by the Gap', '2-Month Hold', tab('c3', ['Bought When', 'Typical ROI', 'Made Money'], [['Price 10%+ Above', sg(16.0), '77%'], ['Every Slab', sg(-1.4), '48%'], ['Value 10%+ Above', sg(-15.6), '22%']]) +
++    dtSec('dt-p', 'Buying by the Gap', '2-Month Hold', tab('c3', ['Bought When', 'Typical ROI', 'Made Money'], [['Price 10%+ Above', sg(15.1), '76%'], ['Every Slab', sg(-1.7), '47%'], ['Value 10%+ Above', sg(-18.3), '18%']]) +
+       '<span class="label dtex">Made Money, by Size of the Gap</span>' +
+       '<div class="dtbars dtlad">' + lad.map(q => '<span class="k">' + q[0] + '</span><span>' + bar(q[3], q[1]) + '</span><span class="r">' + sg(q[2]) + '</span>').join('') + '</div>' +
+       '<p>The bigger the gap, the better. It held in every year since 2022, in rising and in falling markets.</p>' +
+-      '<p class="dtnote">73,205 buys since 2022, every kind and every month. Paid 10% under CL Value, sold 2 months later after eBay’s fee. Typical ROI is the middle result.</p>') +
+-    dtSec('dt-p', 'Selling at CL Price', 'After 2 Months', '<p>Slabs bought with the price 10%+ above. Their typical sale was 1.3% under the CL Price of the day they were bought.</p>' +
++      '<p class="dtnote">84,963 buys since 2022, every kind and every month. Paid 10% under CL Value, sold 2 months later after eBay’s fee. Typical ROI is the middle result.</p>') +
++    dtSec('dt-p', 'Selling at CL Price', 'After 2 Months', '<p>Slabs bought with the price 10%+ above. Their typical sale was 2.3% under the CL Price of the day they were bought.</p>' +
+       '<span class="label">Share That Sold</span><div class="dtbars">' + sell.map(q => '<span class="k">' + q[0] + '</span><span>' + bar('p', q[1]) + '</span>').join('') + '</div>' +
+       '<p>So expect about CL Price, a little under, and rarely as low as CL Value. The price gives back a sixth of the gap on average. The app takes off a quarter, to be careful.</p>') +
+-    dtSec('dt-v', 'Selling When Value Is Higher', '', tab('c3', ['Sold After', 'Typical ROI', 'Made Money'], [['Value Caught Up', sg(17.1), '77%'], ['Value Still Lower', sg(16.8), '77%']]) +
++    dtSec('dt-v', 'Selling When Value Is Higher', '', tab('c3', ['Sold After', 'Typical ROI', 'Made Money'], [['Value Caught Up', sg(17.4), '78%'], ['Value Still Lower', sg(17.2), '78%']]) +
+       '<p class="dtnote">Bought with the price 10%+ above, sold 2 to 3 months later.</p>' +
+-      '<p>Waiting for CL Value to catch up with CL Price gains nothing. A month later the gap is gone, whatever it was. It is the value that moves: 82% of the way, against 16% for the price.</p>' +
++      '<p>Waiting for CL Value to catch up with CL Price gains nothing. A month later the gap is gone, whatever it was. It is the value that moves: 88% of the way, against 7% for the price.</p>' +
+       '<p>Sell when your hold is up.</p>') +
+     dtSec('dt-n', 'Kind by Kind', '2-Month Hold', leg('Made Money · Typical ROI', [['n', 'Every Slab'], ['p', 'Price 10%+ Above']]) + pair(kinds) +
+-      '<p>The gap helps in every kind. New cards still lose with it, so keep New off.</p>' +
++      '<p>The gap helps in every kind. New cards gain the least from it, so keep New off.</p>' +
+       '<p class="dtnote">Fails Own Rule: fails only its own rule. Market Ran: its part of the market ran. Busy and thin are counted together.</p>') +
+     dtSec('dt-n', 'Thin or Busy Slabs', '2-Month Hold', leg('Made Money · Typical ROI', [['n', 'Every Slab'], ['p', 'Price 10%+ Above']]) + pair(busy) +
+-      '<p>It holds for thin and for busy slabs. The busiest gain less because nearly half of them are New or Market Ran. Without those: 79%.</p>' +
++      '<p>It holds for thin and for busy slabs. The busiest gain less because many of them are New or Market Ran. Without those: 76%.</p>' +
+       '<p class="dtnote">Sales are the slab’s sales in the month it was bought.</p>') +
+-    dtSec('dt-g', 'What to Do', '', step(1, '<b>Buy</b> where CL Price is above CL Value. The bigger the gap, the better.') + step(2, '<b>Pass</b> where CL Value is 10%+ above CL Price. Only 22% of those made money.') +
++    dtSec('dt-e', 'Bargaining With a Vendor', 'Last 5 Sales', step(1, '<b>Start</b> at 10% under CL Value. It is usually the latest sale.') +
++      step(2, '<b>If the vendor points at older sales,</b> open Last 5 Sales on the slab’s page. Leave on the ones you both count.') +
++      step(3, '<b>Offer</b> 10% under their average. Tap Use for the Vendor’s Price, and the slab’s ROI follows.') +
++      '<span class="label dtex">Example: ' + DTI.a.nm + ' ' + DTI.a.no + ', PSA 10</span>' + dtThree('', ['', 'First Offer', 'Second Offer'], [['Priced From', 'CL Value', 'All 5 Sales'], ['Price', dtUsd(DTI.a.v), dtUsd(DTI.a.p)], ['You Put In', dtUsd(DTI.a.v * 0.9), dtUsd(DTI.a.p * 0.9)], ['Total ROI', dtCol(barg(DTI.a.v)), dtCol(barg(DTI.a.p))]]) +
++      '<p>We expect to sell it for the same either way, so paying more only lowers your ROI. Stop when it falls under your Min ROI.</p>' +
++      '<p class="dtnote">Its last 5 sales: $496, $485, $531, $610 and $605. Kind and hold as on the ROI Per Slab page.</p>') +
++    dtSec('dt-g', 'What to Do', '', step(1, '<b>Buy</b> where CL Price is above CL Value. The bigger the gap, the better.') + step(2, '<b>Pass</b> where CL Value is 10%+ above CL Price. Only 18% of those made money.') +
+       step(3, '<b>Sell</b> when your hold is up, at about CL Price. Do not wait on the value.') + step(4, '<b>Use it</b> in every kind you tick. Leave New off.') +
+       '<p>The app already does 1 and 2: each slab’s Total ROI counts its gap, and Min ROI on Show drops the rest.</p>' +
+       '<p class="dtnote">Limits: before November 2026 the latest sale stands in for CL Value. A vendor who knows the recent sales may not sell 10% under a low value. The history has one fall and one rise, and it is not a promise.</p>');
+@@ -4776,9 +4890,8 @@ function dtFraud() {
+   const li = rows => '<div class="dtli">' + rows.map(r => '<b>' + r[0] + '</b><p>' + r[1] + '</p>').join('') + '</div>', step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>';
+   const part = (t, p) => '<div class="dtpart"><h2>' + t + '</h2><p>' + p + '</p></div>', ex = t => '<span class="label dtex">' + t + '</span>';
+   const who = [['Copied Cert Number', 'Grader’s Photo', 0], ['Case Glued Shut Again', 'Edges and Flex', 0], ['Fake Label', 'Light Test', 0], ['Price Pushed Up', 'Price Check', 1], ['Shady Seller', 'Store Lookups', 1], ['Same Slab Elsewhere', 'Cert Lookup', 1]];
+-  // the example: the CL Price of the five sales (every pair, the middle one) and what the check counts
+-  const P = []; DTF_SALES.forEach((a, i) => DTF_SALES.slice(i).forEach(b => P.push((a + b) / 2))); P.sort((a, b) => a - b);
+-  const cl = P[(P.length - 1) / 2], hi = DTF_SALES.filter(v => v >= 1.3 * cl).length, lo = DTF_SALES.filter(v => v <= 0.7 * cl).length, n = DTF_SALES.length;
++  // the example: the CL Price of the five sales (their average) and what the check counts
++  const cl = DTF_SALES.reduce((a, b) => a + b, 0) / DTF_SALES.length, hi = DTF_SALES.filter(v => v >= 1.3 * cl).length, lo = DTF_SALES.filter(v => v <= 0.7 * cl).length, n = DTF_SALES.length;
+   // today
+   const now = dtPkNow(), t = now ? now[0] + now[1] + now[2] : 0, w = t ? now.map(v => Math.round(v / t * 100)) : null; if (w) w[0] = 100 - w[1] - w[2];
+   const today = !t ? '' : ex('Today, in ' + nf(t) + ' Priced Slabs') + '<div class="dtstk one1"><div>' + ['n', 'v', 'r'].map((c, i) => now[i] ? '<i class="' + c + '" style="flex-grow:' + (now[i] / t * 100).toFixed(1) + '">' + w[i] + '%</i>' : '').join('') + '</div></div>' +
+@@ -4810,10 +4923,10 @@ function dtFraud() {
+     part('The Price', 'A slab can be real and its price fake.') +
+     dtSec('dt-v', 'What the Price Check Does', '', '<p>A seller can buy his own card with a second account, so its price looks higher. Only eBay can see who the buyer was. So the app looks for the marks this leaves in the sales.</p>' +
+       ex('Example: 3 Real Sales, Then 2 Fake Ones') + '<div class="dtchips">' + DTF_SALES.map((v, i) => '<span' + (i > 2 ? ' class="on"' : '') + '>' + usd(v) + '</span>').join('') + '</div>' +
+-      '<p>CL Price now says <b>' + usd(cl) + '</b>, twice what the card is worth. The check sees ' + hi + ' of ' + n + ' sales 30%+ above that price and ' + lo + ' of ' + n + ' sales 30%+ under it, and marks it <b>Suspect</b>.</p>' +
+-      ex('What Each Result Means') + li([['Mild', 'One weaker sign. It stays in your buys, sometimes at a lower selling price.'], ['Suspect', 'One strong sign, or two weaker ones. It stays in your buys, but the app expects a lower selling price.'], ['Kept Out', 'Suspect, and copies sit unsold or the same slab sold again for less. It is out of your buys until you count it.']]) +
+-      '<p class="dtnote">How much lower: 8% when sales are dropping. When a few high sales hold the price up, it moves at least halfway to CL Value, then 5% off.</p>' + today) +
+-    dtSec('dt-v', 'The Signs and Their Limits', '', '<p>The number is how often the price was 25% or more lower 2 to 4 months later, when that was its only sign.</p>' +
++      '<p>CL Price now says <b>' + usd(cl) + '</b>, almost twice what the card is worth. The check sees ' + hi + ' of ' + n + ' sales 30%+ above that price and ' + lo + ' of ' + n + ' sales 30%+ under it, and marks it <b>Suspect</b>.</p>' +
++      ex('What Each Result Means') + li([['Mild', 'One weaker sign. It stays in your buys, sometimes at a lower selling price.'], ['Suspect', 'One strong sign, or two weaker ones. It stays in your buys. When a few high sales hold the price up, the app expects less.'], ['Kept Out', 'Suspect, and copies sit unsold or the same slab sold again for less. It is out of your buys until you count it.']]) +
++      '<p class="dtnote">How much lower: at least halfway to CL Value, then 5% off. When the newest sales are lower, nothing more comes off: they are in CL Price already.</p>' + today) +
++    dtSec('dt-v', 'The Signs and Their Limits', '', '<p>The number is how often the price was 25% or more lower 2 to 4 months later, when that was its only sign. The signs are checked against the middle of the last 30 days of sales.</p>' +
+       '<div class="dtsig"><span class="k"><b>No Sign</b></span><span>6%</span>' + sig('Strong: One Is Enough', strong) + sig('Weaker: It Takes Two', weak) + '</div>' +
+       '<p class="dtnote">Low and high sales are counted over the sales behind CL Price: the last 30, 60 or 90 days. Rose Alone is rare: 164 cases.</p>') +
+     dtSec('dt-v', 'How the Limits Were Set', 'Tested', step(1, 'We took the price of every slab at each month’s end, from January 2023 to August 2026. That is 260,000 checks.') + step(2, 'For each one, we looked at what the same card and grade sold for 2 to 4 months later.') + step(3, 'A sign was kept only if prices with it fell more often than prices without it. Which ones count as strong was our call from these results.') +
+@@ -4836,7 +4949,7 @@ function dtFraud() {
+       ex('Found in Our Test') + '<div class="dtbars">' + [['Quick Search', 48, '58 of 122'], ['Plus Hard Search', 96, '22 of 23']].map(q => '<span class="k">' + q[0] + '</span><span><span class="dtbar e"><i style="width:' + (q[1] * 0.55) + '%"></i><em>' + q[2] + '</em></span></span>').join('') + '</div>' +
+       '<p class="dtnote">Only listings that show a cert number can be found. About 1 in 5 shows none, so Not Found by Cert does not mean it is not on eBay.</p>') +
+     dtSec('dt-n', 'Always On', '', li([['Match', 'Each scan is matched by the name on the grader’s page and by the grader’s own card number. A ✓ on the slab’s page means both agree.'], ['Past Sales', 'This Exact Slab on eBay lists earlier sales of the same cert. Two prices in a short time can mean the first sale fell through.'],
+-        ['Resold', 'When a seller sells one slab again within 60 days, the first sale is left out of CL Price.'], ['Removed', 'When Card Ladder takes a sale back, the app drops it too.'], ['Odd Sale', 'CL Price is the middle of the recent sales. With 4 or more, one fake sale barely moves it.'], ['Raw Cards', 'On the website, raw eBay listings get a scam score. Suspects are hidden.']])) +
++        ['Resold', 'When a seller sells one slab again within 60 days, the first sale is left out of CL Price.'], ['Removed', 'When Card Ladder takes a sale back, the app drops it too.'], ['Odd Sale', 'CL Price averages 5 sales, so one fake sale counts for a fifth. The Price Check looks for it.'], ['Wrong Grade', 'A sale whose name says another grade is left out of CL Price.'], ['Raw Cards', 'On the website, raw eBay listings get a scam score. Suspects are hidden.']])) +
+     dtSec('dt-g', 'At the Table', '', step(1, '<b>Match</b> the label with the app: card, grade and cert.') + step(2, '<b>Compare</b> the grader’s photo with the card.') + step(3, '<b>Feel</b> the edges and the case, and hold the label to a light.') + step(4, '<b>Look up</b> the vendor’s store.') + step(5, '<b>Read</b> the Price Check. If it says Suspect, open the recent sales before you pay near CL Price.') + step(6, '<b>Pay by card</b> on big buys. You can dispute it if the slab is fake.') +
+       '<p class="dtnote">The app reads the barcode, not the plastic. It cannot tell a good fake case from a real one. Steps 1 to 3 are the only check on that.</p>');
+ }
+@@ -4927,12 +5040,12 @@ function dtKinds() {
+    WHERE IT COMES FROM. The money: calc() above, written out again in dtSum (what you pay under the CL VALUE, goingOf, the kind's
+    middle move, FEE). THE TWO SLABS ARE REAL AND STAND STILL (DTI: Card Ladder's reads of 2026-12-20 and 12-22; the kind's middle move
+    and the two chances = that day's odds for Passes, busy, 2 months, amber: 2,907 past cases) - every other figure is worked out here from
+-   them. How far a price slipped after a low value: card-data research E183 (E180's slab-months, 48+ sales a year, $50-5,000, against
++   them. How far a price slipped after a low value: card-data research E183, measured again on the average of the last 5 sales in E186 E (48+ sales a year, $50-5,000, against
+    slabs of the same month whose value stood within 3% of the price). eBay's fee: as page 3. TCGplayer's: its help pages (10.75%, at
+    most $75 a card, since 2026-02-10; 2.5% of the order with tax + $0.30). The eBay offer: ebMath. IF ONE OF THOSE RULES CHANGES
+    (goingOf, FEE, the default ask, ebMath), CHANGE THE PAGE TOO. The sliders keep their places in DTR while the app is open. */
+ const DTI = {r: 0.1368, n: 2907, h: 2, cap: 20000, slabs: 20, ask: 0.1, ship: 5.2, min: 0.05,
+-  a: {nm: 'Roaring Moon ex', no: '#162', p: 592.24, v: 496, ch: '85%'}, b: {nm: 'Tyranitar V', no: '#155', p: 603.78, v: 650, ch: '51%'}};
++  a: {nm: 'Roaring Moon ex', no: '#162', p: 545.4, v: 496, ch: '82%'}, b: {nm: 'Tyranitar V', no: '#155', p: 586.76, v: 650, ch: '46%'}};
+ const DTR = {p: DTI.a.p, v: DTI.a.v, d: 10, r: +(DTI.r * 100).toFixed(2), w: '', e: DTI.b.v};   // what the sliders say: CL price, CL value, % under, the kind's move, the warning; the vendor's eBay price
+ const DTR_LIM = {p: [50, 1000, 1, 10], v: [50, 1000, 1, 10], d: [0, 30, 0.1, 0.5], r: [-30, 50, 0.1, 1], e: [450, 900, 1, 5]};   // [from, to, what a drag is rounded to, a tap on − or +]
+ const dtUsd = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}), dtPct = (v, f) => { const q = +v.toFixed(f == null ? 1 : f) || 0; return (q > 0 ? '+' : q < 0 ? '−' : '') + Math.abs(q).toFixed(f == null ? 1 : f) + '%'; };
+@@ -4985,7 +5098,7 @@ function dtRoiPage() {
+     ex('You Sell, 2 Months Later') + dtRec([['Expected Price Today', dtUsd(m.go)], ['After 2 Months, ' + mv, dtUsd(m.then)], ['eBay Fee, 14.1%', dtUsd(r2(m.back) - r2(m.then))], ['Money You Get Back', dtUsd(m.back), 't'], ['Net Profit', (m.net > 0 ? '+' : '') + dtUsd(m.net), 't ' + (m.net > 0 ? 'up' : 'dn')]]) + dtAdd(m);
+   // what the vendor may take at most for slab 2 to clear the 5%
+   const top = b.back / (1 + I.min), topPc = (1 - top / B.v) * 100, even = ((1 - I.ask) / (1 - FEE) - 1) * 100;
+-  const w = goingOf(125, 100, 'lo'), z = goingOf(125, 100, 'hi'), tax = 1.065, eb = 100 * FEE + 0.4, tc = 10.75 + 100 * tax * 0.025 + 0.3, flat = d => ((1 - FEE) / (1 - d) - 1) * 100, kind = d => ((1 + I.r) * (1 - FEE) / (1 - d) - 1) * 100;
++  const z = goingOf(125, 100, 'hi'), tax = 1.065, eb = 100 * FEE + 0.4, tc = 10.75 + 100 * tax * 0.025 + 0.3, flat = d => ((1 - FEE) / (1 - d) - 1) * 100, kind = d => ((1 + I.r) * (1 - FEE) / (1 - d) - 1) * 100;
+   return '<p class="dtlead">ROI is your profit for each dollar you put into a slab, after eBay’s fee and shipping. Every slab has its own.</p>' +
+     dtSec('dt-g', 'What ROI Depends On', '', '<div class="dtform sm"><span>ROI</span><span>=</span><span class="frac"><i>Future Price × ' + keepPc + '%</i><i>Money You Put In</i></span><span>− 1</span></div>' +
+       '<p class="dtnote dtc">' + keepPc + '% is what eBay’s fee leaves you.</p>' +
+@@ -4993,10 +5106,10 @@ function dtRoiPage() {
+       li([['CL Price', 'What the slab is worth now. Higher is better.'], ['CL Value', 'What vendors price from, so what you pay from. Lower is better.'], ['Your Ask', 'How far under CL Value you buy.'], ['Kind', 'How much slabs like it usually gain or lose.'], ['Hold', 'How long the price has to move.'], ['Market', 'Green, amber or red. Each has its own past results.'], ['Price Check', 'A warning lowers the price we expect.'], ['eBay Fee', '14.1% of the sale.']]) +
+       ex('What Does Not Change It') + '<p>These choose which slabs you buy, and how many. They do not change a slab’s ROI.</p>' +
+       li([['Capital', 'What you can spend in all.'], ['Slabs to Buy', 'Also sets the most one slab may cost.'], ['Min Sales', 'Leaves out slabs that rarely sell.'], ['Buy First', 'The order you buy in.'], ['Min ROI', 'The ROI a slab has to clear.'], ['Shipping', 'Comes off your offer to the vendor. If you type the vendor’s price, it does lower the ROI.']])) +
+-    part('Two Real Slabs', 'Same kind, same grade, and both sell for about $600. Only the gap between CL Price and CL Value is different.') +
++    part('Two Real Slabs', 'Same kind, same grade, and nearly the same CL Price. What differs most is the gap between CL Price and CL Value.') +
+     dtSec('dt-n', 'The Settings for Both', '', dtRec([['Capital', '$' + nf(I.cap)], ['Slabs to Buy', I.slabs], ['Most for One Slab', '$' + nf(most)], ['Ask', '10% Under CL Value'], ['Min ROI', '5%'], ['Kind', 'Passes, Busy'], ['Hold', '2 Months'], ['Min Sales', '3 a Month, 48 a Year'], ['eBay Shipping', '$5.20'], ['Buy First', 'Best Chance of Profit']]) +
+       '<p>Passes, Busy usually gains <b>' + mv + '</b> in 2 months. That is the middle of ' + nf(I.n) + ' past cases, all bought in an amber market like today’s.</p>') +
+-    dtSec('dt-p', 'Slab 1: CL Value Is Lower', '', '<p class="dtc"><b>' + A.nm + ' ' + A.no + '</b>, PSA 10</p>' + dtScale(440, 606, [[A.v, 'CL Value', 'cv'], [A.p, 'CL Price', 'cp']], [[a.out, 'You Put In', 'cn'], [a.go, 'Expected', 'ce']]) + slab(A, a) +
++    dtSec('dt-p', 'Slab 1: CL Value Is Lower', '', '<p class="dtc"><b>' + A.nm + ' ' + A.no + '</b>, PSA 10</p>' + dtScale(436, 556, [[A.v, 'CL Value', 'cv'], [A.p, 'CL Price', 'cp']], [[a.out, 'You Put In', 'cn'], [a.go, 'Expected', 'ce']]) + slab(A, a) +
+       '<p><b>It is a buy.</b> You pay from the low number and sell near the high one. That adds ' + a.gap.toFixed(1) + ' points.</p>' +
+       '<p class="dtnote">Expected Price is ' + dtUsd(a.go) + ', not ' + dtUsd(A.p) + '. That is the correction, explained below.</p>') +
+     dtSec('dt-v', 'Slab 2: CL Price Is Lower', '', '<p class="dtc"><b>' + B.nm + ' ' + B.no + '</b>, PSA 10</p>' + dtScale(576, 660, [[B.p, 'CL Price', 'cp'], [B.v, 'CL Value', 'cv']], [[b.out, 'You Put In', 'cn']]) + slab(B, b) +
+@@ -5011,15 +5124,15 @@ function dtRoiPage() {
+       step(1, '$100 ÷ $125 = 0.80') + step(2, '0.80 to the power of ¼ = ' + Math.pow(0.8, 0.25).toFixed(4)) + step(3, '$125 × ' + Math.pow(0.8, 0.25).toFixed(4) + ' = <b>' + dtUsd(c.go) + '</b>') +
+       dtThree('gapup', ['', 'Without', 'With'], [['Expected Price', '$125.00', dtUsd(c.go)], ['Total ROI', dtCol(c.plain), dtCol(c.roi)]]) + '<p class="dtnote dtc">Bought at $90, same kind and hold as above.</p>') +
+     dtSec('dt-g', 'Why We Use It', '2-Month Hold', '<p>CL Value is usually just the latest sale. A low one is mostly luck. But part of it is news: the price really has slipped a little.</p>' + ex('What the Price Did 2 Months Later') +
+-      dtThree('', ['CL Value Under by', 'Price Later', 'We Take Off'], [['3-10%', -1.3, -1.6], ['10-20%', -2.6, -3.7], ['20-30%', -4.2, -6.5], ['30% or More', -5.8, -10.9]].map(q => [q[0], dtPct(q[1]), dtPct(q[2])])) +
+-      '<p class="dtnote">30,909 past cases since 2022. Price Later is compared with slabs whose CL Price and CL Value were level that month.</p>' +
+-      '<p><b>What it means:</b> most of the gap is real profit, and we count about three quarters of it. We take off a little more than the past did, to be careful.</p>' +
+-      '<p>When CL Value is higher, we add nothing. Those slabs did gain 1 to 4% later, but we would rather be too low.</p>') +
+-    dtSec('dt-g', 'With a Price Warning', '', '<p>When the Price Check finds odd sales, we expect even less.</p>' + dtThree('', ['Warning', 'Moves', 'Then'], [['None', '¼', '-'], ['Recent Sales Lower', '¼', '8% Off'], ['A Few High Sales', '½', '5% Off']]) +
+-      '<p>On the $125 slab, that is ' + dtUsd(c.go) + ', ' + dtUsd(w) + ' and ' + dtUsd(z) + '.</p>' + '<p class="dtnote">With a few high sales and a CL Value under 40% of CL Price, it moves ¾. Two warnings still keep a slab out of your buys: cheap copies that sit unsold on eBay, and the same slab sold again for less.</p>') +
++      dtThree('', ['CL Value Under by', 'Price Later', 'We Take Off'], [['3-10%', -1.0, -1.6], ['10-20%', -2.2, -3.7], ['20-30%', -5.0, -6.6], ['30% or More', -13.4, -11.4]].map(q => [q[0], dtPct(q[1]), dtPct(q[2])])) +
++      '<p class="dtnote">35,088 past cases since 2022. Price Later is compared with slabs whose CL Price and CL Value were level that month.</p>' +
++      '<p><b>What it means:</b> most of the gap is real profit, and we count about three quarters of it. What we take off is close to what the past did.</p>' +
++      '<p>When CL Value is higher, we add nothing. Those slabs moved only 1 to 2% later, up or down.</p>') +
++    dtSec('dt-g', 'With a Price Warning', '', '<p>When a few high sales hold the price up, we expect even less. Lower new sales are in CL Price already, so nothing more comes off.</p>' + dtThree('', ['Warning', 'Moves', 'Then'], [['None', '¼', '-'], ['Newest Sales Lower', '¼', '-'], ['A Few High Sales', '½', '5% Off']]) +
++      '<p>On the $125 slab, that is ' + dtUsd(c.go) + ', or ' + dtUsd(z) + ' with a few high sales.</p>' + '<p class="dtnote">With a few high sales and a CL Value under 40% of CL Price, it moves ¾. Two warnings still keep a slab out of your buys: cheap copies that sit unsold on eBay, and the same slab sold again for less.</p>') +
+     dtSec('dt-t', 'Try It Yourself', 'Interactive', '<div class="seg" role="group" aria-label="Start from">' + [['a', 'Slab 1'], ['b', 'Slab 2'], ['c', '$125 / $100']].map(q => '<button data-a="roiset" data-v="' + q[0] + '">' + q[1] + '</button>').join('') + '</div>' +
+       '<div class="dtout" id="rr-out">' + dtTryHtml() + '</div>' + dtKnob('p', 'CL Price') + dtKnob('v', 'CL Value') + dtKnob('d', 'Ask (% Under CL Value)') + dtKnob('r', 'Kind’s Price Change') +
+-      '<div class="dtknob"><div class="spread"><span>Price Warning</span></div><div class="seg" role="group" aria-label="Price Warning">' + [['', 'None'], ['lo', 'Sales Lower'], ['hi', 'High Sales']].map(q => '<button data-a="roiwarn" data-v="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>') +
++      '<div class="dtknob"><div class="spread"><span>Price Warning</span></div><div class="seg" role="group" aria-label="Price Warning">' + [['', 'None'], ['hi', 'High Sales']].map(q => '<button data-a="roiwarn" data-v="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>') +
+     part('Fees and Your Ask', 'What vendors lose online, and how to use it.') +
+     dtSec('dt-e', 'eBay Tax and TCG Tax', '', '<p>These are selling fees, not taxes. The seller pays them.</p>' + dtThree('', ['$100 Slab', 'eBay', 'TCGplayer'], [['Selling Fee', '13.25%', '10.75%'], ['Payment Fee', 'Included', '2.5%'], ['Per Order', '$0.40', '$0.30'], ['They Take', dtUsd(eb), dtUsd(tc)], ['Seller Keeps', '<b>' + dtUsd(100 - eb) + '</b>', '<b>' + dtUsd(100 - tc) + '</b>']]) +
+       '<p>So either site takes about 14%. At a show, a vendor pays neither. That is why they can sell to you for less.</p>' +
+@@ -5033,7 +5146,7 @@ function dtRoiPage() {
+       '<p><b>The rule:</b> ask for 14.1% off their eBay price when it is less than ' + even.toFixed(1) + '% above CL Value. Above that, 10% under CL Value is the lower offer.</p>' +
+       ex('In the App') + step(1, 'Turn on Check eBay Listings on Show.') + step(2, 'Open the slab and look under On eBay.') + step(3, 'Tap the lower price to use it. Its ROI updates.') +
+       '<p class="dtnote">The eBay price here is only an example. An asking price is not a sale, so they may get less. TCGplayer has no cert numbers to look up.</p>') +
+-    dtSec('dt-n', 'What Changed', 'Dec 22 to 24', dtThree('', ['', 'Before', 'Now'], [['Default Ask', '14.1%', '10%'], ['Ask Is Under', 'CL Price', 'CL Value'], ['We Expect', 'CL Price', 'Corrected'], ['Price Warnings', 'Not a Buy', 'Expect Less'], ['A Buy Clears', 'Kind ROI', 'Total ROI'], ['Slabs Show', 'Chance', 'Total ROI']]) +
++    dtSec('dt-n', 'What Changed', 'Dec 22 to 25', dtThree('', ['', 'Before', 'Now'], [['CL Price', '30 Days', 'Last 5 Sales'], ['Default Ask', '14.1%', '10%'], ['Ask Is Under', 'CL Price', 'CL Value'], ['We Expect', 'CL Price', 'Corrected'], ['Price Warnings', 'Not a Buy', 'Expect Less'], ['A Buy Clears', 'Kind ROI', 'Total ROI'], ['Slabs Show', 'Chance', 'Total ROI']]) +
+       '<p>Before, every slab of a kind had the same ROI. Now each slab has its own, because you pay from its CL Value and sell near its CL Price.</p>' +
+       '<p class="dtnote">ROI is the middle result: half did better, half did worse. It is not a promise.</p>');
+ }
+@@ -5088,24 +5201,26 @@ function dtMix() {
+    I circled some things that should be made known and specified, like what they are. And then particularly maybe touch on how the
+    months profited differs from the chance the plan profits because that part can be particularly confusing ... Then also explain
+    like what variables on the shows tab that the history is dependent on and how those variables might affect it".
+-   It explains History > How The Model Performs (hmdRun / hmdCell above). WHERE IT COMES FROM: DTP.you = his own screen of 2026-12-24 (a
+-   6-month hold, 40 months back). DTP.set = that very code run on the replay file of 2026-12-24, all 59 months, from DTP.base with ONE setting
++   It explains History > How The Model Performs (hmdRun / hmdCell above). WHERE IT COMES FROM: DTP.you and the
++   screen of The Screen, Line by Line = every kind, a 6-month hold, Min ROI 10%, 40 months back (until g76 his own screen of 2026-12-24).
++   DTP.set = that very code run on the replay file of 2026-12-25 with the CL price of g76 (the average of the last 5 sales), all 59 months, from DTP.base with ONE setting
+    changed at a time: [the setting, average ROI %, months profited, months with a result, chance (actual) %]; the row marked 1 is the base.
+-   DTP.mo = four of its months at the base. They stand still: nothing here is worked out on the phone. IF THE REPLAY'S RULES CHANGE (200 plans, what
+-   counts as profited, the capital filled to the end, the gate), CHANGE THE PAGE TOO; the figures: site/g136_run.js. */
++   DTP.mo = three of its months at the base but a 3-month hold (at 2 months none of them lost inside its range). They stand still: nothing here is worked out on the phone. IF THE REPLAY'S RULES CHANGE (200 plans, what
++   counts as profited, the capital filled to the end, the gate), CHANGE THE PAGE TOO; the figures: card-data research E186 replay. */
+ const DTP = {
+-  you: {n: 40, k: 23, pend: 7, red: 10, h: 6}, base: '$20,000, 20 slabs, 10% under, a 2-month hold, Min ROI 5%, 3 sales a month and 48 a year, every kind', k: 27, plan: 112,
+-  mo: [['Jun 26', 14.1, -6.1, 41.2, 16.7], ['Aug 25', 14.7, -6.2, 49.1, -2.7], ['Sep 25', 15.2, -5.9, 55.4, -8.8]],
++  you: {n: 40, k: 23, pend: 7, red: 10, h: 6}, base: '$20,000, 20 slabs, 10% under, a 2-month hold, 5 sales in CL Price, Min ROI 5%, 3 sales a month and 48 a year, every kind',
++  mo: [['May 26', 14.7, -3.1, 53.4, 14.3], ['Sep 25', 24.5, -9.3, 82, -4.6], ['Aug 25', 17.8, -6.4, 56.2, -12]],
+   set: {
+-    hold: ['Hold', [['1 Month', 14.6, 27, 28, 96], ['2 Months', 17.8, 25, 27, 92, 1], ['3 Months', 22, 24, 26, 92], ['6 Months', 39.7, 23, 23, 99]], 'A longer hold makes more on each plan, but less for each month you wait: 14.6% in 1 month, against about 6% a month over 6.'],
+-    ask: ['Ask', [['0%', 18.4, 24, 27, 88], ['10%', 17.8, 25, 27, 92, 1], ['14.1%', 19.6, 25, 27, 93], ['20%', 24.4, 26, 27, 95]], 'Paying less mostly lets more slabs pass: 244 a month at 0%, 656 at 10% and 930 at 14.1%. ROI moves little, because Min ROI already drops the ones that cost too much.'],
+-    roi: ['Min ROI', [['0%', 13.9, 25, 27, 90], ['5%', 17.8, 25, 27, 92, 1], ['10%', 22.6, 26, 27, 95], ['20%', 35.5, 27, 27, 100]], 'The strongest setting. A higher bar earns more and loses less often, but fewer slabs pass: 946 a month at 0%, 656 at 5%, 438 at 10% and 178 at 20%.'],
+-    kinds: ['Kinds', [['Every Kind', 17.8, 25, 27, 92, 1], ['Passes', 15.8, 19, 22, 88], ['Vintage', 19.2, 22, 22, 100], ['Classic / Mid', 23.3, 24, 26, 92], ['New', 22.9, 21, 26, 81], ['CGC', 18.9, 22, 24, 92]], 'Vintage never had a losing month here. New slabs were the shakiest: only 60% of them made money. A month with no slab of the kind is not counted.'],
+-    gate: ['Market', [['On', 17.8, 25, 27, 92, 1], ['Off', 21.2, 54, 56, 96]], 'Off adds the 29 red months, nearly all from 2022 to early 2024. They did well here too, but only about 70 slabs passed a month, against 656.'],
+-    sales: ['Min Sales', [['None', 19.1, 25, 27, 93], ['3 and 48', 17.8, 25, 27, 92, 1], ['10 and 120', 16.4, 24, 27, 89]], 'Changes little here, because the test assumes every slab sells when your hold ends. A slab that rarely sells may not. That is why you keep the minimum.'],
+-    cap: ['Capital', [['$2,000', 21.3, 26, 27, 97], ['$5,000', 18.7, 25, 27, 94], ['$20,000', 17.8, 25, 27, 92, 1], ['$50,000', 17.4, 24, 27, 90]], 'More money buys more slabs, and dearer ones: with 20 Slabs to Buy, the most for one slab goes from $200 to $5,000. The cheaper slabs did a little better.'],
+-    slabs: ['Slabs to Buy', [['5', 17.7, 24, 27, 91], ['10', 17.6, 24, 27, 91], ['20', 17.8, 25, 27, 92, 1], ['40', 18.4, 25, 27, 93]], 'Slabs to Buy only sets the most one slab may cost. The test does not stop at that number. It buys until the capital is gone, which is about 112 slabs with $20,000.'],
+-    rng: ['Range', [['80%', '+1.5%', '+36.3%', '89%'], ['90%', '−4.8%', '+50.2%', '93%', 1], ['95%', '−9.5%', '+61.3%', '100%']], 'Only changes how wide the blue band is, so only Months in or Above Range moves. Profit stays the same.']}};
++    hold: ['Hold', [['1 Month', 12.6, 27, 28, 96], ['2 Months', 16.9, 25, 27, 92, 1], ['3 Months', 20.9, 24, 26, 92], ['6 Months', 37.7, 23, 23, 99]], 'A longer hold makes more on each plan, but less for each month you wait: 13% in 1 month, against about 6% a month over 6.'],
++    ask: ['Ask', [['0%', 15.9, 23, 27, 87], ['10%', 16.9, 25, 27, 92, 1], ['14.1%', 19, 25, 27, 93], ['20%', 23.8, 25, 27, 94]], 'Paying less mostly lets more slabs pass: 298 a month at 0%, 762 at 10% and 1,012 at 14.1%. ROI moves less, because Min ROI already drops the ones that cost too much.'],
++    recent: ['CL Price', [['1 Sale', 8.1, 19, 27, 72], ['2 Sales', 15.2, 25, 27, 91], ['3 Sales', 16.1, 25, 27, 91], ['5 Sales', 16.9, 25, 27, 92, 1]], 'How many of the last sales make the CL Price. One sale is a poor guide: it is nearly always the CL Value itself, so there is no gap to see. Five did best.'],
++    roi: ['Min ROI', [['0%', 13.3, 25, 27, 90], ['5%', 16.9, 25, 27, 92, 1], ['10%', 21.4, 26, 27, 95], ['20%', 32.7, 27, 27, 100]], 'The strongest setting. A higher bar earns more and loses less often, but fewer slabs pass: 1,022 a month at 0%, 762 at 5%, 525 at 10% and 220 at 20%.'],
++    kinds: ['Kinds', [['Every Kind', 16.9, 25, 27, 92, 1], ['Passes', 14.4, 19, 22, 89], ['Vintage', 17, 22, 22, 100], ['Classic / Mid', 21.9, 24, 26, 92], ['New', 25.6, 25, 27, 93], ['CGC', 16.7, 21, 24, 88]], 'Vintage never had a losing month here. New slabs made the most, but a third of them lost money and few passed. A month with no slab of the kind is not counted.'],
++    gate: ['Market', [['On', 16.9, 25, 27, 92, 1], ['Off', 18, 54, 56, 96]], 'Off adds the 29 red months, nearly all from 2022 to early 2024. They did well here too, but only about 90 slabs passed a month, against 762.'],
++    sales: ['Min Sales', [['None', 18.5, 25, 27, 92], ['3 and 48', 16.9, 25, 27, 92, 1], ['10 and 120', 14.5, 24, 27, 90]], 'Changes little here, because the test assumes every slab sells when your hold ends. A slab that rarely sells may not. That is why you keep the minimum.'],
++    cap: ['Capital', [['$2,000', 19.5, 26, 27, 96], ['$5,000', 17.4, 25, 27, 93], ['$20,000', 16.9, 25, 27, 92, 1], ['$50,000', 16.7, 24, 27, 90]], 'More money buys more slabs, and dearer ones: with 20 Slabs to Buy, the most for one slab goes from $200 to $5,000. The cheaper slabs did a little better.'],
++    slabs: ['Slabs to Buy', [['5', 16.7, 24, 27, 90], ['10', 16.7, 24, 27, 90], ['20', 16.9, 25, 27, 92, 1], ['40', 17.1, 25, 27, 92]], 'Slabs to Buy only sets the most one slab may cost. The test does not stop at that number. It buys until the capital is gone, which is about 110 slabs with $20,000.'],
++    rng: ['Range', [['80%', '+2.2%', '+36.7%', '89%'], ['90%', '−4.1%', '+50.4%', '93%', 1], ['95%', '−8.6%', '+61.3%', '100%']], 'Only changes how wide the blue band is, so only Months in or Above Range moves. Profit stays the same.']}};
+ const DTPS = {m: [6, 6, 6].map(w => Array.from({length: 10}, (_, i) => i < w)), set: 'hold'};     // the plans of Try It Yourself (true: made money) and the setting on view
+ const DTPS_PRE = {close: [6, 6, 6], bad: [10, 10, 1], good: [10, 10, 10]};
+ function dtToyHtml() {                                     // three months of ten plans, and the two figures they come to
+@@ -5133,32 +5248,34 @@ function dtPerfOn() {
+ function dtPerf() {
+   const Y = DTP.you, step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>', ex = t => '<span class="label dtex">' + t + '</span>', part = (t, p) => '<div class="dtpart"><h2>' + t + '</h2><p>' + p + '</p></div>', li = rows => '<div class="dtli">' + rows.map(r => '<b>' + r[0] + '</b><p>' + r[1] + '</p>').join('') + '</div>';
+   const line = (lab, p, a, c) => '<span>' + lab + '</span><span class="r">' + p + '</span><b class="r' + (c || '') + '">' + a + '</b>', term = (t, v, p) => '<div class="mpt"><div class="spread"><b>' + t + '</b><b class="v">' + v + '</b></div><p>' + p + '</p></div>';
+-  const lo = -12, hi = 60, X = v => ((v - lo) / (hi - lo) * 100).toFixed(1), row = q => { const [nm, p, a, b, r] = q, c = r > 0 ? 'gr' : r >= a ? 'am' : 'rd'; return '<div class="hmo"><span class="hname"><i class="hdot" style="background:var(--am)"></i>' + nm + '</span><span class="hn muted">' + dtPct(p) + '</span><span class="htrack"><i class="hzero" style="left:' + X(0) + '%"></i><i class="hband" style="left:' + X(a) + '%;width:' + (X(b) - X(a)).toFixed(1) + '%"></i><i class="hpred" style="left:' + X(p) + '%"></i><i class="hdot" style="left:' + X(r) + '%;background:var(--' + c + ')"></i></span><b class="hn ' + (r > 0 ? 'up' : 'dn') + '">' + dtPct(r) + '</b></div>'; };
++  const lo = -16, hi = 86, X = v => ((v - lo) / (hi - lo) * 100).toFixed(1), row = q => { const [nm, p, a, b, r] = q, c = r > 0 ? 'gr' : r >= a ? 'am' : 'rd'; return '<div class="hmo"><span class="hname"><i class="hdot" style="background:var(--am)"></i>' + nm + '</span><span class="hn muted">' + dtPct(p) + '</span><span class="htrack"><i class="hzero" style="left:' + X(0) + '%"></i><i class="hband" style="left:' + X(a) + '%;width:' + (X(b) - X(a)).toFixed(1) + '%"></i><i class="hpred" style="left:' + X(p) + '%"></i><i class="hdot" style="left:' + X(r) + '%;background:var(--' + c + ')"></i></span><b class="hn ' + (r > 0 ? 'up' : 'dn') + '">' + dtPct(r) + '</b></div>'; };
+   return '<p class="dtlead">How The Model Performs, on the History tab, asks one question: if you had bought in past months with today’s settings, would you have made money?</p>' +
+     dtSec('dt-o', 'How It Works', '', step(1, 'Go back to a past month.') + step(2, 'Keep the slabs that pass your settings on Show.') + step(3, 'Spend your capital on them, at your ask under CL Value. Do this 200 times, each time with other slabs.') + step(4, 'Hold them. Then sell at the price each slab really had, less eBay’s fee.') + step(5, 'Compare what the app predicted with what happened.') +
+       '<p><b>A plan</b> is one of those 200 tries: the slabs your capital could buy that month. It takes 200 because nobody knows which slabs the vendors will have.</p>') +
+-    dtSec('dt-o', 'Why ' + Y.n + ' Months Shows ' + Y.k, 'Your Screen', '<div class="dtbill mpb"><i class="y" style="flex-grow:' + Y.k + '"></i><i class="v" style="flex-grow:' + Y.pend + '"></i><i class="q" style="flex-grow:' + Y.red + '"></i></div><div class="dtkey bl mpb"><span><i class="y"></i>Finished: These Count</span><b>' + Y.k + '</b><span><i class="v"></i>Still Holding</span><b>' + Y.pend + '</b><span><i class="q"></i>Red Market: No Plan</span><b>' + Y.red + '</b></div>' +
++    dtSec('dt-o', 'When It Buys', '', '<p>The month shown is when the model read the kind. It buys the next month, then holds.</p>' + ex('Example: Mar 26, a 2-Month Hold') + dtRec([['Kind Read', 'End of March'], ['Bought', 'April'], ['Sold', 'June']]) +
++      '<p>CL Value is the last sale of the month it buys. CL Price is the average of the last 5 sales then.</p><p class="dtnote">Tapping a slab shows its kind today, not its kind back then.</p>') +
++    dtSec('dt-o', 'Why ' + Y.n + ' Months Shows ' + Y.k, 'Example', '<div class="dtbill mpb"><i class="y" style="flex-grow:' + Y.k + '"></i><i class="v" style="flex-grow:' + Y.pend + '"></i><i class="q" style="flex-grow:' + Y.red + '"></i></div><div class="dtkey bl mpb"><span><i class="y"></i>Finished: These Count</span><b>' + Y.k + '</b><span><i class="v"></i>Still Holding</span><b>' + Y.pend + '</b><span><i class="q"></i>Red Market: No Plan</span><b>' + Y.red + '</b></div>' +
+       '<p>With a ' + Y.h + '-month hold, the newest ' + Y.pend + ' months have not sold yet. The red months are skipped because Buy Only in a Green or Amber Market is on.</p><p class="dtnote">From 2022 to April 2024, every month was red. So looking back past May 2024 adds nothing while that switch is on.</p>') +
+-    dtSec('dt-o', 'Your Screen, Line by Line', 'Dec 24', '<div class="dtout mpy"><div><div class="spread"><span><b class="hbig">23 of 23</b> <span class="muted">Months Profited</span></span><b class="up">100%</b></div><div class="hwon"><i style="width:100%"></i></div></div><div class="hsec htab"><span></span><span class="r hh">Predicted</span><span class="r hh">Actual</span>' +
+-        line('Average ROI per 6-Month Hold', '+40.6%', '+56.3%', ' up') + line('Chance the Plan Profits', '85%', '100%') + line('Slabs That Profited', '81%', '85%') + line('Months in or Above Range', '90%', '100%') + '</div></div>' +
++    dtSec('dt-o', 'The Screen, Line by Line', 'Example', '<div class="dtout mpy"><div><div class="spread"><span><b class="hbig">23 of 23</b> <span class="muted">Months Profited</span></span><b class="up">100%</b></div><div class="hwon"><i style="width:100%"></i></div></div><div class="hsec htab"><span></span><span class="r hh">Predicted</span><span class="r hh">Actual</span>' +
++        line('Average ROI per 6-Month Hold', '+31.5%', '+40.3%', ' up') + line('Chance the Plan Profits', '85%', '99%') + line('Slabs That Profited', '80%', '79%') + line('Months in or Above Range', '90%', '100%') + '</div></div>' +
+       '<p><b>Predicted</b> is what the app would have told you that month. <b>Actual</b> is what really happened.</p>' +
+       term('Months Profited', '23 of 23', 'In each of the 23 finished months, the average of its 200 plans made money.') +
+-      term('Average ROI per 6-Month Hold', '+56.3%', 'What a plan made for each dollar put in. It is for the whole 6 months, not a year, and averaged over the 23 months.') +
+-      term('Chance the Plan Profits', '100%', 'How many of all the plans made money: 200 in each month, 4,600 in all. Predicted stops at 85%, because the app never says more than that.') +
+-      term('Slabs That Profited', '85%', 'Every slab that passed, one by one. So 15% of the slabs lost money. The other slabs in the plan made up for them.') +
++      term('Average ROI per 6-Month Hold', '+40.3%', 'What a plan made for each dollar put in. It is for the whole 6 months, not a year, and averaged over the 23 months.') +
++      term('Chance the Plan Profits', '99%', 'How many of all the plans made money: 200 in each month, 4,600 in all. Predicted stops at 85%, because the app never says more than that.') +
++      term('Slabs That Profited', '79%', 'Every slab that passed, one by one. So 21% of the slabs lost money. The other slabs in the plan made up for them.') +
+       term('Months in or Above Range', '100%', 'How often a month ended inside the predicted range or better. Predicted is your Range setting, 90%. So 1 month in 10 may fall short.')) +
+     part('Months Profited or Chance?', 'They sound alike, but they count different things.') +
+     dtSec('dt-o', 'What Each One Counts', '', '<div class="dtdefs mpdf"><div class="dtdef"><span class="dtk">Months Profited</span><b>Counts Months</b><span class="small">Did the average of the 200 plans make money? One yes or no for each month.</span></div><div class="dtdef v"><span class="dtk">Chance the Plan Profits</span><b>Counts Plans</b><span class="small">How many of the 200 plans made money? 200 answers for each month.</span></div></div>' +
+       '<p>A month can count as profited even when many of its plans lost.</p><p><b>Look at Chance first.</b> At a show you get one plan, not the average of 200.</p>') +
+     dtSec('dt-o', 'Try It Yourself', 'Interactive', '<p>Each dot is a plan. Green made $1,000 and red lost $1,000. Tap a dot to change it.</p><div class="seg" role="group" aria-label="Start from">' + [['close', 'Close Months'], ['bad', 'One Bad'], ['good', 'All Good']].map(q => '<button data-a="mppre" data-v="' + q[0] + '">' + q[1] + '</button>').join('') + '</div><div class="dtout" id="mp-toy">' + dtToyHtml() + '</div>') +
+-    dtSec('dt-o', 'Two Real Months', '2-Month Hold', '<div class="dtt c3">' + ['', 'Aug 2026', 'Aug 2025'].map((h, i) => '<b' + (i ? ' class="r"' : '') + '>' + h + '</b>').join('') + [['Average Plan', dtCol(1.3), dtCol(-2.7)], ['Month Profited', '<span class="up">Yes</span>', '<span class="dn">No</span>'], ['Winning Plans', '127 of 200', '32 of 200'], ['Chance', '64%', '16%']].map(r => r.map((c, i) => '<span class="' + (i ? 'r' : 'k') + '">' + c + '</span>').join('')).join('') + '</div>' +
+-      '<p>August 2026 counts as a full win, yet 73 of its 200 plans lost money. August 2025 counts as a loss, yet 32 plans made money.</p>') +
++    dtSec('dt-o', 'Two Real Months', '2-Month Hold', '<div class="dtt c3">' + ['', 'Apr 2026', 'Aug 2026'].map((h, i) => '<b' + (i ? ' class="r"' : '') + '>' + h + '</b>').join('') + [['Average Plan', dtCol(8.6), dtCol(1.9)], ['Month Profited', '<span class="up">Yes</span>', '<span class="up">Yes</span>'], ['Winning Plans', '200 of 200', '132 of 200'], ['Chance', '100%', '66%']].map(r => r.map((c, i) => '<span class="' + (i ? 'r' : 'k') + '">' + c + '</span>').join('')).join('') + '</div>' +
++      '<p>Both months count as one win. But in August, 68 of the 200 plans lost money.</p>') +
+     part('The List of Months', 'Under the numbers, each month has its own line.') +
+-    dtSec('dt-o', 'How to Read a Month', '2-Month Hold', '<div class="mprows"><div class="hmo hh"><span>Month</span><span class="hn">Predicted</span><span style="text-align:center">Range</span><span class="hn">Actual</span></div>' + DTP.mo.map(row).join('') + '</div>' +
++    dtSec('dt-o', 'How to Read a Month', '3-Month Hold', '<div class="mprows"><div class="hmo hh"><span>Month</span><span class="hn">Predicted</span><span style="text-align:center">Range</span><span class="hn">Actual</span></div>' + DTP.mo.map(row).join('') + '</div>' +
+       li([['Blue Band', 'The range we predicted for one plan.'], ['White Line', 'The ROI we predicted.'], ['Big Dot', 'What the average plan really made. Green is a profit. Yellow is a loss inside the range. Red is a loss below it.'], ['Small Dot', 'The market that month: green, amber or red.']]) + '<p>Tap a month to see its slabs, and why each one passed.</p>') +
+     part('Your Show Settings', 'History always uses what is on your Show tab now. Change a setting there, and every month is worked out again.') +
+     dtSec('dt-o', 'Change One Setting', 'Interactive', '<div class="mpc" role="group" aria-label="Setting">' + Object.keys(DTP.set).map(k => '<button data-a="mpset" data-v="' + k + '">' + DTP.set[k][0] + '</button>').join('') + '</div><div class="dtout" id="mp-set">' + dtSetHtml() + '</div>' +
+-      '<p class="dtnote">What really happened, with only that setting changed. Months is Months Profited, and Chance is Chance the Plan Profits. The highlighted row is the start: ' + DTP.base + '. January 2022 to November 2026, measured December 24. Your screen will differ.</p>') +
++      '<p class="dtnote">What really happened, with only that setting changed. Months is Months Profited, and Chance is Chance the Plan Profits. The highlighted row is the start: ' + DTP.base + '. January 2022 to November 2026, measured December 25. Your screen will differ.</p>') +
+     dtSec('dt-n', 'What Does Not Change It', '', li([['Buy First', 'The test buys slabs in a random order, not yours.'], ['eBay Shipping', 'It comes off your offer to the vendor, so ROI stays the same.'], ['eBay Check', 'Past months have no vendor listings to check.']])) +
+     dtSec('dt-n', 'How Much to Trust It', '', li([['Best Case', 'The app’s rules were built on these same months. Expect somewhat worse.'], ['Few Tests', 'Months overlap. With a 6-month hold, 23 months are more like 4 separate tests.'], ['Good Times', 'Since 2024, prices have mostly gone up.'], ['Big Plans', 'With $20,000, each test plan holds about 100 slabs. If you buy 20, luck plays a bigger part.'], ['Vendors', 'It assumes they sell at your ask. Many will not.'], ['CL Value', 'We only have it since October 2026. For older months, the last sale of the month stands in.']]) +
+       '<p>So 100% does not mean you cannot lose. Use it to compare settings, not as a promise.</p>') +
+@@ -5217,7 +5334,7 @@ function dtSell() {
+       '<p><b>96 is too strict.</b> It drops half the slabs that 48 keeps, and 48 already finds a buyer within a month 93% of the time.</p>' +
+       '<p><b>It also makes the CL Price safer.</b> With 12 to 23 sales a year, the CL Price was typically 15% off from what sold next. With 48 to 95, it was 11% off.</p>' +
+       '<p class="dtnote">Slabs Left is out of all slabs with 3 or more sales last month. Measured on 416,665 past cases since 2022, for slabs of $50 to $5,000.</p>') +
+-    dtSec('dt-l', 'Why 3 Last Month', '', step(1, '<b>The CL Price needs 3 sales.</b> It looks for them in the last 30 days. If there are fewer, it goes back 60 or 90 days, and the price can be old.') + step(2, '<b>It shows people still buy the card.</b> The 48 sales could all be from months ago.') +
++    dtSec('dt-l', 'Why 3 Last Month', '', step(1, '<b>It keeps the CL Price fresh.</b> CL Price averages the last 5 sales, up to 90 days back. With few sales last month, some of them are old.') + step(2, '<b>It shows people still buy the card.</b> The 48 sales could all be from months ago.') +
+       '<p>With 48 already on, 3 only drops 1 slab in 20. So it costs you almost nothing.</p>' + ex('What If You Raise It?') + tab('', 1, ['Minimum', '3', '10', '20'], L.m48) +
+       '<p><b>Need to sell within a week?</b> Use 10. The chance goes from 66% to 82%, but you lose about half the slabs.</p><p class="dtnote">All of these also had 48 or more sales last year. Slabs Left is out of the slabs that pass 3 and 48.</p>') +
+     dtSec('dt-l', 'Your Slabs Now', 'Live', !now ? '<p class="dtnote">Unlock the app on Show to count your slabs.</p>' : '<div class="dtbars dtm lk">' + bar('$50 to $5,000', now.n[0], now.n[0]) + bar(now.y ? nf(now.y) + '+ Last Year' : 'No Yearly Min', now.n[1], now.n[0]) + bar(now.m ? 'Also ' + nf(now.m) + '+ Last Month' : 'No Monthly Min', now.n[2], now.n[0]) + '</div>' +
+@@ -5233,7 +5350,7 @@ function dtSell() {
+     dtSec('dt-l', 'Your Price Matters Too', '3 and 48', '<div class="dtt c3 lkp"><b>You List At</b><b class="r">In a Week</b><b class="r">In a Month</b>' + L.ask.map(r => '<span class="k">' + r[0] + '</span><span class="r">' + r[1] + '</span><span class="r">' + r[2] + '</span>').join('') + '</div>' +
+       '<p>Asking 10% more drops a sale within a week from 66% to 49%.</p><p>An auction ends on a set day, but auctions sold for about 9% less than fixed prices.</p>') +
+     dtSec('dt-g', 'What to Do', '', step(1, '<b>Keep 48.</b> It is the one that matters most.') + step(2, '<b>Keep 3.</b> Or use 10 if you need to sell within a week.') + step(3, '<b>Check Will It Sell? before you buy.</b> A Slow slab can take a month or more.') + step(4, '<b>List at the CL Price,</b> or just under the cheapest copy.')) +
+-    dtSec('dt-n', 'Good to Know', '', li([['Best Case', 'It counts a buyer for any copy of the card. That buyer may not pick yours.'], ['eBay Count', 'The app only sees about 4 in 10 eBay listings, and no auctions. It does not track slabs under $100.'], ['Not Profit', 'They help you sell, not earn more. Past plans made 17.8% with the minimums and 19.1% without, if every slab sold.'], ['Weak Markets', 'They worked when prices fell too. In 2022 and 2023, 91% of the slabs that passed found a buyer within a month.'], ['Last Month', 'The last full calendar month, not the last 30 days.']]));
++    dtSec('dt-n', 'Good to Know', '', li([['Best Case', 'It counts a buyer for any copy of the card. That buyer may not pick yours.'], ['eBay Count', 'The app only sees about 4 in 10 eBay listings, and no auctions. It does not track slabs under $100.'], ['Not Profit', 'They help you sell, not earn more. Past plans made 16.9% with the minimums and 18.5% without, if every slab sold.'], ['Weak Markets', 'They worked when prices fell too. In 2022 and 2023, 91% of the slabs that passed found a buyer within a month.'], ['Last Month', 'The last full calendar month, not the last 30 days.']]));
+ }
+ const DETAILS = [
+   {k: 'price', t: 'CL Price vs CL Value', s: 'What Each One Is and Which to Trust', c: '90,169,255', html: () => dtPrice() + dtUse()},
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 96e8bc58..0ca1fc12 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -3,7 +3,7 @@
+    The card data (data.bin) and the slabs' own sales (certsales.bin): asked for with ?c=1 (the app's start, 2026-12-23) the
+    copy on the phone at once, when there is one; asked for plainly, the network when it answers within 6 seconds, else that
+    copy. An answer from the phone's copy says so (x-ssc-kept), so the app knows a newer file may still be out there. */
+-const CACHE = 'ssc-v96';
++const CACHE = 'ssc-v97';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ const DATA = ['data.bin', 'certsales.bin'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+@@ -32,6 +32,10 @@ self.addEventListener('fetch', e => {
+     e.respondWith(u.searchParams.get('c') === '1' ? cached().then(c => c || net()) : net());
+     return;
+   }
++  if (u.pathname.startsWith(scope + 'names/')) {           // the names of a slab's last sales (g76): the newest when there is signal, else the phone's copy
++    e.respondWith(fetch(e.request).then(res => keep(u.origin + u.pathname, res)).catch(async () => (await caches.match(u.origin + u.pathname)) || Response.error()));
++    return;
++  }
+   e.respondWith(caches.match(e.request, {ignoreSearch: true}).then(hit => {
+     const net = fetch(e.request).then(res => keep(e.request, res));
+     if (hit) { net.catch(() => {}); return hit; }

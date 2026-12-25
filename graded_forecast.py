@@ -208,7 +208,7 @@ def _prep(cd, keep_ids=None, today=None, pages=None, link=None, meta=None, off=N
     hj0 = _mi(CALIB_START) - m0                              # the replay's first month
     T = cur - m0 + 1
     keys, rows_pn, rows_buy, rows_w, rows_n, rows_known, live = [], [], [], [], [], [], []
-    rows_sd, rows_h, pgs, firsts, rows_mx, rows_v, rows_mk = [], [], [], [], [], [], []
+    rows_sd, rows_h, pgs, firsts, rows_mx, rows_v, rows_mk, sales = [], [], [], [], [], [], [], []
     wk_cases, wk_seen, wk_ends, wk_j0 = [], set(), _month_ends(m0, T), _mi(CALIB_START) - m0      # a buyer within a week / a month
     for cid, pid in sorted(link.items()):
         P = byk.get(_page(pid))
@@ -268,7 +268,7 @@ def _prep(cd, keep_ids=None, today=None, pages=None, link=None, meta=None, off=N
             keys.append((cid, gk, read_m - m0))
             rows_pn.append(Pn); rows_buy.append(np.fmax(Pn, np.where(np.isfinite(Pn), B3, np.nan)))
             rows_w.append(Wm); rows_n.append(N); rows_known.append(known)
-            rows_sd.append(Sd); rows_h.append(Hf); pgs.append(_page(pid)); firsts.append(first_m); rows_mx.append(Mx); rows_v.append(Vl); rows_mk.append(Mk)
+            rows_sd.append(Sd); rows_h.append(Hf); pgs.append(_page(pid)); firsts.append(first_m); rows_mx.append(Mx); rows_v.append(Vl); rows_mk.append(Mk); sales.append((days, prices))
             std, span, nstd = cl_sales.standard(days, prices, read_day)
             live.append((std, cl_sales.count(days, read_day, 365)))
     if not keys:
@@ -325,7 +325,7 @@ def _prep(cd, keep_ids=None, today=None, pages=None, link=None, meta=None, off=N
     return dict(keys=kd, Pn=Pn, buy=buy, W=W, N=N, n12=n12, L12=L12, dev12=dev12, pct=pct, grp=grp, reg1=reg1, reg3=reg3,
                 breadth3=breadth3, fwd3=fwd3, nreg=nreg, m0=m0, T=T, j_last=j_last, j_start=j_start,
                 std_now=std_now, n12_now=n12_now, dev_now=dev_now, pct_now=pct_now,
-                SD=np.vstack(rows_sd), H=np.vstack(rows_h), MX=np.vstack(rows_mx), VL=np.vstack(rows_v), MK=np.vstack(rows_mk), page=np.array(pgs, dtype=object), first_m=np.array(firsts, dtype=np.float64),
+                SD=np.vstack(rows_sd), H=np.vstack(rows_h), MX=np.vstack(rows_mx), VL=np.vstack(rows_v), MK=np.vstack(rows_mk), page=np.array(pgs, dtype=object), sales=sales, first_m=np.array(firsts, dtype=np.float64),
                 era=np.array(era, dtype=object), relm=np.array(relm, dtype=np.float64), wk=week_table(wk_cases))
 
 
@@ -916,6 +916,13 @@ def _value_ratio(v, price):
     return int(round(x * 1000)) if x >= VALUE_JUNK else 1000
 
 
+def _recent_ratios(sale, m, price):
+    """The CL Price as the phone app reads it since g76 (cl_sales.recent_avg: the average of the slab's last 2, 3, 4, 5 sales) as
+    the buy month m (absolute) ended, over the price bought at x 1000. The last sale alone is _value_ratio's."""
+    end = cl_sales.day_no(_ym(int(m) + 1) + "-01") - 1
+    return [1000 if not np.isfinite(v) else int(round(float(v / price) * 1000)) for v in cl_sales.recent_avg(sale[0], sale[1], end)]
+
+
 def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None):
     """graded_hist.bin: for every month from 2022-01 to the last complete month, what the model of 2026-11-23 would have
     read at that month's end. lv: the market's level then (up: 1 unless red; vs12: the index against the average of its 12
@@ -932,7 +939,9 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None):
     none: _first_buyer - "did it sell", 2026-12-19), the buy month's last sale over that price x 1000 - where Card Ladder's
     value stood as the month ended (its own values are on file since 2026-10-29 only; the last sale is what it follows) -, and
     the price check's mark on the buy month's sales (0 none, 1 recent sales lower, 2 a few high sales; both 2026-12-25: the
-    replay pays under the VALUE and predicts from the going price, as the phone app does)]. Card Ladder's sales only."""
+    replay pays under the VALUE and predicts from the going price, as the phone app does), the average of its last 2, 3, 4 and 5
+    sales as the buy month ended over that price x 1000 (_recent_ratios, the same evening: the phone's CL Price)].
+    Card Ladder's sales only."""
     P = P or _prep(cd, keep_ids, today, pages, link)
     if P is None:
         return {"err": "no Card Ladder sales for the listed cards yet (card-data data/cardladder/lines)"}
@@ -1007,7 +1016,7 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None):
                     fl = (k >> 4 & 1) * F_EXT + (k >> 5 & 1) * F_FALL + (k >> 6 & 1) * F_SEG + (k >> 7 & 1) * F_BEYOND + (0 if Nz[i, j] >= BUSY_N else F_THIN)
                     out.append([int(cid[i]), li, round(float(entry[i]), 2), (1023 if not np.isfinite(tb[i]) else int(round(float(tb[i]) * 1000))) + 1024 * c + 16384 * fl] + ys
                                + [int(Nz[i, j]), int(np.nan_to_num(P["n12"][i, j])), _first_buyer(MXz, jr, i, j, entry[i], last, T),
-                                  _value_ratio(VL[i, je], entry[i]), int(MK[i, je])])
+                                  _value_ratio(VL[i, je], entry[i]), int(MK[i, je])] + _recent_ratios(P["sales"][i], m0 + je, float(entry[i])))
         months.append(_ym(m0 + j)); lvs.append(name); ups.append(0 if name == "red" else 1)
         vs.append(None if not np.isfinite(M["vs12"][j]) else round(float(np.exp(M["vs12"][j]) - 1), 4))
         firsts.append(first); tabs.append(tab); cands.append(out)

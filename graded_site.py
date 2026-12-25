@@ -1178,12 +1178,13 @@ def sell_check(gw, wt, src, built):
     return {"v": 1, "t": built, "wins": list(SELL_WINDOWS), "read_after": SELL_READ_AFTER_D, "months": out}
 
 
-def ask_counts(rows, plan, asks_doc):
+def ask_counts(rows, plan, asks_doc, recent=None):
     """x[28] for every row with a Card Ladder standard price (2026-12-19, "Will it sell?"): [copies listed on eBay at or
     under the standard, copies counted up to 1.3x it, the cheapest total, the copies kept, the sweep's time, 1 when every
     copy kept is at or under it (so there may be more: the sweep keeps the cheapest 8, 40 on a watched line)] - from the
     collector's last sweep (gasks.py); [0, 0, None, 0, t, 0] for a line the sweep walked and found none of; None for a line
-    it does not walk (under $100, or its titles not told apart from another card's)."""
+    it does not walk (under $100, or its titles not told apart from another card's). recent ({(card, grade index): the phone's
+    last sales}, 2026-12-25): each gets "asks" = the copies at or under the average of the slab's last 5 sales, the phone's price."""
     asks = (asks_doc or {}).get("asks") or {}
     t1 = ((asks_doc or {}).get("last") or {}).get("t1") or (asks_doc or {}).get("t")
     caps = {int((asks_doc or {}).get("keep") or 8), int((asks_doc or {}).get("keep_w") or 40)}
@@ -1198,6 +1199,9 @@ def ask_counts(rows, plan, asks_doc):
             L = al[1] or []
             le = sum(1 for q in L if q[1] <= std + 0.005)
             x.append([le, int(al[0]), L[0][1] if L else None, len(L), t1, 1 if L and len(L) in caps and L[-1][1] <= std + 0.005 else 0])
+            rc = (recent or {}).get((cid, gi))
+            if rc and rc.get("p"):
+                rc["asks"] = sum(1 for q in L if q[1] <= rc["p"] + 0.005)
             n["with copies"] += 1
             n["at or under"] += le > 0
         elif asks_doc and (cid, gi) in planned:
@@ -1315,6 +1319,12 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     lines_dir = os.path.join(cd, "cardladder", "lines")
     clp = cl_sales.load(lines_dir) if os.path.isdir(lines_dir) else {}
     clk = {cl_page(pid): P for pid, P in clp.items()}
+    recent = {}                                             # {(card, grade index): its last five sales} for the phone app (cl_sales.last_sales)
+    try:
+        rnames = cl_sales.load_recent_names(os.path.join(cd, "cardladder", "recent"), cl_page)
+    except Exception as e:                                   # noqa: BLE001 - without the names the sales are listed without them
+        rnames = {}
+        print("the sale names could not be read:", f"{type(e).__name__}: {e}")
     print(f"graded: Card Ladder sales of {len(clp):,} pages ({sum(len(v[0]) for P in clp.values() for v in P['s'].values()):,} PSA / CGC sales)")
     # each sale's photo and eBay listing (card-data cardladder/photos, 2026-12-09): the same slab sold twice, the links
     photos_dir = os.path.join(cd, "cardladder", "photos")
@@ -1492,6 +1502,10 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
                 cl_avg1, cl_n1 = c1, n1c
                 sp_, span_, nsp_ = cl_sales.standard(dd, pp, rday)
                 clstd = [sp_, span_, nsp_, Pg["read"]]
+                if sp_ and len(dd):                         # the phone's last five sales (2026-12-25): the same sales the price is made from
+                    L5 = cl_sales.last_sales(dd, pp, mm_, rday, k, ((rnames.get(cl_page(r.get("cl_profile_id", ""))) or {}).get(k)))
+                    ok5 = [q[1] for q in L5 if not q[3] and q[0] < cl_sales.RECENT_DAYS]
+                    recent[(int(cid), GI[k])] = {"l": L5, "end": rday, "rd": Pg["read"], "p": round(sum(ok5) / len(ok5), 2) if ok5 else None}
                 if sp_:
                     wsig[k] = cl_sales.window_signs(dd, pp, rday, span_, sp_)
                     clines[k] = (sp_, cl_sales.prior_level(dd, pp, rday, span_), span_)
@@ -1806,7 +1820,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     except Exception as e:
         print(f"graded: the asks plan was not written ({type(e).__name__}: {str(e)[:200]})")
     try:                                                    # each row's copies listed on eBay at or under its price (x[28], 2026-12-19)
-        akn = ask_counts(rows, ask_plan, asks_doc)
+        akn = ask_counts(rows, ask_plan, asks_doc, recent)
         print("graded: eBay copies by row - " + ", ".join(f"{k} {v:,}" for k, v in akn.most_common()))
     except Exception as e:                                   # noqa: BLE001
         print(f"graded: the eBay counts by row failed ({type(e).__name__}: {str(e)[:200]})")
@@ -1853,8 +1867,11 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
         print("scan index failed:", f"{type(e).__name__}: {e}")
     # the phone app's own small file (2026-11-09, Brett: "proceed to build app"): what a scanned slab needs, nothing more
     try:
-        ad = app_doc(doc, pc)
+        ad = app_doc(doc, pc, recent)
         na = write_enc(os.path.join(out_dir, "app", "data.bin"), ad, key)
+        nn = write_names(out_dir, recent, key)
+        print(f"app: the last {cl_sales.RECENT_N} sales of {len(recent):,} slabs, {sum(1 for r_ in recent.values() for q in r_['l'] if q[2]):,} of them named, "
+              f"{sum(q[3] for r_ in recent.values() for q in r_['l']):,} naming another grade -> {out_dir}/app/names ({nn / 1e6:.1f} MB gzip)")
         print(f"app: {len(ad['rows']):,} rows over {len(ad['cards']):,} cards -> {out_dir}/app/data.bin ({na / 1e3:.0f} KB gzip)")
         # THIS EXACT SLAB'S SALES, for the phone (2026-12-09): the cert number read off a sale's photo -> that sale. A slab
         # scanned at a show whose cert is here shows when it sold on eBay and for how much.
@@ -2084,13 +2101,15 @@ def scan_index(doc, certs, rows, known, pg_c, table=None, numbers=None):
     return {"t": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "gk": list(GK), "certs": certs, "words": words, "rows": rows}
 
 
-def app_doc(doc, pc):
+def app_doc(doc, pc, recent=None):
     """The phone app's data (public/app/data.bin, the page's key): Slab Show Scanner looks a scanned slab up here.
     cards {pc id: [PC name, PC set, PC card number, PSA spec, CGC id, CL page, CL label, CL image, CL status, answer,
     PriceCharting's release date]} (answer: 1 Same card / 0 Not the same card / null; the release date, 2026-12-19: the
     app's Review and Trend pop-ups are the website's own, run on these cards - build_catalog.py's shell, rv.html), rows [[pc id, grade index, CL standard, its window days, its
     sales, CL sales in 12 months, CL value confidence, CL sales last month, PC price, PC sales last month, CL value,
-    the price check [tier, signs] or null, the eBay copies [at or under the price, up to 1.3x, the cheapest] or null]],
+    the price check [tier, signs] or null, the eBay copies [at or under the price, up to 1.3x, the cheapest] or null, the
+    slab's last 5 sales [days before the page's read, price, ...] newest first - a minus price: its name says another grade -
+    or null (2026-12-25; the names themselves: app/names/n<card id % 128>.bin)]], a card's 12th field: the day its Card Ladder page was read,
     fc: the Forecast's odds tables ({"hold|level|cell": [mean, q, the range's low grid, its high grid, cases, months]}),
     lines, the market's level, month, model, the Chance's cap and each line's cell, flags and tie-breaker today (sig) -
     the same figures the website's Recording page uses (regime and an empty pct stay for an app still on the phone from
@@ -2108,6 +2127,7 @@ def app_doc(doc, pc):
     for x in doc.get("rows") or []:
         cid = int(x[0])
         c = (doc.get("cards") or {}).get(str(cid)) or {}
+        rc = (recent or {}).get((cid, int(x[1]))) or {}
         ns = (c.get("ma") or {}).get("v") == 0              # answered Not the same card: no Card Ladder side
         at = lambda i: x[i] if len(x) > i else None
         cs = at(24) if c.get("cls") == "read" and not ns else None
@@ -2116,17 +2136,36 @@ def app_doc(doc, pc):
                      None if ns else at(25), None if ns else at(26), None if ns else at(8), pcp,
                      at(4) if at(4) is not None else at(21), None if ns else at(6),
                      at(27)[:2] if (cs and at(27)) else None,    # 11: the price check [tier, signs] (cl_sales.py PRICE CHECKS)
-                     at(28)[:3] if (cs and at(28)) else None])   # 12: eBay copies [at or under the price, up to 1.3x, the cheapest] (2026-12-19)
+                     ([rc.get("asks", at(28)[0])] + at(28)[1:3]) if (cs and at(28)) else None,   # 12: eBay copies [at or under the price, up to 1.3x, the cheapest] (2026-12-19)
+                     [v for q in rc["l"] for v in (q[0], -q[1] if q[3] else q[1])] if (cs and rc.get("l")) else None])   # 13: the last 5 sales
         if str(cid) not in cards:
             nm, st, rel = names.get(cid, ("", "", ""))
             cl = c.get("cl") or [None] * 7
             cards[str(cid)] = [nm, st, str(c.get("pn") or ""), str(c.get("spec") or ""), str(c.get("cgc") or ""),
                                c.get("pid") or "", cl[0] or "", cl[6] or "", "nomatch" if ns else c.get("cls") or "",
-                               (c.get("ma") or {}).get("v"), rel]
+                               (c.get("ma") or {}).get("v"), rel, rc.get("rd") or ""]
+        elif rc.get("rd") and not cards[str(cid)][11]:
+            cards[str(cid)][11] = rc["rd"]
     return {"v": 1, "built": doc.get("built"), "lastm": doc.get("lastm"), "gk": doc.get("gk"), "cards": cards, "rows": rows,
             "fc": {"model": fc.get("model"), "v": fc.get("v"), "month": fc.get("month"), "qs": fc.get("qs"), "lines": fc.get("lines"),
                    "regime": fc.get("regime"), "level": fc.get("level"), "cells": fc.get("cells"), "cap": fc.get("cap"),
                    "tables": tabs, "sig": fc.get("sig") or {}, "pct": fc.get("pct") or {}, "st": fc.get("st"), "wk": fc.get("wk")} if tabs else None}
+
+
+NAME_FILES = 128                                            # the sale names, a file for every card id % 128 (the phone fetches one when a slab is opened)
+
+
+def write_names(out_dir, recent, key):
+    """app/names/n<card id % NAME_FILES>.bin: {card id: {grade: [[day, price, the sale's name], ...]}} - the names of the sales
+    the phone's Last 5 Sales lists. -> bytes written."""
+    files, n = {}, 0
+    for (cid, gi), r in recent.items():
+        L = [[cl_sales.day_str(r["end"] - q[0]), q[1], q[2]] for q in r["l"] if q[2]]
+        if L:
+            files.setdefault(cid % NAME_FILES, {}).setdefault(str(cid), {})[GK[gi]] = L
+    for k, obj in files.items():
+        n += write_enc(os.path.join(out_dir, "app", "names", f"n{k}.bin"), obj, key)
+    return n
 
 
 def fc_meta(cd, cards, pc):

@@ -7049,6 +7049,30 @@ and the site password once), and the old screen's two other jobs kept as small b
   slabs. A slab that just clears both still reads Slow (39% in a week). IF THE DEFAULTS, wkTag's LIMITS OR THE BOX'S ROWS CHANGE, CHANGE THE PAGE
   TOO. Test t17.js (48).
 
+- **THE CL PRICE IS THE AVERAGE OF THE LAST 5 SALES, AND LAST 5 SALES ON EVERY SLAB (2026-12-25, patch g138; phone app g76, sw.js ssc-v97; the
+  phone only - the website keeps the 30-day Hodges-Lehmann price).** Brett: a vendor who opens a card on Card Ladder sees its 5 newest sales, so the
+  app should show them, let him switch each one on or off, and give the ROI at the average of the ones left on. His plan at a table: first 10%
+  under the CL value (nearly the latest sale); when the vendor points at the other sales, 10% under the average of some of them. An AVERAGE, not
+  the Hodges-Lehmann middle: "they're not going to know what that is, nor are they going to know how to calculate it" (measured: 9.6% off the
+  next month against 9.5%; the latest sale 12.7%). One Min ROI only; no limit on the % under in History "until we get enough data in field".
+  DATA: card-data data/cardladder/recent/ (tools/clingest/cl_recent.py: base.jsonl.gz once, then the ingest files each run's new sales with their
+  names); cl_sales.py last_sales / wrong_grade / recent_avg / load_recent_names (RECENT_N 5, RECENT_DAYS 90). data.bin row 13 = [days before the
+  read, price, ...] newest first, a MINUS price = its name says another grade (never counted); a card's 12th field = the day its page was read;
+  row 12's cheap copies are counted against that average; names in app/names/n<card id % 128>.bin, fetched when a slab is opened. graded_hist.bin
+  candidates c[15..18] = the average of the last 2, 3, 4, 5 sales at the end of the buy month / the price bought at x 1000 (c[13] the last one).
+  PHONE: Show > Sales in CL Price (settings.recent, 1-5, default 5): recentApply writes the average over r[2] / r[4] (the file's own price stays in
+  r[14]), so Cards, Kinds, Slabs to Buy, Will It Sell? and History (hmdBuy) follow it. The model's kinds and odds and the price check are still
+  read on the monthly / 30-day price ("30-Day Price" on the Price Check). THE GOING PRICE: a recent-sales-lower mark takes nothing off any more
+  (those sales are in the price); a few high sales still 5%. Section Last 5 Sales (salesCard, sl.soff = what was switched by hand, sl.basis 'sales'
+  = Use for the Vendor's Price; what it sells for stays the CL price), See the Full Names sideways (salesZoom), As Of the page's read. Not on
+  recorded shows' slabs or invented samples. Old files (no row 13, no c[15..18]) still work.
+  DETAILS, every figure on the CL price measured again: card-data research E186 (notes/26). Page 1 rewritten where the rule changed, new box
+  Bargaining With a Vendor; page 6 When It Buys, a CL Price button under Change One Setting, all figures from the replay of 2026-12-25; page 2, 4
+  and 7 only the sentences and figures that became false (page 4's two slabs now at their 5-sale averages, $545.40 and $586.76). The same Min ROI
+  lets more slabs through (762 a month against 656), so the replay's average reads a little lower: +16.9% against +17.8% (Min ROI 5%, 2 months).
+  IF RECENT_N, RECENT_DAYS OR THE AVERAGE CHANGES, CHANGE cl_sales.py, app.js AND PAGES 1, 4, 6 TOGETHER. Still open: whether the website's CL
+  price should follow; Card Ladder's reading order so that the newest sales come in sooner (Brett will ask for it later). Test site/g138_t1.js.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
