@@ -1386,7 +1386,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g66';
+const APP_VERSION = 'g67';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2403,7 +2403,7 @@ function mainHtml() { return UI.tab === 'scan' ? scanHtml() : UI.tab === 'tables
 function render() {
   if (UI.tab === 'scan' && !(UI.rec || VREAD.on || UI.test)) UI.tab = 'tables';   // the camera's screen has no tab: nothing under way = Tables
   if (UI.det && UI.tab !== 'show') detDrop();
-  const m = $('main'), dg = UI.det ? UI.det + (UI.rec && UI.recMini ? '|rec' : '') : '';
+  const m = $('main'), dg = UI.det ? UI.det + (UI.rec && UI.recMini ? '|rec' : '') + detSig() : '';
   let bad = null, ok = true;
   try { renderTop(); renderTabs(); } catch (e) { bad = e; }
   const cs = UI.tab === 'cards' ? cardsSig() : '';           // the Cards list as it stands: a slab read meanwhile must not reload its pictures or take the search box's keyboard
@@ -4639,8 +4639,93 @@ function dtPrice() {
       '<div class="dtbars">' + more.map(m => '<span class="k">' + m[0] + ' Sales</span><span>' + bar('p', m[1]) + bar('v', m[2]) + '</span>').join('') + '</div>' +
       '<p>With 3 sales, about 1 CL Price in 20 is off by 20% or more. The Min Sales boxes on Show guard against that.</p>');
 }
+/* 1b. USING THE GAP (g67, 2026-12-24; added under what was there, which is unchanged). Brett: "I don't know how many cards of our
+   pool have a CL value below CL price or vice versa ... maybe I can use this to my advantage and buy cards when the CL price is
+   way above the CL value. Well, then should I also sell when the CL value is super high ... will this increase my chances and my
+   profit ... should I apply it to all kinds ... I want to know if the number of cards that have been sold matters. I want to
+   know if I'll be able to sell it at the CL price after a 2-month hold ... show any math that's involved, show the tables".
+   "Price 10%+ Above" = ln(price / value) over ln 1.1 everywhere; "Value 10%+ Above" = the same the other way.
+   THE FIGURES (card-data research; the latest sale of a month stands in for the value before 2026-10-29): what sold next = E181
+   A / B; the three groups and selling by the gap = E181 C (73,205 buys 2022-01 on, every month and kind, 0.9 x the value paid,
+   sold 2 months on at that month's CL price less the fee); the steps of the gap, where the sale lands, kind by kind and by
+   the month's sales = E182; the value moving 82% and the price 16% of a gap = E180. The pool today is counted here, live. */
+const DTG = {key: '', v: null};
+function dtGapNow() {                                      // the pool today by the gap, in slabs sold last month: kindCount's pool (one line once, $50-5,000, your sales minimums, not kept out for its price) with a value on file
+  if (!D || !D.rows || !IDX) return null;
+  const s = S.settings, fc = D.fc, minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0), sig = fc && fc.sig, mask = sig && fc.tables ? kMask() : 0;
+  const key = [minS, minS12, mask, D.built, D.rows.length].join('|'); if (DTG.key === key) return DTG.v;
+  const seen = new Set(), A = Math.log(1.1), all = [0, 0, 0], mine = [0, 0, 0];
+  for (const r of D.rows) {
+    const c = D.cards[String(r[0])]; if (!c || c[8] !== 'read') continue;
+    const lk = (c[5] ? String(c[5]).replace(/^(matched|psa)-/, 'psa-') : 'pc-' + r[0]) + '|' + r[1]; if (seen.has(lk)) continue; seen.add(lk);
+    const n = +r[7] || 0, std = r[2]; if (!n || std == null || std < KBAND[0] || std > KBAND[1] || !(r[10] > 0)) continue;
+    if (n < minS || (minS12 > 0 && (r[5] || 0) < minS12) || pkOut(r[11])) continue;
+    const g = Math.log(std / r[10]), i = g > A ? 0 : g < -A ? 2 : 1; all[i] += n;
+    const li = sig ? IDX.lines.indexOf(D.gk[r[1]]) : -1, sv = li >= 0 ? (sig[String(r[0])] || {})[li] : null;
+    if (sv != null && (mask >> ((sv >> 10) & 15)) & 1) mine[i] += n;
+  }
+  DTG.key = key; DTG.v = {all, mine: mine[0] + mine[1] + mine[2] > 0 ? mine : null};
+  return DTG.v;
+}
+const detSig = () => UI.det === 'price' ? '|' + ((D && D.built) || '') : '';   // the one page with a live count is drawn again when new card data arrives
+function dtUse() {
+  const pc = (v, d) => { if (d === 0) v = Math.round(v) || 0; return (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toFixed(d == null ? 1 : d) + '%'; }, sg = (v, d) => { const q = d === 0 ? Math.round(v) || 0 : v; return '<span class="' + (q > 0 ? 'up' : q < 0 ? 'dn' : '') + '">' + pc(v, d) + '</span>'; };
+  const usd = v => (v < 0 ? '-' : '') + '$' + Math.abs(v).toFixed(2), nf = v => Math.round(v).toLocaleString('en-US');
+  const tab = (cls, head, rows) => '<div class="dtt ' + cls + '">' + head.map((h, i) => '<b' + (i ? ' class="r"' : '') + '>' + h + '</b>').join('') + rows.map(r => r.map((c, i) => '<span class="' + (i ? 'r' : 'k') + '">' + c + '</span>').join('')).join('') + '</div>';
+  const leg = (name, items) => '<span class="label">' + name + '</span><div class="dtleg l2">' + items.map(q => '<span><i class="' + q[0] + '"></i>' + q[1] + '</span>').join('') + '</div>';
+  const bar = (c, v, t) => '<span class="dtbar ' + c + '"><i style="width:calc(var(--bw,.62)*' + v + '%)"></i><em>' + v + '%' + (t ? ' <small>' + t + '</small>' : '') + '</em></span>';
+  const pair = rows => '<div class="dtbars">' + rows.map(q => '<span class="k">' + q[0] + '</span><span>' + bar('n', q[1], sg(q[2], 0)) + bar('p', q[3], sg(q[4], 0)) + '</span>').join('') + '</div>';
+  // 1. the pool today
+  const now = dtGapNow(), stk = (name, a) => { const t = a[0] + a[1] + a[2], w = a.map(v => Math.round(v / t * 100)); w[1] = 100 - w[0] - w[2];
+    return '<div class="dtstk"><span class="k">' + name + '</span><div>' + ['p', 'n', 'v'].map((c, i) => !a[i] ? '' : '<i class="' + c + '" style="flex-grow:' + (a[i] / t * 100).toFixed(1) + '">' + w[i] + '%</i>').join('') + '</div></div>'; };
+  const pool = !now || !(now.all[0] + now.all[1] + now.all[2]) ? '<p class="dtnote">Unlock the app on Show to count your pool.</p>'
+    : stk('Whole Pool', now.all) + (now.mine ? stk('Your Kinds', now.mine) : '') +
+      '<div class="dtkey"><span><i class="p"></i>CL Price 10%+ Above CL Value</span><b>' + nf(now.all[0]) + '</b><span><i class="n"></i>Within 10% of Each Other</span><b>' + nf(now.all[1]) + '</b><span><i class="v"></i>CL Value 10%+ Above CL Price</span><b>' + nf(now.all[2]) + '</b></div>' +
+      '<p class="dtnote">Counted in slabs sold last month: $50 to $5,000, with your sales minimums.' + (now.mine ? ' Your Kinds are the ones ticked on Show.' : '') + '</p>';
+  // 3. the arithmetic of one buy: value $100, 10% under
+  const V = 100, pay = V * 0.9, ex = [100, 110, 120].map(P => { const keep = P * (1 - FEE); return ['$' + P, usd(keep), '<span class="' + (keep > pay ? 'up' : 'dn') + '">' + (keep > pay ? '+' : '') + usd(keep - pay) + '</span>', sg((keep / pay - 1) * 100)]; });
+  const even = (0.9 / (1 - FEE) - 1) * 100, keepPc = ((1 - FEE) * 100).toFixed(1);
+  // 4. made money by the size of the gap
+  const lad = [['Price 30%+ Above', 90, 35.6, 'p'], ['Price 20-30%', 80, 16.7, 'p'], ['Price 10-20%', 69, 9.3, 'p'], ['Price 3-10%', 57, 3.0, 'p'], ['Within 3%', 48, -0.8, 'n'], ['Value 3-10%', 38, -5.0, 'v'], ['Value 10-20%', 28, -11.2, 'v'], ['Value 20%+ Above', 12, -26.7, 'v']];
+  const sell = [['At or Above CL Price', 47], ['No More Than 5% Under', 59], ['No More Than 10% Under', 70], ['Above CL Value', 84]];
+  const kinds = [['Classic / Mid Era', 65, 10.4, 91, 31.3], ['Vintage', 50, 0.2, 88, 21.0], ['Passes', 57, 3.6, 85, 20.0], ['CGC, Older Eras', 51, 0.2, 85, 23.6], ['No Era', 49, -0.2, 84, 18.7], ['Fails Own Rule', 50, -0.1, 78, 15.0], ['CGC, Newer Eras', 43, -4.7, 69, 13.9], ['Market Ran', 36, -7.1, 65, 9.7], ['New', 32, -11.0, 44, -3.3]];
+  const busy = [['3-5 Sales', 50, -0.2, 81, 20.1], ['6-11 Sales', 50, 0.0, 83, 19.3], ['12-29 Sales', 46, -1.9, 77, 15.0], ['30+ Sales', 42, -4.2, 59, 4.9]];
+  const step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>';
+  return '<div class="dtpart"><h2>Using the Gap</h2><p>The gap is how far CL Price sits above or below CL Value. “Price 10%+ Above” means CL Price is at least 10% over CL Value.</p></div>' +
+    dtSec('dt-n', 'Your Pool Today', 'Live', pool) +
+    dtSec('dt-n', 'Which Predicts the Next Sale', '', '<span class="label">Typical Miss Against What Sold Next</span>' +
+      '<div class="dttab w"><span></span><b class="p">CL Price</b><b class="v">CL Value</b>' + [['The Next Sale', '15.0%', '17.3%'], ['Next Month’s Price', '9.3%', '12.6%'], ['Price 10%+ Above', '9.9%', '20.0%'], ['Value 10%+ Above', '11.0%', '17.6%'], ['Closer More Often', '58%', '39%']].map(q => '<span class="k">' + q[0] + '</span><span>' + q[1] + '</span><span>' + q[2] + '</span>').join('') + '</div>' +
+      '<p>CL Price wins every row, and by most when the two disagree. The next sale then lands between them, about a fifth of the way from the price to the value.</p>' +
+      '<p class="dtnote">From 87,741 months of slab sales since 2022 and 4,819 of Card Ladder’s own values.</p>') +
+    dtSec('dt-p', 'Why the Gap Pays', 'Math', '<div class="dtform sm"><span>ROI</span><span>=</span><span class="frac"><i>CL Price × ' + keepPc + '%</i><i>CL Value × 90%</i></span><span>− 1</span></div>' +
+      '<p class="dtnote dtc">' + keepPc + '% is what eBay’s fee leaves. 90% is paying 10% under CL Value.</p>' +
+      '<span class="label dtex">Example: CL Value $100, You Pay $90</span>' + tab('c4', ['CL Price', 'After Fee', 'Profit', 'ROI'], ex) +
+      '<p>With no gap you lose ' + Math.abs((1 - FEE) / 0.9 * 100 - 100).toFixed(1) + '%: the fee is bigger than your discount. You break even when CL Price is ' + even.toFixed(1) + '% above CL Value. Each extra 1% of gap adds about 1% of ROI.</p>' +
+      '<p class="dtnote">If the slab sells at today’s CL Price.</p>') +
+    dtSec('dt-p', 'Buying by the Gap', '2-Month Hold', tab('c3', ['Bought When', 'Typical ROI', 'Made Money'], [['Price 10%+ Above', sg(16.0), '77%'], ['Every Slab', sg(-1.4), '48%'], ['Value 10%+ Above', sg(-15.6), '22%']]) +
+      '<span class="label dtex">Made Money, by Size of the Gap</span>' +
+      '<div class="dtbars dtlad">' + lad.map(q => '<span class="k">' + q[0] + '</span><span>' + bar(q[3], q[1]) + '</span><span class="r">' + sg(q[2]) + '</span>').join('') + '</div>' +
+      '<p>The bigger the gap, the better. It held in every year since 2022, in rising and in falling markets.</p>' +
+      '<p class="dtnote">73,205 buys since 2022, every kind and every month. Paid 10% under CL Value, sold 2 months later after eBay’s fee. Typical ROI is the middle result.</p>') +
+    dtSec('dt-p', 'Selling at CL Price', 'After 2 Months', '<p>Slabs bought with the price 10%+ above. Their typical sale was 1.3% under the CL Price of the day they were bought.</p>' +
+      '<span class="label">Share That Sold</span><div class="dtbars">' + sell.map(q => '<span class="k">' + q[0] + '</span><span>' + bar('p', q[1]) + '</span>').join('') + '</div>' +
+      '<p>So expect about CL Price, a little under, and rarely as low as CL Value. The price gives back a sixth of the gap on average. The app takes off a quarter, to be careful.</p>') +
+    dtSec('dt-v', 'Selling When Value Is Higher', '', tab('c3', ['Sold After', 'Typical ROI', 'Made Money'], [['Value Caught Up', sg(17.1), '77%'], ['Value Still Lower', sg(16.8), '77%']]) +
+      '<p>Waiting for CL Value to catch up with CL Price gains nothing. A month later the gap is gone, whatever it was. It is the value that moves: 82% of the way, against 16% for the price.</p>' +
+      '<p>Sell when your hold is up.</p>') +
+    dtSec('dt-n', 'Kind by Kind', '2-Month Hold', leg('Made Money · Typical ROI', [['n', 'Every Slab'], ['p', 'Price 10%+ Above']]) + pair(kinds) +
+      '<p>The gap helps in every kind. New cards still lose with it, so keep New off.</p>' +
+      '<p class="dtnote">Fails Own Rule: fails only its own rule. Market Ran: its part of the market ran. Busy and thin are counted together.</p>') +
+    dtSec('dt-n', 'Thin or Busy Slabs', '2-Month Hold', leg('Made Money · Typical ROI', [['n', 'Every Slab'], ['p', 'Price 10%+ Above']]) + pair(busy) +
+      '<p>It holds for thin and for busy slabs. The busiest gain less because nearly half of them are New or Market Ran. Without those: 79%.</p>' +
+      '<p class="dtnote">Sales are the slab’s sales in the month it was bought.</p>') +
+    dtSec('dt-g', 'What to Do', '', step(1, '<b>Buy</b> where CL Price is above CL Value. The bigger the gap, the better.') + step(2, '<b>Pass</b> where CL Value is 10%+ above CL Price. Only 22% of those made money.') +
+      step(3, '<b>Sell</b> when your hold is up, at about CL Price. Do not wait on the value.') + step(4, '<b>Use it</b> in every kind you tick. Leave New off.') +
+      '<p>The app already does 1 and 2: each slab’s Total ROI counts its gap, and Min ROI on Show drops the rest.</p>' +
+      '<p class="dtnote">Limits: before November 2026 the latest sale stands in for CL Value. A vendor who knows the recent sales may not sell 10% under a low value. The history has one fall and one rise, and it is not a promise.</p>');
+}
 const DETAILS = [
-  {k: 'price', t: 'CL Price vs CL Value', s: 'What Each One Is and Which to Trust', c: '90,169,255', html: dtPrice},
+  {k: 'price', t: 'CL Price vs CL Value', s: 'What Each One Is and Which to Trust', c: '90,169,255', html: () => dtPrice() + dtUse()},
 ];
 
 /* ---------------- start ----------------
