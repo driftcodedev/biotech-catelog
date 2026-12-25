@@ -101,23 +101,29 @@ const fhRngC = () => fcgInputs().rng || 0.9;              // Range covers in You
    A cell keeps its old names (n, picks, exp, out, spent, lo, hi, p, actual, roi, atAbove, above, sold) so the rows, the boxes
    and How the model did read it as before: n and picks are the qualifying slabs now, bn the slabs in an average basket. */
 const FHG_B = 200, FHG_K = 4, FHG_SHOW = 200;
+// THE GAP IN THE REPLAY (2026-12-25, as the phone app's hmdBuy): a slab is bought your % under where its Card Ladder VALUE stood
+// - the last sale of the month it is bought in (c[13], over the price x 1000; Card Ladder's own values are on file since
+// 2026-10-29 only) -, and its Chance, net and minimum ROI are read from the going price (fcgGoing with the month's own price-check
+// mark, c[14]), as Forecasting does today. Its result is the price a hold later on that same outlay (dp: under the CL price).
+// A replay file from before has neither: value = price, as it was.
 function fhgRows(mi, h, S) {
-  const doc = FHG.doc, QD = {qs: doc.qs}, tabs = doc.tab[mi][h - 1], be = fcgBreak(S.disc, S.fee), rows = [], ts = {}, cap = doc.cap || 0.85, rc = S.rng || 0.9;
+  const doc = FHG.doc, QD = {qs: doc.qs}, tabs = doc.tab[mi][h - 1], rows = [], ts = {}, cap = doc.cap || 0.85, rc = S.rng || 0.9;
   for (const c of doc.cands[mi]) {
     const li = c[1], std = c[2];
     if (!S.lines.has(li) || std < S.pmin || std > S.pmax) continue;
-    const buy = std * (1 - S.disc) - S.ship; if (!(buy > 0)) continue;
+    const val = c.length > 13 && c[13] > 0 ? std * c[13] / 1000 : std, out = val * (1 - S.disc), buy = out - S.ship; if (!(buy > 0)) continue;   // your % is under the VALUE (THE GAP IN THE REPLAY, above)
+    const go = c.length > 13 ? fcgGoing(std, val, c[14] === 2 ? 'hi' : c[14] === 1 ? 'lo' : '') : std, dg = 1 - out / go;
     if (!fcgSalesOk(c[10], S)) continue;                              // fewer Card Ladder sales THAT month than your minimum
     if (c.length > 11 && !fcgSales12Ok(c[11], S)) continue;           // ... or in the 12 months to it (2026-12-19; a replay file from before has no count)
     const sg = fcgSigOf(c[3]); if (sg.f & FCG_F.beyond) continue;      // beyond the history as it read that month: no Chance, no money
     const g = sg.g, grid = tabs[g]; if (!grid) continue;
-    if (!fcgKindOk(g, null, S)) continue;                             // the Kinds pop-up, by hand (2026-12-20): only the ticked kinds, as the line read that month (the replay buys at the plan's % under)
+    if (!fcgKindOk(g, null, S)) continue;                             // the Kinds pop-up, by hand (2026-12-20): only the ticked kinds, as the line read that month 
     const t = ts[g] || (ts[g] = {mean: grid[0], q: grid.slice(1)});
-    const en = fcgNet(std, fcgMid(QD, t), S.disc, S.fee);   // the middle outcome (2026-12-09; it was the average)
+    const en = fcgNet(go, fcgMid(QD, t), dg, S.fee);   // the middle outcome (2026-12-09; it was the average)
     if (!fcgMinOk(en, en / (buy + S.ship), S)) continue;            // under your minimum ROI that month (on the price plus the shipping)
     const y = c[4 + h - 1];
-    rows.push({cid: c[0], li, std, pct: sg.tb == null ? -1 : sg.tb, g, t, buy, en, lo: fcgNet(std, fhgQ(t, 1 - rc), S.disc, S.fee), hi: fcgNet(std, fhgQ(t, rc), S.disc, S.fee),
-               p: Math.min(cap, 1 - fcgCdf(QD, t, be)), y: y == null ? null : y / (doc.yscale || 1000), s: c.length > 12 ? c[12] : null});
+    rows.push({cid: c[0], li, std, go, dg, dp: 1 - out / std, pct: sg.tb == null ? -1 : sg.tb, g, t, buy, en, lo: fcgNet(go, fhgQ(t, 1 - rc), dg, S.fee), hi: fcgNet(go, fhgQ(t, rc), dg, S.fee),
+               p: Math.min(cap, 1 - fcgCdf(QD, t, fcgBreak(dg, S.fee))), y: y == null ? null : y / (doc.yscale || 1000), s: c.length > 12 ? c[12] : null});
   }
   const byChance = (a, b) => Math.round(b.p * 100) - Math.round(a.p * 100) || b.pct - a.pct || b.std - a.std;
   rows.sort(S.order === 'chance' ? byChance : (a, b) => Math.round(b.en / (b.buy + S.ship) * 1000) - Math.round(a.en / (a.buy + S.ship) * 1000) || byChance(a, b));   // buy order: for the list only - the baskets are bought as found
@@ -129,7 +135,7 @@ const fhgAt = (a, p) => a.length ? a[Math.min(a.length - 1, Math.floor(p * a.len
 function fhgCell(mi, h, S) {
   const doc = FHG.doc, P = fhgRows(mi, h, S), E = P.gated ? [] : P.elig, done = fhgDone(mi, h), n = E.length;
   const c = {n, copies: n, gated: P.gated, best: P.best, done, bn: 0, spent: 0, out: 0,
-             picks: E.map(r => [r.cid, r.li, r.std, r.buy, 1, r.p, r.en, r.y, r.lo, r.hi, r.s])};
+             picks: E.map(r => [r.cid, r.li, r.std, r.buy, 1, r.p, r.en, r.y, r.lo, r.hi, r.s, r.dp])};
   if (!n) return c;
   c.sold = fhSold(E.map(r => r.s), h);
   let seed = (mi * 7919 + h * 104729 + 12345) >>> 0; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed + 0.5) / 4294967296; };
@@ -141,8 +147,8 @@ function fhgCell(mi, h, S) {
       const j = i + Math.floor(rnd() * (n - i)), x = idx[i]; idx[i] = idx[j]; idx[j] = x;
       const r = E[idx[i]], q = Math.min(Math.floor(per / r.buy), S.copies, Math.floor(left / r.buy)); if (!(q > 0)) continue;
       left -= q * r.buy; k += q; spent += q * r.buy; out += q * (r.buy + S.ship); pn += q * r.en;
-      if (r.y != null) { np += q; outP += q * (r.buy + S.ship); an += q * fcgNet(r.std, r.y, S.disc, S.fee); }
-      if (pk) pk.push({fcQ: q, fcS: r.std, fcT: r.t, fcD: S.disc});
+      if (r.y != null) { np += q; outP += q * (r.buy + S.ship); an += q * fcgNet(r.std, r.y, r.dp, S.fee); }
+      if (pk) pk.push({fcQ: q, fcS: r.std, fcT: r.t, fcD: r.dp, fcGo: r.go, fcDg: r.dg});
     }
     if (!k) continue;
     B.push({k, out, spent, pn, an: np ? an : null, roi: np && outP ? an / outP : null});
@@ -159,7 +165,7 @@ function fhgCell(mi, h, S) {
     Object.assign(c, {actual: avg(R, x => x.an), roi: avg(R, x => x.roi), alo: fhgAt(nets, 0.1), ahi: fhgAt(nets, 0.9), rlo: fhgAt(rois, 0.1), rhi: fhgAt(rois, 0.9), won: R.filter(x => x.an > 0).length / R.length});
     c.atAbove = c.lo != null && c.actual >= c.lo; c.above = c.hi != null && c.actual >= c.hi;
     // the slabs themselves: how many made money beside the Chance they were shown; the middle slab beside the predicted middle
-    const real = priced.map(r => fcgNet(r.std, r.y, S.disc, S.fee) / (r.buy + S.ship)).sort((a, b) => a - b);
+    const real = priced.map(r => fcgNet(r.std, r.y, r.dp, S.fee) / (r.buy + S.ship)).sort((a, b) => a - b);
     Object.assign(c, {sw: real.filter(v => v > 0).length / real.length, sp: avg(priced, r => r.p), smid: real[Math.floor((real.length - 1) / 2)], pmid: avg(priced, r => r.en / (r.buy + S.ship))});
   }
   return c;
@@ -275,11 +281,11 @@ function fhgDetail(r) {                                  // a month opened: the 
   const doc = FHG.doc, c = r.c, S = fhgSettings(), h = FHG.h || S.h;
   if (!c || !c.n) return '<p class="dim">' + (c && c.gated ? 'No buys: the market was red and “Buy only when the market is green or amber” is on.' : c && c.dear ? 'No buys: the ' + c.dear + ' slab' + (c.dear > 1 ? 's' : '') + ' that qualified each cost more than ' + fcgCapWord(S) + '.' : 'No buys: no slab cleared your boxes that month' + (c && c.best ? ' (best chance ' + Math.round(c.best * 100) + '%)' : '') + '.') + '</p>';
   const j = fhsYi(r.m), rows = c.picks.slice(0, FHG_SHOW).map(p => {
-    const [cid, li, std, buy, q, ch, en, y, lo, hi, sd] = p, real = y == null ? null : fcgNet(std, y, S.disc, S.fee), sw = fhSoldOne(sd, h);
+    const [cid, li, std, buy, q, ch, en, y, lo, hi, sd, dp] = p, real = y == null ? null : fcgNet(std, y, dp, S.fee), sw = fhSoldOne(sd, h);
     return fhCardRow({cid, gk: doc.lines[li], d: S.disc, ship: S.ship, fee: S.fee, sub: 'price ' + fcMoney2(buy) + ' · chance ' + Math.round(ch * 100) + '%' + (sw ? ' · ' + sw : '')},
       {net: q * en, roi: en / (buy + S.ship), lo: lo == null ? null : q * lo, hi: hi == null ? null : q * hi, base: q * (buy + S.ship)}, real == null ? {msg: c.done ? 'no price when the hold was up' : 'hold not up yet'} : {net: q * real, roi: real / (buy + S.ship)});
   }).join('');
-  return '<p class="dim fh-dnote">The ' + c.n.toLocaleString('en-US') + ' slab' + (c.n > 1 ? 's' : '') + ' that passed your boxes at the end of ' + fhMonthWord(r.m) + (c.n > FHG_SHOW ? ' - the first ' + FHG_SHOW + ' in buy order are listed' : ', in buy order') + '. Each is bought in ' + fhMonthWord(fhsYm(j + 1)) + ' at that month’s price, ' + fcgDiscWord(S.disc) + ' under less the shipping, and sold in ' + fhMonthWord(fhsYm(j + 1 + h)) +
+  return '<p class="dim fh-dnote">The ' + c.n.toLocaleString('en-US') + ' slab' + (c.n > 1 ? 's' : '') + ' that passed your boxes at the end of ' + fhMonthWord(r.m) + (c.n > FHG_SHOW ? ' - the first ' + FHG_SHOW + ' in buy order are listed' : ', in buy order') + '. Each is bought in ' + fhMonthWord(fhsYm(j + 1)) + (doc.cands.some(m => m.length && m[0].length > 13) ? ', ' + fcgDiscWord(S.disc) + ' under where its Card Ladder value stood (that month’s last sale) less the shipping, and sold in ' : ' at that month’s price, ' + fcgDiscWord(S.disc) + ' under less the shipping, and sold in ') + fhMonthWord(fhsYm(j + 1 + h)) +
     '. The month’s own figures are the average of ' + FHG_B + ' baskets of about ' + Math.round(c.bn) + ' of these, bought as found (a random order) with your capital. <b>Click a card to see it month by month.</b></p>' + fhCardTable(rows);
 }
 const fhxColspan = id => [...document.querySelectorAll('#' + id + '-t thead tr:last-child th')].filter(th => !th.classList.contains('col-hidden')).length || 40;
@@ -1206,8 +1212,8 @@ function fckStats() {                                     // the last N months o
     if (c.actual > 0) o.won++; o.bn += c.bn; o.smid += c.smid || 0; o.pmid += c.pmid || 0;
     if (c.p != null) { o.kp++; o.pp += c.p; o.bw += c.won; }
     for (const p of c.picks) {
-      const [, , std, , q, ch, , y, lo, hi] = p; if (y == null) continue;
-      const real = fcgNet(std, y, S.disc, S.fee);
+      const [, , std, , q, ch, , y, lo, hi, , dp] = p; if (y == null) continue;
+      const real = fcgNet(std, y, dp, S.fee);
       o.slabs++; o.pSum += ch; if (real > 0) o.prof++;
       if (lo != null && real >= lo) o.sAt++; if (hi != null && real >= hi) o.sAbove++;
     }
@@ -1250,7 +1256,7 @@ function fcgCheckPaint() {
     box1('Slabs with a buyer at or above their price', o.sold.n ? share(o.sold.yes, o.sold.n) : '-', o.sold.n ? nf(o.sold.yes) + ' of ' + nf(o.sold.n) + ' within the hold (Card Ladder’s sales)' : '') + '</div>';
   const note = '<p class="dim fck-note">The last ' + o.N + ' months: ' + [k ? k + ' with a result' : '', o.red ? o.red + ' red (the gate kept the plan out)' : '', o.none ? o.none + ' with no slab that cleared your boxes' : '', o.pend ? o.pend + ' still holding (a ' + h + '-month hold is not up yet)' : '', o.noprice ? o.noprice + ' with no price when the hold was up' : ''].filter(Boolean).join(', ') + '. ' +
     (o.first ? o.first + ' of the months with a result used the whole period’s odds (marked *: too few outcomes were known yet that month - hindsight). ' : '') +
-    'Your plan as it is now, ' + (fcgInputs().h === 0 ? 'with a 1-month hold (No hold has nothing to look back on)' : 'a ' + h + '-month hold') + ', ' + fcgOrderWord(S) + ', Range covers ' + c100 + '%, the Grading ticks; the other filter buttons do not reach it. Bought the month after each decision at that month’s price, sold the hold later at Card Ladder’s price. Read it as an upper bound (the market levels and the rules were chosen on these months).</p>';
+    'Your plan as it is now, ' + (fcgInputs().h === 0 ? 'with a 1-month hold (No hold has nothing to look back on)' : 'a ' + h + '-month hold') + ', ' + fcgOrderWord(S) + ', Range covers ' + c100 + '%, the Grading ticks; the other filter buttons do not reach it. Bought the month after each decision, your % under where its Card Ladder value stood that month (its last sale), sold the hold later at Card Ladder’s price. Read it as an upper bound (the market levels and the rules were chosen on these months).</p>';
   const doc = FHG.doc, L = [];
   for (let mi = doc.months.length - 1; mi >= doc.months.length - o.N; mi--) { const r = [0]; r.mi = mi; r.m = doc.months[mi]; r.g = doc.lv[mi]; r.c = FHG.cells[mi] || {}; L.push(r); }
   if (FCK.sort) { const f = FCK_COLS[FCK.sort.k], d = FCK.sort.d; L.sort((a, b) => { const x = f(a), y = f(b); return x == null && y == null ? b.mi - a.mi : x == null ? 1 : y == null ? -1 : d * (x - y) || b.mi - a.mi; }); }   // a month without the figure goes last either way
@@ -1285,7 +1291,7 @@ Object.assign(HELP, {
     '1. **The market’s level then** (green / amber / red) and the odds of each kind of line, from the outcomes already over by then.',
     '2. **Your plan** as it is set now: the capital, % under, shipping, price band, Slabs to buy, the Kinds, the minimum sales (counted to THAT month), copies, the gate (red = nothing bought), **Buy first**, **Range covers**, the hold and the Grading ticks. Today’s list is never used for a past month: every month has its own cards.',
     '3. **Bought as found.** Every slab that passed is a candidate. It shuffles them, buys down the list until your capital is gone - one basket - and does that 200 times. The month’s figures are the average basket; under Actual, the unlucky and the lucky one (1 in 10 made less, 1 in 10 more).',
-    '4. **Bought** the month after at that month’s price, **sold** the hold later at Card Ladder’s price, after eBay’s fee and the shipping.',
+    '4. **Bought** the month after, your % under where its Card Ladder value stood that month, **sold** the hold later at Card Ladder’s price, after eBay’s fee and the shipping. Card Ladder’s own values are on file only since the end of October 2026, so the month’s last sale stands in: it is within 2% of the value in 8 of 10 slabs. The minimum ROI is held against the slab’s own ROI, the gap between its price and its value counted, as Forecasting does today.',
     '## Your slabs together, month by month',
     '| Box | What it says |',
     '|---|---|',

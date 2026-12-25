@@ -1386,7 +1386,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g70';
+const APP_VERSION = 'g71';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -3773,11 +3773,24 @@ async function hmdLoad() {
    (capital x 2 / Slabs to buy), until the money is gone; the month's actual is their average, with an unlucky and a lucky
    basket (the 10% and 90% points); its prediction the slabs' middle outcomes added up; its range and the plan's chance the
    draws of the first four baskets averaged. The same seeds and loops as the website's, so the two agree. */
+/* THE CL PRICE - CL VALUE GAP IN THE REPLAY (2026-12-25, g71; Brett: "is this total roi change incorporated into history yet. If
+   not can we have it so"). Until here a month was bought at your % under the CL PRICE and Min ROI was held against the kind's
+   ROI: the file held no values. It has two more figures a slab now: where the CL Value stood as the month it is bought in ended
+   - that month's last sale (Card Ladder's own values are on file since 2026-10-29 only; the last sale is within 2% of the
+   value in 8 of 10) - over the price, and the price check's mark on that month's sales. So a slab is bought as calc() buys one
+   today: your % under the VALUE (out = what leaves your pocket), its chance, net and ROI read from the going price (go, dg: the
+   % out is under it), Min ROI on its TOTAL ROI; its result is what the slab's price really was a hold later, after the fee,
+   on that same outlay (dp: the % out is under the CL price). A file from before has neither: value = price, as it was. */
+function hmdBuy(c, P) {
+  const std = c[2], val = c.length > 13 && c[13] > 0 ? std * c[13] / 1000 : std, out = val * (1 - P.disc), go = c.length > 13 ? goingOf(std, val, c[14] === 2 ? 'hi' : c[14] === 1 ? 'lo' : '') : std;
+  return {std, val, out, buy: out - P.ship, go, dg: 1 - out / go, dp: 1 - out / std};
+}
+const hmdReal = r => netOf(r.std, r.y, r.dp);              // what it really made: the price a hold later, less the fee, less the outlay
 const HMD_B = 200, HMD_K = 4;
 function hmdRows(doc, mi, h, P) {
-  const tabs = (doc.tab[mi] || [])[h - 1] || [], qd = {qs: doc.qs}, be = (1 - P.disc) / (1 - FEE) - 1, cap = doc.cap || FC_P_CAP, rows = [], fun = [0, 0, 0];   // fun: the replay's slabs that month ($50 to $5,000, a price then and the month after), with the sales minimums met, not beyond the history
+  const tabs = (doc.tab[mi] || [])[h - 1] || [], qd = {qs: doc.qs}, cap = doc.cap || FC_P_CAP, rows = [], fun = [0, 0, 0, 0];   // fun: the replay's slabs that month ($50 to $5,000, a price then and the month after), with the sales minimums met, not beyond the history, of a ticked kind
   for (const c of doc.cands[mi] || []) {
-    const std = c[2], buy = std * (1 - P.disc) - P.ship; if (!(buy > 0)) continue;
+    const m = hmdBuy(c, P), {std, buy} = m; if (!(buy > 0)) continue;
     fun[0]++;
     if (P.minS > 0 && !(c[10] != null && c[10] >= P.minS)) continue;
     if (P.minS12 > 0 && c.length > 11 && !(c[11] >= P.minS12)) continue;   // the 12 months to that month (2026-12-19; an older replay file has no count)
@@ -3786,21 +3799,22 @@ function hmdRows(doc, mi, h, P) {
     fun[2]++;
     const g = (v >> 10) & 15, grid = tabs[g]; if (!grid) continue;
     if (P.hand && !((P.kinds >> g) & 1)) continue;        // Kinds, by hand: only the ticked kinds, as the line read that month
-    const t = [grid[0], grid.slice(1)], en = netOf(std, draw(qd, t, 0.5), P.disc);
-    if (P.roi && !(en / (buy + P.ship) >= P.minR - 1e-9)) continue;   // Show's Min ROI (the history holds no Card Ladder values, so here a slab's ROI is its kind's)
+    fun[3]++;
+    const t = [grid[0], grid.slice(1)], en = netOf(m.go, draw(qd, t, 0.5), m.dg);
+    if (P.roi && !(en / m.out >= P.minR - 1e-9)) continue;   // Show's Min ROI, on the slab's own Total ROI
     const y = c[4 + h - 1];
-    rows.push({cid: c[0], li: c[1], std, buy, en, t, pct: (v & 1023) === 1023 ? -1 : (v & 1023) / 1000, p: Math.min(cap, 1 - cdf(qd, t, be)), y: y == null ? null : y / (doc.yscale || 1000)});
+    rows.push({cid: c[0], li: c[1], std, buy, go: m.go, dg: m.dg, dp: m.dp, en, t, pct: (v & 1023) === 1023 ? -1 : (v & 1023) / 1000, p: Math.min(cap, 1 - cdf(qd, t, (1 - m.dg) / (1 - FEE) - 1)), y: y == null ? null : y / (doc.yscale || 1000)});
   }
   const byChance = (a, b) => Math.round(b.p * 100) - Math.round(a.p * 100) || b.pct - a.pct || b.std - a.std;
   rows.sort(P.order === 'chance' ? byChance : (a, b) => Math.round(b.en / (b.buy + P.ship) * 1000) - Math.round(a.en / (a.buy + P.ship) * 1000) || byChance(a, b));   // buy order: for the list only - the baskets are bought as found
   return {elig: rows.filter(r => r.p >= P.bar), gated: !!(P.gate && !doc.up[mi]), fun};
 }
-function hmdBasket(doc, picks, P, n = 500) {             // graded_fc.js fcgMonteCarlo / fcgBasket: the range and the chance of [{q, std, t}]
+function hmdBasket(doc, picks, P, n = 500) {             // graded_fc.js fcgMonteCarlo / fcgBasket: the range and the chance of [{q, go, dg, t}]
   let seed = 12345; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed + 0.5) / 4294967296; };
   const gauss = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
   const Phi = z => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; };
   const qd = {qs: doc.qs}, wm = Math.sqrt(FC_RHO), wo = Math.sqrt(1 - FC_RHO), tot = new Float64Array(n);
-  for (let k = 0; k < n; k++) { const zm = gauss(); let s = 0; for (const r of picks) { const u = Math.min(0.9995, Math.max(0.0005, Phi(wm * zm + wo * gauss()))); s += r.q * netOf(r.std, draw(qd, r.t, u), P.disc); } tot[k] = s; }
+  for (let k = 0; k < n; k++) { const zm = gauss(); let s = 0; for (const r of picks) { const u = Math.min(0.9995, Math.max(0.0005, Phi(wm * zm + wo * gauss()))); s += r.q * netOf(r.go, draw(qd, r.t, u), r.dg); } tot[k] = s; }
   const a = Array.from(tot).sort((x, y) => x - y), at = p => a[Math.min(n - 1, Math.floor(p * n))];
   return {lo: at(1 - P.c), hi: at(P.c), wlo: at(1 - SET_LIM.rng[1] / 100), whi: at(SET_LIM.rng[1] / 100), p: Math.min(doc.cap || FC_P_CAP, a.filter(v => v > 0).length / n)};   // wlo, whi: at the widest Range there is, for the drawing's scale
 }
@@ -3816,8 +3830,8 @@ function hmdCell(doc, mi, h, P) {
       const j = i + Math.floor(rnd() * (n - i)), x = idx[i]; idx[i] = idx[j]; idx[j] = x;
       const r = E[idx[i]], q = Math.min(Math.floor(per / r.buy), 1, Math.floor(left / r.buy)); if (!(q > 0)) continue;
       left -= q * r.buy; k += q; out += q * (r.buy + P.ship); pn += q * r.en;
-      if (r.y != null) { np += q; outP += q * (r.buy + P.ship); an += q * netOf(r.std, r.y, P.disc); }
-      if (pk) pk.push({q, std: r.std, t: r.t});
+      if (r.y != null) { np += q; outP += q * (r.buy + P.ship); an += q * hmdReal(r); }
+      if (pk) pk.push({q, go: r.go, dg: r.dg, t: r.t});
     }
     if (!k) continue;
     B.push({k, out, pn, an: np ? an : null, roi: np && outP ? an / outP : null});
@@ -3852,7 +3866,7 @@ function hmdRun() {                                      // the last N months at
     if (row.p != null) { o.kp++; o.pp += row.p; o.won += row.won; }
     if (row.act > 0) o.mWon++;                             // the month's slabs together made a profit (its average basket)
     Object.assign(row, {sn: 0, sw: 0, sp: 0});             // its slabs one by one: with a result, made a profit, the chances added up
-    for (const r of row.rows) { if (r.y == null) continue; row.sn++; row.sp += r.p; if (netOf(r.std, r.y, P.disc) > 0) row.sw++; }
+    for (const r of row.rows) { if (r.y == null) continue; row.sn++; row.sp += r.p; if (hmdReal(r) > 0) row.sw++; }
     o.slabs += row.sn; o.prof += row.sw; o.pSum += row.sp;
   }
   HMD.key = key; HMD.res = o;
@@ -3912,20 +3926,20 @@ function hmdHtml() {
 function hmdMonth(doc, r, P) {                             // a month opened: how it was measured, predicted against actual, why so many slabs, every slab
   const nf = v => Number(v || 0).toLocaleString('en-US'), sh = (a, b) => b ? Math.round(a / b * 100) + '%' : '-', L = HMD.all ? r.rows : r.rows.slice(0, 10), done = !r.pend && !r.noprice;
   const col = v => v > 0 ? ' kup' : v < 0 ? ' kdn' : '', line = (lab, p, a, c) => '<span>' + lab + '</span><span class="r">' + p + '</span><b class="r' + (c || '') + '">' + a + '</b>';
-  const bn = Math.max(1, Math.round(r.bn || 0)), pAll = r.rows.reduce((s, x) => s + x.p, 0), f = r.fun || [r.n, r.n, r.n];
-  const how = '<div class="hmhow" id="hm-how">' + HMD_B + ' Random Baskets of ' + money(P.cap) + ' · About ' + bn + ' Slab' + (bn === 1 ? '' : 's') + ' Each</div>';
+  const bn = Math.max(1, Math.round(r.bn || 0)), pAll = r.rows.reduce((s, x) => s + x.p, 0), f = r.fun || [r.n, r.n, r.n, r.n];
+  const how = '<div class="hmhow" id="hm-how">' + HMD_B + ' Random Baskets of ' + money(P.cap) + ' · About ' + bn + ' Slab' + (bn === 1 ? '' : 's') + ' Each</div><div class="hmhow" id="hm-paid">All Paid ' + pctS(P.disc, P.disc * 100 % 1 > 0.001 ? 1 : 0) + ' Under CL ' + ((doc.cands[r.mi][0] || []).length > 13 ? 'Value' : 'Price') + ' That Month</div>';
   const tab = '<div class="htab hmt" id="hm-tab"><span></span><span class="r hh">Predicted</span><span class="r hh">Actual</span>' +
     line('Net Profit', signed(r.exp), done ? signed(r.act) : '-', done ? col(r.act) : '') +
     line('Chance the Plan Profits', r.p == null ? '-' : Math.round(r.p * 100) + '%', done && r.won != null ? Math.round(r.won * 100) + '%' : '-') +
     line('Slabs That Profited', done ? sh(r.sp, r.sn) : sh(pAll, r.rows.length), done ? sh(r.sw, r.sn) : '-') +
     (r.lo == null ? '' : '<span class="hfull"><span>Range (' + Math.round(P.c * 100) + '%)</span><span>' + sPct(r.lo / r.out) + ' to ' + sPct(r.hi / r.out) + '</span></span>') + '</div>';
-  const fun = [['Priced $' + KBAND[0] + ' to $' + KBAND[1].toLocaleString('en-US') + ' That Month', f[0]], ['Met Your Sales Minimums', f[1]], ['Not Beyond History', f[2]], [P.roi && P.minR > 0 ? 'In Your Kinds, at Your Min ROI' : 'In Your Kinds', r.n]];   // (the Min ROI here is on the kind's ROI: the history holds no Card Ladder values)
+  const fun = [['Priced $' + KBAND[0] + ' to $' + KBAND[1].toLocaleString('en-US') + ' That Month', f[0]], ['Met Your Sales Minimums', f[1]], ['Not Beyond History', f[2]], ['In Your Kinds', f[3]], [P.roi ? 'Total ROI ' + pctS(P.minR, P.minR * 100 % 1 ? 1 : 0) + ' or More' : 'Chance ' + pctS(P.bar) + ' or More', r.n]];
   const why = '<div class="hmwhy" id="hm-why"><span class="label">Why ' + nf(r.n) + ' Slab' + (r.n === 1 ? '' : 's') + '</span>' +
-    fun.map((x, i) => '<div class="kfr"><span>' + x[0] + '</span><span>' + nf(x[1]) + '</span></div><div class="kbar' + (i === 3 ? ' pick' : '') + '"><i style="width:' + (f[0] > 0 ? Math.max(0.8, x[1] / f[0] * 100).toFixed(1) : 0) + '%"></i></div>').join('') +
+    fun.map((x, i) => '<div class="kfr"><span>' + x[0] + '</span><span>' + nf(x[1]) + '</span></div><div class="kbar' + (i === fun.length - 1 ? ' pick' : '') + '"><i style="width:' + (f[0] > 0 ? Math.max(0.8, x[1] / f[0] * 100).toFixed(1) : 0) + '%"></i></div>').join('') +
     (r.over ? '<div class="hmhow">' + nf(r.over) + ' of the ' + nf(r.n) + ' Cost Over ' + money(r.per) + ' a Slab · Not Bought</div>' : '') + '</div>';
   return '<div class="hmdslabs">' + how + tab + why +
     '<div class="spread hmlist"><span class="label">Every Slab That Passed</span><span class="small muted">' + (done ? 'Predicted → Actual' : 'Predicted') + '</span></div>' +
-    '<div class="hslist">' + L.map(p => { const c = D && D.cards[String(p.cid)], gk = (doc.lines || [])[p.li], nm = (c ? c[0] : 'card ' + p.cid) + (gk ? ' · ' + gkLabel(gk) : ''), real = p.y == null || !done ? null : netOf(p.std, p.y, P.disc);
+    '<div class="hslist">' + L.map(p => { const c = D && D.cards[String(p.cid)], gk = (doc.lines || [])[p.li], nm = (c ? c[0] : 'card ' + p.cid) + (gk ? ' · ' + gkLabel(gk) : ''), real = p.y == null || !done ? null : hmdReal(p);
       const T = c && gk ? 'button' : 'div';               // (a card this phone's data no longer has: its line only)
       return '<' + T + ' class="hsl"' + (c && gk ? ' data-a="hmdcard" data-cid="' + p.cid + '" data-gk="' + esc(gk) + '"' : '') + '><span class="hsln">' + esc(nm) + '</span><span class="hslv">' + signed(p.en) + (real == null ? (done ? ' → -' : '') : ' → <b class="' + (real > 0 ? 'kup' : 'kdn') + '">' + signed(real) + '</b>') + '</span><span class="muted" aria-hidden="true">' + (c && gk ? '›' : '') + '</span></' + T + '>'; }).join('') + '</div>' +
     (r.rows.length > 10 ? '<button class="btn sm" data-a="hmdall" style="margin-top:6px">' + (HMD.all ? 'Show the First 10' : 'Show All ' + nf(r.rows.length) + ' Slabs') + '</button>' : '') + '</div>';
