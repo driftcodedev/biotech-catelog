@@ -7073,6 +7073,22 @@ and the site password once), and the old screen's two other jobs kept as small b
   IF RECENT_N, RECENT_DAYS OR THE AVERAGE CHANGES, CHANGE cl_sales.py, app.js AND PAGES 1, 4, 6 TOGETHER. Still open: whether the website's CL
   price should follow; Card Ladder's reading order so that the newest sales come in sooner (Brett will ask for it later). Test site/g138_t1.js.
 
+- **THE CL PRICE IS THE 30-DAY HODGES-LEHMANN AGAIN; THE LAST SALES ARE WHAT YOUR ASK IS UNDER (2026-12-25 evening, patch g139; phone app g77,
+  sw.js ssc-v98).** The bullet above had it wrong: g76 put the average of the last 5 sales in the CL price's place. Brett: "I hope you didn't
+  change cl price calculations. That should have stayed the same with hodges ... Vendors may rely on the average of the most 5 recent sales. I
+  am hoping the 5 is ... under priced relative to hodges CL price so that I may get a good deal, and then sell at cl price in the future".
+  NEVER CHANGE THE CL PRICE'S RULE WITHOUT HIS WORD. Now: r[2] is never written over (recentApply is gone), the going price and both price-check
+  marks are as in g74, row 12's copies are counted against the CL price again (graded_site.ask_counts). Show > Recent Sales to Use
+  (settings.recent, 1-5, default 5): 1 = the ask is under the CL Value, exactly g74 (test site/g139_same.js: 18,578 slabs and 29 History / Kinds
+  settings, no difference); 2-5 = under the average of that many last sales (calc: x.mid, x.mn, basis 'sales' as the start; rowAvg; rowRho; hmdBuy
+  c[13 + nr]). The Ask row names it (askOn). A tap on the CL Value or CL Price box, or the button under Last 5 Sales, sets one slab (sl.basis; the
+  start's own value is stored as none). A bought slab keeps what it was bought under (stSet: sl.basis, sl.nr); slabs bought or given a % before
+  g77 stay under the value ('ssc-avg77'). Records: settings without `recent` read as 1; a record made on g76 (r[14]) stays under the value.
+  DETAILS: pages 1, 2, 4, 6, 7 are back to their g75 text and figures; added: page 1 The Vendor's Last 5 Sales and Bargaining, page 6 When It Buys
+  and the Sales Used button. WHAT THE DATA SAYS (card-data research E187, notes/27): the average of 5 is within 5% of the CL price 55% of the time
+  and 10%+ under it only 6% - and then the price has dropped to it (sold 9.9% under the CL price 2 months on, 50% made money); one low latest
+  sale is luck (22% of the time; 1.6% under, 78%). Moving the 5 sales by the market index changes 1% and predicts no better. Test g139_t1.js.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get

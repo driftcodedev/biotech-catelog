@@ -138,11 +138,11 @@ def standard(days, prices, end):
 
 # THE LAST FIVE SALES (2026-12-25, Brett: "when someone goes to open up their card in card ladder, they'll look at the price, but
 # they'll also be presented with the 5 most recent sales"; "I'm thinking we should do average for those 5 ... If I tell them, oh, the
-# Hodges of the 5, they're not going to know what that is"). The phone app's CL Price since g76: the plain average of the slab's
-# last N sales (Show's Sales in CL Price, 5 to start with), none older than RECENT_DAYS. Against the next 30 days' median, 74,694
+# Hodges of the 5, they're not going to know what that is"). What the phone app's ask is under (g77): the plain average of the slab's
+# last N sales (Show's Recent Sales to Use, 5 to start with; 1 = the CL value), none older than RECENT_DAYS. The CL Price stays standard(). Against the next 30 days' median, 74,694
 # month-ends 2024-01..2026-10 of lines with 3+ sales in the month and 48+ in the year: the average of the last 5 9.1% off (hl() of
-# them 8.7%), of the last 3 9.6%, the last sale alone 11.6%, standard() above 9.2%. standard() stays what the website shows, and
-# what the price checks and the model are measured on.
+# them 8.7%), of the last 3 9.6%, the last sale alone 11.6%, standard() above 9.2%. standard() stays the CL Price everywhere: what a
+# slab is expected to sell for, what the price checks and the model are measured on.
 RECENT_N, RECENT_DAYS = 5, 90
 _NAMED = re.compile(r"\b(PSA|CGC|BGS|BECKETT|SGC|TAG|ACE)\s*[-:]?\s*(?:GEM\s*(?:MINT|MT)\s*|MINT\s*|NM-?MT\s*|PRISTINE\s*|PERFECT\s*|GRADED\s*|GRADE\s*)?(10|[1-9](?:\.5)?)(?![\d./])", re.I)
 

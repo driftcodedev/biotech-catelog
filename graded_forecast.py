@@ -917,7 +917,7 @@ def _value_ratio(v, price):
 
 
 def _recent_ratios(sale, m, price):
-    """The CL Price as the phone app reads it since g76 (cl_sales.recent_avg: the average of the slab's last 2, 3, 4, 5 sales) as
+    """What the phone app's ask is under with 2 to 5 Recent Sales to Use (cl_sales.recent_avg: the average of that many last sales) as
     the buy month m (absolute) ended, over the price bought at x 1000. The last sale alone is _value_ratio's."""
     end = cl_sales.day_no(_ym(int(m) + 1) + "-01") - 1
     return [1000 if not np.isfinite(v) else int(round(float(v / price) * 1000)) for v in cl_sales.recent_avg(sale[0], sale[1], end)]
@@ -940,7 +940,7 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None):
     value stood as the month ended (its own values are on file since 2026-10-29 only; the last sale is what it follows) -, and
     the price check's mark on the buy month's sales (0 none, 1 recent sales lower, 2 a few high sales; both 2026-12-25: the
     replay pays under the VALUE and predicts from the going price, as the phone app does), the average of its last 2, 3, 4 and 5
-    sales as the buy month ended over that price x 1000 (_recent_ratios, the same evening: the phone's CL Price)].
+    sales as the buy month ended over that price x 1000 (_recent_ratios, the same evening: what the phone's ask can be under)].
     Card Ladder's sales only."""
     P = P or _prep(cd, keep_ids, today, pages, link)
     if P is None:

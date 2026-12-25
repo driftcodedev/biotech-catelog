@@ -1178,13 +1178,12 @@ def sell_check(gw, wt, src, built):
     return {"v": 1, "t": built, "wins": list(SELL_WINDOWS), "read_after": SELL_READ_AFTER_D, "months": out}
 
 
-def ask_counts(rows, plan, asks_doc, recent=None):
+def ask_counts(rows, plan, asks_doc):
     """x[28] for every row with a Card Ladder standard price (2026-12-19, "Will it sell?"): [copies listed on eBay at or
     under the standard, copies counted up to 1.3x it, the cheapest total, the copies kept, the sweep's time, 1 when every
     copy kept is at or under it (so there may be more: the sweep keeps the cheapest 8, 40 on a watched line)] - from the
     collector's last sweep (gasks.py); [0, 0, None, 0, t, 0] for a line the sweep walked and found none of; None for a line
-    it does not walk (under $100, or its titles not told apart from another card's). recent ({(card, grade index): the phone's
-    last sales}, 2026-12-25): each gets "asks" = the copies at or under the average of the slab's last 5 sales, the phone's price."""
+    it does not walk (under $100, or its titles not told apart from another card's)."""
     asks = (asks_doc or {}).get("asks") or {}
     t1 = ((asks_doc or {}).get("last") or {}).get("t1") or (asks_doc or {}).get("t")
     caps = {int((asks_doc or {}).get("keep") or 8), int((asks_doc or {}).get("keep_w") or 40)}
@@ -1199,9 +1198,6 @@ def ask_counts(rows, plan, asks_doc, recent=None):
             L = al[1] or []
             le = sum(1 for q in L if q[1] <= std + 0.005)
             x.append([le, int(al[0]), L[0][1] if L else None, len(L), t1, 1 if L and len(L) in caps and L[-1][1] <= std + 0.005 else 0])
-            rc = (recent or {}).get((cid, gi))
-            if rc and rc.get("p"):
-                rc["asks"] = sum(1 for q in L if q[1] <= rc["p"] + 0.005)
             n["with copies"] += 1
             n["at or under"] += le > 0
         elif asks_doc and (cid, gi) in planned:
@@ -1820,7 +1816,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     except Exception as e:
         print(f"graded: the asks plan was not written ({type(e).__name__}: {str(e)[:200]})")
     try:                                                    # each row's copies listed on eBay at or under its price (x[28], 2026-12-19)
-        akn = ask_counts(rows, ask_plan, asks_doc, recent)
+        akn = ask_counts(rows, ask_plan, asks_doc)
         print("graded: eBay copies by row - " + ", ".join(f"{k} {v:,}" for k, v in akn.most_common()))
     except Exception as e:                                   # noqa: BLE001
         print(f"graded: the eBay counts by row failed ({type(e).__name__}: {str(e)[:200]})")
@@ -2136,7 +2132,7 @@ def app_doc(doc, pc, recent=None):
                      None if ns else at(25), None if ns else at(26), None if ns else at(8), pcp,
                      at(4) if at(4) is not None else at(21), None if ns else at(6),
                      at(27)[:2] if (cs and at(27)) else None,    # 11: the price check [tier, signs] (cl_sales.py PRICE CHECKS)
-                     ([rc.get("asks", at(28)[0])] + at(28)[1:3]) if (cs and at(28)) else None,   # 12: eBay copies [at or under the price, up to 1.3x, the cheapest] (2026-12-19)
+                     at(28)[:3] if (cs and at(28)) else None,   # 12: eBay copies [at or under the price, up to 1.3x, the cheapest] (2026-12-19)
                      [v for q in rc["l"] for v in (q[0], -q[1] if q[3] else q[1])] if (cs and rc.get("l")) else None])   # 13: the last 5 sales
         if str(cid) not in cards:
             nm, st, rel = names.get(cid, ("", "", ""))
