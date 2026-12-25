@@ -579,3 +579,13 @@ select.input{padding:0 8px;min-width:0;flex:1}
 @media (max-width:340px){.mpdf .dtk{font-size:9.5px}.mpdf .dtdef{padding:10px 7px}#mp-toy .dtoffer small{font-size:9.8px}}
 @media (max-width:350px){.mpy .htab{font-size:11px;gap:8px 7px}}
 @media (max-width:330px){.mpy .htab{font-size:10.2px;gap:8px 6px}}
+/* Details, page 7: Likelihood To Sell (g75) */
+.dt-l{--sc:196,208,92}
+.dt-l .dtcols i,.dtbars.lk .dtbar i{background:#8D9836}
+.dt4.mps>b.on{color:var(--tx);border-radius:8px 8px 0 0;padding-top:9px}.dt4.mps>b.on~b,.dt4.mps>b:has(~b.on){padding-top:9px}
+.lkbox .kv{font-size:14px}.lkbox .kpis.two .wbar i{background:#8D9836}.lkbox .label{color:var(--mu)}
+.dt .dtknob>.mpc:last-child{display:grid;gap:6px}
+.lkbox .kv:last-child{padding-bottom:0}.dtt.lkp{column-gap:0}.dtt.lkp .r{padding-left:14px}
+@media (max-width:389px){.lkbox{padding:12px 9px}.lkbox .kpis.two{gap:7px}.lkbox .kpis.two .kpi{padding:10px 6px}.lkbox .kpis.two .label{font-size:10.3px;letter-spacing:-.01em}.lkbox .kv{font-size:13px}.dtbars.lk .k{font-size:13px}}
+@media (max-width:350px){.lkbox{padding:11px 7px}.lkbox .kpis.two{gap:6px}.lkbox .kpis.two .kpi{padding:9px 5px}.lkbox .kpis.two .label{font-size:9.2px;letter-spacing:-.02em}.lkbox .kv{font-size:12px}}
+@media (max-width:330px){.lkbox .kpis.two .label{font-size:8.6px;letter-spacing:-.03em}.lkbox .kpis.two .kpi{padding:9px 4px}}
