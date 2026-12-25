@@ -1386,7 +1386,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g71';
+const APP_VERSION = 'g72';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -3602,6 +3602,7 @@ async function act(a, ds, el) {
     case 'details': return detGo('list');
     case 'detpage': return detGo(ds.v);
     case 'detback': return detBack();
+    case 'roistep': case 'roiset': case 'roiwarn': return dtTap(a, ds);   // the sliders of Details > ROI Per Slab
     case 'syncweb': return syncFromWebsite();
     case 'newshowgo': {                                  // the erase after this show's waiting slabs, then a clean phone
       if (UI.rec || VREAD.on) { UI.modal = null; render(); return recBusy(); }
@@ -4915,10 +4916,130 @@ function dtKinds() {
       '<p>You find all three under Specifications on a slab’s page. Min ROI on Show checks the Total ROI.</p>') +
     dtSec('dt-n', 'Good to Know', '', li([['Updates', 'All of this is worked out again every day with the new sales.'], ['No Numbers', 'When an era rises faster than it ever has, the app shows Beyond History and gives no numbers.'], ['Limits', 'The history starts in 2022. It has one fall and one rise, and it is not a promise.']]));
 }
+/* 4. ROI PER SLAB (g72, 2026-12-24). Brett: "add ROI Per Slab. Explain which variables the card ROI is dependent on. Then show two
+   numerical examples ... one case where CL price is under CL value, and another case, where CL value is under CL price ... explain
+   how that correction factor is applied, why we use it, and what it means. Feel free to make interactive ... explain the recent
+   changes that were made. Don't talk about the history tab ... explain ebay tax, tcg tax, and why we chose 10% by default instead of
+   14.1%. Also explain why we may be able to charge even lower by looking up a cert and seeing if its on ebay, and then demanding a
+   14.1% instead of 10% if their ebay price calls for it".
+   WHERE IT COMES FROM. The money: calc() above, written out again in dtSum (what you pay under the CL VALUE, goingOf, the kind's
+   middle move, FEE). THE TWO SLABS ARE REAL AND STAND STILL (DTI: Card Ladder's reads of 2026-12-20 and 12-22; the kind's middle move
+   and the two chances = that day's odds for Passes, busy, 2 months, amber: 2,907 past cases) - every other figure is worked out here from
+   them. How far a price slipped after a low value: card-data research E183 (E180's slab-months, 48+ sales a year, $50-5,000, against
+   slabs of the same month whose value stood within 3% of the price). eBay's fee: as page 3. TCGplayer's: its help pages (10.75%, at
+   most $75 a card, since 2026-02-10; 2.5% of the order with tax + $0.30). The eBay offer: ebMath. IF ONE OF THOSE RULES CHANGES
+   (goingOf, FEE, the default ask, ebMath), CHANGE THE PAGE TOO. The sliders keep their places in DTR while the app is open. */
+const DTI = {r: 0.1368, n: 2907, h: 2, cap: 20000, slabs: 20, ask: 0.1, ship: 5.2, min: 0.05,
+  a: {nm: 'Roaring Moon ex', no: '#162', p: 592.24, v: 496, ch: '85%'}, b: {nm: 'Tyranitar V', no: '#155', p: 603.78, v: 650, ch: '51%'}};
+const DTR = {p: DTI.a.p, v: DTI.a.v, d: 10, r: +(DTI.r * 100).toFixed(2), w: '', e: DTI.b.v};   // what the sliders say: CL price, CL value, % under, the kind's move, the warning; the vendor's eBay price
+const DTR_LIM = {p: [50, 1000, 1, 10], v: [50, 1000, 1, 10], d: [0, 30, 0.1, 0.5], r: [-30, 50, 0.1, 1], e: [450, 900, 1, 5]};   // [from, to, what a drag is rounded to, a tap on − or +]
+const dtUsd = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}), dtPct = (v, f) => { const q = +v.toFixed(f == null ? 1 : f) || 0; return (q > 0 ? '+' : q < 0 ? '−' : '') + Math.abs(q).toFixed(f == null ? 1 : f) + '%'; };
+const dtTone = v => { const q = +v.toFixed(1); return q > 0 ? 'up' : q < 0 ? 'dn' : ''; }, dtCol = v => '<span class="' + dtTone(v) + '">' + dtPct(v) + '</span>';
+function dtSum(p, v, d, r, w) {                            // one slab's money, as calc(): price, value, % under (0.1), the kind's move, the price check's mark
+  const out = v * (1 - d), go = goingOf(p, v, w), then = go * (1 + r), fee = then * FEE, back = then - fee, net = back - out, t1 = q => Math.round(q * 1000) / 10;
+  const roi = t1(net / out), kind = t1((1 + r) * (1 - FEE) / (1 - d) - 1);
+  return {out, go, then, fee, back, net, roi, kind, gap: +(roi - kind).toFixed(1), plain: t1(p * (1 + r) * (1 - FEE) / out - 1)};
+}
+function dtScale(lo, hi, up, dn) {                         // dollars on a line: names over it (up) and under it (dn): [[the price, its name, its colour]]
+  const X = v => 26 + (v - lo) / (hi - lo) * 288, all = up.concat(dn), t = (x, y, c, s) => '<text x="' + x.toFixed(1) + '" y="' + y + '" class="' + c + '" text-anchor="middle">' + s + '</text>', at = v => Math.max(38, Math.min(302, X(v)));
+  return '<svg class="dtpic dtsc" viewBox="0 0 340 100" role="img" aria-label="' + all.map(q => q[1] + ' $' + Math.round(q[0])).join(', ') + '"><line x1="8" x2="332" y1="50" y2="50" class="ax"/>' +
+    up.map(q => t(at(q[0]), 14, 'ts', q[1]) + t(at(q[0]), 31, 'tl b', '$' + Math.round(q[0]))).join('') + dn.map(q => t(at(q[0]), 79, 'tl b', '$' + Math.round(q[0])) + t(at(q[0]), 95, 'ts', q[1])).join('') +
+    all.map(q => '<circle cx="' + X(q[0]).toFixed(1) + '" cy="50" r="' + (q[3] || 6) + '" class="' + q[2] + '"/>').join('') + '</svg>';
+}
+const dtRec = rows => '<div class="dtrec">' + rows.map(q => '<span class="' + (q[2] || '') + '">' + q[0] + '</span><span class="' + (q[2] || '') + '">' + q[1] + '</span>').join('') + '</div>';
+const dtThree = (cls, head, rows) => '<div class="dtt c3 ' + cls + '">' + head.map((h, i) => '<b' + (i ? ' class="r"' : '') + '>' + h + '</b>').join('') + rows.map(r => r.map((c, i) => '<span class="' + (i ? 'r' : 'k') + '">' + c + '</span>').join('')).join('') + '</div>';
+const dtAdd = m => '<div class="dtadd"><span><small>Kind ROI</small><b class="' + dtTone(m.kind) + '">' + dtPct(m.kind) + '</b></span><i>' + (m.gap < 0 ? '−' : '+') + '</i><span><small>CL Price vs Value</small><b class="' + dtTone(m.gap) + '">' + Math.abs(m.gap).toFixed(1) + '%</b></span><i>=</i><span class="t"><small>Total ROI</small><b class="' + dtTone(m.roi) + '">' + dtPct(m.roi) + '</b></span></div>';
+const dtKnob = (k, name) => { const L = DTR_LIM[k]; return '<div class="dtknob"><div class="spread"><span>' + name + '</span><b id="rr-' + k + '"></b></div><div><button class="minibtn" data-a="roistep" data-k="' + k + '" data-d="-1" aria-label="' + name + ': less">−</button>' +
+  '<input type="range" min="' + L[0] + '" max="' + L[1] + '" step="any" value="' + DTR[k] + '" data-rr="' + k + '" aria-label="' + name + '"><button class="minibtn" data-a="roistep" data-k="' + k + '" data-d="1" aria-label="' + name + ': more">+</button></div></div>'; };
+function dtTryHtml() {                                     // Try It Yourself: what the sliders come to
+  const m = dtSum(DTR.p, DTR.v, DTR.d / 100, DTR.r / 100, DTR.w), ok = m.roi >= DTI.min * 100, cut = m.go < DTR.p * 0.9995;
+  return '<div class="dtbig"><b class="' + dtTone(m.roi) + '">' + dtPct(m.roi) + '</b><span class="' + (ok ? 'ok' : 'no') + '">' + (ok ? 'Clears a 5% Min ROI' : 'Under a 5% Min ROI') + '</span></div>' + dtAdd(m) +
+    dtRec([['You Put In', dtUsd(m.out)], ['Expected Price Today', dtUsd(m.go)], ['After the Hold', dtUsd(m.then)], ['After eBay’s Fee', dtUsd(m.back)], ['Net Profit', (m.net > 0 ? '+' : '') + dtUsd(m.net), 't ' + (m.net > 0 ? 'up' : 'dn')]]) +
+    '<p class="dtnote dtc">' + (cut ? 'Without the correction: ' + dtPct(m.plain) : 'No correction here: CL Value is not lower.') + '</p>';
+}
+function dtOfferHtml() {                                   // the vendor's eBay price against 10% under the CL value: the lower offer
+  const v = DTI.b.v, e = DTR.e, own = v * (1 - DTI.ask) - DTI.ship, keep = e * (1 - FEE) - DTI.ship, low = keep < own - 0.005, roi = pay => dtSum(DTI.b.p, v, 1 - (pay + DTI.ship) / v, DTI.r, '').roi;
+  const box = (on, t, pay) => '<div class="' + (on ? 'on' : '') + '"><small>' + t + '</small><b>' + dtUsd(pay) + '</b><span>Total ROI ' + dtCol(roi(pay)) + '</span></div>';
+  return '<div class="dtoffer">' + box(!low, '10% Under CL Value', own) + box(low, '14.1% Under eBay', keep) + '</div><p>' + (low ? '<b>Ask for ' + dtUsd(keep) + '.</b> A sale on eBay would leave them no more than that.' + (roi(keep) >= DTI.min * 100 && roi(own) < DTI.min * 100 ? ' It also lifts this slab over 5%, so it becomes a buy.' : '') : '<b>Ask for ' + dtUsd(own) + '.</b> Their eBay price is too high to help you, so stay at 10%.') + '</p>';
+}
+function dtKnobs() {                                       // the figures beside the sliders, and what they come to: never the sliders themselves (one may be under a finger)
+  const T = {p: v => dtUsd(v), v: v => dtUsd(v), d: v => v.toFixed(1) + '%', r: v => dtPct(v), e: v => dtUsd(v)};
+  for (const k in T) { const el = $('rr-' + k); if (el) el.textContent = T[k](DTR[k]); }
+  const a = $('rr-out'), b = $('rr-off'); if (a) a.innerHTML = dtTryHtml(); if (b) b.innerHTML = dtOfferHtml();
+  document.querySelectorAll('[data-a="roiwarn"]').forEach(q => q.classList.toggle('on', q.dataset.v === DTR.w));
+  document.querySelectorAll('[data-a="roiset"]').forEach(q => { const s = DTR_SET[q.dataset.v]; q.classList.toggle('on', s.every((v, i) => Math.abs(DTR['pvdr'[i]] - v) < 1e-9) && !DTR.w); });
+}
+const DTR_SET = {a: [DTI.a.p, DTI.a.v, 10, 13.68], b: [DTI.b.p, DTI.b.v, 10, 13.68], c: [125, 100, 10, 13.68]};
+function dtPut(k, v) { const L = DTR_LIM[k], f = 1 / L[2]; DTR[k] = Math.max(L[0], Math.min(L[1], Math.round(v * f) / f)); }
+function dtTap(a, ds) {                                    // − and +, the three ready-made slabs, the price check's warning
+  if (a === 'roistep') { const L = DTR_LIM[ds.k]; dtPut(ds.k, DTR[ds.k] + ds.d * L[3]); } else if (a === 'roiwarn') DTR.w = ds.v; else { DTR_SET[ds.v].forEach((v, i) => { DTR['pvdr'[i]] = v; }); DTR.w = ''; }
+  document.querySelectorAll('#det [data-rr]').forEach(el => { el.value = DTR[el.dataset.rr]; }); dtKnobs();
+}
+document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.rr; if (k) { dtPut(k, +e.target.value); dtKnobs(); } });
+function dtRoiPage() {
+  const I = DTI, A = I.a, B = I.b, a = dtSum(A.p, A.v, I.ask, I.r, ''), b = dtSum(B.p, B.v, I.ask, I.r, ''), c = dtSum(125, 100, I.ask, I.r, ''), nf = v => v.toLocaleString('en-US'), keepPc = ((1 - FEE) * 100).toFixed(1), most = I.cap / I.slabs * 2, mv = dtPct(I.r * 100);
+  const li = rows => '<div class="dtli">' + rows.map(r => '<b>' + r[0] + '</b><p>' + r[1] + '</p>').join('') + '</div>', step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>', ex = t => '<span class="label dtex">' + t + '</span>', part = (t, p) => '<div class="dtpart"><h2>' + t + '</h2><p>' + p + '</p></div>';
+  const slab = (S, m, cut) => dtRec([['CL Price', dtUsd(S.p)], ['CL Value', dtUsd(S.v)]]) + ex('You Buy, 10% Under CL Value') + dtRec([['You Pay the Vendor', dtUsd(m.out - I.ship)], ['eBay Shipping', dtUsd(I.ship)], ['Money You Put In', dtUsd(m.out), 't']]) +
+    ex('You Sell, 2 Months Later') + dtRec([['Expected Price Today', dtUsd(m.go)], ['After 2 Months, ' + mv, dtUsd(m.then)], ['eBay Fee, 14.1%', dtUsd(r2(m.back) - r2(m.then))], ['Money You Get Back', dtUsd(m.back), 't'], ['Net Profit', (m.net > 0 ? '+' : '') + dtUsd(m.net), 't ' + (m.net > 0 ? 'up' : 'dn')]]) + dtAdd(m);
+  // what the vendor may take at most for slab 2 to clear the 5%
+  const top = b.back / (1 + I.min), topPc = (1 - top / B.v) * 100, even = ((1 - I.ask) / (1 - FEE) - 1) * 100;
+  const w = goingOf(125, 100, 'lo'), z = goingOf(125, 100, 'hi'), tax = 1.065, eb = 100 * FEE + 0.4, tc = 10.75 + 100 * tax * 0.025 + 0.3, flat = d => ((1 - FEE) / (1 - d) - 1) * 100, kind = d => ((1 + I.r) * (1 - FEE) / (1 - d) - 1) * 100;
+  return '<p class="dtlead">ROI is your profit for each dollar you put into a slab, after eBay’s fee and shipping. Every slab has its own.</p>' +
+    dtSec('dt-g', 'What ROI Depends On', '', '<div class="dtform sm"><span>ROI</span><span>=</span><span class="frac"><i>Future Price × ' + keepPc + '%</i><i>Money You Put In</i></span><span>− 1</span></div>' +
+      '<p class="dtnote dtc">' + keepPc + '% is what eBay’s fee leaves you.</p>' +
+      li([['Future Price', 'What we expect the slab to sell for after your hold.'], ['Money In', 'What you pay the vendor, plus eBay shipping.']]) + ex('What Changes It') +
+      li([['CL Price', 'What the slab is worth now. Higher is better.'], ['CL Value', 'What vendors price from, so what you pay from. Lower is better.'], ['Your Ask', 'How far under CL Value you buy.'], ['Kind', 'How much slabs like it usually gain or lose.'], ['Hold', 'How long the price has to move.'], ['Market', 'Green, amber or red. Each has its own past results.'], ['Price Check', 'A warning lowers the price we expect.'], ['eBay Fee', '14.1% of the sale.']]) +
+      ex('What Does Not Change It') + '<p>These choose which slabs you buy, and how many. They do not change a slab’s ROI.</p>' +
+      li([['Capital', 'What you can spend in all.'], ['Slabs to Buy', 'Also sets the most one slab may cost.'], ['Min Sales', 'Leaves out slabs that rarely sell.'], ['Buy First', 'The order you buy in.'], ['Min ROI', 'The ROI a slab has to clear.'], ['Shipping', 'Comes off your offer to the vendor. If you type the vendor’s price, it does lower the ROI.']])) +
+    part('Two Real Slabs', 'Same kind, same grade, and both sell for about $600. Only the gap between CL Price and CL Value is different.') +
+    dtSec('dt-n', 'The Settings for Both', '', dtRec([['Capital', '$' + nf(I.cap)], ['Slabs to Buy', I.slabs], ['Most for One Slab', '$' + nf(most)], ['Ask', '10% Under CL Value'], ['Min ROI', '5%'], ['Kind', 'Passes, Busy'], ['Hold', '2 Months'], ['Min Sales', '3 a Month, 48 a Year'], ['eBay Shipping', '$5.20'], ['Buy First', 'Best Chance of Profit']]) +
+      '<p>Passes, Busy usually gains <b>' + mv + '</b> in 2 months. That is the middle of ' + nf(I.n) + ' past cases, all bought in an amber market like today’s.</p>') +
+    dtSec('dt-p', 'Slab 1: CL Value Is Lower', '', '<p class="dtc"><b>' + A.nm + ' ' + A.no + '</b>, PSA 10</p>' + dtScale(440, 606, [[A.v, 'CL Value', 'cv'], [A.p, 'CL Price', 'cp']], [[a.out, 'You Put In', 'cn'], [a.go, 'Expected', 'ce']]) + slab(A, a) +
+      '<p><b>It is a buy.</b> You pay from the low number and sell near the high one. That adds ' + a.gap.toFixed(1) + ' points.</p>' +
+      '<p class="dtnote">Expected Price is ' + dtUsd(a.go) + ', not ' + dtUsd(A.p) + '. That is the correction, explained below.</p>') +
+    dtSec('dt-v', 'Slab 2: CL Price Is Lower', '', '<p class="dtc"><b>' + B.nm + ' ' + B.no + '</b>, PSA 10</p>' + dtScale(576, 660, [[B.p, 'CL Price', 'cp'], [B.v, 'CL Value', 'cv']], [[b.out, 'You Put In', 'cn']]) + slab(B, b) +
+      '<p><b>It is not a buy.</b> You pay from the high number and sell near the low one. That takes off ' + Math.abs(b.gap).toFixed(1) + ' points, and ' + dtPct(b.roi) + ' is under your 5%.</p>' +
+      '<p>It clears 5% if the vendor takes ' + dtUsd(top - I.ship) + '. That is ' + topPc.toFixed(1) + '% under CL Value.</p>') +
+    dtSec('dt-n', 'Side by Side', '', dtThree('', ['', 'Slab 1', 'Slab 2'], [['Kind ROI', dtCol(a.kind), dtCol(b.kind)], ['CL Price vs Value', dtCol(a.gap), dtCol(b.gap)], ['Total ROI', dtCol(a.roi), dtCol(b.roi)], ['Chance of Profit', A.ch, B.ch], ['Clears 5%', '<span class="up">Yes</span>', '<span class="dn">No</span>']]) +
+      '<p>The kind gives both the same ' + dtPct(a.kind) + '. The rest comes from the gap.</p>' +
+      '<p class="dtnote">You find the first three under Specifications on a slab’s page. Card Ladder’s numbers of December 20 and 22, 2026. Chance never shows more than 85%.</p>') +
+    part('The Correction', 'When CL Value is lower, we expect a slab to sell a little under CL Price.') +
+    dtSec('dt-g', 'How It Is Applied', 'Math', '<div class="dtform sm"><span>Expected</span><span>=</span><span>CL Price ×</span><span class="dtroot">( <span class="frac"><i>CL Value</i><i>CL Price</i></span> )<sup>¼</sup></span></div>' +
+      '<p class="dtnote dtc">The ¼ moves the price a quarter of the way to CL Value. A slab’s page shows it as Expected to Sell For.</p>' + ex('Example: CL Price $125, CL Value $100') + dtScale(94, 131, [[100, 'CL Value', 'cv'], [125, 'CL Price', 'cp']], [[c.go, 'Expected', 'ce']]) +
+      step(1, '$100 ÷ $125 = 0.80') + step(2, '0.80 to the power of ¼ = ' + Math.pow(0.8, 0.25).toFixed(4)) + step(3, '$125 × ' + Math.pow(0.8, 0.25).toFixed(4) + ' = <b>' + dtUsd(c.go) + '</b>') +
+      dtThree('gapup', ['', 'Without', 'With'], [['Expected Price', '$125.00', dtUsd(c.go)], ['Total ROI', dtCol(c.plain), dtCol(c.roi)]]) + '<p class="dtnote dtc">Bought at $90, same kind and hold as above.</p>') +
+    dtSec('dt-g', 'Why We Use It', '2-Month Hold', '<p>CL Value is usually just the latest sale. A low one is mostly luck. But part of it is news: the price really has slipped a little.</p>' + ex('What the Price Did 2 Months Later') +
+      dtThree('', ['CL Value Under by', 'Price Later', 'We Take Off'], [['3-10%', -1.3, -1.6], ['10-20%', -2.6, -3.7], ['20-30%', -4.2, -6.5], ['30% or More', -5.8, -10.9]].map(q => [q[0], dtPct(q[1]), dtPct(q[2])])) +
+      '<p class="dtnote">30,909 past cases since 2022. Price Later is compared with slabs whose CL Price and CL Value were level that month.</p>' +
+      '<p><b>What it means:</b> most of the gap is real profit, and we count about three quarters of it. We take off a little more than the past did, to be careful.</p>' +
+      '<p>When CL Value is higher, we add nothing. Those slabs did gain 1 to 4% later, but we would rather be too low.</p>') +
+    dtSec('dt-g', 'With a Price Warning', '', '<p>When the Price Check finds odd sales, we expect even less.</p>' + dtThree('', ['Warning', 'Moves', 'Then'], [['None', '¼', '-'], ['Recent Sales Lower', '¼', '8% Off'], ['A Few High Sales', '½', '5% Off']]) +
+      '<p>On the $125 slab, that is ' + dtUsd(c.go) + ', ' + dtUsd(w) + ' and ' + dtUsd(z) + '.</p>' + '<p class="dtnote">With a few high sales and a CL Value under 40% of CL Price, it moves ¾. Two warnings still keep a slab out of your buys: cheap copies that sit unsold on eBay, and the same slab sold again for less.</p>') +
+    dtSec('dt-t', 'Try It Yourself', 'Interactive', '<div class="seg" role="group" aria-label="Start from">' + [['a', 'Slab 1'], ['b', 'Slab 2'], ['c', '$125 / $100']].map(q => '<button data-a="roiset" data-v="' + q[0] + '">' + q[1] + '</button>').join('') + '</div>' +
+      '<div class="dtout" id="rr-out">' + dtTryHtml() + '</div>' + dtKnob('p', 'CL Price') + dtKnob('v', 'CL Value') + dtKnob('d', 'Ask (% Under CL Value)') + dtKnob('r', 'Kind’s Price Change') +
+      '<div class="dtknob"><div class="spread"><span>Price Warning</span></div><div class="seg" role="group" aria-label="Price Warning">' + [['', 'None'], ['lo', 'Sales Lower'], ['hi', 'High Sales']].map(q => '<button data-a="roiwarn" data-v="' + q[0] + '">' + q[1] + '</button>').join('') + '</div></div>') +
+    part('Fees and Your Ask', 'What vendors lose online, and how to use it.') +
+    dtSec('dt-e', 'eBay Tax and TCG Tax', '', '<p>These are selling fees, not taxes. The seller pays them.</p>' + dtThree('', ['$100 Slab', 'eBay', 'TCGplayer'], [['Selling Fee', '13.25%', '10.75%'], ['Payment Fee', 'Included', '2.5%'], ['Per Order', '$0.40', '$0.30'], ['They Take', dtUsd(eb), dtUsd(tc)], ['Seller Keeps', '<b>' + dtUsd(100 - eb) + '</b>', '<b>' + dtUsd(100 - tc) + '</b>']]) +
+      '<p>So either site takes about 14%. At a show, a vendor pays neither. That is why they can sell to you for less.</p>' +
+      '<p><b>Sales tax</b> is separate. The buyer pays it, and the site sends it to the state. But eBay’s fee and TCGplayer’s payment fee are charged on it too, which is how 13.25% becomes 14.1%.</p>' +
+      '<p class="dtnote">Sales tax counted as 6.5%, before shipping. TCGplayer’s 10.75% stops at $75 a card. Sellers with a store pay a little less. Checked December 2026: <a href="https://www.ebay.com/help/selling/fees-credits-invoices/selling-fees?id=4822" target="_blank" rel="noopener">eBay</a>, <a href="https://help.tcgplayer.com/hc/en-us/articles/201357836-Fees" target="_blank" rel="noopener">TCGplayer</a>.</p>') +
+    dtSec('dt-e', 'Why 10% and Not 14.1%', '', '<p>14.1% was the old default. It matches eBay’s fee, so you broke even when the price stood still.</p><p>But vendors rarely go that low. At shows, the most generous ones stop at about 10%.</p>' + ex('ROI When CL Price Equals CL Value') +
+      dtThree('', ['Your Ask', 'Price Stays Flat', 'Passes, Busy'], [[0.1, '10%'], [0.12, '12%'], [FEE, '14.1%']].map(q => [q[1], dtCol(flat(q[0])), dtCol(kind(q[0]))])) +
+      '<p>So 10% costs you about 5 points. The app makes up for it by looking for slabs whose CL Price is above CL Value. Min ROI drops the rest.</p>') +
+    dtSec('dt-e', 'When to Ask for 14.1%', 'Interactive', '<p>Look the slab up by its cert number. If the vendor also has it on eBay, you know the most they would keep there:</p><div class="dtform sm"><span>Their eBay Price</span><span>− 14.1%</span><span>− Shipping</span></div>' +
+      '<p>Selling to you for that leaves them the same money today. There is no wait, and no returns.</p>' + ex('Example: Slab 2, CL Value ' + dtUsd(B.v)) + dtKnob('e', 'Their eBay Price') + '<div class="dtout" id="rr-off">' + dtOfferHtml() + '</div>' +
+      '<p><b>The rule:</b> ask for 14.1% off their eBay price when it is less than ' + even.toFixed(1) + '% above CL Value. Above that, 10% under CL Value is the lower offer.</p>' +
+      ex('In the App') + step(1, 'Turn on Check eBay Listings on Show.') + step(2, 'Open the slab and look under On eBay.') + step(3, 'Tap the lower price to use it. Its ROI updates.') +
+      '<p class="dtnote">The eBay price here is only an example. An asking price is not a sale, so they may get less. TCGplayer has no cert numbers to look up.</p>') +
+    dtSec('dt-n', 'What Changed', 'Dec 22 to 24', dtThree('', ['', 'Before', 'Now'], [['Default Ask', '14.1%', '10%'], ['Ask Is Under', 'CL Price', 'CL Value'], ['We Expect', 'CL Price', 'Corrected'], ['Price Warnings', 'Not a Buy', 'Expect Less'], ['A Buy Clears', 'Kind ROI', 'Total ROI'], ['Slabs Show', 'Chance', 'Total ROI']]) +
+      '<p>Before, every slab of a kind had the same ROI. Now each slab has its own, because you pay from its CL Value and sell near its CL Price.</p>' +
+      '<p class="dtnote">ROI is the middle result: half did better, half did worse. It is not a promise.</p>');
+}
 const DETAILS = [
   {k: 'price', t: 'CL Price vs CL Value', s: 'What Each One Is and Which to Trust', c: '90,169,255', html: () => dtPrice() + dtUse()},
   {k: 'fraud', t: 'Detecting Fraud', s: 'Fake Slabs, Fake Prices and Bad Sellers', c: '240,112,112', html: () => dtFraud()},
   {k: 'kinds', t: 'The 13 Kinds', s: 'What They Are, and Chance, ROI and Range', c: '167,139,250', html: () => dtKinds()},
+  {k: 'roi', t: 'ROI Per Slab', s: 'What It Depends On, With Two Real Slabs', c: '61,214,140', html: () => { setTimeout(dtKnobs, 0); return dtRoiPage(); }},
 ];
 
 /* ---------------- start ----------------

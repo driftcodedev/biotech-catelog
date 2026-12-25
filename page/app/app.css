@@ -532,3 +532,22 @@ select.input{padding:0 8px;min-width:0;flex:1}
 .dt-g .dtsum{font-size:14px}
 @media (max-width:389px){.dtk13>span{padding-left:10px}.dtk13>i{padding-left:6px;font-size:10.5px}.dtk13>.g span{display:none}.dtk13>.r{font-size:12px}.dter span{padding-left:11px}.dt-g .dtsum{font-size:13px}.dt-g .dtsum b{font-size:18px}}
 @media (max-width:340px){.dtk13{font-size:12px}.dtk13>span{padding-left:7px}.dtk13>i{padding-left:4px;font-size:9.5px}.dtk13>.g{font-size:11px}.dtk13>.r{font-size:11px}.dtk13>.k{gap:6px}.dtk13 .w b{font-size:13.5px}.dter{font-size:13px}.dter span{padding-left:9px;padding-right:6px}.dter small{font-size:11.5px}.dtrec{font-size:12.5px}.dtconf.c4 b{font-size:14px}.dt-g .dtsum{font-size:12px}.dt-g .dtsum b{font-size:16px}}
+/* Details, page 4: ROI Per Slab (g72) */
+.dtsc .ax{stroke:#3A4553;stroke-width:2}.dtsc text.b{font-weight:700;fill:var(--tx);font-size:14px}.dtsc .cp{fill:var(--p)}.dtsc .cv{fill:var(--v)}.dtsc .cn{fill:#8C98A6}.dtsc .ce{fill:#E9EEF4}
+.dtadd{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.15fr) auto minmax(0,1fr);align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.dtadd span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 2px;border-radius:10px;background:var(--s2);white-space:nowrap}.dtadd small{font-size:11.5px;color:var(--mu)}.dtadd b{font:700 16px 'Space Grotesk',Inter,sans-serif}
+.dtadd i{font-style:normal;font-weight:600;color:var(--mu)}.dtadd .t{background:rgba(var(--sc),.16)}
+.dtroot{display:inline-flex;align-items:center;gap:3px}.dtroot sup{font-size:14px;align-self:flex-start;margin-top:-4px;line-height:1}
+.dtt.gapup{margin-top:4px}
+.dtout{display:flex;flex-direction:column;gap:12px;padding:14px 12px;border-radius:12px;border:1px solid var(--ln2);background:rgba(255,255,255,.02)}
+.dtbig{display:flex;align-items:center;justify-content:space-between;gap:10px;white-space:nowrap}.dtbig>b{font:700 30px 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums}
+.dtbig>span{font-size:12.5px;font-weight:600;border-radius:999px;padding:6px 11px}.dtbig .ok{background:rgba(61,214,140,.16);color:var(--grt)}.dtbig .no{background:rgba(255,90,82,.14);color:var(--rdt)}
+.dtknob{display:flex;flex-direction:column;gap:6px;font-size:14px}.dtknob .spread b{font-variant-numeric:tabular-nums}.dtknob>div:last-child:not(.seg){display:flex;align-items:center;gap:10px}
+.dtknob input{flex:1 1 0;min-width:0;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;touch-action:pan-y;cursor:pointer}
+.dtknob input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#33404E}.dtknob input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:rgb(var(--sc));border:3px solid var(--s1);box-shadow:0 0 0 1px rgba(var(--sc),.6)}
+.dtknob input::-moz-range-track{height:6px;border-radius:3px;background:#33404E}.dtknob input::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:rgb(var(--sc));border:3px solid var(--s1)}
+.dtoffer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-variant-numeric:tabular-nums}
+.dtoffer div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:11px 4px;border-radius:11px;border:1px solid var(--ln);white-space:nowrap}.dtoffer small{font-size:12px;color:var(--mu)}.dtoffer b{font:700 19px 'Space Grotesk',Inter,sans-serif}.dtoffer div>span{font-size:12.5px;color:var(--mu)}
+.dtoffer .on{border-color:var(--gr);background:rgba(61,214,140,.1)}
+@media (max-width:389px){.dtadd small{font-size:10.5px}.dtadd b{font-size:15px}.dtbig>b{font-size:26px}.dtbig>span{font-size:12px;padding:6px 9px}}
+@media (max-width:340px){.dtadd{gap:3px}.dtadd small{font-size:9.5px}.dtadd b{font-size:13.5px}.dtbig>b{font-size:23px}.dtbig>span{font-size:11px;padding:5px 8px}.dtoffer small{font-size:11px}.dtoffer b{font-size:16.5px}.dtoffer div>span{font-size:11.5px}}
