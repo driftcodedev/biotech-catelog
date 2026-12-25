@@ -7014,6 +7014,17 @@ and the site password once), and the old screen's two other jobs kept as small b
   TCGplayer 10.75% (at most $75 a card) + 2.5% of the order with tax + $0.30. IF goingOf, FEE, THE DEFAULT ASK, ebMath OR A FEE CHANGES,
   CHANGE THE PAGE TOO. Test site/g134_t1.js (30): every line by hand and through calc(), the other pages to the letter, 320-430 px.
 
+- **DETAILS, PAGE 5: DIVERSIFYING PORTFOLIO (2026-12-24, patch g135; phone app g73, sw.js ssc-v94; the phone only).** Brett: "make a page
+  called Diversifying Portfolio. How do we diversify our card purchases? The more slabs for a given plan, the less risky? And etc." app.js
+  DTM (the figures), dtCols (a column chart in HTML), dtMix(), one entry more in DETAILS ('mix'). Measured for it: card-data research E184
+  (notes/24) on today's buying rule (10% under the CL value, Total ROI 5%+, 2-month hold, 26 green / amber months). Plans that lost money: 1
+  slab 23%, 5 8%, 10 5%, 40 3%; 5 slabs that clear 10% lost as rarely as 20 that clear 5%; one slab with half the money 9% against 5%; two
+  grades of one card move together 48%, same set 13%; older eras 3%, newer 7%; the same 12 slabs over 1 / 2 / 3 / 6 shows 7 / 5 / 3 / 1%.
+  LIVE: capital and Slabs to Buy (the most for one slab, about how much each, the money a show). Show's How Is This Worked Out said slabs
+  "mostly rise and fall together"; they do not on this rule (about a quarter of the swing is the month's), so it now says the app is
+  careful and counts it so. OPEN, BRETT IS ASKED: FC_RHO 0.7 makes "Chance Your N Slabs Profit Together" say 84% at 10 slabs where 94%
+  profited; 0.3 fits (backlog B34). IF THE CAP, slabsRec OR FC_RHO CHANGES, CHANGE THE PAGE TOO. Test t16.js (44).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
