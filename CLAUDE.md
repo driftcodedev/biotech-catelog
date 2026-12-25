@@ -6954,6 +6954,18 @@ and the site password once), and the old screen's two other jobs kept as small b
   value 10%+ above 17.0 / 24.0, closer 56 / 43%), Test 2 one month later (9.3 / 12.6, 9.9 / 20.0, 11.0 / 17.6, 58 / 39%). Selling When
   Value Is Higher says which slabs (price 10%+ above) and when they were sold (2 to 3 months on). RULE FOR THE NEXT PAGES OF DETAILS: a
   table of figures says what was measured, against what and how long after. Checks: g130_t1.js.
+- **DETAILS, PAGE 2: DETECTING FRAUD (2026-12-24, patch g131; phone app g69, sw.js ssc-v90; the phone only).** Brett: "add a page called
+  detecting fraud. For what the psa and cgc recommends on how they look for fake graded slabs. And what the price checker does, and how
+  the thresholds are determined ... and eBay store lookup, tcg store lookup, eBay cert lookup and anything else we do to protect against
+  fraud." app.js dtFraud() (its header names every source), one entry more in DETAILS: a table of what can go wrong and who catches it
+  (you / the app); The Slab (a real cert number is not proof; PSA's and CGC's own advice in our words, with links); The Price (an example
+  of 2 fake sales in 5, the three results, the 12 signs with their limits and how often each fell 25%+, how the limits were set); The
+  Seller (both store lookups' limits as tables, the cert lookup's trial); Always On; At the Table. IF A LIMIT CHANGES IN cl_sales.py,
+  graded_asks.py, seller_check.py OR TCG_RULE, CHANGE THE PAGE TOO (TCGplayer's are read from TCG_RULE; the rest are written out). The
+  figures of the test = card-data research S01 (260,094 cases, each sign alone; the three groups weighted over the price bands: fell 25%+
+  in 6 / 8 / 20%, at all in 29 / 37 / 49% of No Sign / Mild / Suspect). Said on the page: the store limits are our judgment and not
+  tested; a sign is not proof; 7 in 10 big falls had no sign; the app cannot tell a good fake case from a real one. dtPkNow() counts
+  today's slabs by result, live. (A class named "app" is the whole app's own box: never use it inside a page.) Test t14.js (31).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect

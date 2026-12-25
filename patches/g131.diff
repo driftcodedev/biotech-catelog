@@ -1,0 +1,167 @@
+diff --git a/page/app/app.css b/page/app/app.css
+index e583e2f..d5eb8f9 100644
+--- a/page/app/app.css
++++ b/page/app/app.css
+@@ -489,3 +489,26 @@ select.input{padding:0 8px;min-width:0;flex:1}
+ .dt .dtstep b{color:var(--tx)}
+ @media (max-width:389px){.dt-v .dtform{font-size:13px;gap:4px 5px;padding:14px 4px}.dt-v .frac{font-size:12px}.dttag{padding:4px 7px;font-size:10.5px}.dth{font-size:15px}}
+ @media (max-width:340px){.dt .label{letter-spacing:.02em}.dth{font-size:14px}.dttab>*{font-size:12.5px;padding:9px 3px}.dtgrid{font-size:11.5px;gap:3px}.dtform{font-size:14px;gap:4px 6px}.dt-v .dtform{font-size:11px;gap:4px}.dt-v .frac{font-size:10.5px}.dt-p .dth,.dt-v .dth{font-size:13px}.dtconf span{font-size:10px}.dtsplit{gap:6px;font-size:12px}}
++/* Details, page 2: Detecting Fraud (g69) - the sections in the colours the app gives the same things on a slab's page */
++.dt-s{--sc:167,139,250}.dt-e{--sc:226,126,176}
++.dt p b{color:var(--tx);font-weight:600}.dt .dtnote a{color:var(--blt)}
++.dtwho{display:grid;grid-template-columns:minmax(0,1fr) auto auto;font-size:13.5px}
++.dtwho>*{padding:8px 0;border-bottom:1px solid #222A35;white-space:nowrap;display:flex;align-items:center}.dtwho>:nth-last-child(-n+3){border-bottom:0;padding-bottom:2px}
++.dtwho .k{color:var(--mu)}.dtwho>:nth-child(3n+2){font-weight:600;justify-content:flex-end;padding-left:8px}
++.dtwho i{font:600 11px Inter,sans-serif;justify-content:flex-end;padding-left:12px}.dtwho i.you{color:#C3B4F5}.dtwho i.by{color:#9CC8FA}
++.dtli{display:grid;grid-template-columns:auto minmax(0,1fr)}
++.dtli>*{padding:9px 0;border-bottom:1px solid #222A35}.dtli>:nth-last-child(-n+2){border-bottom:0;padding-bottom:2px}.dtli>:nth-child(-n+2){padding-top:2px}
++.dtli>b{font-size:13px;line-height:21px;font-weight:600;color:rgb(var(--sc));filter:brightness(1.15);white-space:nowrap;padding-right:14px}
++.dtchips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;font-variant-numeric:tabular-nums}
++.dtchips span{padding:8px 0;border-radius:9px;background:var(--s2);text-align:center;font-size:13px;font-weight:600;color:#CBD4DE}.dtchips .on{background:rgba(242,184,75,.2);color:#F3CF85;box-shadow:inset 0 0 0 1px rgba(242,184,75,.45)}
++.dtstk.one1{grid-template-columns:minmax(0,1fr)}.dtstk i.r,.dtleg i.r,.dtbar.r i{background:#C7404A}.dtstk i.r{color:#fff}.dtbar.e i{background:#C96A9B}
++.dtsig{display:grid;grid-template-columns:minmax(0,1fr) auto;font-size:15px;font-variant-numeric:tabular-nums}
++.dtsig>*{padding:9px 0;border-bottom:1px solid #222A35;text-align:right;font-weight:600}
++.dtsig .k{text-align:left;font-weight:400;padding-right:12px}.dtsig .k b{display:block;font-size:13.5px;font-weight:600;color:var(--tx);white-space:nowrap}.dtsig .k small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--mu)}
++.dtsig .g{grid-column:1/-1;text-align:left;padding:18px 0 7px;font-size:12px;color:#F3CF85;border-bottom-color:rgba(242,184,75,.35)}
++.dtsig .nt{font-size:12px;font-weight:500;color:var(--mu);white-space:nowrap}.dtsig>:nth-child(-n+2),.dtsig>:nth-last-child(-n+2){border-bottom:0}.dtsig>:nth-child(-n+2){padding:0}.dtsig>:nth-last-child(-n+2){padding-bottom:2px}
++.dt4{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));font-size:13px;font-variant-numeric:tabular-nums}
++.dt4>*{padding:9px 0 9px 6px;border-bottom:1px solid #222A35;text-align:center;white-space:nowrap;font-weight:600}.dt4>:nth-child(4n+1){text-align:left;padding-left:0}.dt4 .k{color:var(--mu);font-weight:400}
++.dt4>b{font-size:12px;padding-top:0}.dt4 .am{color:#F3CF85}.dt4>:nth-last-child(-n+4){border-bottom:0;padding-bottom:2px}
++@media (max-width:389px){.dtwho{font-size:12.5px}.dt4{font-size:12px}.dt4>b{font-size:11px}.dt4>*{padding-left:4px}.dtsig .k b{font-size:13px}.dtsig .k small{font-size:12px}.dtli>b{padding-right:11px}}
++@media (max-width:340px){.dtwho{font-size:11.5px}.dtwho i{font-size:10px;padding-left:8px}.dt4{font-size:10.5px}.dt4>b{font-size:10px}.dt4>*{padding-left:2px}.dtsig .k b{font-size:12px}.dtsig .k small{font-size:11.5px}.dtsig{font-size:14px}.dtchips span{font-size:12px}.dtchips{gap:4px}}
+diff --git a/page/app/app.js b/page/app/app.js
+index ce1566f..5e26952 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -1386,7 +1386,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g68';
++const APP_VERSION = 'g69';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -4667,7 +4667,7 @@ function dtGapNow() {                                      // the pool today by
+   DTG.key = key; DTG.v = {all, mine: mine[0] + mine[1] + mine[2] > 0 ? mine : null};
+   return DTG.v;
+ }
+-const detSig = () => UI.det === 'price' ? '|' + ((D && D.built) || '') : '';   // the one page with a live count is drawn again when new card data arrives
++const detSig = () => UI.det === 'price' || UI.det === 'fraud' ? '|' + ((D && D.built) || '') : '';   // the pages with a live count are drawn again when new card data arrives
+ function dtUse() {
+   const pc = (v, d) => { if (d === 0) v = Math.round(v) || 0; return (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toFixed(d == null ? 1 : d) + '%'; }, sg = (v, d) => { const q = d === 0 ? Math.round(v) || 0 : v; return '<span class="' + (q > 0 ? 'up' : q < 0 ? 'dn' : '') + '">' + pc(v, d) + '</span>'; };
+   const usd = v => (v < 0 ? '-' : '') + '$' + Math.abs(v).toFixed(2), nf = v => Math.round(v).toLocaleString('en-US');
+@@ -4732,8 +4732,100 @@ function dtUse() {
+       '<p>The app already does 1 and 2: each slab’s Total ROI counts its gap, and Min ROI on Show drops the rest.</p>' +
+       '<p class="dtnote">Limits: before November 2026 the latest sale stands in for CL Value. A vendor who knows the recent sales may not sell 10% under a low value. The history has one fall and one rise, and it is not a promise.</p>');
+ }
++/* 2. DETECTING FRAUD (g69, 2026-12-24). Brett: "add a page called detecting fraud. For what the psa and cgc recommends on how they
++   look for fake graded slabs. And what the price checker does, and how the thresholds are determined for price checker, and eBay
++   store lookup, tcg store lookup, eBay cert lookup and anything else we do to protect against fraud."
++   WHERE IT COMES FROM. The slab: PSA's Security: A Buyer's Guide, its Security page and its Cert Verification note; CGC's Holder
++   and Label page and its CEO's letter of 2024-02-19 - in our words. The price check: cl_sales.py PRICE CHECKS (the limits),
++   graded_asks.py judge() (the listings), THE GOING PRICE above (what a warning does), card-data research notes/09 with S01 (what
++   the price did 60 to 120 days later; each sign alone; the three groups are weighted over the price bands). The eBay store:
++   seller_check.py RULES. The TCGplayer store: TCG_RULE. The cert lookup: the trials of 2026-12-22 (58 of 122 quick; 22 of 23 with
++   the hard search; 34 of 156 listings state no number). IF ONE OF THOSE LIMITS CHANGES, CHANGE THE PAGE TOO. */
++const DTF = {key: '', v: null};
++function dtPkNow() {                                       // the price check today, over every priced slab: each card at each grade once, $50-5,000
++  if (!D || !D.rows) return null;
++  const key = [D.built, D.rows.length].join('|'); if (DTF.key === key) return DTF.v;
++  const seen = new Set(), n = [0, 0, 0];
++  for (const r of D.rows) {
++    const c = D.cards[String(r[0])], std = r[2]; if (!c || c[8] !== 'read' || std == null || std < KBAND[0] || std > KBAND[1]) continue;
++    const lk = (c[5] ? String(c[5]).replace(/^(matched|psa)-/, 'psa-') : 'pc-' + r[0]) + '|' + r[1]; if (seen.has(lk)) continue; seen.add(lk);
++    n[!r[11] ? 0 : r[11][0] >= 2 ? 2 : 1]++;
++  }
++  DTF.key = key; DTF.v = n; return n;
++}
++const DTF_SALES = [500, 500, 500, 1500, 1500];             // the example: three real sales, then two fake ones
++function dtFraud() {
++  const nf = v => Math.round(v).toLocaleString('en-US'), usd = v => '$' + nf(v), link = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>';
++  const li = rows => '<div class="dtli">' + rows.map(r => '<b>' + r[0] + '</b><p>' + r[1] + '</p>').join('') + '</div>', step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>';
++  const part = (t, p) => '<div class="dtpart"><h2>' + t + '</h2><p>' + p + '</p></div>', ex = t => '<span class="label dtex">' + t + '</span>';
++  const who = [['Copied Cert Number', 'Grader’s Photo', 0], ['Case Glued Shut Again', 'Edges and Flex', 0], ['Fake Label', 'Light Test', 0], ['Price Pushed Up', 'Price Check', 1], ['Shady Seller', 'Store Lookups', 1], ['Same Slab Elsewhere', 'Cert Lookup', 1]];
++  // the example: the CL Price of the five sales (every pair, the middle one) and what the check counts
++  const P = []; DTF_SALES.forEach((a, i) => DTF_SALES.slice(i).forEach(b => P.push((a + b) / 2))); P.sort((a, b) => a - b);
++  const cl = P[(P.length - 1) / 2], hi = DTF_SALES.filter(v => v >= 1.3 * cl).length, lo = DTF_SALES.filter(v => v <= 0.7 * cl).length, n = DTF_SALES.length;
++  // today
++  const now = dtPkNow(), t = now ? now[0] + now[1] + now[2] : 0, w = t ? now.map(v => Math.round(v / t * 100)) : null; if (w) w[0] = 100 - w[1] - w[2];
++  const today = !t ? '' : ex('Today, in ' + nf(t) + ' Priced Slabs') + '<div class="dtstk one1"><div>' + ['n', 'v', 'r'].map((c, i) => now[i] ? '<i class="' + c + '" style="flex-grow:' + (now[i] / t * 100).toFixed(1) + '">' + w[i] + '%</i>' : '').join('') + '</div></div>' +
++    '<div class="dtleg l2"><span><i class="n"></i>No Sign</span><span><i class="v"></i>Mild</span><span><i class="r"></i>Suspect</span></div>';
++  // the signs by the names the Price Check gives them: [name, the limit, fell 25%+ when it was the only sign]
++  const sig = (name, rows) => '<b class="g">' + name + '</b>' + rows.map(r => '<span class="k"><b>' + r[0] + '</b><small>' + r[1] + '</small></span>' + (r[2] == null ? '<span class="nt">Too New</span>' : '<span>' + r[2] + '%</span>')).join('');
++  const strong = [['Rose Alone', 'Up 2.7 times more than the card’s other grades in a year', 23], ['Sales Well Under the Price', '2 or more are 30%+ under it, out of 3 to 9 sales', 19], ['Newest Sales Are Lower', 'The 2 newest are 20%+ under the price', 18],
++    ['Priced Above a Better Grade', '5%+ more than the next grade up', 13], ['Copies Sit Unsold Under the Price', '3 or more eBay sellers ask 25%+ less for a week or more', null]];
++  const weak = [['One Sale Far Below the Rest', 'The price is 2.5 times that sale, out of 3 to 9', 13], ['Sales Well Under the Price', '1 in 10 is 30%+ under it, out of 10 or more', 12], ['Same Slab Sold Again for Less', '15%+ less, within 60 days', 10],
++    ['Two Prices at Once', '2 or more, and 1 in 5, are 30%+ above the price', 9], ['Rose More Than the Other Grades', '1.8 to 2.7 times more in a year', 8], ['One Sale Far Above the Rest', '2.5 times the price, out of 3 to 9', 7], ['Copies Listed Under the Price', 'As above, but from 2 sellers', null]];
++  const grp = [['No Sign', 6, 29, 'n'], ['Mild', 8, 37, 'v'], ['Suspect', 20, 49, 'r']];
++  const bars = (i, k) => '<div class="dtbars">' + grp.map(g => '<span class="k">' + g[0] + '</span><span><span class="dtbar ' + g[3] + '"><i style="width:' + (g[i] * k) + '%"></i><em>' + g[i] + '%</em></span></span>').join('') + '</div>';
++  // a store's three answers
++  const store = rows => '<div class="dt4"><span></span><b class="up">Trusted</b><b class="am">Be Careful</b><b class="dn">Not Trusted</b>' + rows.map(r => r.map((c, i) => '<span' + (i ? '' : ' class="k"') + '>' + c + '</span>').join('')).join('') + '</div>';
++  const T = TCG_RULE, near = v => (v - 0.1).toFixed(1);
++  return '<p class="dtlead">Two things can be fake: the slab or its price. You check the slab. The app checks the price and the seller.</p>' +
++    '<div class="card stack"><span class="label">What Can Go Wrong, and What Catches It</span><div class="dtwho">' + who.map(q => '<span class="k">' + q[0] + '</span><span>' + q[1] + '</span><i class="' + (q[2] ? 'by' : 'you') + '">' + (q[2] ? 'App' : 'You') + '</i>').join('') + '</div></div>' +
++    part('The Slab', 'What PSA and CGC tell buyers to check, in our words.') +
++    dtSec('dt-s', 'A Real Cert Number Is Not Proof', 'Key', '<p>PSA warns that fakes carry real cert numbers, copied from public listings. The lookup then shows a real card with a real grade.</p>' +
++      '<p>So compare the grader’s photo with the card in your hand. Look at the centering, the corners and any marks. Those belong to one card only.</p>' +
++      '<p><b>In the app:</b> open the slab and tap its Cert Number under Specifications. That opens the grader’s own page.</p>' +
++      '<p class="dtnote">Our advice: open it from the app, not from the label’s QR code. A fake label can lead to a fake page. Older PSA slabs may have no photo.</p>') +
++    dtSec('dt-s', 'What PSA Says to Check', 'PSA', li([['Edges', 'Cloudy or cracked edges can mean the case was opened.'], ['Flex', 'A sealed case is stiff. One that bends may have been glued shut.'], ['Light', 'Hold the label up to a light. You should see the print on the other side. A label that blocks the light may have a fake front.'],
++        ['Logo', 'Tilt the label. The Lighthouse logo turns on and off.'], ['UV', 'Under a UV light, PSA logos show on the back of the label.'], ['Seller', 'Buy from dealers with a good name. Be careful when a deal looks too good.'], ['Doubt', 'Make the sale depend on PSA checking the slab first. An honest seller should agree.']]) +
++      '<p class="dtnote">Logo and UV: labels made since 2017. Read more: ' + link('https://www.psacard.com/services/psasecurityabuyersguide', 'PSA’s Buyer’s Guide') + '.</p>') +
++    dtSec('dt-s', 'What CGC Says to Check', 'CGC', li([['Photos', 'Look up the cert and compare the photos. CGC takes pictures of the cards it grades.'], ['Label', 'Real labels have tiny printing, holographic foil, and ink that shows under a UV light.'], ['QR', 'The code on the back opens the card and its photos on cgccards.com.'],
++        ['Case', 'The case is welded shut, so it is hard to open without leaving marks.'], ['Seller', 'Buy from authorized dealers, or from sites that protect buyers.']]) +
++      '<p class="dtnote">Read more: ' + link('https://www.cgccards.com/card-grading/holder-label', 'CGC’s Holder and Label') + '.</p>') +
++    part('The Price', 'A slab can be real and its price fake.') +
++    dtSec('dt-v', 'What the Price Check Does', '', '<p>A seller can buy his own card with a second account, so its price looks higher. Only eBay can see who the buyer was. So the app looks for the marks this leaves in the sales.</p>' +
++      ex('Example: 3 Real Sales, Then 2 Fake Ones') + '<div class="dtchips">' + DTF_SALES.map((v, i) => '<span' + (i > 2 ? ' class="on"' : '') + '>' + usd(v) + '</span>').join('') + '</div>' +
++      '<p>CL Price now says <b>' + usd(cl) + '</b>, twice what the card is worth. The check sees ' + hi + ' of ' + n + ' sales 30%+ above that price and ' + lo + ' of ' + n + ' sales 30%+ under it, and marks it <b>Suspect</b>.</p>' +
++      ex('What Each Result Means') + li([['Mild', 'One weaker sign. It stays in your buys, sometimes at a lower selling price.'], ['Suspect', 'One strong sign, or two weaker ones. It stays in your buys, but the app expects a lower selling price.'], ['Kept Out', 'Suspect, and copies sit unsold or the same slab sold again for less. It is out of your buys until you count it.']]) +
++      '<p class="dtnote">How much lower: 8% when sales are dropping. When a few high sales hold the price up, it moves at least halfway to CL Value, then 5% off.</p>' + today) +
++    dtSec('dt-v', 'The Signs and Their Limits', '', '<p>The number is how often the price was 25% or more lower 2 to 4 months later, when that was its only sign.</p>' +
++      '<div class="dtsig"><span class="k"><b>No Sign</b></span><span>6%</span>' + sig('Strong: One Is Enough', strong) + sig('Weaker: It Takes Two', weak) + '</div>' +
++      '<p class="dtnote">Low and high sales are counted over the sales behind CL Price: the last 30, 60 or 90 days. Rose Alone is rare: 164 cases.</p>') +
++    dtSec('dt-v', 'How the Limits Were Set', 'Tested', step(1, 'We took the price of every slab at each month’s end, from January 2023 to August 2026. That is 260,000 checks.') + step(2, 'For each one, we looked at what the same card and grade sold for 2 to 4 months later.') + step(3, 'A sign was kept only if prices with it fell more often than prices without it. Which ones count as strong was our call from these results.') +
++      ex('Fell 25% or More') + bars(1, 3) + ex('Fell at All') + bars(2, 1.3) +
++      '<p>The number of sales counts too. Two high sales are normal among 280 sales, but not among 5. So some signs need few sales, and others need a share of them.</p>' +
++      '<p><b>Tried and dropped,</b> because they made no difference: one seller making most of the sales, no auctions, and the same slab selling again at about the same price.</p>' +
++      '<p class="dtnote">A sign is not proof of fraud. A cooling market leaves the same marks. And 7 in 10 of the big falls had no sign before them, so No Sign is not a promise.</p>') +
++    part('The Seller', 'Three lookups on the vendor in front of you.') +
++    dtSec('dt-e', 'eBay Store Lookup', '', '<p>Open the table and type the vendor’s eBay name. The app asks eBay about the account.</p>' +
++      store([['Ratings', '500+', '100-499', 'Under 100'], ['Positive', '99.5%+', '98-99.4%', 'Under 98%'], ['Account Age', '3+ Years', '1-2 Years', 'Under 1'], ['Year’s Ratings', '50+', '1-49', 'None'], ['New Name', 'No', 'Past Year', '90 Days']]) +
++      '<p>One red makes it Not Trusted. One yellow makes it Be Careful.</p>' +
++      '<p>It cannot tell if the account is really theirs. Ask them to open the eBay app and show you that profile.</p>' +
++      '<p class="dtnote">Year’s Ratings: from buyers, in 12 months. A slab of $2,000 or more needs 1,000 ratings. Also Be Careful: 3+ bad ratings in 30 days, bad ones over 2% of the year’s, or no Pokémon cards. Also Not Trusted: a closed or suspended account.</p>') +
++    dtSec('dt-e', 'TCGplayer Store Lookup', '', '<p>TCGplayer does not allow automatic lookups. The app opens the store’s page, you type in what it shows, and the app judges it.</p>' +
++      store([['Positive', T.pctOk + '%+', T.pctRed + '-' + near(T.pctOk) + '%', 'Under ' + T.pctRed + '%'], ['Sales', nf(T.salesOk) + '+', T.salesRed + '-' + (T.salesOk - 1), 'Under ' + T.salesRed], ['Time There', T.yrsOk + '+ Years', T.yrsRed + '-' + (T.yrsOk - 1) + ' Years', 'Under ' + T.yrsRed], ['Badge', 'Yes', 'None', '–']]) +
++      '<p>An order nobody rates counts as 5 stars there. So 98% is worse than it sounds.</p>' +
++      '<p class="dtnote">Badge: Gold Star Seller or Certified Hobby Shop. Newly Launched or No Recent Ratings: Not Trusted.<br>The limits of both store lookups are our judgment of what a big dealer looks like. They are not tested like the price check.</p>') +
++    dtSec('dt-e', 'eBay Cert Lookup', '', '<p>Looks for this very slab on eBay by its cert number. Turn it on with Check eBay Listings on Show.</p>' +
++      li([['Copy', 'If another store sells the same cert, one of the two slabs may be a copy. Ask if that store is theirs.'], ['Price', 'You see what they ask for it online.'], ['Store', 'You get the store’s name, and can check it with one tap.']]) +
++      ex('Found in Our Test') + '<div class="dtbars">' + [['Quick Search', 48, '58 of 122'], ['Plus Hard Search', 96, '22 of 23']].map(q => '<span class="k">' + q[0] + '</span><span><span class="dtbar e"><i style="width:' + (q[1] * 0.55) + '%"></i><em>' + q[2] + '</em></span></span>').join('') + '</div>' +
++      '<p class="dtnote">Only listings that show a cert number can be found. About 1 in 5 shows none, so Not Found by Cert does not mean it is not on eBay.</p>') +
++    dtSec('dt-n', 'Always On', '', li([['Match', 'Each scan is matched by the name on the grader’s page and by the grader’s own card number. A ✓ on the slab’s page means both agree.'], ['Past Sales', 'This Exact Slab on eBay lists earlier sales of the same cert. Two prices in a short time can mean the first sale fell through.'],
++        ['Resold', 'When a seller sells one slab again within 60 days, the first sale is left out of CL Price.'], ['Removed', 'When Card Ladder takes a sale back, the app drops it too.'], ['Odd Sale', 'CL Price is the middle of the recent sales. With 4 or more, one fake sale barely moves it.'], ['Raw Cards', 'On the website, raw eBay listings get a scam score. Suspects are hidden.']])) +
++    dtSec('dt-g', 'At the Table', '', step(1, '<b>Match</b> the label with the app: card, grade and cert.') + step(2, '<b>Compare</b> the grader’s photo with the card.') + step(3, '<b>Feel</b> the edges and the case, and hold the label to a light.') + step(4, '<b>Look up</b> the vendor’s store.') + step(5, '<b>Read</b> the Price Check. If it says Suspect, open the recent sales before you pay near CL Price.') + step(6, '<b>Pay by card</b> on big buys. You can dispute it if the slab is fake.') +
++      '<p class="dtnote">The app reads the barcode, not the plastic. It cannot tell a good fake case from a real one. Steps 1 to 3 are the only check on that.</p>');
++}
+ const DETAILS = [
+   {k: 'price', t: 'CL Price vs CL Value', s: 'What Each One Is and Which to Trust', c: '90,169,255', html: () => dtPrice() + dtUse()},
++  {k: 'fraud', t: 'Detecting Fraud', s: 'Fake Slabs, Fake Prices and Bad Sellers', c: '240,112,112', html: () => dtFraud()},
+ ];
+ 
+ /* ---------------- start ----------------
+diff --git a/page/app/sw.js b/page/app/sw.js
+index a741a38..abc730e 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -3,7 +3,7 @@
+    The card data (data.bin) and the slabs' own sales (certsales.bin): asked for with ?c=1 (the app's start, 2026-12-23) the
+    copy on the phone at once, when there is one; asked for plainly, the network when it answers within 6 seconds, else that
+    copy. An answer from the phone's copy says so (x-ssc-kept), so the app knows a newer file may still be out there. */
+-const CACHE = 'ssc-v89';
++const CACHE = 'ssc-v90';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ const DATA = ['data.bin', 'certsales.bin'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
