@@ -3,7 +3,7 @@
    The card data (data.bin) and the slabs' own sales (certsales.bin): asked for with ?c=1 (the app's start, 2026-12-23) the
    copy on the phone at once, when there is one; asked for plainly, the network when it answers within 6 seconds, else that
    copy. An answer from the phone's copy says so (x-ssc-kept), so the app knows a newer file may still be out there. */
-const CACHE = 'ssc-v96';
+const CACHE = 'ssc-v97';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
 const DATA = ['data.bin', 'certsales.bin'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -30,6 +30,10 @@ self.addEventListener('fetch', e => {
         .catch(async () => { const c = await cached(); if (!done) { done = true; clearTimeout(t); resolve(c || Response.error()); } });
     });
     e.respondWith(u.searchParams.get('c') === '1' ? cached().then(c => c || net()) : net());
+    return;
+  }
+  if (u.pathname.startsWith(scope + 'names/')) {           // the names of a slab's last sales (g76): the newest when there is signal, else the phone's copy
+    e.respondWith(fetch(e.request).then(res => keep(u.origin + u.pathname, res)).catch(async () => (await caches.match(u.origin + u.pathname)) || Response.error()));
     return;
   }
   e.respondWith(caches.match(e.request, {ignoreSearch: true}).then(hit => {
