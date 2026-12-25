@@ -611,4 +611,4 @@ select.input{padding:0 8px;min-width:0;flex:1}
 .szt{display:grid;grid-template-columns:max-content max-content minmax(max-content,1fr);gap:0 18px;font-size:15px;overflow:hidden;font-variant-numeric:tabular-nums;white-space:nowrap}
 .szt>*{padding:.7em 0;border-bottom:1px solid #222A35}.szt>span:first-child,.szt>span:nth-child(3n+1){color:var(--mu)}.szt .bad{color:var(--rdt)}
 @media (max-width:374px) { #sh-kpis .kpi:last-child .s { font-size:10px; letter-spacing:-.02em; white-space:nowrap; } }
-@media (max-width:349px) { #sh-kpis .kpi { padding-left:7px; padding-right:4px; } #sh-kpis .kpi:last-child .s { font-size:9.5px; letter-spacing:-.035em; } }
+@media (max-width:349px) { #sh-kpis .kpi { padding-left:7px; padding-right:4px; } #sh-kpis .kpi .s { font-size:9.5px; letter-spacing:-.02em; } #sh-kpis .kpi:last-child .s { font-size:9.5px; letter-spacing:-.035em; } }
