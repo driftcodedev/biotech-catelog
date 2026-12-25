@@ -7039,6 +7039,16 @@ and the site password once), and the old screen's two other jobs kept as small b
   5: a 20-slab plan loses more often); (2) with the market switch off all 29 red months profited too (+24% on average, about 70 slabs passing
   a month). Neither is changed. IF THE REPLAY'S RULES CHANGE, CHANGE THE PAGE TOO. Test site/g136_t1.js.
 
+- **DETAILS, PAGE 7: LIKELIHOOD TO SELL (2026-12-25, patch g137; phone app g75, sw.js ssc-v96; the phone only).** Brett: "add page with why we
+  chose min sales last month as 3. And why we chose 48 sales min for past year. And discuss the will it sell section ... call the new page
+  Likelihood To Sell". app.js dtSell(), DTL (the figures, standing still), DTLS (Try It Yourself), dtSellNow (live: the priced slabs your minimums
+  leave), dtSellBox (the box drawn as sellCard draws it), act 'lkset', one entry more in DETAILS ('sell'); detSig follows the two minimums.
+  Measured for it: card-data research E185 (notes/25), 416,665 cases. 48 DOES THE WORK: with 3 sales last month a buyer at the CL price came
+  within a month in 39 / 56 / 70 / 80 / 86% (0-11 / 12-23 / 24-47 / 48-95 / 96+ sales a year); a minimum of 24 / 48 / 96 = 87 / 93 / 98%, with
+  73 / 46 / 24% of the slabs left. 3 IS A LIGHT CHECK: beside 48 it drops 1 slab in 20; 10 instead of 3 = 82% within a week against 66%, half the
+  slabs. A slab that just clears both still reads Slow (39% in a week). IF THE DEFAULTS, wkTag's LIMITS OR THE BOX'S ROWS CHANGE, CHANGE THE PAGE
+  TOO. Test t17.js (48).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
