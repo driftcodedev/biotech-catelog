@@ -289,6 +289,15 @@ WEAK_SIGNS = ("h2", "lb", "fh", "fl", "rw", "rl", "aw")
 SIGN_SALES = 24                                             # the window's sales a flagged row carries (newest)
 
 
+SIGNS_HI, SIGNS_LO = ("an", "fh", "h2", "ra", "rw"), ("nl", "l2", "lb", "fl")   # which way a sign moves the going price (the phone app's PK_HI / PK_LO, the website's fcgGoing)
+
+
+def mark_of(signs):
+    """0 no mark, 1 a recent-sales-lower mark, 2 a few-high-sales mark - the high one first, as the app's markOf."""
+    c = {q[0] for q in signs}
+    return 2 if c & set(SIGNS_HI) else 1 if c & set(SIGNS_LO) else 0
+
+
 def grade_no(gk):
     """'psa|g8_5' -> 8.5; None for a grade with no number of its own (CGC 10 Pristine / Perfect, Authentic)."""
     g = str(gk).split("|", 1)[-1]
@@ -302,7 +311,11 @@ def grade_no(gk):
 
 def window_signs(days, prices, end, span, std):
     """The signs the window's own sales show (nl, l2 / lb, h2, fh, fl) -> [[code, figures...], ...]."""
-    w = window(days, prices, end, span)
+    return signs_of(window(days, prices, end, span), std)
+
+
+def signs_of(w, std):
+    """The same for sales already cut out, oldest first (the History replay reads a month's own sales: graded_forecast._prep)."""
     n = len(w)
     if n < STD_MIN or not std:
         return []

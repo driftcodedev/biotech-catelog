@@ -6980,6 +6980,25 @@ and the site password once), and the old screen's two other jobs kept as small b
   CHANGE, CHANGE THE PAGE TOO. detSig follows this page's settings. Test t15.js (70), on the day's real odds: graded_forecast.py runs here
   on card-data's lines/ alone in 2 minutes (_prep(CD, None, day), build(..., P=P)).
 
+- **HISTORY COUNTS THE CL PRICE - CL VALUE GAP (2026-12-25, patch g133; phone app g71, sw.js ssc-v92; the website's box too).** Brett: "is
+  this total roi change incorporated into history yet. If not can we have it so". It was in Records (every show recorded since
+  g59 is judged and predicted by Total ROI) but not in How The Model Performs: the replay file held no values, so a month was
+  bought at your % under the CL PRICE and Min ROI was held against the kind's ROI. (1) THE FILE: graded_hist.bin's candidates
+  carry two more figures, c[13] = the last sale of the month the slab is bought in over that month's price x 1000 - where
+  Card Ladder's value stood (its own values are on file since 2026-10-29 only; on 4,819 reads the last sale has the same
+  spread as the real value and is within 2% of it in 8 of 10; under 0.3 of the price it is no value: 1000, VALUE_JUNK) - and
+  c[14] = the price check's mark on that month's own sales (0 none, 1 recent sales lower, 2 a few high sales:
+  cl_sales.signs_of / mark_of; the signs that need sellers, slabs or eBay are not in it). _prep keeps VL and MK. 2.9 -> 3.2 MB.
+  (2) THE PHONE: hmdBuy / hmdReal: outlay = value x (1 - your %), chance, net and ROI read from the going price (goingOf), Min
+  ROI on the slab's TOTAL ROI, the result = the slab's price a hold later less the fee, on that same outlay. An opened month
+  says "All Paid 10% Under CL Value That Month", and Why N Slabs has the kinds and "Total ROI 0% or More" as two steps. An
+  older replay file runs as before (value = price). (3) THE WEBSITE: graded_fh.js fhgRows / fhgCell the same way (both agree to
+  the cent on the same plan). (4) WHAT IT CHANGED on the real data (10% under, 2-month hold, every kind, Min ROI 0, 3 / 48
+  sales, all 27 months with a result): months profited 19 -> 25 of 27; average ROI predicted 6.6 -> 10.3%, actual 9.8 ->
+  14.2%; slabs that profited predicted 64 -> 70%, actual 62 -> 70%. At Min ROI 10%: predicted 16.4 -> 19.1%, actual 12.2 ->
+  22.8% (the old way promised more than came). Read as upper bounds: the going price's weights were chosen on these months, and
+  a vendor who knows the recent sales will not always sell under a low value. Show needed nothing (Total ROI there since g59).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
