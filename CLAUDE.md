@@ -6967,6 +6967,19 @@ and the site password once), and the old screen's two other jobs kept as small b
   tested; a sign is not proof; 7 in 10 big falls had no sign; the app cannot tell a good fake case from a real one. dtPkNow() counts
   today's slabs by result, live. (A class named "app" is the whole app's own box: never use it inside a page.) Test t14.js (31).
 
+- **DETAILS, PAGE 3: THE 13 KINDS (2026-12-24, patch g132; phone app g70, sw.js ssc-v91; the phone only).** Brett: "do a new page for
+  what the 13 kinds are and what roi and chance means and range and why roi is built on 14.1 percent tax and shipping, call the page The
+  13 Kinds". app.js dtKinds(), dtDots(), DTK (the kinds in the Kinds list's order, grouped; two keys = Busy and Thin); one entry more in
+  DETAILS. How a Slab Gets Its Kind (4 questions, the eras, what breaks a rule: the limits come from fc.level.th); The 13 Kinds, LIVE: each
+  kind's Chance and ROI (kindFig - the Kinds pop-up's figures) and Range (rngOf, as ROI) at Show's hold, % under and Range; no hold = 2
+  months, and it says so. Chance, ROI and Range: which past slabs count (kind, hold, market level), and the first ticked kind's past
+  results as 100 dots with break even, ROI and the two ends (over the 85% cap it says so). How ROI Is Worked Out: one sale to the cent
+  ($100, 10% under, sold for $115). Why 14.1% and Shipping: 13.25% x 1.065 (eBay takes its fee on the buyer's sales tax too; the 6.5% is
+  our assumption, BUYER_TAX), $4.50 + $0.30 + $0.40; it is eBay's fee, not a tax he pays. Kind ROI and Total ROI. RANGE IN WORDS: at 90%,
+  1 in 10 lands under the low end and 1 in 10 over the high end, so 80% land between - not 90%. IF THE RULES, THE KINDS OR THE FEE
+  CHANGE, CHANGE THE PAGE TOO. detSig follows this page's settings. Test t15.js (70), on the day's real odds: graded_forecast.py runs here
+  on card-data's lines/ alone in 2 minutes (_prep(CD, None, day), build(..., P=P)).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
