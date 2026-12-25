@@ -6945,6 +6945,15 @@ and the site password once), and the old screen's two other jobs kept as small b
   / CGC older, 78% Fails only its own rule, 69% CGC newer, 65% Market ran, 44% NEW (still a loss: -3.3%); by the month's sales 81 / 83
   / 77 / 59% (the 30+ lines are 47% New / Market ran; without those 79%); the sale 2 months on: -1.3% against the CL price of the buy
   day, 47% at or over it, 70% within 10% under, 84% over the value. Nothing in the buying rule changed. Checks: g129_t1.js (29).
+- **DETAILS: WHAT A MISS IS AND WHEN IT IS MEASURED (2026-12-24, patch g130; phone app g68, sw.js ssc-v89; the phone only).** Brett, on "Which
+  Predicts the Next Sale": "How were the predict next sale numbers calculated?", then "please fix that part of the details section and
+  maybe try to explain it just a little better. Like I didn't know the hold was after month to measure a miss or next sale or what". The
+  table had mixed two tests (its first row the very next sale, the rest next month's price). Now "Which Predicts Better" (dtUse's acc()):
+  what was done in two sentences, "Nothing is bought or held here", a worked example (Pikachu #SWSH020 PSA 10, September against
+  October 2026: 3.5% and 14.2%), Test 1 the very next sale (2 days later at the median; 15.0 / 17.3%, price 10%+ above 17.1 / 21.0,
+  value 10%+ above 17.0 / 24.0, closer 56 / 43%), Test 2 one month later (9.3 / 12.6, 9.9 / 20.0, 11.0 / 17.6, 58 / 39%). Selling When
+  Value Is Higher says which slabs (price 10%+ above) and when they were sold (2 to 3 months on). RULE FOR THE NEXT PAGES OF DETAILS: a
+  table of figures says what was measured, against what and how long after. Checks: g130_t1.js.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
