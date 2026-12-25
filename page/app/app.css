@@ -512,3 +512,23 @@ select.input{padding:0 8px;min-width:0;flex:1}
 .dt4>b{font-size:12px;padding-top:0}.dt4 .am{color:#F3CF85}.dt4>:nth-last-child(-n+4){border-bottom:0;padding-bottom:2px}
 @media (max-width:389px){.dtwho{font-size:12.5px}.dt4{font-size:12px}.dt4>b{font-size:11px}.dt4>*{padding-left:4px}.dtsig .k b{font-size:13px}.dtsig .k small{font-size:12px}.dtli>b{padding-right:11px}}
 @media (max-width:340px){.dtwho{font-size:11.5px}.dtwho i{font-size:10px;padding-left:8px}.dt4{font-size:10.5px}.dt4>b{font-size:10px}.dt4>*{padding-left:2px}.dtsig .k b{font-size:12px}.dtsig .k small{font-size:11.5px}.dtsig{font-size:14px}.dtchips span{font-size:12px}.dtchips{gap:4px}}
+/* Details, page 3: The 13 Kinds (g70) */
+.dt-t{--sc:79,201,196}
+.dter{display:grid;grid-template-columns:auto minmax(0,1fr) auto;font-size:14px;font-variant-numeric:tabular-nums}
+.dter>*{padding:6px 0;line-height:20px}.dter span{padding-left:14px;padding-right:10px}.dter b{font-size:13px;font-weight:600;color:rgb(var(--sc));filter:brightness(1.15)}.dter span{font-weight:600}.dter i{font-style:normal;color:#CBD4DE;white-space:nowrap;text-align:right}.dter small{display:block;font-size:12.5px;font-weight:400;line-height:1.35;color:var(--mu)}
+.dter>:nth-child(n+10):nth-child(-n+12){border-top:1px solid #222A35;margin-top:4px;padding-top:10px}
+.dtk13{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;font-size:13.5px;font-variant-numeric:tabular-nums;align-items:center}
+.dtk13>.g{padding:16px 0 7px;font-size:12px;color:#C3B4F5;white-space:nowrap}.dtk13>i{padding:16px 0 7px 14px;font:600 11px Inter,sans-serif;color:var(--mu);text-align:right}.dtk13>.g:first-child,.dtk13>.g:first-child~i:nth-child(-n+4){padding-top:2px}
+.dtk13 .w{grid-column:1/-1;border-top:1px solid #2B3440;padding:11px 0 4px;margin-top:6px}.dtk13 i+.w{margin-top:0;border-top-color:rgba(var(--sc),.45)}.dtk13 .w b{display:block;font-size:14.5px;font-weight:600;color:var(--tx)}.dtk13 .w small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--mu)}
+.dtk13>span{padding:5px 0 5px 14px;text-align:right;font-weight:600;white-space:nowrap;height:32px;display:flex;align-items:center;justify-content:flex-end}.dtk13>.k{padding-left:0;justify-content:flex-start;gap:9px;font-weight:500;color:#CBD4DE}.dtk13>.r{font-weight:500;color:#CBD4DE;font-size:13px}
+.dtk13 em{flex:none;width:21px;height:21px;border-radius:7px;display:flex;align-items:center;justify-content:center;background:rgba(var(--sc),.17);font:700 11.5px Inter,sans-serif;font-style:normal;color:#D6CCFA}
+.dtlv b.gr{color:var(--grt)}.dtlv b.am{color:#F3CF85}.dtlv b.rd{color:var(--rdt)}
+.dtdot circle{stroke:none}.dtdot .l,.dtleg.dl i.l{fill:#5B6675;background:#5B6675}.dtdot .g,.dtleg.dl i.g{fill:#2FA36B;background:#2FA36B}.dtleg.dl i{border-radius:50%}.dtleg.dl{justify-content:center;margin:0}
+.dtdot .ax{stroke:#3A4553;stroke-width:1}.dtdot .be{stroke:#E9EEF4;stroke-width:1.5}.dtdot .rg{stroke:rgb(79,201,196);stroke-width:2.5;stroke-linecap:round}.dtdot .md{fill:#E9EEF4;stroke:var(--s1);stroke-width:2}
+.dtrec{display:grid;grid-template-columns:minmax(0,1fr) auto;font-size:14px;font-variant-numeric:tabular-nums}.dtrec>*{padding:6px 0;color:#CBD4DE;white-space:nowrap}.dtrec>:nth-child(even){text-align:right}
+.dtrec .t{font-weight:600;color:var(--tx);border-top:1px solid #2B3440;padding-top:8px;margin-bottom:7px}.dtrec .t.up{color:var(--grt)}.dtrec>:nth-last-child(-n+2){margin-bottom:0}
+.dtbill{display:flex;gap:2px;height:26px;border-radius:7px;overflow:hidden}.dtbill i{flex:1 1 0;min-width:0}.dtbill .v,.dtkey.bl i.v{background:#5B6675}.dtbill .s,.dtkey.bl i.s{background:#8B78DB}.dtbill .f,.dtkey.bl i.f{background:#D0762B}.dtbill .y,.dtkey.bl i.y{background:#2FA36B}
+.dtconf.c4{grid-template-columns:repeat(4,minmax(0,1fr));font-variant-numeric:tabular-nums}.dtconf.c4 span{background:rgba(var(--sc),.1)}.dtconf.c4 b{font-size:15.5px}
+.dt-g .dtsum{font-size:14px}
+@media (max-width:389px){.dtk13>span{padding-left:10px}.dtk13>i{padding-left:6px;font-size:10.5px}.dtk13>.g span{display:none}.dtk13>.r{font-size:12px}.dter span{padding-left:11px}.dt-g .dtsum{font-size:13px}.dt-g .dtsum b{font-size:18px}}
+@media (max-width:340px){.dtk13{font-size:12px}.dtk13>span{padding-left:7px}.dtk13>i{padding-left:4px;font-size:9.5px}.dtk13>.g{font-size:11px}.dtk13>.r{font-size:11px}.dtk13>.k{gap:6px}.dtk13 .w b{font-size:13.5px}.dter{font-size:13px}.dter span{padding-left:9px;padding-right:6px}.dter small{font-size:11.5px}.dtrec{font-size:12.5px}.dtconf.c4 b{font-size:14px}.dt-g .dtsum{font-size:12px}.dt-g .dtsum b{font-size:16px}}

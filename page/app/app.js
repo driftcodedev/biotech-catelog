@@ -1386,7 +1386,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g69';
+const APP_VERSION = 'g70';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -4667,7 +4667,7 @@ function dtGapNow() {                                      // the pool today by 
   DTG.key = key; DTG.v = {all, mine: mine[0] + mine[1] + mine[2] > 0 ? mine : null};
   return DTG.v;
 }
-const detSig = () => UI.det === 'price' || UI.det === 'fraud' ? '|' + ((D && D.built) || '') : '';   // the pages with a live count are drawn again when new card data arrives
+const detSig = () => UI.det === 'price' || UI.det === 'fraud' || UI.det === 'kinds' ? '|' + ((D && D.built) || '') + (UI.det === 'kinds' ? [S.settings.hold, S.settings.under, S.settings.rng, S.settings.kinds].join() : '') : '';   // the pages with a live count are drawn again when new card data arrives
 function dtUse() {
   const pc = (v, d) => { if (d === 0) v = Math.round(v) || 0; return (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toFixed(d == null ? 1 : d) + '%'; }, sg = (v, d) => { const q = d === 0 ? Math.round(v) || 0 : v; return '<span class="' + (q > 0 ? 'up' : q < 0 ? 'dn' : '') + '">' + pc(v, d) + '</span>'; };
   const usd = v => (v < 0 ? '-' : '') + '$' + Math.abs(v).toFixed(2), nf = v => Math.round(v).toLocaleString('en-US');
@@ -4823,9 +4823,88 @@ function dtFraud() {
     dtSec('dt-g', 'At the Table', '', step(1, '<b>Match</b> the label with the app: card, grade and cert.') + step(2, '<b>Compare</b> the grader’s photo with the card.') + step(3, '<b>Feel</b> the edges and the case, and hold the label to a light.') + step(4, '<b>Look up</b> the vendor’s store.') + step(5, '<b>Read</b> the Price Check. If it says Suspect, open the recent sales before you pay near CL Price.') + step(6, '<b>Pay by card</b> on big buys. You can dispute it if the slab is fake.') +
       '<p class="dtnote">The app reads the barcode, not the plastic. It cannot tell a good fake case from a real one. Steps 1 to 3 are the only check on that.</p>');
 }
+/* 3. THE 13 KINDS (g70, 2026-12-24). Brett: "do a new page for what the 13 kinds are and what roi and chance means and range and why
+   roi is built on 14.1 percent tax and shipping, call the page The 13 Kinds".
+   WHERE IT COMES FROM. The kinds, the three rules and their limits, the market's levels: graded_forecast.py (_model, _today, EXT_MOM1 ...;
+   the limits are read from the card data, fc.level.th). Each kind's Chance, ROI and Range: kindFig and rngOf, as the Kinds pop-up and a
+   slab's page, at Show's hold, % under and Range - live. The eras: PokeViews' (card-data dictionary/sets.csv). The fee: eBay's
+   13.25% on the total with the buyer's sales tax (6.5% assumed: ebay_sweep.BUYER_TAX) + $0.40 an order; $4.50 label, $0.30 supplies
+   (ebay_sweep.SHIP_OUT / SUPPLIES). IF ONE OF THOSE CHANGES, CHANGE THE PAGE TOO. */
+const DTK = [                                              // [the group, its line, [[title, what it is, its kinds (KIND's keys): two = Busy, Thin]]]
+  ['Newer Eras, PSA', '', [['Passes', 'None of the 3 rules is broken.', ['np_b', 'np_t']], ['Fails Only Its Own Rule', 'Its price jumped or is still falling, but its group has not run up. Also slabs with too few sales to check.', ['nfo']],
+    ['Its Part of the Market Ran', 'Its whole group ran up. Slabs bought after that did worse.', ['nf_b', 'nf_t']]]],
+  ['Older Eras, PSA', '', [['Vintage', '1999 to 2002. The rules made no difference here, so they are not used.', ['vin_b', 'vin_t']], ['Classic / Mid Era', '2002 to 2013. No rules here either. In the last rise, these prices moved about twice as far as Vintage.', ['cm_b', 'cm_t']]]],
+  ['The Rest', '', [['New (Under 12 Months)', 'PSA or CGC. New cards often drop after release.', ['new']], ['CGC, Newer Eras', 'Modern and Contemporary cards in CGC cases.', ['cgc']],
+    ['CGC, Older Eras', 'Vintage, Classic and Mid Era cards in CGC cases.', ['cgc_o']], ['No Era', 'PSA slabs from sets with no era on file, such as Topps.', ['unk']]]]];
+const dtRoi = (r, d) => netOf(1, r, d) / (1 - d) * 100;    // a price change r of a slab bought d under, as ROI in %
+function dtDots(fc, t, d, lo, mid, hi) {                   // the kind's past results as 100 dots, from the worst to the best: grey lost money, green made a profit; the ROI and the Range under them
+  const W = 340, v = Array.from({length: 100}, (_, i) => dtRoi(draw(fc, t, (i + 0.5) / 100), d)), R = Math.round;
+  let s = 5, a = -1, b = 1; for (const q of [5, 10, 20, 25, 50, 100, 200]) { s = q; a = Math.min(-1, Math.floor(v[0] / q)); b = Math.max(1, Math.ceil(v[96] / q)); if (b - a <= 13) break; }   // (what lies beyond the 97th stands in the last column)
+  const bw = W / (b - a), k = Math.max(1, Math.min(4, Math.floor(bw / 9))), g = Math.min(10, bw / k), n = {}, at = v.map(x => { const c = Math.max(a, Math.min(b - 1, Math.floor(x / s))), i = n[c] = (n[c] || 0) + 1; return [c, i - 1, x > 0]; });
+  const rows = Math.ceil(Math.max(...Object.values(n)) / k), H = rows * g + 6, X = p => Math.max(4, Math.min(W - 4, (p / s - a) * bw)), z = X(0), sg = (p, f) => (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p).toFixed(f) + '%';
+  const tx = (x, y, c, w, e) => '<text x="' + x.toFixed(1) + '" y="' + y + '" class="' + c + '" text-anchor="' + (e || 'middle') + '">' + w + '</text>', y0 = H + 34, xm = X(mid), far = 52, end = v[99] >= b * s && z < W - 170;
+  let xl = Math.min(X(lo), xm - far), xh = Math.max(X(hi), xm + far), ym = xm; if (xl < 26) { xl = 26; if (ym - xl < far) ym = xl + far; } if (xh > W - 28) { xh = W - 28; if (xh - ym < far) ym = xh - far; }   // the three labels never touch
+  return '<svg class="dtpic dtdot" viewBox="0 0 ' + W + ' ' + (y0 + 44) + '" role="img" aria-label="100 past results: ' + at.filter(q => q[2]).length + ' made a profit. The middle one is ' + sg(mid, 1) + ', the range ' + sg(lo, 0) + ' to ' + sg(hi, 0) + '.">' +
+    at.map(q => '<circle cx="' + ((q[0] - a) * bw + (bw - k * g) / 2 + (q[1] % k + 0.5) * g).toFixed(1) + '" cy="' + (H - 2 - (Math.floor(q[1] / k) + 0.5) * g).toFixed(1) + '" r="' + (g / 2 - 0.9).toFixed(1) + '" class="' + (q[2] ? 'g' : 'l') + '"/>').join('') +
+    '<line x1="0" x2="' + W + '" y1="' + H + '" y2="' + H + '" class="ax"/><line x1="' + z + '" x2="' + z + '" y1="0" y2="' + (H + 5) + '" class="be"/>' + tx(Math.max(34, Math.min(W - 34, z)), H + 18, 'ts', 'Break Even') + (end ? tx(W, H + 18, 'ts', sg((b - 1) * s, 0) + ' or More', 'end') : '') +
+    '<line x1="' + X(lo).toFixed(1) + '" x2="' + X(hi).toFixed(1) + '" y1="' + y0 + '" y2="' + y0 + '" class="rg"/>' + [lo, hi].map(p => '<line x1="' + X(p).toFixed(1) + '" x2="' + X(p).toFixed(1) + '" y1="' + (y0 - 5) + '" y2="' + (y0 + 5) + '" class="rg"/>').join('') + '<circle cx="' + xm.toFixed(1) + '" cy="' + y0 + '" r="5" class="md"/>' +
+    [[xl, 'Low End', sg(lo, 0)], [ym, 'ROI', sg(mid, 1)], [xh, 'High End', sg(hi, 0)]].map(q => tx(q[0], y0 + 21, 'tl', '<tspan class="b">' + q[2] + '</tspan>') + tx(q[0], y0 + 36, 'ts', q[1])).join('') + '</svg>';
+}
+function dtKinds() {
+  const fc = D && D.fc && D.fc.tables ? D.fc : null, s = S.settings, h = s.hold || 2, d = Math.min(0.6, Math.max(0, (+s.under || 0) / 100)), c = rngC(), lv = fc ? levelOf(fc) : null, L = (fc && fc.level) || {}, th = L.th || {}, keys = cellKeys();
+  const nf = v => Math.round(v).toLocaleString('en-US'), usd = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(2), sg = (v, f) => { const q = +v.toFixed(f); return (q > 0 ? '+' : q < 0 ? '−' : '') + Math.abs(q).toFixed(f) + '%'; }, up = (v, f) => '<span class="' + (+v.toFixed(f) > 0 ? 'up' : +v.toFixed(f) < 0 ? 'dn' : '') + '">' + sg(v, f) + '</span>', pc = (v, z) => Math.round((v == null ? z : v) * 100) + '%';
+  const li = rows => '<div class="dtli">' + rows.map(r => '<b>' + r[0] + '</b><p>' + r[1] + '</p>').join('') + '</div>', step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>', ex = t => '<span class="label dtex">' + t + '</span>';
+  const ask = +(d * 100).toFixed(1), mo = h + ' month' + (h === 1 ? '' : 's'), busy = th.busy || 10, days = th.seasoned || 12;
+  // one kind today, at your settings
+  const fig = k => { const g = keys.indexOf(k), t = fc && g >= 0 ? tabFor(fc, h, g) : null; if (!t || t[6]) return null; const q = kindFig(fc, t, d), r = rngOf(fc, t, c); return {k, g, t, name: capW(kindDef(g)[1]), chance: q.chance, roi: q.roi * 100, lo: dtRoi(r[0], d), hi: dtRoi(r[1], d)}; };
+  let no = 0; const list = DTK.map(G => '<b class="g">' + G[0].replace(', PSA', '<span>, PSA</span>') + '</b><i>Chance</i><i>ROI</i><i>Range</i>' + G[2].map(q => '<div class="w"><b>' + q[0] + '</b><small>' + q[1] + '</small></div>' + q[2].map((k, i) => { const f = fig(k); no++;
+    return '<span class="k"><em>' + no + '</em>' + (q[2].length > 1 ? ['Busy', 'Thin'][i] : 'All') + '</span>' + (f ? '<span>' + pctS(f.chance) + '</span><span>' + up(f.roi, 1) + '</span><span class="r">' + sg(f.lo, 0) + ' to ' + sg(f.hi, 0) + '</span>' : '<span>-</span><span>-</span><span class="r">-</span>'); }).join('')).join('')).join('');
+  // the kind in the picture: the first one ticked on Show, else Passes, busy
+  const mask = fc ? kMask() : 0, E = fc ? fig(KIND_ORDER.find(k => keys.indexOf(k) >= 0 && (mask >> keys.indexOf(k)) & 1) || 'np_b') : null, cap = capOf(fc), real = E ? 1 - cdf(fc, [0, E.t[1]], (1 - d) / (1 - FEE) - 1) : 0, p = Math.round(rngLo() * 100), odd = rngOdds() || p + '%', rn = Math.round(c * 100), M = L.months;
+  const pic = !E ? '<p class="dtnote">Unlock the app on Show to see the picture.</p>' : '<div class="dtleg l2 dl"><span><i class="l"></i>Lost Money</span><span><i class="g"></i>Made a Profit</span></div>' + dtDots(fc, E.t, d, E.lo, E.roi, E.hi) +
+    (E.t[4] ? '<p class="dtnote dtc">100 dots for ' + nf(E.t[4]) + ' past buys in ' + E.t[5] + ' ' + esc(lv || '') + ' months.</p>' : '');
+  // one sale, to the cent
+  const V = 100, sell = 115, a10 = 0.1, ship = 5.2, pay = V * (1 - a10) - ship, inn = pay + ship, fee = sell * FEE, back = sell - fee, net = back - inn, rec = (k, v, x) => '<span class="' + (x || '') + '">' + k + '</span><span class="' + (x || '') + '">' + v + '</span>';
+  const parts = [['v', 'Vendor', pay], ['s', 'Shipping', ship], ['f', 'eBay Fee', fee], ['y', 'You', net]], be = [0.05, 0.1, FEE, 0.2].map(q => [q, ((1 - q) / (1 - FEE) - 1) * 100]);
+  const kr = 0.085, tot = goingOf(125, V, '') / V * (1 + kr) - 1, t1 = v => Math.round(v * 1000) / 10;
+  return '<p class="dtlead">A kind is a group of slabs whose prices have moved alike. Every slab belongs to one. What its kind did in the past gives the slab its Chance, ROI and Range.</p>' +
+    dtSec('dt-s', 'How a Slab Gets Its Kind', '4 Questions', step(1, '<b>Is the card new?</b> Under ' + days + ' months since its release, it is New. No more questions.') + step(2, '<b>Who graded it?</b> CGC slabs have two kinds of their own.') +
+      step(3, '<b>Which era?</b> PSA slabs of the newer eras must pass 3 rules. The older eras have none.') + step(4, '<b>How often does it sell?</b> Busy is ' + busy + ' or more sales last month. Thin is fewer.') +
+      ex('The Eras') + '<div class="dter">' + [['Older', 'Vintage', '1999-2002', 'Base Set to Legendary Collection'], ['', 'Classic', '2002-2007', 'E-Card, EX, POP'], ['', 'Mid Era', '2007-2013', 'Diamond & Pearl to Black & White'], ['Newer', 'Modern', '2013-2019', 'XY, Sun & Moon'], ['', 'Contemporary', '2019-Now', 'Sword & Shield, Scarlet & Violet, Mega Evolution']].map(q => '<b>' + q[0] + '</b><span>' + q[1] + '<small>' + q[3] + '</small></span><i>' + q[2] + '</i>').join('') + '</div>' +
+      ex('What Breaks a Rule') + li([['Price Jumped', 'Up ' + pc(th.ext1, 0.162) + '+ in a month, or ' + pc(th.ext6, 0.284) + '+ above its 6-month average.'], ['Still Falling', 'Down ' + pc(th.fall, 0.068) + '+ in a month, or the second half of the month is ' + pc(th.fall, 0.068) + '+ under the first.'],
+        ['Group Ran Up', 'Its group is up ' + pc(th.seg, 0.221) + '+ in 3 months. A group is all slabs of one era at PSA 10, or all of them below PSA 10.']])) +
+    dtSec('dt-s', 'The 13 Kinds', fc ? 'Live' : '', '<p>' + (fc ? 'Today’s numbers: bought ' + ask + '% under CL Value and held ' + mo + '.' + (s.hold ? '' : ' Your hold is None, so this uses ' + h + '.') : 'Unlock the app on Show to fill in the numbers.') + '</p><div class="dtk13">' + list + '</div>' +
+      '<p class="dtnote">The same numbers as Kinds on Show, where you tick the ones you want.</p>') +
+    '<div class="dtpart"><h2>Chance, ROI and Range</h2><p>All three come from one list: what past slabs of that kind did.</p></div>' +
+    dtSec('dt-t', 'Which Past Slabs Count', '', '<p>Every past slab of $50 or more since 2022 that matches yours in three ways:</p>' + li([['Kind', 'The same one of the 13.'], ['Hold', 'Sold after the same number of months.'], ['Market', 'Bought when the market was at today’s level.' + (lv ? ' Today it is <b>' + capW(lv) + '</b>.' : '')]]) +
+      '<p>The app acts as if you bought each one at your ask, and sold it for that later month’s price less eBay’s fee and shipping.</p>' +
+      ex('The Market’s 3 Levels') + '<div class="dtli dtlv">' + [['Green', 'gr', 'Prices are above their 12-month average, and ' + pc(th.share, 0.4) + ' or more of busy slabs pass the 3 rules.'], ['Amber', 'am', 'Above the average too, but overheated, or fewer slabs pass.'], ['Red', 'rd', 'At or under the average. A switch on Show stops your buys then.']].map(q => '<b class="' + q[1] + '">' + q[0] + '</b><p>' + q[2] + '</p>').join('') + '</div>' +
+      (M && M.green != null ? '<p class="dtnote">Since 2022: ' + M.green + ' green, ' + M.amber + ' amber and ' + M.red + ' red months.</p>' : '')) +
+    dtSec('dt-t', 'All Three in One Picture', E ? esc(E.name) : '', pic + li([['Chance', (E ? '<b>' + pctS(E.chance) + '.</b> ' : '') + 'How many made a profit.' + (real > cap + 0.005 ? ' Here it was ' + pctS(real) + ', but the app stops at ' + pctS(cap) + '.' : '')], ['ROI', (E ? '<b>' + sg(E.roi, 1) + '.</b> ' : '') + 'The middle result. Half did better, half did worse.'],
+        ['Range', (E ? '<b>' + sg(E.lo, 0) + ' to ' + sg(E.hi, 0) + '.</b> ' : '') + odd + ' did worse than the low end, and ' + odd + ' did better than the high end.']]) +
+      '<p>Range is ' + rn + '% on Show. That means ' + rn + '% did at least as well as the low end. ' + (100 - 2 * p) + '% landed between the two ends.</p>' +
+      '<p class="dtnote">ROI is the middle and not the average, because a few big winners pull an average up. Chance never shows more than ' + pctS(cap) + ': in our tests, higher ones did not hold up.</p>') +
+    dtSec('dt-g', 'How ROI Is Worked Out', 'Math', '<div class="dtform sm"><span>ROI</span><span>=</span><span class="frac"><i>Net Profit</i><i>Money You Put In</i></span></div>' +
+      ex('Example: CL Value $100, Bought 10% Under') + '<div class="dtrec">' + rec('You Pay the Vendor', usd(pay)) + rec('Shipping', usd(ship)) + rec('Money You Put In', usd(inn), 't') + rec('It Sells for', usd(sell)) + rec('eBay Fee, 14.1%', usd(-fee)) + rec('Money You Get Back', usd(back), 't') + rec('Net Profit', '+' + usd(net), 't up') + rec('ROI: ' + usd(net) + ' ÷ ' + usd(inn), sg(net / inn * 100, 1), 't up') + '</div>' +
+      '<p>The sale price comes from the kind: here its price rose 15% over the hold.</p>' +
+      ex('Where the $' + sell + ' Goes') + '<div class="dtbill">' + parts.map(q => '<i class="' + q[0] + '" style="flex-grow:' + q[2].toFixed(2) + '"></i>').join('') + '</div><div class="dtkey bl">' + parts.map(q => '<span><i class="' + q[0] + '"></i>' + q[1] + '</span><b>' + usd(q[2]) + '</b>').join('') + '</div>') +
+    dtSec('dt-g', 'Why 14.1% and Shipping', '', '<p>Because you really pay them. Leave them out, and the same sale would look like ' + sg((sell - pay) / pay * 100, 1) + ' instead of ' + sg(net / inn * 100, 1) + '.</p>' +
+      ex('The 14.1%') + '<div class="dtsum"><span>13.25% × 1.065 =</span><b>14.1%</b></div>' +
+      '<p>It is eBay’s selling fee, not a tax on you. eBay takes 13.25% of a trading card sale. It takes that on the buyer’s sales tax too, which we count as 6.5%.</p>' +
+      ex('The $5.20') + '<div class="dtrec">' + rec('Shipping Label', '$4.50') + rec('Sleeve and Mailer', '$0.30') + rec('eBay’s Charge per Order', '$0.40') + rec('eBay Shipping on Show', '$5.20', 't') + '</div>' +
+      '<p>The app takes it off what you pay the vendor. 10% under $100 is $90, so it says pay $84.80.</p>' +
+      ex('Price Change Needed to Break Even') + '<div class="dtconf c4">' + be.map(q => '<span><b>' + sg(q[1], 1) + '</b>At ' + (q[0] * 100).toFixed(q[0] === FEE ? 1 : 0) + '%</span>').join('') + '</div>' +
+      '<p>At 10% under, the fee is bigger than your discount, so the price has to rise. At 20% under, it can fall and you still break even.</p>' +
+      '<p class="dtnote">Not counted: travel, show entry, returns, income tax, and the few dollars for a signature on sales of $750 or more.</p>') +
+    dtSec('dt-g', 'Kind ROI and Total ROI', '', '<p>The kind’s ROI is for a typical slab. Your slab also has a gap between CL Price and CL Value, and that changes its ROI.</p>' +
+      ex('Example: CL Price $125, CL Value $100') + '<div class="dtrec">' + rec('Kind ROI', sg(kr * 100, 1)) + rec('CL Price vs Value', sg(t1(tot) - t1(kr), 1)) + rec('Total ROI', sg(t1(tot), 1), 't up') + '</div>' +
+      '<p>You find all three under Specifications on a slab’s page. Min ROI on Show checks the Total ROI.</p>') +
+    dtSec('dt-n', 'Good to Know', '', li([['Updates', 'All of this is worked out again every day with the new sales.'], ['No Numbers', 'When an era rises faster than it ever has, the app shows Beyond History and gives no numbers.'], ['Limits', 'The history starts in 2022. It has one fall and one rise, and it is not a promise.']]));
+}
 const DETAILS = [
   {k: 'price', t: 'CL Price vs CL Value', s: 'What Each One Is and Which to Trust', c: '90,169,255', html: () => dtPrice() + dtUse()},
   {k: 'fraud', t: 'Detecting Fraud', s: 'Fake Slabs, Fake Prices and Bad Sellers', c: '240,112,112', html: () => dtFraud()},
+  {k: 'kinds', t: 'The 13 Kinds', s: 'What They Are, and Chance, ROI and Range', c: '167,139,250', html: () => dtKinds()},
 ];
 
 /* ---------------- start ----------------
