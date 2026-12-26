@@ -1316,6 +1316,13 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     clp = cl_sales.load(lines_dir) if os.path.isdir(lines_dir) else {}
     clk = {cl_page(pid): P for pid, P in clp.items()}
     recent = {}                                             # {(card, grade index): its last five sales} for the phone app (cl_sales.last_sales)
+    # Card Ladder's index, one a Pokemon, read back from its own values (2026-12-26, cl_sales.fit_index): what a sale of then is worth now
+    clx, clpoke = None, {k: cl_sales.poke_name(o_.get("subject")) for k, o_ in prof_page.items() if o_.get("subject")}
+    try:
+        clx = cl_sales.fit_index(clk, clpoke)
+        print(f"graded: Card Ladder's index read back from {clx['n']:,} of its values: {len(clx['C']):,} Pokemon")
+    except Exception as e:                                   # noqa: BLE001 - without it the sales stay as they sold
+        print("Card Ladder's index could not be read back:", f"{type(e).__name__}: {e}")
     try:
         rnames = cl_sales.load_recent_names(os.path.join(cd, "cardladder", "recent"), cl_page)
     except Exception as e:                                   # noqa: BLE001 - without the names the sales are listed without them
@@ -1501,7 +1508,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
                 if sp_ and len(dd):                         # the phone's last five sales (2026-12-25): the same sales the price is made from
                     L5 = cl_sales.last_sales(dd, pp, mm_, rday, k, ((rnames.get(cl_page(r.get("cl_profile_id", ""))) or {}).get(k)))
                     ok5 = [q[1] for q in L5 if not q[3] and q[0] < cl_sales.RECENT_DAYS]
-                    recent[(int(cid), GI[k])] = {"l": L5, "end": rday, "rd": Pg["read"], "p": round(sum(ok5) / len(ok5), 2) if ok5 else None}
+                    recent[(int(cid), GI[k])] = {"l": L5, "x": sale_index(clx, clpoke.get(cl_page(r.get("cl_profile_id", ""))), L5, rday, own_value(Pg, k)), "end": rday, "rd": Pg["read"], "p": round(sum(ok5) / len(ok5), 2) if ok5 else None}
                 if sp_:
                     wsig[k] = cl_sales.window_signs(dd, pp, rday, span_, sp_)
                     clines[k] = (sp_, cl_sales.prior_level(dd, pp, rday, span_), span_)
@@ -1897,7 +1904,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     # its best-ranked lines with what they did next (graded_forecast.build_hist) - its own file, read when the page opens
     try:
         import graded_forecast
-        gh = graded_forecast.build_hist(cd, keep, today, P=FP) if FP is not None else {"err": "no Card Ladder sales for the listed cards yet"}
+        gh = graded_forecast.build_hist(cd, keep, today, P=FP, index=(clx, clpoke)) if FP is not None else {"err": "no Card Ladder sales for the listed cards yet"}
         if gh.get("err"):
             print("graded replay:", gh["err"])
         else:
@@ -2097,6 +2104,26 @@ def scan_index(doc, certs, rows, known, pg_c, table=None, numbers=None):
     return {"t": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "gk": list(GK), "certs": certs, "words": words, "rows": rows}
 
 
+def own_value(P, gk):
+    """Card Ladder's own value of the newest read: (value, the sale it stands on) or None."""
+    for _, _, cv in reversed(P.get("cv") or []):
+        v = cv.get(gk)
+        if v:
+            return (float(v[0]), float(v[2])) if len(v) > 2 and v[0] and v[2] else None
+    return None
+
+
+def sale_index(IX, name, L5, end, own=None):
+    """The phone's Adjust by Index (2026-12-26): each of the last sales' factor x 100000, newest first (0: not known), or None when nothing would
+    move. The newest sale takes Card Ladder's own: its value over that very sale, when that agrees with the curve within 4%."""
+    f = cl_sales.index_factors(IX, name, [end - q[0] for q in L5], end)
+    if own and L5 and L5[0][0] >= cl_sales.IDX_AGE and abs(own[1] - L5[0][1]) < 0.006 and own[0] > 0:
+        k = own[0] / own[1]
+        if not f[0] or abs(k / f[0] - 1) <= 0.04:
+            f[0] = k if f[0] else 0.0
+    return [int(round(v * 100000)) for v in f] if any(v != 1.0 for v in f) else None
+
+
 def app_doc(doc, pc, recent=None):
     """The phone app's data (public/app/data.bin, the page's key): Slab Show Scanner looks a scanned slab up here.
     cards {pc id: [PC name, PC set, PC card number, PSA spec, CGC id, CL page, CL label, CL image, CL status, answer,
@@ -2105,7 +2132,8 @@ def app_doc(doc, pc, recent=None):
     sales, CL sales in 12 months, CL value confidence, CL sales last month, PC price, PC sales last month, CL value,
     the price check [tier, signs] or null, the eBay copies [at or under the price, up to 1.3x, the cheapest] or null, the
     slab's last 5 sales [days before the page's read, price, ...] newest first - a minus price: its name says another grade -
-    or null (2026-12-25; the names themselves: app/names/n<card id % 128>.bin)]], a card's 12th field: the day its Card Ladder page was read,
+    or null (2026-12-25; the names themselves: app/names/n<card id % 128>.bin), nothing (kept for a phone record's own), what Card Ladder's index has done to
+    each of those sales by the read x 100000 - 0: not known; no field at all: nothing to move (every sale 14 days old or less) or no index]], a card's 12th field: the day its Card Ladder page was read,
     fc: the Forecast's odds tables ({"hold|level|cell": [mean, q, the range's low grid, its high grid, cases, months]}),
     lines, the market's level, month, model, the Chance's cap and each line's cell, flags and tie-breaker today (sig) -
     the same figures the website's Recording page uses (regime and an empty pct stay for an app still on the phone from
@@ -2133,7 +2161,8 @@ def app_doc(doc, pc, recent=None):
                      at(4) if at(4) is not None else at(21), None if ns else at(6),
                      at(27)[:2] if (cs and at(27)) else None,    # 11: the price check [tier, signs] (cl_sales.py PRICE CHECKS)
                      at(28)[:3] if (cs and at(28)) else None,   # 12: eBay copies [at or under the price, up to 1.3x, the cheapest] (2026-12-19)
-                     [v for q in rc["l"] for v in (q[0], -q[1] if q[3] else q[1])] if (cs and rc.get("l")) else None])   # 13: the last 5 sales
+                     [v for q in rc["l"] for v in (q[0], -q[1] if q[3] else q[1])] if (cs and rc.get("l")) else None]   # 13: the last 5 sales
+                    + ([None, rc["x"]] if (cs and rc.get("x")) else []))   # 15: what the index has done to each since (14: a phone record's own)
         if str(cid) not in cards:
             nm, st, rel = names.get(cid, ("", "", ""))
             cl = c.get("cl") or [None] * 7

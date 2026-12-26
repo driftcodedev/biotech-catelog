@@ -153,6 +153,120 @@ def recent_avg(days, prices, end, ns=(2, 3, 4, 5)):
     return [float(np.mean(prices[max(lo, hi - n):hi])) if hi > lo else float("nan") for n in ns]
 
 
+def recent_sales(days, prices, end, n=RECENT_N):
+    """[(day, price)] of the last n sales to day end, newest first, none older than RECENT_DAYS (what recent_avg averages)."""
+    lo, hi = np.searchsorted(days, end - RECENT_DAYS + 1, side="left"), np.searchsorted(days, end, side="right")
+    return [(int(days[i]), float(prices[i])) for i in range(hi - 1, max(lo, hi - n) - 1, -1)]
+
+
+# CARD LADDER'S INDEX, READ BACK FROM ITS OWN VALUES (2026-12-26, card-data research E190; Brett: "a toggle to apply the index so that the 5
+# sales numbers would be transformed with respect to the index"). Measured on every value on file (since 2026-10-29): for 14 days after a
+# sale the CL value IS that sale; from day 15 on it is the sale x (the index now / the index on the sale's day), and the index is one PER
+# POKEMON (its help page: the "last sold" value anchored to "the player's total market index") - every Charizard line read on one day
+# with a last sale on one other day stands the same percent off it, whatever the card and the grade. So value / last sale says how far a
+# Pokemon's index moved between two days, and all of them together draw its curve: fit_index. Tried on whole lines held out, a value
+# came out within 1.4% (typical miss), 71% within 3%, at every age - the same curve for every Pokemon misses by 6.8%. A name with no two values
+# has no curve, and a day further than IDX_NEAR from any day of its own is not known: no factor, the sale stays as it sold.
+IDX_AGE, IDX_NEAR, IDX_LAM = 15, 30, 0.3
+_NOT_NAME = re.compile(r"\b(full art|tag team|team rocket's|ex|gx|v|vmax|vstar|holo|break|lv\.?x|prime|star|legend|sir|m|mega|dark|light|shining|secret|"
+                       r"rainbow|reverse|foil|delta species|radiant|shadowless|1st edition)\b")
+
+
+def poke_name(subject):
+    """Card Ladder's name of a card -> the Pokemon its index is of: "Full Art / Charizard Vstar" -> "charizard"."""
+    s = re.sub(r"[^a-z& ]", " ", _NOT_NAME.sub(" ", str(subject or "").lower().replace("é", "e")))
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def value_moves(P):
+    """Every value on file whose own last sale is known and 15+ days old -> [(line, read day, sale day, ln(value / sale))], one a sale and week."""
+    out = {}
+    for rd, t, cv in P.get("cv") or []:
+        d0 = day_no(rd)
+        tmin = (int(t) // 60000 - 946684800 // 60) if t else (d0 + 1) * 1440
+        for gk, v in cv.items():
+            if gk not in P["s"] or not v or len(v) < 3 or not v[0] or not v[2] or float(v[0]) < 20:
+                continue
+            days, prices = P["s"][gk]
+            hi = int(np.searchsorted(P["m"][gk], tmin, side="right"))
+            j = np.flatnonzero(np.abs(prices[:hi] - float(v[2])) < 0.006)
+            if len(j) and d0 - int(days[j[-1]]) >= IDX_AGE:
+                out[(gk, int(days[j[-1]]), d0 // 7)] = (d0, int(days[j[-1]]), float(np.log(float(v[0]) / float(v[2]))))
+    return list(out.values())
+
+
+def _curve(q, G, lam, rounds=6):
+    """The curve (days, ln index) through [(read day, sale day, ln move)]: it keeps to the shape of G where nothing is known; far-off values (Card
+    Ladder prices some lines off older sales) lose their say, round by round."""
+    q = np.asarray(q, float)
+    days = np.unique(q[:, :2]).astype(np.int64)
+    a, b, r = np.searchsorted(days, q[:, 0]), np.searchsorted(days, q[:, 1]), q[:, 2]
+    n = len(days)
+    g = np.interp(days, *G)
+    link, dg, i = lam / np.maximum(np.diff(days), 1), np.diff(g), np.arange(n - 1)
+    K0, b0 = np.zeros((n, n)), np.zeros(n)
+    K0[i, i] += link
+    K0[i + 1, i + 1] += link
+    K0[i, i + 1] -= link
+    K0[i + 1, i] -= link
+    K0[-1, -1] += 1e-3
+    b0[1:] += link * dg
+    b0[:-1] -= link * dg
+    w = np.ones(len(r))
+    x = g
+    for _ in range(rounds):
+        K, y = K0.copy(), b0.copy()
+        for u, v, s in ((a, a, 1), (b, b, 1), (a, b, -1), (b, a, -1)):
+            np.add.at(K, (u, v), s * w)
+        np.add.at(y, a, w * r)
+        np.add.at(y, b, -w * r)
+        x = np.linalg.solve(K, y)
+        e = np.abs(x[a] - x[b] - r)
+        w = 0.004 / np.maximum(e, 0.004)
+        w[e > 0.04] *= 0.05
+    return days, x
+
+
+def fit_index(pages, names):
+    """pages {page: load()'s record}, names {page: poke_name} -> {"G": every Pokemon together, "C": {name: (days, ln index, the days with a sale)},
+    "n": values read}."""
+    by = {}
+    for pid, P in pages.items():
+        nm = names.get(pid)
+        if nm:
+            q = value_moves(P)
+            if q:
+                by.setdefault(nm, []).extend(q)
+    al = [x for q in by.values() for x in q if abs(x[2]) < 3]
+    if not al:
+        return {"G": (np.array([0.0, 1.0]), np.zeros(2)), "C": {}, "n": 0}
+    newest = max(x[0] for x in al)
+    near = [x for x in al if x[1] >= newest - 1600]
+    G = _curve(near[::max(1, len(near) // 40000)], (np.array([0.0, 1.0]), np.zeros(2)), 30.0)
+    C = {}
+    for nm, q in by.items():
+        q = [x for x in q if abs(x[2]) < 3]
+        if len(q) >= 2:
+            d, x = _curve(q, G, IDX_LAM)
+            C[nm] = (d, x - np.interp(d, *G), np.unique([v[1] for v in q] + [v[0] for v in q]))
+    return {"G": G, "C": C, "n": len(al)}
+
+
+def index_factors(IX, name, days, end):
+    """What each sale's day (days) is worth on day end: index then -> index on end. 1.0 up to 14 days (Card Ladder leaves a sale as it is), 0.0 not known."""
+    c = (IX or {}).get("C", {}).get(name)
+    out = []
+    for d in days:
+        if end - d < IDX_AGE:
+            out.append(1.0)
+        elif c is None or min(abs(c[2] - d)) > IDX_NEAR or min(abs(c[2] - end)) > IDX_NEAR:
+            out.append(0.0)
+        else:
+            at = lambda t: float(np.interp(t, *IX["G"]) + np.interp(t, c[0], c[1]))
+            out.append(float(np.exp(at(end) - at(d))))
+    return out
+
+
 def named_grades(name):
     """The graders and grades a sale's name says: {"PSA 8"}. A number the 80-character limit may have cut is not read."""
     t = str(name or "")

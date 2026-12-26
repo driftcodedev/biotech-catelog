@@ -923,7 +923,17 @@ def _recent_ratios(sale, m, price):
     return [1000 if not np.isfinite(v) else int(round(float(v / price) * 1000)) for v in cl_sales.recent_avg(sale[0], sale[1], end)]
 
 
-def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None):
+def _recent_each(sale, m, price, IX, name):
+    """The same sales one by one, newest first, and what Card Ladder's index had done to each by the end of the buy month (2026-12-26: the
+    phone's median, and its Adjust by Index): 5 x [price over the price bought at, x 1000], 5 x [cl_sales.index_factors x 1000]; 0 = none."""
+    end = cl_sales.day_no(_ym(int(m) + 1) + "-01") - 1
+    q = cl_sales.recent_sales(sale[0], sale[1], end)
+    f = cl_sales.index_factors(IX, name, [d for d, _ in q], end)
+    pad = [0] * (cl_sales.RECENT_N - len(q))
+    return [int(round(p / price * 1000)) for _, p in q] + pad + [int(round(v * 1000)) for v in f] + pad
+
+
+def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None, index=None):
     """graded_hist.bin: for every month from 2022-01 to the last complete month, what the model of 2026-11-23 would have
     read at that month's end. lv: the market's level then (up: 1 unless red; vs12: the index against the average of its 12
     months before, a fraction). tab[month][hold - 1][cell]: the odds of that cell at that level from the decisions whose
@@ -940,7 +950,8 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None):
     value stood as the month ended (its own values are on file since 2026-10-29 only; the last sale is what it follows) -, and
     the price check's mark on the buy month's sales (0 none, 1 recent sales lower, 2 a few high sales; both 2026-12-25: the
     replay pays under the VALUE and predicts from the going price, as the phone app does), the average of its last 2, 3, 4 and 5
-    sales as the buy month ended over that price x 1000 (_recent_ratios, the same evening: what the phone's ask can be under)].
+    sales as the buy month ended over that price x 1000 (_recent_ratios, the same evening: what the phone's ask can be under), those
+    sales one by one and what the index had done to each (_recent_each, 2026-12-26; index: (cl_sales.fit_index, {page: Pokemon}))].
     Card Ladder's sales only."""
     P = P or _prep(cd, keep_ids, today, pages, link)
     if P is None:
@@ -955,6 +966,7 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None):
     codes = month_codes(P, M)
     MXz = np.where(np.isfinite(P["MX"]), P["MX"], -1.0)
     VL, MK = P["VL"], P["MK"]
+    IX, pokes = index or (None, {})
     jr, T = kd["j_read"].values.astype(int), P["T"]
     grid = lambda y: [round(float(np.clip(y, *RET_CLIP).mean()), 4)] + [round(float(v), 4) for v in np.quantile(y, HIST_QS)]
     enough = lambda J_, need=MIN_MONTHS: len(J_) >= HIST_MIN and len(np.unique(J_)) >= need
@@ -1016,7 +1028,8 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None):
                     fl = (k >> 4 & 1) * F_EXT + (k >> 5 & 1) * F_FALL + (k >> 6 & 1) * F_SEG + (k >> 7 & 1) * F_BEYOND + (0 if Nz[i, j] >= BUSY_N else F_THIN)
                     out.append([int(cid[i]), li, round(float(entry[i]), 2), (1023 if not np.isfinite(tb[i]) else int(round(float(tb[i]) * 1000))) + 1024 * c + 16384 * fl] + ys
                                + [int(Nz[i, j]), int(np.nan_to_num(P["n12"][i, j])), _first_buyer(MXz, jr, i, j, entry[i], last, T),
-                                  _value_ratio(VL[i, je], entry[i]), int(MK[i, je])] + _recent_ratios(P["sales"][i], m0 + je, float(entry[i])))
+                                  _value_ratio(VL[i, je], entry[i]), int(MK[i, je])] + _recent_ratios(P["sales"][i], m0 + je, float(entry[i]))
+                               + _recent_each(P["sales"][i], m0 + je, float(entry[i]), IX, pokes.get(_page(P["page"][i]))))
         months.append(_ym(m0 + j)); lvs.append(name); ups.append(0 if name == "red" else 1)
         vs.append(None if not np.isfinite(M["vs12"][j]) else round(float(np.exp(M["vs12"][j]) - 1), 4))
         firsts.append(first); tabs.append(tab); cands.append(out)

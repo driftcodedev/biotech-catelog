@@ -7150,6 +7150,23 @@ and the site password once), and the old screen's two other jobs kept as small b
   website's own link (grClUrl). The address names the CARD, not a grade: no way to open it on one grade is known. No page on file = no link. A "Market Check"
   line on Show (share of slabs sold 5%+ under their CL price, card-data research E191) was offered and Brett said no: do not build it. Test t19.js (28).
 
+- **AVERAGE OR MEDIAN OF THE LAST SALES, AND CARD LADDER'S INDEX (2026-12-26, patch g146; phone app g84, sw.js ssc-v105; the phone only).** Brett, over a
+  Kingdra EX PSA 9: "select and toggle for the median, or alternatively the average ... a toggle to apply the index"; "instead of saying CL value, it would say CL
+  median of 3"; Show as the default for every card, a slab's page for that one card, History to compare. "Please proceed with all three."
+  ON A SLAB (Last 5 Sales): Sales to Use 1-5, a sale on or off by hand, Average | Median with both prices, Adjust by Index, Use Show's Default. What is picked IS the
+  CL box (CL Median of 3, the real CL Value in small print) and what the % under is under; the button Use for the Vendor's Price is gone. ONE SALE = THE CL VALUE,
+  always. Slab fields nr (how many), smed, sidx, soff; calc(): x.med, x.ix, x.sn, x.sel ('sales' | 'value'). ON SHOW: Average or Median, Adjust Sales by Index
+  (settings rmed, ridx, both off to start), only with 2+ Recent Sales to Use. ON HISTORY: Your Ask Is Under = CL Value | Avg of 5 | Median of 5 | CL Price, and its own
+  Adjust Sales by Index; nothing on Show moves. CL PRICE, the 25% cut and the kinds are unchanged (compared figure by figure with the build before).
+  THE INDEX (card-data research E190, notes/29): Card Ladder's value is the last sale for 14 days, then that sale x its Pokemon's own index. cl_sales.fit_index reads
+  the indexes back from its values on file (152,356 values, 2,246 Pokemon; typical miss 1.4% on lines left out); index_factors = 1.0 up to 14 days, 0 = no index
+  known (the sale then counts as it sold). data.bin rows: r[15] = a factor x 100000 per sale of r[13] (absent: nothing to move); graded_hist.bin candidates:
+  c[19..23] the last five sales over the price x 1000, c[24..28] their factors x 1000 (older files still work, without the median). OFF TO START because it did
+  not make the sales a better teller: on sales spread over 22-45 days 26.3% off against 23.0%. It is for a vendor who talks in CL values.
+  HISTORY at his settings (59 months, 10 slabs, min ROI 10%, 2-month hold): CL Value +21.5%, 23 of 26 months; Median of 5 +20.5%, 21 of 26; Avg of 5 +18.2%, 21 of
+  26; CL Price +14.7%, 12 of 19; with the index: median +19.3%, average +16.3%. Details: page 1 Bargaining and Average, Median and Index; page 4; page 6.
+  Tests g145_t1.js / g145_t2.js.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
