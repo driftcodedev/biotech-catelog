@@ -7205,6 +7205,25 @@ and the site password once), and the old screen's two other jobs kept as small b
   era and grade; Card Ladder's white paper in our words; DT_IX: three Charizards and a Pikachu valued on Dec 20 off sales of Nov 30). THE CL PRICE'S RULE IS UNCHANGED (3
   sales; 30, 60, 90 days): IF IT EVER CHANGES, CHANGE THE PAGE TOO. The first box's 0.3% became 0.4% (the larger run). Test t20.js (42).
 
+- DEEP DISCOUNT ON A SLAB'S PAGE, AND WHAT THE ASK IS UNDER AGAINST THE CL PRICE (2026-12-26, patch g150, phone g88, ssc-v109). Brett: "Now that we
+  are purposely looking for cards where CL value is well under CL price do we need to revise our fraud detections and limits"; of the answer
+  (card-data research E194: bought under the CL value, the deeper under the CL price the better the slab did - 70% made money paid under
+  15% below, 95% at 35-50% - and marked slabs did no worse, 88-89% against 79%; what no sale can show is the slab itself): "Sure but we are
+  buying below cl value or cl median 5 or cl mean 5. And selling with respect to cl price". MEASURED FOR EACH BASE (E195; every kind, Min ROI
+  10%, 2 months, the vendor's price 35%+ under the CL price): CL value 93% made money, the CL price fell 20%+ in 14%; average of 3 83% / 22%;
+  median of 5 78% / 27%; average of 5 70% / 29% (1 in 20 otherwise). HOW MUCH OF THE GAP THE CL PRICE LATER GAVE UP toward the base (unmarked
+  slabs, against the month's level slabs): one sale 17% (the app takes a quarter), average of 2 38%, of 3 53% (median 44%), of 4 73% (67%),
+  of 5 87% (median 65%) - the app takes a quarter whatever the base (goWay). PROPOSED TO BRETT, NOT BUILT: the share growing with the number of
+  sales (0.4 / 0.5 / 0.7 / 0.75, average of 5 0.85); tried in History it moves little (his kinds, median of 5: +18.0 -> +22.4%, 20 of 26
+  months and 79% either way) - it would mostly lower Total ROI and Most You Can Pay where several sales are low. BUILT, on his "Sure":
+  deepHtml (app.js, DEEP 0.35, DEEP_FELL) - under You Pay (#sh-deep, in priceCard; paintSheet keeps it in step while typing), once the price is
+  the VENDOR'S (typed in as a price or a %, or the slab marked Agreed or Bought) and 35%+ under the CL price: "Deep Discount · Check the
+  Slab", four checks behind a button (photo, edges, flex, light), and where the base is 25%+ under the CL price how often the price then fell
+  20%+ (1 in 7 / 6 / 5 / 4 / 4 by the number of sales). NOT at the app's own ask: a third of all slabs, and a fifth of what the rule buys,
+  stand that deep under the CL value before a vendor has said a word (the first draft showed it there). Changes no figure, keeps nothing
+  out; not on a sample, not in a recorded show. Details > Detecting Fraud: Deep Discounts. Tests: site/g150_t1.js; measurements
+  site/e194_marks.js, e195_bases.js, e195_slope.js, e195_weights.js (card-data research scripts).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get

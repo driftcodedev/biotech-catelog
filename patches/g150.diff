@@ -1,0 +1,106 @@
+diff --git a/page/app/app.css b/page/app/app.css
+index 6a58a2b0..4bfa151c 100644
+--- a/page/app/app.css
++++ b/page/app/app.css
+@@ -411,6 +411,7 @@ select.input{padding:0 8px;min-width:0;flex:1}
+ 
+ /* the Price Check, a section like the three above (2026-12-24, g60): amber, each sign a small box of facts */
+ .sec-pk{--sc:242,184,75;--sl:#F3CF85}
++.warnbox.deep{display:flex;flex-direction:column;gap:6px}.warnbox.deep p{margin:0}.warnbox.deep>b{font-size:14px;color:#FBD98E}.warnbox.deep .btn{align-self:flex-start}.warnbox.deep .sellexp{color:#E9D3A4}#sh-deep:empty{display:none}
+ .pksign{border:1px solid var(--ln2);border-radius:12px;padding:4px 12px 2px;background:rgba(255,255,255,.015)}
+ .pkhead{align-items:center;padding:8px 0 7px;border-bottom:1px solid #222A35}
+ .pkname{font:600 13px Inter,sans-serif;color:var(--tx);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+diff --git a/page/app/app.js b/page/app/app.js
+index 166d5b66..1c0280be 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -1451,7 +1451,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g87';
++const APP_VERSION = 'g88';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -3276,6 +3276,30 @@ function salesZoom() {
+   el.addEventListener('click', () => el.remove()); document.body.appendChild(el);
+   const t = el.querySelector('.szt'); for (let f = 15; f >= 8 && t.scrollWidth > t.clientWidth + 1; f -= 0.5) t.style.fontSize = f + 'px';
+ }
++/* DEEP DISCOUNT: CHECK THE SLAB (g88, 2026-12-26; card-data research E194, E195). Brett asked whether buying where the CL value sits well
++   under the CL price calls for other fraud checks; of the answer (the price checks hold, the slab itself is what no sale can show): "Sure
++   but we are buying below cl value or cl median 5 or cl mean 5. And selling with respect to cl price". So under You Pay, when the
++   VENDOR'S price - one typed in (a price or a %), or the slab marked Agreed or Bought - is DEEP (35%) or more under the CL PRICE, what
++   the slab is sold against, a box says so, with the four checks of Details > Detecting Fraud behind a button. Not at the app's own ask:
++   under the CL value a third of all slabs would stand that deep before any vendor has said a word, and a fifth of what the rule buys. Where what the ask is under is itself that low (25%+ under the CL price), a line says how
++   often the CL price then fell 20%+ within 2 months, by how many sales the ask rests on (DEEP_FELL: 1 in 7 for one sale, the CL value; 1 in
++   4 for four or five - several low sales are a trend; 1 in 20 otherwise). A reminder: it changes no figure and keeps nothing out. Not on
++   an invented sample, nor in a recorded show. The 35% is a judgement (the deepest fifth of what the rule bought under the CL value). */
++const DEEP = 0.35, DEEP_FELL = [0, 7, 6, 5, 4, 4];
++const deepOf = (sl, x) => !RW_ON && !x.inv && x.std > 0 && x.pay > 0 && (x.hasVendor || sl.st === 'agreed' || sl.st === 'bought') ? 1 - x.pay / x.std : 0;
++function deepHtml(sl, x) {
++  const d = deepOf(sl, x); if (!(d >= DEEP - 1e-9)) return '';
++  const n = x.basis === 'sales' ? Math.max(1, Math.min(5, x.mn || 1)) : 1, low = x.basis !== 'price' && x.base > 0 && x.base <= x.std * 0.75;
++  const on = x.basis === 'sales' && n > 1 ? 'The ' + (x.med ? 'median' : 'average') + ' of ' + n + ' sales is low too' : x.basis === 'sales' ? 'The sale you picked is low too' : 'CL Value is low too, on one sale';
++  return '<div class="warnbox deep"><b class="one">Deep Discount · Check the Slab</b>' +
++    '<p>You pay ' + Math.round(d * 100) + '% under CL Price. Few vendors sell this low, so make sure the slab is real.</p>' +
++    (low ? '<p>' + on + '. ' + (n > 1 ? 'Several low sales are a trend' : 'One low sale is mostly luck') + ': CL Price fell 20%+ in 1 of ' + DEEP_FELL[n] + ' past cases like this.</p>' : '') +
++    '<button class="btn sm" data-a="deephow" id="sh-deep-how" aria-expanded="' + !!UI.deepHow + '">' + (UI.deepHow ? 'Hide the Checks' : 'How to Check the Slab') + '</button>' +
++    '<div class="sellexp" id="sh-deep-exp"' + (UI.deepHow ? '' : ' hidden') + '>' +
++      ['<b>Photo:</b> compare the grader’s photo of this cert with the card. Centering, corners and marks belong to one card only.' + (sl.cert ? ' Tap Cert Number under Specifications.' : ''),
++       '<b>Edges:</b> cloudy or cracked edges can mean the case was opened.', '<b>Flex:</b> a sealed case is stiff. One that bends may have been glued shut.',
++       '<b>Light:</b> hold the label up to a light. You should see the print on the other side.', 'More under Details on Show: Detecting Fraud.'].map(t => '<p>' + t + '</p>').join('') + '</div></div>';
++}
+ // what the vendor asks (a % under or a price) and what comes of it: on a slab's sheet, and as a what-if on a card's (g42)
+ function priceCard(sl, x, foot) {
+   const mode = sl.mode || 'pct', cur = Math.round(x.db * 1000) / 10, on = x.basis === 'value' ? 'CL Value' : x.basis === 'sales' ? (x.mn === 1 ? 'the Sale' : (x.med ? 'Median' : 'Average') + ' of ' + x.mn) : 'CL Price';
+@@ -3285,7 +3309,7 @@ function priceCard(sl, x, foot) {
+         '<div class="chips" id="sh-chips">' + chipsHtml(x) + '</div>'
+         : '<label class="field"><span class="small muted">What the Vendor Will Take</span><input class="input" style="height:56px;font:700 26px \'Space Grotesk\',Inter,sans-serif" type="text" inputmode="decimal" placeholder="' + esc(money(x.base * (1 - S.settings.under / 100) - numSet('ship'))) + '" value="' + esc(sl.vpTxt != null ? sl.vpTxt : sl.vp != null ? sl.vp : '') + '" data-in="usd"></label>') +
+       (RW_ON ? '' : '<div class="spread" id="sh-ask" style="align-items:center;margin:-4px 0">' + askHtml(x) + '</div>') +
+-      '<div class="stack" style="gap:6px" id="sh-result">' + resultHtml(x) + '</div>' + foot + '</div>';
++      '<div class="stack" style="gap:6px" id="sh-result">' + resultHtml(x) + '</div><div id="sh-deep">' + deepHtml(sl, x) + '</div>' + foot + '</div>';
+ }
+ // THE CERT NUMBER, FIRST IN SPECIFICATIONS (g64, 2026-12-24; Brett: "we should add the cert number to the specifications"): a tap
+ // opens the grader's own page of it. None for a slab added by name or a card's page; a sample slab's is made up, so it has no link.
+@@ -3720,6 +3744,7 @@ function paintSheet(sl) {
+   if (RW_ON && $('sh-rec')) $('sh-rec').innerHTML = recBoxHtml(sl, x);
+   if ($('sh-kpis')) { $('sh-kpis').innerHTML = kpisHtml(x); }
+   if ($('sh-result')) $('sh-result').innerHTML = resultHtml(x);
++  if ($('sh-deep')) $('sh-deep').innerHTML = deepHtml(sl, x);
+   if ($('sh-chips')) $('sh-chips').innerHTML = chipsHtml(x);
+   if ($('sh-ask')) $('sh-ask').innerHTML = askHtml(x);
+   if ($('sh-sales')) $('sh-sales').outerHTML = salesCard(sl, x);
+@@ -3807,6 +3832,7 @@ async function act(a, ds, el) {
+       }
+       delete S.slabs[sl.id]; UI.sheet = null; save(); break;
+     }
++    case 'deephow': { UI.deepHow = !UI.deepHow; const b = $('sh-deep-exp'), q = $('sh-deep-how'); if (b) b.hidden = !UI.deepHow; if (q) { q.textContent = UI.deepHow ? 'Hide the Checks' : 'How to Check the Slab'; q.setAttribute('aria-expanded', String(!!UI.deepHow)); } return; }
+     case 'pkhow': { UI.pkHow = !UI.pkHow; const b = $('sh-pk-exp'), q = $('sh-pk-how'); if (b) b.hidden = !UI.pkHow; if (q) { q.textContent = UI.pkHow ? 'Hide the Explanation' : 'What Does This Mean?'; q.setAttribute('aria-expanded', String(!!UI.pkHow)); } return; }
+     case 'sellhow': { UI.sellHow = !UI.sellHow; const b = $('sh-sell-exp'), q = $('sh-sell-how'); if (b) b.hidden = !UI.sellHow; if (q) { q.textContent = UI.sellHow ? 'Hide the Explanation' : 'How Is This Worked Out?'; q.setAttribute('aria-expanded', String(!!UI.sellHow)); } return; }
+     case 'review': UI.view = 'review'; break;
+@@ -5154,6 +5180,11 @@ function dtFraud() {
+       '<p>The number of sales counts too. Two high sales are normal among 280 sales, but not among 5. So some signs need few sales, and others need a share of them.</p>' +
+       '<p><b>Tried and dropped,</b> because they made no difference: one seller making most of the sales, no auctions, and the same slab selling again at about the same price.</p>' +
+       '<p class="dtnote">A sign is not proof of fraud. A cooling market leaves the same marks. And 7 in 10 of the big falls had no sign before them, so No Sign is not a promise.</p>') +
++    dtSec('dt-v', 'Deep Discounts', '35%+ Under CL Price', '<p>You buy under CL Value, or under the median or average of the last sales. You sell near CL Price. So a deep discount only pays if CL Price holds.</p>' +
++      ex('Paid 35%+ Under CL Price: 2 Months Later') + dtThree('', ['Ask Under', 'Made Money', 'Price Fell 20%+'], [['CL Value', '93%', '14%'], ['Avg of 3', '83%', '22%'], ['Median of 5', '78%', '27%'], ['Avg of 5', '70%', '29%']]) +
++      '<p><b>One low sale is mostly luck. Several low sales are a trend.</b> The more sales your ask rests on, the more often CL Price followed them down.</p>' +
++      '<p>A slab’s page says Deep Discount when the vendor’s price is 35%+ under CL Price: one you typed, or a slab marked Agreed or Bought. Few vendors sell that low, so check the slab itself first.</p>' +
++      '<p class="dtnote">Past slabs of every kind that cleared Min ROI 10%, at a 10% ask. Normally CL Price fell 20%+ in 1 of 20 cases. The 35% is our judgment: past sales cannot show a fake slab.</p>') +
+     part('The Seller', 'Three lookups on the vendor in front of you.') +
+     dtSec('dt-e', 'eBay Store Lookup', '', '<p>Open the table and type the vendor’s eBay name. The app asks eBay about the account.</p>' +
+       store([['Ratings', '500+', '100-499', 'Under 100'], ['Positive', '99.5%+', '98-99.4%', 'Under 98%'], ['Account Age', '3+ Years', '1-2 Years', 'Under 1'], ['Year’s Ratings', '50+', '1-49', 'None'], ['New Name', 'No', 'Past Year', '90 Days']]) +
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 697733f4..17f7c345 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -3,7 +3,7 @@
+    The card data (data.bin) and the slabs' own sales (certsales.bin): asked for with ?c=1 (the app's start, 2026-12-23) the
+    copy on the phone at once, when there is one; asked for plainly, the network when it answers within 6 seconds, else that
+    copy. An answer from the phone's copy says so (x-ssc-kept), so the app knows a newer file may still be out there. */
+-const CACHE = 'ssc-v108';
++const CACHE = 'ssc-v109';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ const DATA = ['data.bin', 'certsales.bin'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
