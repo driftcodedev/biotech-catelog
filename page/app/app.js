@@ -1451,7 +1451,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g86';
+const APP_VERSION = 'g87';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -3178,9 +3178,10 @@ function planCut(sl, x) {                                  // -> [colour, the wo
 }
 const stripIn = v => (v[0] === 'ok' ? ICON.check : v[0] === 'no' ? ICON.warn : '') + '<span class="one"><b>' + esc(v[1]) + '</b>' + (v[2] ? ' · ' + esc(v[2]) : '') + '</span>';
 const stripHtml = v => '<div class="pstrip ' + v[0] + '" id="sh-plan">' + stripIn(v) + '</div>';
+// 14.1 = eBay's fee with the sales tax it is charged on (FEE; g87, Brett: "The 14 should be ... 14.1%")
 function chipsHtml(x) {
   const cur = Math.round(x.db * 1000) / 10, s = S.settings;
-  return [6, 8, 10, 12, 14].map(p => '<button class="chipbtn' + (Math.abs(cur - p) < 0.05 ? ' on' : '') + (Math.abs(s.under - p) < 0.05 ? ' mine' : '') + '" data-a="pct" data-v="' + p + '">' + p + '%</button>').join('');
+  return [6, 8, 10, 12, 14.1].map(p => '<button class="chipbtn' + (Math.abs(cur - p) < 0.05 ? ' on' : '') + (Math.abs(s.under - p) < 0.05 ? ' mine' : '') + '" data-a="pct" data-v="' + p + '">' + p + '%</button>').join('');
 }
 /* LAST 5 SALES (g76, 2026-12-25; Brett: "that section will show the date of the most recent 5 sales and the price ... Then I can be left
    with the option to toggle one or more ... it will show me the CL value % under ... and the new total ROI ... I'm given the option to
@@ -4890,8 +4891,27 @@ const dtSec = (cls, name, tag, body) => '<div class="card stack sec ' + cls + '"
    sales the plain median. The CL Value = Card Ladder's own help pages ("What is Card Ladder Value", the white paper, the
    algorithm for graded cards without a Ladder Profile), said in our words. The accuracy figures = card-data research E173 (few
    of a busy month's sales against the whole month's; the last sale standing in for the value) and E180 (who closes the gap).
-   The five sales are made up; every other figure of the example is worked out here from them. */
+   The five sales are made up; every other figure of the example is worked out here from them.
+   g87 (2026-12-26; Brett: "I'm not sure what the index means or how that number is gathered. Is it specific to set or era or what, or
+   the market?"; "How many sales does Hodges require? ... there should be like a table showing like the one that that has been chosen
+   is enough"): What the Index Is = Card Ladder's white paper ("The Intersection of Player Indexes & Price Modeling"), in our words,
+   and our own reading of its values (cl_sales.fit_index: one curve a Pokemon, nothing for 14 days). DT_IX: values read on 2026-12-20
+   off sales of 2026-11-30 [set and grade, last sale, CL value]. How Many Sales It Needs = card-data research E194 (notes/33): DT_NEED
+   [sales, typical miss %, within 10%, off by 20%+], drawn from every month of 30+ sales since 2025; it took the place of How the
+   Number of Sales Matters. */
 const DT_SALES = [100, 96, 110, 104, 150], DT_INDEX = [10000, 10200];
+const DT_IX = [['Expedition, PSA 4', 650, 630], ['Flashfire, PSA 8', 420, 407], ['Skyridge, CGC 2.5', 840, 814], ['Pikachu, PSA 9', 1602, 1618]];
+const DT_NEED = [[1, 7.7, 60, 16.5], [2, 5.7, 72, 8.9], [3, 4.7, 79, 5.2], [4, 4.0, 85, 2.9], [5, 3.6, 88, 1.9], [10, 2.4, 96, 0.4], [20, 1.4, 99, 0.1]];
+function dtRest() {                                        // the pool today (a line once, $50-5,000, your sales minimums): the share whose CL price rests on 5 or more sales, on 4, on 3 (r[4])
+  if (!D || !D.rows) return null;
+  const s = S.settings, a = Math.max(0, +s.minSales || 0), b = Math.max(0, +s.minSales12 || 0), seen = new Set(), n = [0, 0, 0];
+  for (const r of D.rows) {
+    const c = D.cards[String(r[0])]; if (!c || c[8] !== 'read' || r[2] == null || r[2] < KBAND[0] || r[2] > KBAND[1] || !(r[4] >= 3) || (+r[7] || 0) < a || (r[5] || 0) < b) continue;
+    const lk = (c[5] ? String(c[5]).replace(/^(matched|psa)-/, 'psa-') : 'pc-' + r[0]) + '|' + r[1]; if (seen.has(lk)) continue; seen.add(lk);
+    n[r[4] >= 5 ? 0 : r[4] === 4 ? 1 : 2]++;
+  }
+  const t = n[0] + n[1] + n[2]; return t ? n.map(v => v / t * 100) : null;
+}
 function dtPrice() {
   const X = DT_SALES.slice().sort((a, b) => a - b), n = X.length, L = DT_SALES[n - 1], usd = v => '$' + Math.round(v);
   const P = []; X.forEach((a, i) => X.slice(i).forEach(b => P.push((a + b) / 2))); P.sort((a, b) => a - b);
@@ -4908,34 +4928,48 @@ function dtPrice() {
   const step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>';
   const grid = '<div class="dtgrid" style="grid-template-columns:repeat(' + (n + 1) + ',minmax(0,1fr))"><span></span>' + X.map(v => '<b>' + usd(v) + '</b>').join('') +
     X.map((a, i) => '<b>' + usd(a) + '</b>' + X.map((b, j) => j < i ? '<span></span>' : '<i class="' + ((a + b) / 2 === mid ? 'on' : '') + '">' + usd((a + b) / 2) + '</i>').join('')).join('') + '</div>';
-  const bar = (c, v) => '<span class="dtbar ' + c + '"><i style="width:' + (v * 8.6) + '%"></i><em>' + v.toFixed(1) + '%</em></span>';
-  const more = [[3, 4.7, 7.9], [5, 3.5, 8.2], [10, 2.4, 8.6], [20, 1.4, 8.7]];
+  const chg = q => { const v = (q[2] / q[1] - 1) * 100; return '<span class="r ' + (v > 0 ? 'up' : 'dn') + '">' + (v > 0 ? '+' : '-') + Math.abs(v).toFixed(1) + '%</span>'; }, ixp = q => ((q[2] / q[1] - 1) * 100).toFixed(1).replace('-', '') + '%';
+  const need = q => { const c = q[0] === 3 ? ' min' : ''; return '<span class="k' + c + '">' + q[0] + (c ? ' <small>Minimum</small>' : '') + '</span><span class="r' + c + '">' + q[1].toFixed(1) + '%</span><span class="r' + c + '">' + q[2] + '%</span><span class="r' + c + '">' + q[3].toFixed(1) + '%</span>'; };
+  const hl = a => { const q = []; a.forEach((v, i) => a.slice(i).forEach(w => q.push((v + w) / 2))); q.sort((u, w) => u - w); const m = q.length >> 1; return q.length % 2 ? q[m] : (q[m - 1] + q[m]) / 2; };   // the formula itself, for the odd sale
+  const odd = a => '<span class="k">' + a.map(usd).join(' · ') + '</span><b class="p">' + (hl(a) % 1 ? '$' + hl(a).toFixed(2) : usd(hl(a))) + '</b>', rest = dtRest(), of = k => DT_NEED.find(q => q[0] === k);
   return '<p class="dtlead">Both say what a slab is worth today. CL Price uses all the recent sales. CL Value uses only the latest one.</p>' +
     '<div class="card stack"><span class="label">Example: Five Sales of One Slab</span>' + pic +
-      '<div class="dtdefs">' + def('p', 'CL Price', 'The middle of all recent sales', 'This app works it out. Your predicted profit starts from it.') + def('v', 'CL Value', 'The latest sale, moved with the market', 'Card Ladder sets it. Vendors usually price from it.') + '</div></div>' +
+      '<div class="dtdefs">' + def('p', 'CL Price', 'The middle of all recent sales', 'This app works it out. Your predicted profit starts from it.') + def('v', 'CL Value', 'The latest sale, moved by an index', 'Card Ladder sets it. Vendors usually price from it.') + '</div></div>' +
     dtSec('dt-n', 'Why CL Price Is More Accurate', '', '<div class="dttab"><span></span><b class="p">CL Price</b><b class="v">CL Value</b>' +
-      row('Sales Used', 'All Recent', 'Latest Only') + row('One Odd Sale', 'Small Effect', 'Full Effect') + row('Typical Miss', '2.4%', '8.6%') + row('Within 10%', '96%', '56%') + row('Off by 20%+', '0.3%', '19%') + '</div>' +
+      row('Sales Used', 'All Recent', 'Latest Only') + row('One Odd Sale', 'Small Effect', 'Full Effect') + row('Typical Miss', '2.4%', '8.6%') + row('Within 10%', '96%', '56%') + row('Off by 20%+', '0.4%', '19%') + '</div>' +
       '<p>When the two differ, the value usually comes back to the price. It covers about 80% of the gap within a month.</p>' +
-      '<p class="dtnote">From 160,000 tests: 10 sales of a busy slab against its whole month of sales. The latest sale stands in for CL Value, which usually matches it.</p>') +
+      '<p class="dtnote">From 235,000 tests: 10 sales of a busy slab against its whole month of sales. The latest sale stands in for CL Value, which usually matches it.</p>') +
     dtSec('dt-p', 'How CL Price Is Calculated', 'Hodges-Lehmann', '<div class="dtform"><span>CL Price</span><span>=</span><span>median of</span><span class="frac"><i>x<sub>i</sub> + x<sub>j</sub></i><i>2</i></span></div>' +
       '<p class="dtnote dtc">x is a sale. Every pair counts, and each sale is also paired with itself.</p>' +
       step(1, 'Take the last 30 days of sales. With fewer than 3, look back 60 days, then 90.') + step(2, 'Average every pair of sales.') + step(3, 'Sort the averages. The middle one is the CL Price.') +
       '<span class="label dtex">Example: The Average of Every Pair</span>' + grid +
       '<div class="dtsplit"><span>' + low + ' Lower</span><b>' + usd(mid) + '</b><span>' + (P.length - low - 1) + ' Higher</span></div>' +
       '<p>A plain average says ' + usd(avg) + ', because the ' + usd(L) + ' sale pulls it up.</p>' +
-      '<p class="dtnote">Fewer than 3 sales in 90 days: no CL Price. More than 60 sales: the middle sale itself, which is nearly the same.</p>') +
+      '<p class="dtnote">With more than 60 sales, it is the middle sale itself, which is nearly the same.</p>') +
+    dtSec('dt-p', 'How Many Sales It Needs', 'At Least 3', '<p>Hodges-Lehmann works with any number of sales, even 1. With 1 or 2 it is too often far off, so this app asks for 3. Fewer than 3 in 90 days: no CL Price.</p>' +
+      '<div class="dtt dtneed"><b>Sales</b><b class="r">Typical Miss</b><b class="r">Within 10%</b><b class="r">Off by 20%+</b>' + DT_NEED.map(need).join('') + '</div>' +
+      '<p>Going from 1 sale to 3 cuts the big misses from ' + Math.round(of(1)[3]) + '% to ' + Math.round(of(3)[3]) + '%. With 5 it is ' + Math.round(of(5)[3]) + '%. After 10, more sales add little.</p>' +
+      '<span class="label dtex">Why 4 or 5 Beat 3: One Odd Sale</span><div class="dtodd">' + odd([100, 100, 150]) + odd([100, 100, 100, 150]) + '</div>' +
+      '<p>With 3 sales, one odd sale still pulls the price. From 4 sales on, it cannot drag it away from the others.</p>' +
+      (rest ? '<p>Today, <b>' + Math.round(rest[0]) + '%</b> of the slabs that meet your sales minimums have a CL Price built on 5 or more sales. Only ' + (rest[2] > 0 && rest[2] < 0.5 ? 'under 1' : Math.round(rest[2])) + '% rest on just 3.</p>' : '') +
+      '<p class="dtnote">From 11,790 months with 30 or more sales. We picked a few of the sales at random and checked how far their CL Price landed from the whole month’s. For slabs with 10 to 29 sales a month, 3 sales missed by 5.6%.</p>') +
     dtSec('dt-v', 'How CL Value Is Calculated', 'Card Ladder', '<div class="dtform"><span>CL Value</span><span>=</span><span>Latest Sale</span><span>×</span><span class="frac"><i>Index Today</i><i>Index on Sale Day</i></span></div>' +
-      '<p class="dtnote dtc">The index follows all of that Pokémon’s cards.</p>' +
+      '<p class="dtnote dtc">The next box explains the index.</p>' +
       '<span class="label dtex">Example: The Index Rose ' + Math.round((DT_INDEX[1] / DT_INDEX[0] - 1) * 100) + '% Since the Sale</span>' +
       '<div class="dtsum"><span>' + usd(L) + ' × ' + nf(DT_INDEX[1]) + ' ÷ ' + nf(DT_INDEX[0]) + ' =</span><b>' + usd(val) + '</b></div>' +
       '<p>The other four sales do not count.</p>' +
       '<span class="label dtex">Confidence: How Recent the Latest Sale Is</span>' +
       '<div class="dtconf">' + [[5, '2 Weeks'], [4, '1 Month'], [3, '3 Months'], [2, '6 Months'], [1, 'Older']].map(c => '<span style="--o:' + (c[0] * 0.09).toFixed(2) + '"><b>' + c[0] + '</b>' + c[1] + '</span>').join('') + '</div>' +
       '<p class="dtnote">A 5 means the sale is recent. It does not mean the value is right. For some cards, Card Ladder first drops sales far out of line.</p>') +
-    dtSec('dt-n', 'How the Number of Sales Matters', '', '<p>More sales make CL Price more accurate. CL Value does not improve, because it always uses one sale.</p>' +
-      '<div class="spread dtleg"><span class="label">Typical Miss</span><span><i class="p"></i>CL Price<i class="v"></i>CL Value</span></div>' +
-      '<div class="dtbars">' + more.map(m => '<span class="k">' + m[0] + ' Sales</span><span>' + bar('p', m[1]) + bar('v', m[2]) + '</span>').join('') + '</div>' +
-      '<p>With 3 sales, about 1 CL Price in 20 is off by 20% or more. The Min Sales boxes on Show guard against that.</p>');
+    dtSec('dt-v', 'What the Index Is', 'One per Pokémon', '<p>It is Card Ladder’s price level for one Pokémon. It covers all of that Pokémon’s cards together: every set, era and grade. It is not the whole market.</p>' +
+      '<span class="label dtex">How Card Ladder Gets It</span>' +
+      step(1, 'Take the latest sale of every card of that Pokémon.') + step(2, 'Add them up and divide by the number of cards.') + step(3, 'Do it again every night with the new sales.') +
+      '<p class="dtnote">A card counts if it sold at least twice in the past year and once in the past 6 months.</p>' +
+      '<span class="label dtex">Real Example: Sold Nov 30, Valued Dec 20</span>' +
+      '<div class="dtt c4 dtix"><b>Charizard</b><b>Last Sale</b><b>CL Value</b><b>Change</b>' + DT_IX.map((q, k) => '<span class="k' + (k === 3 ? ' oth' : '') + '">' + q[0] + '</span>' + [1, 2].map(m => '<span class="' + (k === 3 ? 'oth' : '') + '">$' + nf(q[m]) + '</span>').join('') + chg(q).replace('class="r', 'class="' + (k === 3 ? 'oth ' : '') + 'r')).join('') + '</div>' +
+      '<p>Different sets, years and grades, but every Charizard fell ' + ixp(DT_IX[0]) + ', because Charizard’s index did. Pikachu’s index rose ' + ixp(DT_IX[3]) + '.</p>' +
+      '<p>So a CL Value can move because other cards of that Pokémon sold, even when yours did not. CL Price uses no index, only that slab’s own sales.</p>' +
+      '<p class="dtnote">The index number means nothing by itself. Only its change since the sale counts. For the first 14 days, CL Value stays at the sale.</p>');
 }
 /* 1b. USING THE GAP (g67, 2026-12-24; added under what was there, which is unchanged). Brett: "I don't know how many cards of our
    pool have a CL value below CL price or vice versa ... maybe I can use this to my advantage and buy cards when the CL price is
