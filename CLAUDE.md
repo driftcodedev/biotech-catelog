@@ -7096,6 +7096,16 @@ and the site password once), and the old screen's two other jobs kept as small b
   while You Pay is at or under it, red over it; a dash without odds. The boxes stand two by two now (four in a row would not fit a phone).
   Example: Mewtwo GX #78 PSA 8, 2 months: $612 at 10%, $674 at 0. Test site/g140_t1.js.
 
+- **THE DETAILS NOTES FOLLOW THE RULE (2026-12-26, g141; phone app g79, ssc-v100).** Brett: "I suppose all things are
+  dependent now on my min ROI ... please update the notes accordingly in the details section". HIS RULE, as confirmed:
+  the Ask (10% under) is only the opening offer; Min ROI is the only price limit. ROI Per Slab got a part "Your Offer
+  and Your Limit" with two boxes: What Your Offer Is Based On (Recent Sales to Use: 1 = CL Value, the latest sale with
+  Card Ladder's index; 2 to 5 = the plain average of that many sales, no index; Total ROI = (1 + Kind ROI) x expected
+  price / what the offer is based on - 1; Roaring Moon ex: +23.9% from its CL Value $496, +12.7% from the average of
+  its last 5, $545.40 = DTI.a5) and Most You Can Pay (money back / (1 + Min ROI) - shipping: $547 to break even, $521
+  at 5%, $497 at 10%, $455 at 20%). Page 1's Bargaining step 3 points at Most You Can Pay. The WEBSITE's Forecast page
+  is unchanged: it still asks under CL Value only, has no Recent Sales to Use and no Most You Can Pay (offered).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
