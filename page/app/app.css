@@ -614,3 +614,8 @@ select.input{padding:0 8px;min-width:0;flex:1}
 #sh-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#sh-kpis .kpi{padding:10px 12px}#sh-most .label{white-space:nowrap}
 #sh-most .kup{color:var(--grt)}#sh-most .kdn{color:var(--rdt)}
 @media (max-width:349px){#sh-kpis .kpi{padding:10px 9px}#sh-most .label{letter-spacing:.02em}}
+/* History: Your Ask Is Under and Side by Side (g80) */
+.hask{padding:0 0 4px}.hcmp{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;margin-top:6px;font-size:14px;font-variant-numeric:tabular-nums}.hcmp>*{padding:9px 0 9px 14px;text-align:right;white-space:nowrap}.hcmp>:nth-child(4n+1){text-align:left;padding-left:10px}.hcmp>:nth-child(4n){padding-right:10px}
+.hcmp>b{font-size:12px;font-weight:600;color:var(--mu);padding-top:4px;padding-bottom:4px}.hcmp i{font-style:normal;font-weight:600}.hcmp .kup{color:var(--grt)}.hcmp .kdn{color:var(--rdt)}.hcmp .on{background:#2E3846;font-weight:600}.hcmp .on:nth-child(4n+1){border-radius:9px 0 0 9px}.hcmp .on:nth-child(4n){border-radius:0 9px 9px 0}
+@media (max-width:350px){.hcmp{font-size:13px}.hcmp>*{padding-left:9px}.hcmp>b{font-size:11px}}
+@media (min-width:351px){.hmdtop>span:first-child{white-space:nowrap}.hmdtop{gap:8px}}@media (min-width:351px) and (max-width:405px){.hmdtop .minin{width:54px;min-width:0}.hmdtop .minis{gap:6px}}
