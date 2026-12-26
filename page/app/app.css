@@ -411,6 +411,7 @@ select.input{padding:0 8px;min-width:0;flex:1}
 
 /* the Price Check, a section like the three above (2026-12-24, g60): amber, each sign a small box of facts */
 .sec-pk{--sc:242,184,75;--sl:#F3CF85}
+.warnbox.deep{display:flex;flex-direction:column;gap:6px}.warnbox.deep p{margin:0}.warnbox.deep>b{font-size:14px;color:#FBD98E}.warnbox.deep .btn{align-self:flex-start}.warnbox.deep .sellexp{color:#E9D3A4}#sh-deep:empty{display:none}
 .pksign{border:1px solid var(--ln2);border-radius:12px;padding:4px 12px 2px;background:rgba(255,255,255,.015)}
 .pkhead{align-items:center;padding:8px 0 7px;border-bottom:1px solid #222A35}
 .pkname{font:600 13px Inter,sans-serif;color:var(--tx);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
