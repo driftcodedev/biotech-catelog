@@ -1,0 +1,252 @@
+diff --git a/page/app/app.css b/page/app/app.css
+index 7b5aa66..88071d6 100644
+--- a/page/app/app.css
++++ b/page/app/app.css
+@@ -619,3 +619,24 @@ select.input{padding:0 8px;min-width:0;flex:1}
+ .hcmp>b{font-size:12px;font-weight:600;color:var(--mu);padding-top:4px;padding-bottom:4px}.hcmp i{font-style:normal;font-weight:600}.hcmp .kup{color:var(--grt)}.hcmp .kdn{color:var(--rdt)}.hcmp .on{background:#2E3846;font-weight:600}.hcmp .on:nth-child(4n+1){border-radius:9px 0 0 9px}.hcmp .on:nth-child(4n){border-radius:0 9px 9px 0}
+ @media (max-width:350px){.hcmp{font-size:13px}.hcmp>*{padding-left:9px}.hcmp>b{font-size:11px}}
+ @media (min-width:351px){.hmdtop>span:first-child{white-space:nowrap}.hmdtop{gap:8px}}@media (min-width:351px) and (max-width:405px){.hmdtop .minin{width:54px;min-width:0}.hmdtop .minis{gap:6px}}
++/* Details, page 8: Investing (g81) */
++.dt-i{--sc:230,128,200}
++.ivp{gap:18px}.ivg{gap:10px}
++.ivrow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;white-space:nowrap}
++.ivm{gap:6px}.ivm .minin{width:128px;font-size:15.5px}
++.ivsrc{display:flex;flex-direction:column;gap:9px;padding:10px;border:1px solid var(--ln);border-radius:12px;background:rgba(255,255,255,.02)}
++.ivh{display:flex;align-items:center;gap:4px}.ivh .seg{flex:1 1 0;min-width:0}.ivh .rmx{margin-right:-8px}
++.ivn{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:#CBD4DE;font-variant-numeric:tabular-nums;white-space:nowrap}.ivn:empty{display:none}.ivn .spread{gap:8px}.ivn .spread>:last-child{color:var(--mu)}
++.dt .ivw{color:var(--am)}
++.ivadd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ivre{background:transparent;color:var(--mu);align-self:center;min-height:44px}
++.dtleg.ivl{margin:4px 0 -4px}.dtleg.ivl i.a{background:rgb(var(--sc))}.dtleg.ivl i.n{background:#8C98A6}
++.ivread{display:flex;align-items:baseline;justify-content:space-between;font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums;margin-bottom:-6px}.ivread b{font:600 17px 'Space Grotesk',Inter,sans-serif;color:var(--tx)}
++.ivch{touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}.ivch text{font-size:11.5px;font-variant-numeric:tabular-nums}
++.ivch .gr{stroke:#222A35}.ivch .gz{stroke:#3A4553}.ivch path{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.ivch .own{stroke:#8C98A6}.ivch .val{stroke:rgb(var(--sc));stroke-width:2.5}.ivch .cur{stroke:#5B6675;stroke-dasharray:3 3}.ivch circle{fill:rgb(var(--sc))}
++.dtt.ivt i,.ivcyc i{font-style:normal}.dtt.ivt{column-gap:0}.dtt.ivt .r{padding-left:16px}
++.ivcyc{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));font-size:13.5px;font-variant-numeric:tabular-nums}.ivcyc.n5{grid-template-columns:auto repeat(4,auto);font-size:12.5px}
++.ivcyc>*{padding:9px 0 9px 8px;border-bottom:1px solid #222A35;text-align:right;white-space:nowrap;font-weight:600}.ivcyc>b{font-size:12px;color:var(--mu);padding-top:0;border-bottom:2px solid var(--ln)}
++.ivcyc.n4>:not(.ad).f,.ivcyc.n5>:not(.ad).f{text-align:left;padding-left:0}
++.ivcyc .ad{grid-column:1/-1;text-align:left;padding:7px 9px;font-size:12.5px;font-weight:500;color:#F0B4DC;background:rgba(var(--sc),.09)}
++@media (max-width:389px){.ivcyc{font-size:12.5px}.ivcyc.n5{font-size:11.5px}.ivcyc.n5>b{font-size:10.5px}.ivcyc>*{padding-left:5px}.ivm .minin{width:118px;font-size:15px}}
++@media (max-width:345px){.ivcyc{font-size:11.5px}.ivcyc.n5{font-size:10px}.ivcyc.n5>b{font-size:9.2px}.ivcyc>b{font-size:11px}.ivcyc>*{padding-left:3px}.ivm .minin{width:96px;font-size:14px;padding:0 3px}.ivrow{font-size:13.5px}.ivm{gap:4px}.ivn{font-size:11.5px}.dtleg.ivl{font-size:11.5px;gap:10px}.ivsrc{padding:9px 8px}}
+diff --git a/page/app/app.js b/page/app/app.js
+index f54b071..62c2dfe 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -1417,7 +1417,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g80';
++const APP_VERSION = 'g81';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -3725,6 +3725,7 @@ async function act(a, ds, el) {
+     case 'detpage': return detGo(ds.v);
+     case 'detback': return detBack();
+     case 'mpdot': case 'mppre': case 'mpset': return dtPerfTap(a, ds);   // Details > Model Performance
++    case 'ivstep': case 'ivseg': case 'ivadd': case 'ivdel': case 'ivall': case 'ivshow': case 'ivreset': return ivTap(a, ds);   // Details > Investing
+     case 'lkset': return dtSellTap(ds);                                   // Details > Likelihood To Sell
+     case 'roistep': case 'roiset': case 'roiwarn': return dtTap(a, ds);   // the sliders of Details > ROI Per Slab
+     case 'syncweb': return syncFromWebsite();
+@@ -4835,7 +4836,7 @@ function dtGapNow() {                                      // the pool today by
+   DTG.key = key; DTG.v = {all, mine: mine[0] + mine[1] + mine[2] > 0 ? mine : null};
+   return DTG.v;
+ }
+-const detSig = () => UI.det === 'price' || UI.det === 'fraud' || UI.det === 'kinds' ? '|' + ((D && D.built) || '') + (UI.det === 'kinds' ? [S.settings.hold, S.settings.under, S.settings.rng, S.settings.kinds].join() : '') : UI.det === 'mix' ? '|' + [numSet('capital'), slabsN()] : UI.det === 'sell' ? '|' + [(D && D.built) || '', S.settings.minSales, S.settings.minSales12] : '';   // the pages with a live count are drawn again when new card data arrives
++const detSig = () => UI.det === 'price' || UI.det === 'fraud' || UI.det === 'kinds' ? '|' + ((D && D.built) || '') + (UI.det === 'kinds' ? [S.settings.hold, S.settings.under, S.settings.rng, S.settings.kinds].join() : '') : UI.det === 'mix' ? '|' + [numSet('capital'), slabsN()] : UI.det === 'sell' ? '|' + [(D && D.built) || '', S.settings.minSales, S.settings.minSales12] : UI.det === 'invest' ? '|' + [DSTATE, (D && D.built) || ''].concat(['hold', 'under', 'recent', 'minRoi', 'kinds', 'minSales', 'minSales12', 'capital', 'slabs', 'gate'].map(k => S.settings[k])) : '';   // the pages with a live count are drawn again when new card data arrives
+ function dtUse() {
+   const pc = (v, d) => { if (d === 0) v = Math.round(v) || 0; return (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toFixed(d == null ? 1 : d) + '%'; }, sg = (v, d) => { const q = d === 0 ? Math.round(v) || 0 : v; return '<span class="' + (q > 0 ? 'up' : q < 0 ? 'dn' : '') + '">' + pc(v, d) + '</span>'; };
+   const usd = v => (v < 0 ? '-' : '') + '$' + Math.abs(v).toFixed(2), nf = v => Math.round(v).toLocaleString('en-US');
+@@ -5416,6 +5417,171 @@ function dtSell() {
+     dtSec('dt-g', 'What to Do', '', step(1, '<b>Keep 48.</b> It is the one that matters most.') + step(2, '<b>Keep 3.</b> Or use 10 if you need to sell within a week.') + step(3, '<b>Check Will It Sell? before you buy.</b> A Slow slab can take a month or more.') + step(4, '<b>List at the CL Price,</b> or just under the cheapest copy.')) +
+     dtSec('dt-n', 'Good to Know', '', li([['Best Case', 'It counts a buyer for any copy of the card. That buyer may not pick yours.'], ['eBay Count', 'The app only sees about 4 in 10 eBay listings, and no auctions. It does not track slabs under $100.'], ['Not Profit', 'They help you sell, not earn more. Past plans made 17.8% with the minimums and 19.1% without, if every slab sold.'], ['Weak Markets', 'They worked when prices fell too. In 2022 and 2023, 91% of the slabs that passed found a buyer within a month.'], ['Last Month', 'The last full calendar month, not the last 30 days.']]));
+ }
++/* 8. INVESTING (g81, 2026-12-25). Brett: "I can select how much I choose to invest, and then how many cycles of purchases, holds, and
++   then sells ... this will all reference the Shows tab parameters ... it would assume reinvesting ... 2 months goes into 2 years,
++   a total of 12 times ... the option to select loan instead of my own capital ... a payment on that loan every month ... interest rate
++   to be accounted for ... add additional loans ... choose to invest my own capital, maybe i start with 20,000 then on the fourth
++   month i decide to add another 5,000 ... whether or not all profit is reinvested ... Do whatever you think is best". He will describe
++   a second option later: its switch goes on top of the page.
++   THE PLAN (ivPlan, kept on the phone as ssc-invest): T months, what happens to the profit, and the money put in, each piece his own or a
++   loan. THE ROI OF A CYCLE (ivRoi) is Show's own Predicted Net Profit for slabs still to find (slabsStats' G and goNet), so the two agree.
++   A CYCLE (ivRun): all the cash buys slabs, they sell Show's hold later for x (1 + ROI), and the next buy is that same month. Loan payments
++   are due every month from the month after the loan; the ones due before the next sale are kept back at the buy. Money added between two
++   buys waits for the next. A buy only when it sells by the end. Net profit = what is left after paying the loans off, less his own money. */
++const IV_STORE = 'ssc-invest', IV_LIM = {a: [0, 10000000, 0, 1000], m: [0, 119, 0, 1], r: [0, 60, 2, 1], n: [1, 480, 0, 12], T: [1, 120, 0, 1], q: [0, 100, 0, 10]};   // [from, to, decimals, a tap on − or +]: amount, month added, interest % a year, the loan's months, the plan's months, % of the profit reinvested
++const IV = {p: null, all: false, run: null};
++const ivCl = (f, v) => { const L = IV_LIM[f], k = Math.pow(10, L[2]); return Math.max(L[0], Math.min(L[1], Math.round(v * k) / k)); };
++function ivPlan() {
++  if (IV.p) return IV.p;
++  const o = LS.get(IV_STORE, null) || {}, num = (f, v, d) => v != null && v !== '' && isFinite(+v) ? ivCl(f, +v) : d;
++  const src = (Array.isArray(o.src) ? o.src : []).filter(x => x && typeof x === 'object').slice(0, 12).map(x => ({k: x.k === 'loan' ? 'loan' : 'own', a: num('a', x.a, 0), m: num('m', x.m, 0), r: num('r', x.r, 15), n: num('n', x.n, 60)}));
++  return IV.p = {T: num('T', o.T, 24), yr: o.yr === 0 ? 0 : 1, pf: ['part', 'none'].includes(o.pf) ? o.pf : 'all', q: num('q', o.q, 50), src: src.length ? src : [{k: 'own', a: ivCl('a', numSet('capital')) || 20000, m: 0, r: 15, n: 60}]};
++}
++const ivSave = () => LS.set(IV_STORE, IV.p);
++const ivName = i => { const S0 = ivPlan().src, k = S0[i].k, of = S0.filter(x => x.k === k); return (k === 'loan' ? 'Loan' : 'My Money') + (of.length > 1 ? ' ' + (of.indexOf(S0[i]) + 1) : ''); };
++const ivPay = (a, r, n) => { const i = r / 1200; return i > 0 ? a * i / (1 - Math.pow(1 + i, -n)) : a / n; };   // a loan's monthly payment
++const ivRoiS = v => (v >= 0 ? '+' : '−') + (Math.abs(v) * 100).toFixed(1) + '%';
++function ivC(v) { const a = Math.abs(v), s = a < 99999.5 ? Math.round(a).toLocaleString('en-US') : a < 999500 ? Math.round(a / 1e3) + 'K' : a < 9.995e8 ? (a / 1e6).toFixed(a < 9.995e6 ? 2 : a < 9.995e7 ? 1 : 0) + 'M' : a < 9.995e11 ? (a / 1e9).toFixed(1) + 'B' : 'Trillions'; return (v < -0.5 ? '−' : '') + (s === 'Trillions' ? s : '$' + s); }   // short, for tables and the chart
++const ivF = v => Math.abs(v) < 9999999.5 ? (v < -0.5 ? '−' : '') + '$' + Math.round(Math.abs(v)).toLocaleString('en-US') : ivC(v), ivSg = (v, f) => (v > 0.5 ? '+' : '') + (f || ivF)(v), ivTone = v => v > 0.5 ? 'up' : v < -0.5 ? 'dn' : '';
++const ivMo = n => n + (n === 1 ? ' Month' : ' Months'), ivLong = T => T % 12 ? ivMo(T) : T / 12 + (T === 12 ? ' Year' : ' Years');
++function ivTxt(f, v) {
++  if (f === 'T') { const y = +(v / 12).toFixed(2); return ivPlan().yr ? y + (y === 1 ? ' Year' : ' Years') : ivMo(v); }
++  return f === 'a' ? '$' + v.toLocaleString('en-US') : f === 'm' ? (v ? 'Month ' + v : 'At Start') : f === 'n' ? ivMo(v) : f === 'r' ? v + '% a Year' : v + '%';
++}
++function ivRoi() {                                         // what Show predicts for a typical slab of your kinds: one cycle's ROI - or why there is none
++  if (dataWait()) return {why: 'Loading the Card Data…'};
++  const s = S.settings, fc = D && D.fc, h = +s.hold || 0, ask = (+s.under || 0) / 100, st = fc ? kindStats() : null;
++  if (!st) return {why: 'Unlock the App on Show to Use Its Predicted ROI'};
++  if (!(h > 0)) return {why: 'Set a Hold of 1 Month or More on Show'};
++  const v2 = kRule2(), all = st.kinds.filter(k => k.on && k.t), on = v2 ? all.filter(k => k.pass > 0) : all;
++  if (!all.length) return {why: 'No Kind Is On. Tick One on Show.'};
++  if (!on.length || !(ask < 1)) return {why: 'No Slab of Your Kinds Clears Your Min ROI'};
++  let W = on.map(k => v2 ? k.pass : k.sold), w = W.reduce((a, b) => a + b, 0); if (!(w > 0)) { W = on.map(() => 1); w = on.length; }
++  const roi = on.reduce((a, k, i) => a + W[i] / w * (v2 ? k.rho : 1) * (1 + midOf(fc, k.t)), 0) * (1 - FEE) / (1 - ask) - 1;
++  return {h, roi, nOn: st.nOn, n: st.n, sold: st.picked, red: marketDown(), each: numSet('capital') / slabsN()};
++}
++function ivRun(p, h, roi, o) {                             // the plan, month by month. o: {gap: more months between a sale and the next buy, skip: every other cycle sits out}
++  o = o || {}; const T = p.T, q = p.pf === 'all' ? 1 : p.pf === 'none' ? 0 : p.q / 100, src = p.src.map((x, i) => Object.assign({i}, x)).filter(x => x.a > 0 && x.m < T);
++  const L = src.filter(x => x.k === 'loan').map(x => Object.assign(x, {pay: ivPay(x.a, x.r, x.n), bal: x.a})), s0 = src.length ? Math.min(...src.map(x => x.m)) : 0, step = h + (o.gap || 0);
++  const R = {cash: 0, own: 0, got: 0, taken: 0, paid: 0, int: 0, short: 0, shortAt: null, cyc: [], pts: [], adds: [], s0}, due = (t, u) => L.reduce((a, x) => a + (x.m <= t && u > x.m && u <= x.m + x.n ? x.pay : 0), 0);   // the loans in hand at month t: what they ask for in month u
++  let c = null, since = 0, k = 0;
++  for (let t = 0; t <= T; t++) {
++    let sold = null;
++    if (c && t === c.t1) { sold = c; c.profit = c.inv * roi; R.cash += c.inv + c.profit; c = null; }
++    let pay = 0; for (const x of L) if (t > x.m && t <= x.m + x.n) { const i = x.bal * x.r / 1200; x.bal = Math.max(0, x.bal + i - x.pay); R.int += i; pay += x.pay; }
++    R.paid += pay; since += pay; R.cash -= pay;
++    if (sold) { sold.paid = since; sold.took = Math.max(0, Math.min(R.cash, (1 - q) * (sold.profit - since))); R.cash -= sold.took; R.taken += sold.took; since = 0; sold.end = Math.max(0, R.cash); }   // the loans' payments come out of the profit first
++    for (const x of src) if (x.m === t) { R.cash += x.a; R[x.k === 'loan' ? 'got' : 'own'] += x.a; R.adds.push({t, i: x.i, a: x.a, k: x.k}); }
++    if (R.cash < -0.005) { R.short -= R.cash; if (R.shortAt == null) R.shortAt = t; } R.cash = Math.max(0, R.cash);   // a payment nothing is left for: it comes out of his own pocket
++    const turn = t >= s0 && (t - s0) % step === 0;
++    if (turn && t + h <= T && !(o.skip && k++ % 2)) { let keep = 0; for (let u = t + 1; u < t + h; u++) keep += due(t, u); const inv = R.cash - keep; if (inv > 0.005) { c = {t0: t, t1: t + h, inv, keep}; R.cash = keep; R.cyc.push(c); } }
++    const owed = L.reduce((a, x) => a + (x.m <= t ? x.bal : 0), 0);
++    if (src.length && t >= s0 && (turn || t === T)) R.pts.push({t, v: R.cash + (c ? c.inv : 0) + R.taken - owed, own: R.own + R.short});
++    R.owed = owed;
++  }
++  R.end = R.cash + R.taken - R.owed; R.net = R.end - R.own - R.short;
++  return R;
++}
++function ivEven(p, h) { let lo = -0.9, hi = 1; if (ivRun(p, h, hi).net < 0) return null; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (ivRun(p, h, m).net < 0) lo = m; else hi = m; } return hi; }   // the ROI a cycle at which the plan neither makes nor loses
++const ivBox = (id, f, v, name) => '<span class="minis ivm"><button class="minibtn" data-a="ivstep" data-id="' + id + '" data-d="-1" aria-label="' + name + ': less">−</button><input class="input minin" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="' + esc(ivTxt(f, v)) + '" data-iv="' + id + '" aria-label="' + name + '"><button class="minibtn" data-a="ivstep" data-id="' + id + '" data-d="1" aria-label="' + name + ': more">+</button></span>';
++const ivSeg = (k, L, on, id) => '<div class="seg" role="group">' + L.map(q => '<button class="' + (on === q[0] ? 'on' : '') + '" aria-pressed="' + (on === q[0]) + '" data-a="ivseg" data-k="' + k + '" data-v="' + q[0] + '"' + (id == null ? '' : ' data-id="' + id + '"') + '>' + q[1] + '</button>').join('') + '</div>';
++function ivPlanHtml() {
++  const p = ivPlan(), row = (t, b) => '<div class="ivrow"><span>' + t + '</span>' + b + '</div>';
++  return '<div class="stack ivg"><span class="label">How Long</span>' + ivSeg('yr', [['0', 'Months'], ['1', 'Years']], String(p.yr)) + row('Invest for', ivBox('T', 'T', p.T, 'Invest for')) + '</div>' +
++    '<div class="stack ivg"><span class="label">Profit From Each Sale</span>' + ivSeg('pf', [['all', 'Reinvest All'], ['part', 'Part'], ['none', 'Take It Out']], p.pf) + (p.pf === 'part' ? row('Reinvest', ivBox('q', 'q', p.q, 'Reinvest')) : '') + '</div>' +
++    '<div class="stack ivg"><span class="label">Money You Put In</span>' + p.src.map((x, i) => '<div class="ivsrc"><div class="ivh">' + ivSeg('k', [['own', 'My Money'], ['loan', 'Loan']], x.k, i) + (p.src.length > 1 ? '<button class="rmx" data-a="ivdel" data-id="' + i + '" aria-label="Remove ' + ivName(i) + '">' + ICON.minus + '</button>' : '') + '</div>' +
++      row('Amount', ivBox('a:' + i, 'a', x.a, 'Amount')) + row('Added', ivBox('m:' + i, 'm', x.m, 'Added')) + (x.k === 'loan' ? row('Interest', ivBox('r:' + i, 'r', x.r, 'Interest')) + row('Term', ivBox('n:' + i, 'n', x.n, 'Term')) : '') + '<div class="ivn" id="iv-n-' + i + '"></div></div>').join('') +
++    (p.src.length < 12 ? '<div class="ivadd"><button class="btn sm" data-a="ivadd" data-v="own">+ My Money</button><button class="btn sm" data-a="ivadd" data-v="loan">+ Loan</button></div>' : '') + '</div>';
++}
++function ivNotes(r, R) {                                   // under each piece of money: a loan's payment, and when it cannot be put to work at once
++  ivPlan().src.forEach((x, i) => { const el = $('iv-n-' + i); if (!el) return; const pay = ivPay(x.a, x.r, x.n), out = [];
++    if (x.k === 'loan' && x.a > 0) out.push('<span>' + dtUsd(pay) + ' a Month</span><span>Interest in All ' + ivF(pay * x.n - x.a) + '</span>');
++    let w = ''; if (x.m >= ivPlan().T) w = 'Added After the Plan Ends: Not Counted'; else if (R && x.a > 0) { const b = R.cyc.find(c => c.t0 >= x.m); w = !b ? 'Too Late to Buy Again Before the End' : b.t0 > x.m ? 'Waits for the Next Buy in Month ' + b.t0 : ''; }
++    el.innerHTML = out.map(t => '<div class="spread">' + t + '</div>').join('') + (w ? '<div class="ivw">' + w + '</div>' : ''); });
++}
++function ivChart(R, p) {
++  const P = R.pts, W = 340, top = 14, bot = 158, x0 = P[0].t, x1 = P[P.length - 1].t || 1, hasOwn = P.some(q => q.own > 0), vs = P.map(q => q.v).concat(hasOwn ? P.map(q => q.own) : [], [0]), hi0 = Math.max(...vs), lo0 = Math.min(...vs);
++  const raw = Math.max(1, hi0 - lo0) / 3, mag = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].find(m => m * mag >= raw - 1e-9) * mag, lo = Math.floor(lo0 / st + 1e-9) * st, hi = Math.max(lo + st, Math.ceil(hi0 / st - 1e-9) * st);
++  const X = t => 50 + (t - x0) / Math.max(1, x1 - x0) * 278, Y = v => bot - (v - lo) / (hi - lo) * (bot - top), n1 = v => v.toFixed(1), g = []; for (let v = lo; v <= hi + st / 2; v += st) g.push(v);
++  let own = 'M' + n1(X(P[0].t)) + ' ' + n1(Y(P[0].own)); for (let i = 1; i < P.length; i++) own += 'H' + n1(X(P[i].t)) + (P[i].own !== P[i - 1].own ? 'V' + n1(Y(P[i].own)) : '');
++  const line = P.map((q, i) => (i ? 'L' : 'M') + n1(X(q.t)) + ' ' + n1(Y(q.v))).join(''), e = P[P.length - 1], tick = [x0, Math.round((x0 + x1) / 2), x1].filter((t, i, a) => a.indexOf(t) === i);
++  IV.ch = {P, X, Y, x0, x1};
++  return (hasOwn ? '<div class="dtleg l2 ivl"><span><i class="a"></i>What You Would Have</span><span><i class="n"></i>Your Money In</span></div>' : '') +
++    '<div class="ivread" id="iv-read">' + ivRead(e) + '</div><svg class="dtpic ivch" id="iv-ch" viewBox="0 0 ' + W + ' 182" role="img" aria-label="What you would have after each cycle, from ' + ivF(P[0].v) + ' to ' + ivF(e.v) + '">' +
++    g.map(v => '<line x1="50" x2="332" y1="' + n1(Y(v)) + '" y2="' + n1(Y(v)) + '" class="' + (Math.abs(v) < 1e-6 ? 'gz' : 'gr') + '"/><text x="44" y="' + n1(Y(v) + 4) + '" text-anchor="end">' + (Math.abs(v) < 1e-6 ? '$0' : ivC(v).replace(/(\d),000$/, '$1K')) + '</text>').join('') +
++    tick.map((t, i) => '<text x="' + n1(X(t)) + '" y="177" text-anchor="' + (i === 0 ? 'start' : i === tick.length - 1 ? 'end' : 'middle') + '">' + (t ? 'Month ' + t : 'Start') + '</text>').join('') +
++    (hasOwn ? '<path d="' + own + '" class="own"/>' : '') + '<path d="' + line + '" class="val"/><line id="iv-x" x1="' + n1(X(e.t)) + '" x2="' + n1(X(e.t)) + '" y1="' + top + '" y2="' + bot + '" class="cur"/><circle id="iv-o" cx="' + n1(X(e.t)) + '" cy="' + n1(Y(e.v)) + '" r="5"/></svg>';
++}
++const ivRead = q => '<span>' + (q.t ? 'Month ' + q.t : 'Start') + '</span><b>' + ivF(q.v) + '</b>';
++function ivPoint(e) {                                      // a finger on the chart: the nearest cycle's figure
++  const s = $('iv-ch'), C = IV.ch; if (!s || !C) return; const r = s.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 340; let b = C.P[0]; for (const q of C.P) if (Math.abs(C.X(q.t) - x) < Math.abs(C.X(b.t) - x)) b = q;
++  $('iv-read').innerHTML = ivRead(b); const l = $('iv-x'), o = $('iv-o'); l.setAttribute('x1', C.X(b.t)); l.setAttribute('x2', C.X(b.t)); o.setAttribute('cx', C.X(b.t)); o.setAttribute('cy', C.Y(b.v));
++}
++for (const t of ['pointerdown', 'pointermove']) document.addEventListener(t, e => { if (e.target && e.target.closest && e.target.closest('#iv-ch') && (t === 'pointerdown' || e.buttons || e.pointerType === 'mouse')) ivPoint(e); });
++function ivCycles(R) {                                     // every cycle, with the money added between them
++  const L = R.adds.some(a => a.k === 'loan'), took = R.taken > 0.5, all = R.cyc, n = IV.all || all.length <= 6 ? all.length : 6, cols = [['Months', c => c.t0 + ' to ' + c.t1], ['You Buy', c => ivC(c.inv)], ['Profit', c => '<i class="' + ivTone(c.profit) + '">' + ivSg(c.profit, ivC) + '</i>']];
++  if (L) cols.push(['Loan Paid', c => c.paid > 0.5 ? ivC(-c.paid) : '-']); if (took) cols.push(['You Take', c => ivC(c.took)]); if (!L || !took) cols.push(['Cash After', c => ivC(c.end)]);
++  let j = 0; const add = t => { let s = ''; while (j < R.adds.length && R.adds[j].t <= t) { const a = R.adds[j++]; s += '<span class="ad">' + (a.t ? 'Month ' + a.t : 'Start') + ' · ' + ivName(a.i) + ' +' + ivF(a.a) + '</span>'; } return s; };
++  return '<div class="ivcyc n' + cols.length + '">' + cols.map((c, i) => '<b' + (i ? '' : ' class="f"') + '>' + c[0] + '</b>').join('') + all.slice(0, n).map(c => add(c.t0) + cols.map((q, i) => '<span' + (i ? '' : ' class="f"') + '>' + q[1](c) + '</span>').join('')).join('') + '</div>' + (all.length > 6 ? '<button class="btn sm" data-a="ivall">' + (IV.all ? 'Show Fewer' : 'Show All ' + all.length + ' Cycles') + '</button>' : '');
++}
++function ivOut() {
++  const p = ivPlan(), r = ivRoi(), sec = (t, tag, b) => dtSec('dt-i', t, tag, b), li = rows => '<div class="dtli">' + rows.map(q => '<b>' + q[0] + '</b><p>' + q[1] + '</p>').join('') + '</div>', step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>', ex = t => '<span class="label dtex">' + t + '</span>';
++  if (r.why) { IV.run = null; return sec('What You Would End With', '', '<div class="warnbox" id="iv-why">' + r.why + '</div>'); }
++  const R = IV.run = ivRun(p, r.h, r.roi), n = R.cyc.length, loans = p.src.filter(x => x.k === 'loan' && x.a > 0 && x.m < p.T), after = 'After ' + ivLong(p.T);
++  if (!R.pts.length) return sec('What You Would End With', after, '<div class="warnbox" id="iv-why">Type an Amount to Put In First</div>');
++  if (!n) return sec('What You Would End With', after, '<div class="warnbox" id="iv-why">Too Short for One Cycle: Your Hold Is ' + ivMo(r.h) + '</div>');
++  const last = R.cyc[n - 1], noLoan = loans.length && R.own > 0 ? ivRun(Object.assign({}, p, {src: p.src.filter(x => x.k !== 'loan')}), r.h, r.roi) : null, even = loans.length ? ivEven(p, r.h) : null, cnt = r.each > 0 ? Math.max(1, Math.round(last.inv / r.each)) : 0, nf = v => Math.round(v).toLocaleString('en-US');
++  const cash = R.cash, parts = [['Cash After the Last Sale', ivF(cash)]]; if (R.taken > 0.5) parts.push(['Profit You Took Out', ivSg(R.taken)]); if (R.owed > 0.5) parts.push(['Still Owed on ' + (loans.length > 1 ? 'Loans' : 'the Loan'), ivF(-R.owed)]);
++  const mine = R.own > 0 || R.short > 0.5, sum = (parts.length > 1 ? parts : []).concat(mine ? [['You Would Have', ivF(R.end), 't']] : [], R.own > 0 ? [['Your Own Money In', ivF(-R.own)]] : [], R.short > 0.5 ? [['More You Had to Add', ivF(-R.short)]] : [], [['Net Profit', ivSg(R.net), 't ' + ivTone(R.net)]]);
++  const know = [['Cycles', n + ' of ' + ivMo(r.h)]]; if (loans.length) know.push(['Loan Payments by Then', ivF(R.paid)], ['Interest in Them', ivF(R.int)]); if (noLoan) know.push(['What the ' + (loans.length > 1 ? 'Loans Add' : 'Loan Adds'), '<span class="' + ivTone(R.net - noLoan.net) + '">' + ivSg(R.net - noLoan.net) + '</span>']);
++  if (loans.length) know.push(['You Break Even at', even == null ? 'Over +100% a Cycle' : ivRoiS(even) + ' a Cycle']); if (cnt) know.push(['Slabs to Buy, Last Cycle', 'About ' + ivC(cnt).replace('$', '')], ['Like Them, Sold Last Month', nf(r.sold)]);
++  const many = cnt > r.sold * r.h, V = [['As Predicted', R], ['Half the ROI', ivRun(p, r.h, r.roi / 2)], ['1 Month to Resell', ivRun(p, r.h, r.roi, {gap: 1})], ['Half the Cycles', ivRun(p, r.h, r.roi, {skip: true})], ['0% ROI', ivRun(p, r.h, 0)]], c1 = R.cyc[0], x = loans[0], q = p.pf === 'none' ? 'You take ' + (x ? 'the rest of the profit' : 'the profit') + ' out, and buy again with what you started with.' : p.pf === 'part' ? (x ? 'Of what is left, ' : 'Of the profit, ') + p.q + '% goes into the next buy and you take ' + (100 - p.q) + '% out.' : x ? 'Everything left goes into the next buy.' : 'All of it goes into the next buy.';
++  const cashy = V.filter(v => v[1].short > 0.5), big = V.some(v => Math.max(Math.abs(v[1].net), Math.abs(v[1].end)) >= 999999.5) ? ivC : ivF;
++  return sec('What You Would End With', after, '<div class="dtbig"><b class="' + ivTone(R.net) + '" id="iv-net">' + ivSg(R.net) + '</b><span class="' + (R.net >= 0 ? 'ok' : 'no') + '">Net Profit</span></div>' +
++      (R.short > 0.5 ? '<div class="warnbox" id="iv-short">You run out of cash in month ' + R.shortAt + '. The loan payments would take ' + ivF(R.short) + ' more of your own money by the end.</div>' : '') +
++      dtRec(sum) + ivChart(R, p) + ex('Good to Know') + dtRec(know) + (many ? '<p class="ivw">That is more slabs than are sold in ' + ivMo(r.h).toLowerCase() + '. You could not find that many.</p>' : cnt ? '<p class="dtnote">At ' + ivF(r.each) + ' a slab, from Capital and Slabs to Buy on Show. You have to find that many in one cycle.</p>' : '')) +
++    sec('If It Goes Differently', '', (mine ? dtThree('ivt', ['', 'Net Profit', 'You Have'], V.map(v => [v[0], '<i class="' + ivTone(v[1].net) + '">' + ivSg(v[1].net, big) + '</i>', big(v[1].end)])) : dtRec(V.map(v => [v[0], '<b class="' + ivTone(v[1].net) + '">' + ivSg(v[1].net) + '</b>']))) +
++      '<p><b>1 Month to Resell</b> adds a month to every cycle, to sell your slabs and buy again. That leaves ' + V[2][1].cyc.length + (V[2][1].cyc.length === 1 ? ' cycle' : ' cycles') + '.</p><p><b>Half the Cycles</b> means you skip every other one. ' + (S.settings.gate ? 'Show does not buy in a red market, and the market was red every month from January 2022 to April 2024.' : 'The market was red every month from January 2022 to April 2024.') + '</p>' +
++      (loans.length ? '<p><b>Loan payments never pause.</b> They are due when slabs do not sell, and when the market is red.' + (cashy.length ? ' In ' + (cashy.length === 1 ? 'the row' : 'the rows') + ' ' + cashy.map(v => v[0]).join(', ').replace(/, ([^,]*)$/, ' and $1') + ', your cash runs out and you have to add your own.' : '') + '</p>' : '')) +
++    sec('Cycle by Cycle', n + (n === 1 ? ' Cycle' : ' Cycles'), ivCycles(R)) +
++    sec('How It Is Worked Out', 'Math', '<span class="label">Your First Cycle</span>' + [c1.keep > 0.5 ? 'You have ' + ivF(c1.inv + c1.keep) + '. The loan payments due before the sale, ' + ivF(c1.keep) + ', are kept back. You buy slabs for <b>' + ivF(c1.inv) + '</b>.' : 'You buy slabs for <b>' + ivF(c1.inv) + '</b>.',
++        'You sell them ' + ivMo(r.h).toLowerCase() + ' later: ' + ivF(c1.inv) + ' × ' + (1 + r.roi).toFixed(4) + ' = <b>' + ivF(c1.inv + c1.profit) + '</b>. eBay’s fee and shipping are already out.'].concat(loans.length ? ['Loan payments come out of the profit first. ' + q] : [q], ['You do this ' + (n === 1 ? 'once' : n + ' times in all') + '. Money you add in between waits for the next buy.']).map((t, i) => step(i + 1, t)).join('') +
++      (x ? ex('A Loan’s Monthly Payment') + '<div class="dtform sm"><span>Payment</span><span>=</span><span class="frac"><i>Loan × i</i><i>1 − (1 + i)<sup>−n</sup></i></span></div><p class="dtnote dtc">i is the interest for one month, the yearly rate ÷ 12. n is the number of months.</p><p>' + ivF(x.a) + ' at ' + x.r + '% over ' + x.n + ' months is <b>' + dtUsd(ivPay(x.a, x.r, x.n)) + '</b> a month. The first one is due a month after you get the loan.</p>' : '') +
++      ex('What It Leaves Out') + li([['Luck', 'Every cycle earns the same ROI here. Real ones go up and down.'], ['Slabs', 'It assumes you always find enough to spend all your cash.'], ['Taxes', 'Income tax on your profit is not taken off.']].concat(loans.length ? [['Fees', 'Any fee for taking out a loan is not taken off.']] : [])));
++}
++function ivShowHtml() {                                    // what the page takes from Show
++  const s = S.settings, r = ivRoi(), ask = (+s.under || 0).toFixed(1).replace(/\.0$/, '');
++  return dtRec([['ROI Per Cycle', r.why ? '-' : '<b class="' + (r.roi >= 0 ? 'up' : 'dn') + '" id="iv-roi">' + ivRoiS(r.roi) + '</b>', ''], ['Hold', +s.hold ? ivMo(+s.hold) : 'None'], ['Ask', ask + '% Under ' + askOn()], ['Min ROI', setTxt('minRoi')]].concat(r.why ? [] : [['Kinds', r.nOn + ' of ' + r.n + ' On']])) +
++    (r.red ? '<div class="warnbox">The Market Is Red Today. Show Would Not Buy Now.</div>' : '') + '<p class="dtnote">ROI Per Cycle is Show’s Predicted Net Profit for a typical slab of your kinds that clears your Min ROI.</p><button class="btn sm" data-a="ivshow">Change These on Show</button>';
++}
++function ivPaint() { const o = $('iv-out'); if (!o) return; o.innerHTML = ivOut(); ivNotes(null, IV.run); oneLine(); }
++function ivSet(id, v) { const p = ivPlan(), k = id.split(':'), f = k[0], o = k[1] == null ? p : p.src[+k[1]]; if (!o) return; o[f] = ivCl(f, v); }
++const ivGet = id => { const p = ivPlan(), k = id.split(':'), o = k[1] == null ? p : p.src[+k[1]]; return o ? o[k[0]] : 0; };
++function ivTap(a, ds) {
++  const p = ivPlan();
++  if (a === 'ivshow') { detDrop(); render(); $('main').scrollTop = 0; return; }
++  if (a === 'ivall') { IV.all = !IV.all; return ivPaint(); }
++  if (a === 'ivstep') {
++    const f = ds.id.split(':')[0], v = ivGet(ds.id), d = +ds.d; let st = IV_LIM[f][3]; if (f === 'T' && p.yr) st = 12;
++    ivSet(ds.id, st > 1 && d < 0 && v <= st && f !== 'a' && f !== 'q' ? v : v + d * st); const el = document.querySelector('[data-iv="' + ds.id + '"]'); if (el) el.value = ivTxt(f, ivGet(ds.id));
++  } else {
++    if (a === 'ivseg') { if (ds.k === 'k') { p.src[+ds.id].k = ds.v === 'loan' ? 'loan' : 'own'; } else if (ds.k === 'yr') p.yr = +ds.v; else p.pf = ds.v; }
++    else if (a === 'ivadd') { const l = p.src[p.src.length - 1]; p.src.push({k: ds.v, a: ds.v === 'loan' ? 20000 : 5000, m: ivCl('m', l ? l.m + Math.max(1, +S.settings.hold || 0) : 0), r: 15, n: 60}); }
++    else if (a === 'ivdel') { p.src.splice(+ds.id, 1); if (!p.src.length) p.src.push({k: 'own', a: 20000, m: 0, r: 15, n: 60}); }
++    else if (a === 'ivreset') { LS.del(IV_STORE); IV.p = null; IV.all = false; ivPlan(); }
++    $('iv-plan').innerHTML = ivPlanHtml();
++  }
++  ivSave(); ivPaint();
++}
++document.addEventListener('input', e => { const id = e.target.dataset && e.target.dataset.iv; if (!id) return; let v = parseFloat(String(e.target.value).replace(/,/g, '').replace(/[^\d.]/g, '')); if (!isFinite(v)) return; if (id === 'T' && ivPlan().yr) v *= 12; ivSet(id, v); ivSave(); ivPaint(); });
++document.addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.iv; if (id) e.target.value = ivTxt(id.split(':')[0], ivGet(id)); });   // left the box: the number as kept; nothing else is redrawn, so the tap that left it is not lost
++document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.iv) { e.preventDefault(); e.target.blur(); } });
++document.addEventListener('focusin', e => { const el = e.target; if (el && el.dataset && el.dataset.iv) setTimeout(() => { try { el.select(); el.setSelectionRange(0, el.value.length); } catch (x) {} }, 30); });
++function dtInvest() {
++  return '<p class="dtlead">See what your money could grow to if you keep buying, holding and selling at the ROI Show predicts.</p>' + dtSec('dt-n', 'From Your Show Tab', '', ivShowHtml()) +
++    dtSec('dt-i', 'Your Plan', 'Interactive', '<div class="stack ivp" id="iv-plan">' + ivPlanHtml() + '</div><button class="btn sm ivre" data-a="ivreset">Start Over</button>') + '<div class="stack" id="iv-out">' + ivOut() + '</div>';
++}
++
+ const DETAILS = [
+   {k: 'price', t: 'CL Price vs CL Value', s: 'What Each One Is and Which to Trust', c: '90,169,255', html: () => dtPrice() + dtUse()},
+   {k: 'fraud', t: 'Detecting Fraud', s: 'Fake Slabs, Fake Prices and Bad Sellers', c: '240,112,112', html: () => dtFraud()},
+@@ -5424,6 +5590,7 @@ const DETAILS = [
+   {k: 'mix', t: 'Diversifying Portfolio', s: 'How Many Slabs, Which Ones and When', c: '79,201,196', html: () => dtMix()},
+   {k: 'perf', t: 'Model Performance', s: 'How History Works, and What Changes It', c: '240,150,90', html: () => { setTimeout(dtPerfOn, 0); return dtPerf(); }},
+   {k: 'sell', t: 'Likelihood To Sell', s: 'Why 3 and 48, and How Will It Sell? Works', c: '196,208,92', html: () => { setTimeout(dtSellOn, 0); return dtSell(); }},
++  {k: 'invest', t: 'Investing', s: 'What Your Money or a Loan Could Grow To', c: '230,128,200', html: () => { setTimeout(() => ivNotes(null, IV.run), 0); return dtInvest(); }},
+ ];
+ 
+ /* ---------------- start ----------------
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 0cec7b6..72e334c 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -3,7 +3,7 @@
+    The card data (data.bin) and the slabs' own sales (certsales.bin): asked for with ?c=1 (the app's start, 2026-12-23) the
+    copy on the phone at once, when there is one; asked for plainly, the network when it answers within 6 seconds, else that
+    copy. An answer from the phone's copy says so (x-ssc-kept), so the app knows a newer file may still be out there. */
+-const CACHE = 'ssc-v101';
++const CACHE = 'ssc-v102';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ const DATA = ['data.bin', 'certsales.bin'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

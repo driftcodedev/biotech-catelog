@@ -7122,6 +7122,19 @@ and the site password once), and the old screen's two other jobs kept as small b
   not of the price (dollars would give $118.75, percent $118.22), why not less, and that Most You Can Pay is a last resort (the
   same 664 slabs: +27.2% and 88% at the ask, +7.8% and 65% at the limit).
 
+- **DETAILS, PAGE 8: INVESTING (2026-12-25, patch g143; phone app g81, sw.js ssc-v102; the phone only).** Brett: "I can choose 2 options. I'll
+  describe the first option now ... how much I choose to invest, and then how many cycles ... reference the Shows tab parameters ... it would
+  assume reinvesting ... loan instead of my own capital ... additional loans ... add another 5,000 ... Do whatever you think is best". THE SECOND
+  OPTION IS NOT DESCRIBED YET: its switch goes on top of the page. app.js block 8: ivPlan (kept on the phone, ssc-invest: months, all / part / none
+  of the profit reinvested, up to 12 pieces of money, each his own or a loan with a month, a yearly rate and a term), ivRoi (one cycle's ROI =
+  Show's Predicted Net Profit % for slabs still to find - IF slabsStats' G / goNet CHANGES, CHANGE ivRoi), ivRun (month by month: sell at Show's
+  hold, pay the loans, take profit out, add new money, buy with all cash less the payments due before the next sale; money added between two buys
+  waits; a buy only if it sells by the end), ivEven (the ROI at which the plan breaks even). Net profit = what is left once the loans are paid
+  off, less his own money = the cycles' profits less the interest. If It Goes Differently runs the same plan at half the ROI, with a month to
+  resell, with half the cycles, at 0%. It says how many slabs the last cycle needs (Capital / Slabs to Buy on Show) beside how many like them sold
+  last month: the compounding outgrows what can be found long before the arithmetic does. Hold None: it asks for a hold. The red months it names
+  (January 2022 to April 2024) are the replay file's levels. Test t18.js (93): against a second ledger on 3,000 made-up plans.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
