@@ -7167,6 +7167,22 @@ and the site password once), and the old screen's two other jobs kept as small b
   26; CL Price +14.7%, 12 of 19; with the index: median +19.3%, average +16.3%. Details: page 1 Bargaining and Average, Median and Index; page 4; page 6.
   Tests g145_t1.js / g145_t2.js.
 
+- **ROI STEP BY STEP, AND THE CORRECTION FOLLOWS THE PICK (2026-12-26, patch g147; phone app g85, sw.js ssc-v106; the phone only).** Brett, over a Gengar #94 PSA 9 (CL price
+  $388, last sale $163, median of 5 $356) whose Specifications said "CL Price vs Median -20.7%": "wouldn't the CL price versus CL median only consider the 356 and the 388";
+  then "show it step by step ... the percents as well as the numbers", three mocks ("start with card ladder price ... the plus or minus is relative to card ladder price";
+  "show how the 13.84 figure was derived"), "That's perfect. Please integrate these changes".
+  (1) THE CORRECTION: the expected sale (x.go, goingOf) moves a quarter of the way toward WHAT THE CL BOX SHOWS (x.tw: the average or median picked, else the CL value) - it was
+  the CL value whatever the pick. Same quarter, same warning cuts, CL PRICE UNTOUCHED; with one sale every slab is as before (tested on all). So Expected to Sell For, the
+  chance, Total ROI, Most You Can Pay, the Cards list, Kinds (rowRho) and History (hmdBuy) follow the pick. settings.cut 2 marks the rule; a show recorded before is read
+  with cut 1 (toward the value) and a record's line carries its pick (recItem [7]) for So Far. Why (card-data research E192, notes/31): 757 past cases like the Gengar sold 3.6% under
+  the CL price; toward the last sale the app expected 21.7% under, toward the median 8.0%. No gain for the plan: History at his settings Median of 5 +19.7%, 20 of 26 (was
+  +20.5%, 21), Avg of 5 +17.8%, 20 (was +18.2%, 21); CL value and CL price unchanged. He was told before he said build.
+  (2) stepsCard, a section under Last 5 Sales on a slab's, a card's and a recorded slab's page: What You Get Back (CL price, Correction, Warning Cut, Kind's Price Move, eBay Fee,
+  Fee on State Tax, Shipping), What You Pay (CL price, "<the pick> Is Lower", "Your N% Under" - both titles follow Show and the slab), Your Profit, Total ROI. Every % is a share
+  of the CL price; a step that changes nothing is left out; the dollars add up to the cent. A minus under What You Pay is green.
+  (3) SPECIFICATIONS stays as it is ("let's just keep specifications as it is") less CL Price vs Value and Total ROI; Kind ROI says "(At 10% Under)".
+  Details: The 13 Kinds, ROI Per Slab (a box ROI Step by Step, the offer, the limit, the correction), Model Performance (its average and median rows measured again). Test g147_t1.js.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
