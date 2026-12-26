@@ -601,6 +601,7 @@ select.input{padding:0 8px;min-width:0;flex:1}
 .slrow.on .slsw{background:var(--gr)}.slrow.on .slsw::after{left:14px;background:#0D1117}
 .slrow:not(.on) b,.slrow:not(.on) .sld{color:#7F8B99}.slrow.bad .slg{color:var(--rdt);font-weight:600}
 .sec-last .kup{color:var(--grt)}.sec-last .kv:first-child{padding-top:2px}.sec-last .kv.one{padding:8px 0}
+.slbtns{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.slbtns .btn{padding:0 6px;white-space:nowrap;text-decoration:none}@media (max-width:365px){.slbtns .btn{font-size:12px;padding:0 3px}}@media (max-width:330px){.slbtns .btn{font-size:11.5px;letter-spacing:-.01em}}
 .btn.slon{border-color:var(--gr);background:rgba(61,214,140,.12);color:var(--grt)}
 .btn.slon svg{width:16px;height:16px;vertical-align:-3px}
 @media (max-width:389px){.slrow{grid-template-columns:32px 50px 78px 54px minmax(0,1fr);font-size:13.5px;gap:0 5px}.slrow b{font-size:14px}}
