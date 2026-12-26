@@ -7135,6 +7135,15 @@ and the site password once), and the old screen's two other jobs kept as small b
   last month: the compounding outgrows what can be found long before the arithmetic does. Hold None: it asks for a hold. The red months it names
   (January 2022 to April 2024) are the replay file's levels. Test t18.js (93): against a second ledger on 3,000 made-up plans.
 
+- **THE 3 RULES ARE WARNINGS, AND WHAT A GROUP IS (2026-12-25, g144; phone app g82, ssc-v103).** Brett: "I didn't know that these
+  were warnings. And for a price jump, I was confused and thinking that was maybe a good sign". Details > The 13 Kinds: "What
+  Breaks a Rule" left the first box for two of its own - The 3 Rules (each a warning, a $100 example, what slabs did 2 months
+  later: DTK3, card-data research E189, it stands still) and What a Group Is (one era split into PSA 10 and below; the four groups
+  of the newer eras with their 3-month change, live from doc.fc.level.segs). HONEST PART: Price Jumped and Still Falling are mild
+  (those slabs still rose, about 3% less than Passes in the same month), Group Ran Up is the strong one (-3.3%, 33% made money).
+  THE KINDS STAY BUILT ON SALE PRICES (each month's middle sale, close to the CL price), not on CL values: "I wanted it to be built
+  on CL price ... we can keep that as is".
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get

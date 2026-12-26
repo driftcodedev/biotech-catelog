@@ -1,0 +1,78 @@
+diff --git a/page/app/app.css b/page/app/app.css
+index 88071d60..71cff99b 100644
+--- a/page/app/app.css
++++ b/page/app/app.css
+@@ -640,3 +640,4 @@ select.input{padding:0 8px;min-width:0;flex:1}
+ .ivcyc .ad{grid-column:1/-1;text-align:left;padding:7px 9px;font-size:12.5px;font-weight:500;color:#F0B4DC;background:rgba(var(--sc),.09)}
+ @media (max-width:389px){.ivcyc{font-size:12.5px}.ivcyc.n5{font-size:11.5px}.ivcyc.n5>b{font-size:10.5px}.ivcyc>*{padding-left:5px}.ivm .minin{width:118px;font-size:15px}}
+ @media (max-width:345px){.ivcyc{font-size:11.5px}.ivcyc.n5{font-size:10px}.ivcyc.n5>b{font-size:9.2px}.ivcyc>b{font-size:11px}.ivcyc>*{padding-left:3px}.ivm .minin{width:96px;font-size:14px;padding:0 3px}.ivrow{font-size:13.5px}.ivm{gap:4px}.ivn{font-size:11.5px}.dtleg.ivl{font-size:11.5px;gap:10px}.ivsrc{padding:9px 8px}}
++@media (min-width:341px) and (max-width:350px){.dtt{font-size:12.5px;column-gap:8px}.dtt>b{font-size:11px}}
+diff --git a/page/app/app.js b/page/app/app.js
+index 62c2dfec..f5071276 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -1417,7 +1417,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g81';
++const APP_VERSION = 'g82';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -5027,6 +5027,8 @@ function dtDots(fc, t, d, lo, mid, hi) {                   // the kind's past re
+     '<line x1="' + X(lo).toFixed(1) + '" x2="' + X(hi).toFixed(1) + '" y1="' + y0 + '" y2="' + y0 + '" class="rg"/>' + [lo, hi].map(p => '<line x1="' + X(p).toFixed(1) + '" x2="' + X(p).toFixed(1) + '" y1="' + (y0 - 5) + '" y2="' + (y0 + 5) + '" class="rg"/>').join('') + '<circle cx="' + xm.toFixed(1) + '" cy="' + y0 + '" r="5" class="md"/>' +
+     [[xl, 'Low End', sg(lo, 0)], [ym, 'ROI', sg(mid, 1)], [xh, 'High End', sg(hi, 0)]].map(q => tx(q[0], y0 + 21, 'tl', '<tspan class="b">' + q[2] + '</tspan>') + tx(q[0], y0 + 36, 'ts', q[1])).join('') + '</svg>';
+ }
++// what slabs of the newer eras did after each warning: [the warning, price 2 months later (middle), % that made money bought 10% under their price] (card-data research E189; it stands still)
++const DTK3 = [['Passes', 17.3, 71], ['Price Jumped', 11.1, 60], ['Still Falling', 9.1, 59], ['Group Ran Up', -3.3, 33]];
+ function dtKinds() {
+   const fc = D && D.fc && D.fc.tables ? D.fc : null, s = S.settings, h = s.hold || 2, d = Math.min(0.6, Math.max(0, (+s.under || 0) / 100)), c = rngC(), lv = fc ? levelOf(fc) : null, L = (fc && fc.level) || {}, th = L.th || {}, keys = cellKeys();
+   const nf = v => Math.round(v).toLocaleString('en-US'), usd = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(2), sg = (v, f) => { const q = +v.toFixed(f); return (q > 0 ? '+' : q < 0 ? '−' : '') + Math.abs(q).toFixed(f) + '%'; }, up = (v, f) => '<span class="' + (+v.toFixed(f) > 0 ? 'up' : +v.toFixed(f) < 0 ? 'dn' : '') + '">' + sg(v, f) + '</span>', pc = (v, z) => Math.round((v == null ? z : v) * 100) + '%';
+@@ -5034,6 +5036,9 @@ function dtKinds() {
+   const ask = +(d * 100).toFixed(1), mo = h + ' month' + (h === 1 ? '' : 's'), busy = th.busy || 10, days = th.seasoned || 12;
+   // one kind today, at your settings
+   const fig = k => { const g = keys.indexOf(k), t = fc && g >= 0 ? tabFor(fc, h, g) : null; if (!t || t[6]) return null; const q = kindFig(fc, t, d), r = rngOf(fc, t, c); return {k, g, t, name: capW(kindDef(g)[1]), chance: q.chance, roi: q.roi * 100, lo: dtRoi(r[0], d), hi: dtRoi(r[1], d)}; };
++  // the four groups of the newer eras, as the last whole month left them
++  const G4 = (L.segs || []).filter(q => /^(Modern|Contemporary) PSA/.test(q[0])), grp = !G4.length ? '' : ex('The 4 Groups' + (MONS[+String(L.month).slice(5, 7) - 1] ? ', End of ' + MONS[+String(L.month).slice(5, 7) - 1] : '')) +
++    dtThree('', ['', '3 Months', 'Ran Up'], G4.map(q => [q[0].replace(' PSA below 10', ', Below 10').replace(' PSA 10', ', PSA 10'), q[1] == null ? '-' : dtCol(q[1] * 100), q[1] == null ? '-' : q[1] >= (th.seg || 0.221) ? 'Yes' : 'No']));
+   let no = 0; const list = DTK.map(G => '<b class="g">' + G[0].replace(', PSA', '<span>, PSA</span>') + '</b><i>Chance</i><i>ROI</i><i>Range</i>' + G[2].map(q => '<div class="w"><b>' + q[0] + '</b><small>' + q[1] + '</small></div>' + q[2].map((k, i) => { const f = fig(k); no++;
+     return '<span class="k"><em>' + no + '</em>' + (q[2].length > 1 ? ['Busy', 'Thin'][i] : 'All') + '</span>' + (f ? '<span>' + pctS(f.chance) + '</span><span>' + up(f.roi, 1) + '</span><span class="r">' + sg(f.lo, 0) + ' to ' + sg(f.hi, 0) + '</span>' : '<span>-</span><span>-</span><span class="r">-</span>'); }).join('')).join('')).join('');
+   // the kind in the picture: the first one ticked on Show, else Passes, busy
+@@ -5047,9 +5052,20 @@ function dtKinds() {
+   return '<p class="dtlead">A kind is a group of slabs whose prices have moved alike. Every slab belongs to one. What its kind did in the past gives the slab its Chance, ROI and Range.</p>' +
+     dtSec('dt-s', 'How a Slab Gets Its Kind', '4 Questions', step(1, '<b>Is the card new?</b> Under ' + days + ' months since its release, it is New. No more questions.') + step(2, '<b>Who graded it?</b> CGC slabs have two kinds of their own.') +
+       step(3, '<b>Which era?</b> PSA slabs of the newer eras must pass 3 rules. The older eras have none.') + step(4, '<b>How often does it sell?</b> Busy is ' + busy + ' or more sales last month. Thin is fewer.') +
+-      ex('The Eras') + '<div class="dter">' + [['Older', 'Vintage', '1999-2002', 'Base Set to Legendary Collection'], ['', 'Classic', '2002-2007', 'E-Card, EX, POP'], ['', 'Mid Era', '2007-2013', 'Diamond & Pearl to Black & White'], ['Newer', 'Modern', '2013-2019', 'XY, Sun & Moon'], ['', 'Contemporary', '2019-Now', 'Sword & Shield, Scarlet & Violet, Mega Evolution']].map(q => '<b>' + q[0] + '</b><span>' + q[1] + '<small>' + q[3] + '</small></span><i>' + q[2] + '</i>').join('') + '</div>' +
+-      ex('What Breaks a Rule') + li([['Price Jumped', 'Up ' + pc(th.ext1, 0.162) + '+ in a month, or ' + pc(th.ext6, 0.284) + '+ above its 6-month average.'], ['Still Falling', 'Down ' + pc(th.fall, 0.068) + '+ in a month, or the second half of the month is ' + pc(th.fall, 0.068) + '+ under the first.'],
+-        ['Group Ran Up', 'Its group is up ' + pc(th.seg, 0.221) + '+ in 3 months. A group is all slabs of one era at PSA 10, or all of them below PSA 10.']])) +
++      ex('The Eras') + '<div class="dter">' + [['Older', 'Vintage', '1999-2002', 'Base Set to Legendary Collection'], ['', 'Classic', '2002-2007', 'E-Card, EX, POP'], ['', 'Mid Era', '2007-2013', 'Diamond & Pearl to Black & White'], ['Newer', 'Modern', '2013-2019', 'XY, Sun & Moon'], ['', 'Contemporary', '2019-Now', 'Sword & Shield, Scarlet & Violet, Mega Evolution']].map(q => '<b>' + q[0] + '</b><span>' + q[1] + '<small>' + q[3] + '</small></span><i>' + q[2] + '</i>').join('') + '</div>') +
++    // the 3 rules and the groups, a box each (g82; Brett: "I didn't know that these were warnings. And for a price jump, I was ... thinking that was maybe a good sign")
++    dtSec('dt-s', 'The 3 Rules', '3 Warnings', '<p>Each rule is a warning that now may be a bad time to buy. A slab with none of them Passes. Only PSA slabs of the newer eras are checked.</p>' +
++      li([['Price Jumped', 'Up ' + pc(th.ext1, 0.162) + '+ in a month, or ' + pc(th.ext6, 0.284) + '+ above its 6-month average. It looks like a good sign, but you may be buying at the peak.'],
++        ['Still Falling', 'Down ' + pc(th.fall, 0.068) + '+ in a month, or the second half of the month is ' + pc(th.fall, 0.068) + '+ under the first. It may not be done dropping.'],
++        ['Group Ran Up', 'Its group is up ' + pc(th.seg, 0.221) + '+ in 3 months. The slab may look fine, but its part of the market may cool off.']]) +
++      ex('Example: A $100 Slab, 1 Month Later') + '<div class="dtrec">' + rec('Price Jumped', '$' + Math.ceil(100 * (1 + (th.ext1 || 0.162)) - 0.5) + ' or More') + rec('Still Falling', '$' + Math.round(100 * (1 - (th.fall || 0.068))) + ' or Less') + '</div>' +
++      ex('What Happened 2 Months Later') + dtThree('', ['', 'Price Change', 'Made Money'], DTK3.map(q => [q[0], dtCol(q[1]), q[2] + '%'])) +
++      '<p><b>Group Ran Up is the strong warning.</b> After the other two, most slabs still rose, just less than slabs that Pass.</p>' +
++      '<p class="dtnote">Past slabs since 2022 in green and amber months, bought 10% under their price. Price Jumped and Still Falling are slabs with only that warning. Compared within the same month, they rose about 3% less than Passes, and Group Ran Up about 8% less.</p>') +
++    dtSec('dt-s', 'What a Group Is', L.segs ? 'Live' : '', '<p>One era, split in two: PSA 10, and every grade below it. The newer eras make 4 groups.</p>' +
++      ex('Example: Umbreon VMAX, Evolving Skies') + '<div class="dtrec">' + rec('In PSA 10', 'Contemporary, PSA 10') + rec('In PSA 9', 'Contemporary, Below 10') + '</div>' + grp +
++      '<p>A group’s change is the typical price change of all its slabs. When it runs up, its slabs become the kind Its Part of the Market Ran.</p>' +
++      '<p class="dtnote">A slab with only the other two warnings becomes Fails Only Its Own Rule.</p>') +
+     dtSec('dt-s', 'The 13 Kinds', fc ? 'Live' : '', '<p>' + (fc ? 'Today’s numbers: bought ' + ask + '% under CL Value and held ' + mo + '.' + (s.hold ? '' : ' Your hold is None, so this uses ' + h + '.') : 'Unlock the app on Show to fill in the numbers.') + '</p><div class="dtk13">' + list + '</div>' +
+       '<p class="dtnote">The same numbers as Kinds on Show, where you tick the ones you want.</p>') +
+     '<div class="dtpart"><h2>Chance, ROI and Range</h2><p>All three come from one list: what past slabs of that kind did.</p></div>' +
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 72e334c0..c1ae1c30 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -3,7 +3,7 @@
+    The card data (data.bin) and the slabs' own sales (certsales.bin): asked for with ?c=1 (the app's start, 2026-12-23) the
+    copy on the phone at once, when there is one; asked for plainly, the network when it answers within 6 seconds, else that
+    copy. An answer from the phone's copy says so (x-ssc-kept), so the app knows a newer file may still be out there. */
+-const CACHE = 'ssc-v102';
++const CACHE = 'ssc-v103';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ const DATA = ['data.bin', 'certsales.bin'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
