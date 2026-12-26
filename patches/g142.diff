@@ -1,0 +1,216 @@
+diff --git a/page/app/app.css b/page/app/app.css
+index 84697c25..7b5aa661 100644
+--- a/page/app/app.css
++++ b/page/app/app.css
+@@ -614,3 +614,8 @@ select.input{padding:0 8px;min-width:0;flex:1}
+ #sh-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#sh-kpis .kpi{padding:10px 12px}#sh-most .label{white-space:nowrap}
+ #sh-most .kup{color:var(--grt)}#sh-most .kdn{color:var(--rdt)}
+ @media (max-width:349px){#sh-kpis .kpi{padding:10px 9px}#sh-most .label{letter-spacing:.02em}}
++/* History: Your Ask Is Under and Side by Side (g80) */
++.hask{padding:0 0 4px}.hcmp{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;margin-top:6px;font-size:14px;font-variant-numeric:tabular-nums}.hcmp>*{padding:9px 0 9px 14px;text-align:right;white-space:nowrap}.hcmp>:nth-child(4n+1){text-align:left;padding-left:10px}.hcmp>:nth-child(4n){padding-right:10px}
++.hcmp>b{font-size:12px;font-weight:600;color:var(--mu);padding-top:4px;padding-bottom:4px}.hcmp i{font-style:normal;font-weight:600}.hcmp .kup{color:var(--grt)}.hcmp .kdn{color:var(--rdt)}.hcmp .on{background:#2E3846;font-weight:600}.hcmp .on:nth-child(4n+1){border-radius:9px 0 0 9px}.hcmp .on:nth-child(4n){border-radius:0 9px 9px 0}
++@media (max-width:350px){.hcmp{font-size:13px}.hcmp>*{padding-left:9px}.hcmp>b{font-size:11px}}
++@media (min-width:351px){.hmdtop>span:first-child{white-space:nowrap}.hmdtop{gap:8px}}@media (min-width:351px) and (max-width:405px){.hmdtop .minin{width:54px;min-width:0}.hmdtop .minis{gap:6px}}
+diff --git a/page/app/app.js b/page/app/app.js
+index 43e5a817..f54b071b 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -63,7 +63,7 @@ const READS_STORE = 'ssc-reads', SHOW_N = 'ssc-show-n', SYNC_STORE = 'ssc-sync',
+ const DEFAULTS = {ebay: 'off', show: 'Saturday Card Show', capital: 10000, hold: 3, under: 10, ship: 5.2, bar: 55, slabs: 10, minSales: 3, minSales12: 48, minRoi: 15, recent: 5, gate: true, order: 'money', lens: 'main', kmode: 'min', kinds: 0, rng: 90};   // order: Buy first (money | chance); rng: Show's Range, % (2026-12-10; off the phone from g46, back as a typed box since g48); slabs: Slabs to buy (2026-12-21: it took the place of share - At most per slab, % - and minNet)
+ // How the model did (History, g48; until then a card on Buys, 2026-12-10): the months, the replay, the month opened
+ const HMD_N = 'ssc-hmd-n';
+-const HMD = {n: Math.max(1, +LS.get(HMD_N, 12) || 12), doc: null, st: 'idle', err: '', key: '', res: null, busy: false, bad: '', mo: '', all: false};
++const HMD = {n: Math.max(1, +LS.get(HMD_N, 12) || 12), doc: null, st: 'idle', err: '', key: '', res: null, busy: false, bad: '', mo: '', all: false, ask: '', askN: 0, runs: {}, fam: '', cbusy: false};   // ask, askN: Your Ask Is Under, switched on History itself (g80); runs: a run each
+ // HISTORY (g48): its two fold-down sections, open or not
+ const HIST_OPEN = 'ssc-hist-open', HIST = Object.assign({rec: true, mod: false}, LS.get(HIST_OPEN, {}) || {});
+ if (!HIST.sub || typeof HIST.sub !== 'object') HIST.sub = {};   // the records' own lines (To buy, Bought), open or not: {'<record>:buy': 1} (g49)
+@@ -1417,7 +1417,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g79';
++const APP_VERSION = 'g80';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -3765,6 +3765,7 @@ async function act(a, ds, el) {
+     case 'fold': if (ds.v !== 'rec' && ds.v !== 'mod') return; HIST[ds.v] = !HIST[ds.v]; LS.set(HIST_OPEN, HIST); if (ds.v === 'mod' && HIST.mod && !HMD.doc) hmdLoad(); break;   // History's two sections
+     case 'hmdn': hmdSetN(HMD.n + (+ds.d || 0)); break;
+     case 'hmdm': HMD.mo = HMD.mo === ds.v ? '' : ds.v; HMD.all = false; break;
++    case 'hmdask': HMD.ask = ds.v; HMD.askN = recentN(); HMD.mo = ''; HMD.all = false; break;   // Your Ask Is Under, for History only
+     case 'hmdall': HMD.all = !HMD.all; break;
+     case 'hmdcard': cardsBuild(); cardSet(+ds.cid, ds.gk); Object.assign(UI, {sheet: null, view: 'slab', cardPick: false, picBig: false, q: '', pickGk: null}); break;   // a month's slab: its card's page, as from the Cards tab (g55)
+     case 'hmdretry': HMD.st = 'idle'; break;
+@@ -3908,7 +3909,7 @@ async function hmdLoad() {
+    on that same outlay (dp: the % out is under the CL price). A file from before has neither: value = price, as it was. */
+ function hmdBuy(c, P) {
+   const std = c[2], val = c.length > 13 && c[13] > 0 ? std * c[13] / 1000 : std, av = P.nr > 1 && c.length > 18 ? c[13 + P.nr] : 0;   // av: the average of the last P.nr sales as that month ended (c[15..18]: 2, 3, 4, 5), x 1000 of the price; 1, or a file from before: the value
+-  const out = (av > 0 ? std * av / 1000 : val) * (1 - P.disc), go = c.length > 13 ? goingOf(std, val, c[14] === 2 ? 'hi' : c[14] === 1 ? 'lo' : '') : std;
++  const out = (P.nr === 0 ? std : av > 0 ? std * av / 1000 : val) * (1 - P.disc), go = c.length > 13 ? goingOf(std, val, c[14] === 2 ? 'hi' : c[14] === 1 ? 'lo' : '') : std;
+   return {std, val, out, buy: out - P.ship, go, dg: 1 - out / go, dp: 1 - out / std};
+ }
+ const hmdReal = r => netOf(r.std, r.y, r.dp);              // what it really made: the price a hold later, less the fee, less the outlay
+@@ -3971,15 +3972,26 @@ function hmdCell(doc, mi, h, P) {
+   if (Rb.length) { const nets = Rb.map(x => x.an).sort((a, b) => a - b); Object.assign(c, {act: avg(Rb, x => x.an), roi: avg(Rb, x => x.roi), alo: at(nets, 0.1), ahi: at(nets, 0.9), won: Rb.filter(x => x.an > 0).length / Rb.length}); }
+   return c;
+ }
+-function hmdPlan() {                                      // Show's variables as the replay takes them; key: what a run stands for
++/* YOUR ASK IS UNDER, ON HISTORY ALONE (g80, 2026-12-25). Brett: "We could have a toggle for basing the model off of CL values versus
++   CL price ... I wouldn't use it in the field. But it would be nice to see and compare how the model performs"; asked where, "having the
++   toggle on history would make sense" (on Show it would move the offers). P.nr says what the ask is under: 1 the CL value, 2 to 5 the
++   average of that many last sales, 0 the CL price. It starts at Show's own (Recent Sales to Use), a tap changes History only, for as long
++   as the app is open and Show's stays as it was; nothing is saved. What a slab is expected to sell for (goingOf) is the same under each.
++   Side by Side runs the three, one after another once the one on view stands (hmdCmpNext); HMD.runs keeps them until a setting changes. */
++const hmdAskN = () => recentN() > 1 ? recentN() : 5;
++const hmdAsks = () => [['value', 'CL Value', 1], ['sales', 'Avg of ' + hmdAskN(), hmdAskN()], ['price', 'CL Price', 0]];
++function hmdAsk() { const a = HMD.ask && HMD.askN === recentN() ? hmdAsks().find(q => q[0] === HMD.ask) : null; return a ? a[2] : recentN(); }
++const hmdHasAsk = () => (HMD.doc.cands.find(c => c.length) || [[]])[0].length > 18;   // a replay file from before the averages has nothing to switch
++function hmdPlan(nr = hmdAsk()) {                         // Show's variables as the replay takes them; key: what a run stands for; fam: the same for the three asks
+   const doc = HMD.doc, s = S.settings, h = Math.max(1, +s.hold || 0);
+   const P = {cap: numSet('capital'), disc: (+s.under || 0) / 100, ship: numSet('ship'), share: Math.min(1, 2 / slabsN()), bar: kHand() ? 0 : Math.min(capOf(D && D.fc), (+s.bar || 0) / 100), hand: kHand(), kinds: kHand() ? kMask() : 0,
+-             minR: minRoiOf(), roi: roiTest(), minS: Math.max(0, +s.minSales || 0), minS12: Math.max(0, +s.minSales12 || 0), nr: recentN(), gate: !!s.gate, order: s.order === 'chance' ? 'chance' : 'money', c: rngC()};
+-  return {P, h, N: Math.min(HMD.n, doc.months.length), key: JSON.stringify(P) + '|' + h + '|' + HMD.n + '|' + doc.t};
++             minR: minRoiOf(), roi: roiTest(), minS: Math.max(0, +s.minSales || 0), minS12: Math.max(0, +s.minSales12 || 0), nr, gate: !!s.gate, order: s.order === 'chance' ? 'chance' : 'money', c: rngC()}, k = p => JSON.stringify(p) + '|' + h + '|' + HMD.n + '|' + doc.t;
++  return {P, h, N: Math.min(HMD.n, doc.months.length), key: k(P), fam: k(Object.assign({}, P, {nr: -1}))};
+ }
+-function hmdRun() {                                      // the last N months at Show's plan; kept until the plan or N changes
+-  const {P, h, N, key} = hmdPlan(), doc = HMD.doc;
+-  if (HMD.key === key && HMD.res) return HMD.res;
++function hmdRun(nr) {                                    // the last N months at Show's plan; kept until the plan or N changes. nr: one of Side by Side's, beside the one on view
++  const {P, h, N, key, fam} = hmdPlan(nr), doc = HMD.doc, side = nr != null, done = o => { HMD.runs[key] = o; if (!side) { HMD.key = key; HMD.res = o; } return o; };
++  if (!HMD.key || HMD.fam !== fam) { HMD.runs = {}; HMD.fam = fam; }
++  if (HMD.runs[key]) return done(HMD.runs[key]);
+   const M = doc.months.length, o = {N, h, P, rows: [], k: 0, at: 0, slabs: 0, prof: 0, pSum: 0, pr: 0, ar: 0, won: 0, pp: 0, kp: 0, mWon: 0};
+   for (let mi = M - 1; mi >= M - N; mi--) {
+     const c = hmdCell(doc, mi, h, P), row = Object.assign({mi, m: doc.months[mi], lv: (doc.lv || [])[mi], first: !!(doc.first && doc.first[mi])}, c);
+@@ -3995,8 +4007,7 @@ function hmdRun() {                                      // the last N months at
+     for (const r of row.rows) { if (r.y == null) continue; row.sn++; row.sp += r.p; if (hmdReal(r) > 0) row.sw++; }
+     o.slabs += row.sn; o.prof += row.sw; o.pSum += row.sp;
+   }
+-  HMD.key = key; HMD.res = o;
+-  return o;
++  return done(o);
+ }
+ function hmdSetN(n) { HMD.n = Math.max(1, Math.min(HMD.doc ? HMD.doc.months.length : 600, n)); HMD.mo = ''; HMD.all = false; LS.set(HMD_N, HMD.n); }
+ /* HOW IT LOOKS (g48, redrawn g49, 2026-12-23, over mocks with Brett; the name on the screen is How The Model Performs). It follows
+@@ -4009,15 +4020,31 @@ function hmdSetN(n) { HMD.n = Math.max(1, Math.min(HMD.doc ? HMD.doc.months.leng
+    how many were left after each of Show's settings (hmdRows' fun) -, then every slab. */
+ const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+ const foldHead = (k, title, sub) => '<button class="hmdhead" data-a="fold" data-v="' + k + '" aria-expanded="' + (HIST[k] ? 'true' : 'false') + '"><b class="foldt">' + title + '</b><span class="small muted">' + sub + ' <span aria-hidden="true">' + (HIST[k] ? '▴' : '▾') + '</span></span></button>';
++function hmdCmpHtml() {                                  // Side by Side: what really happened under each of the three asks, the one on view marked
++  const now = hmdAsk(), R = hmdAsks().map(a => [a, HMD.runs[hmdPlan(a[2]).key]]), pc = v => Math.round(v * 100) + '%', ks = new Set(R.filter(q => q[1]).map(q => q[1].k));
++  hmdCmpNext();
++  return '<div class="hsec" id="hmd-cmp"><div class="spread"><span class="label">Side by Side</span><span class="small muted">Actual Results</span></div><div class="hcmp">' + ['Ask Under', 'Avg ROI', 'Months', 'Chance'].map(h => '<b>' + h + '</b>').join('') +
++    R.map(([a, o]) => { const on = a[2] === now ? ' class="on"' : '', c = t => '<span' + on + '>' + t + '</span>'; return c(a[1]) + (!o ? c('…') + c('…') + c('…') : !o.k ? c('-') + c('-') + c('-') : c('<i class="' + (o.ar > 0 ? 'kup' : 'kdn') + '">' + sPct(o.ar / o.k) + '</i>') + c(o.mWon + ' of ' + o.k) + c(o.kp ? pc(o.won / o.kp) : '-')); }).join('') + '</div>' +
++    (ks.size > 1 ? '<p class="note" style="margin:6px 0 0">A month where no slab passed is not counted.</p>' : '') + '</div>';
++}
++function hmdCmpNext() {                                    // the next of the three that is not worked out yet, after the screen has been drawn; then the table alone again
++  if (HMD.cbusy) return; const next = () => hmdAsks().find(a => { const k = hmdPlan(a[2]).key; return !HMD.runs[k] && HMD.bad !== k; }); if (!next()) return;
++  HMD.cbusy = true;
++  setTimeout(() => { HMD.cbusy = false; if (!HMD.doc || UI.tab !== 'hist' || !HIST.mod || HMD.key !== hmdPlan().key) return;   // left, or a setting changed: drawn again, it starts again
++    const a = next(); if (!a) return; try { hmdRun(a[2]); } catch (e) { HMD.bad = hmdPlan(a[2]).key; }
++    const el = $('hmd-cmp'); if (el) el.outerHTML = hmdCmpHtml(); }, 60);
++}
+ function hmdHtml() {
+   const N = HMD.doc ? Math.min(HMD.n, HMD.doc.months.length) : HMD.n, s = S.settings, sh = (a, b) => b ? Math.round(a / b * 100) + '%' : '-';
+   const head = foldHead('mod', 'How The Model Performs', 'Last ' + N + ' Month' + (N === 1 ? '' : 's')), wrap = t => '<div class="card stack hmd" id="hist-mod" style="gap:10px">' + head + t + '</div>';
+   if (!HIST.mod) return wrap('');
+   if (!HMD.doc) { if (HMD.st === 'idle') setTimeout(hmdLoad, 0); return wrap(HMD.st === 'err' ? '<div class="warnbox">Could not load the replay: ' + esc(HMD.err) + '</div><button class="btn sm" data-a="hmdretry">Try again</button>' : '<p class="note" style="margin:0">Loading the months…</p>'); }
+-  const top = '<p class="note" style="margin:0" id="hmd-cap">Uses your settings on the Show tab.' + (+s.hold ? '' : ' No hold has nothing to look back on, so this shows a 1-month hold.') + '</p>' +
++  const now = hmdAsk(), own = now === recentN(), top = '<p class="note" style="margin:0" id="hmd-cap">Uses your settings on the Show tab' + (own ? '.' : ', except your ask: Show has it under ' + askOn() + '.') + (+s.hold ? '' : ' No hold has nothing to look back on, so this shows a 1-month hold.') + '</p>' +
+     '<div class="frow hmdtop"><span>Months to Look Back</span><span class="minis"><button class="minibtn" data-a="hmdn" data-d="-1" aria-label="Fewer months">−</button>' +
+-      '<input class="input minin" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="' + N + '" data-in="hmdN" aria-label="Months to look back"><button class="minibtn" data-a="hmdn" data-d="1" aria-label="More months">+</button></span></div>';
+-  const key = hmdPlan().key;
++      '<input class="input minin" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="' + N + '" data-in="hmdN" aria-label="Months to look back"><button class="minibtn" data-a="hmdn" data-d="1" aria-label="More months">+</button></span></div>' +
++    (hmdHasAsk() ? '<div class="field hask"><span>Your Ask Is Under</span><div class="seg" role="group" aria-label="Your ask is under">' + hmdAsks().map(a => '<button class="' + (a[2] === now ? 'on' : '') + '" data-a="hmdask" data-v="' + a[0] + '" aria-pressed="' + (a[2] === now) + '">' + a[1] + '</button>').join('') + '</div></div>' : '');
++  const {key, fam} = hmdPlan();
++  if (HMD.key !== key && HMD.key && HMD.fam === fam && HMD.runs[key]) hmdRun();   // switched to one that is worked out already
+   if (HMD.key !== key) {                                  // the months are worked out after the screen says so, not while it stands still
+     if (HMD.bad === key) return wrap(top + '<div class="warnbox">The months could not be worked out.</div>');
+     if (!HMD.busy) { HMD.busy = true; setTimeout(() => { try { hmdRun(); } catch (e) { HMD.bad = key; } HMD.busy = false; if (UI.tab === 'hist') render(); }, 40); }
+@@ -4047,13 +4074,13 @@ function hmdHtml() {
+       '<i class="hpred" style="left:' + X(r.exp / r.out) + '%"></i><i class="hdot" style="left:' + X(r.roi) + '%;background:var(--' + res + ')"></i></span><b class="hn ' + (r.roi > 0 ? 'kup' : 'kdn') + '">' + sPct(r.roi) + '</b>';
+     return '<div class="hmdrow"><button class="hmo" data-a="hmdm" data-v="' + esc(r.m) + '"' + (r.n ? ' aria-expanded="' + (open ? 'true' : 'false') + '"' : ' disabled') + '><span class="hname"><i class="hdot" style="background:' + (lvCol[r.lv] || 'var(--mu)') + '" title="market ' + esc(r.lv || '?') + '"></i>' + nm + '</span>' + mid + '</button>' + (open ? hmdMonth(doc, r, o.P) : '') + '</div>';
+   }).join('');
+-  return wrap(top + boxes + legend + '<div id="hmd-months"><div class="hmo hh"><span>Month</span><span class="hn">Predicted</span><span style="text-align:center">Range</span><span class="hn">Actual</span></div>' + rows + '</div>');
++  return wrap(top + boxes + (hmdHasAsk() ? hmdCmpHtml() : '') + legend + '<div id="hmd-months"><div class="hmo hh"><span>Month</span><span class="hn">Predicted</span><span style="text-align:center">Range</span><span class="hn">Actual</span></div>' + rows + '</div>');
+ }
+ function hmdMonth(doc, r, P) {                             // a month opened: how it was measured, predicted against actual, why so many slabs, every slab
+   const nf = v => Number(v || 0).toLocaleString('en-US'), sh = (a, b) => b ? Math.round(a / b * 100) + '%' : '-', L = HMD.all ? r.rows : r.rows.slice(0, 10), done = !r.pend && !r.noprice;
+   const col = v => v > 0 ? ' kup' : v < 0 ? ' kdn' : '', line = (lab, p, a, c) => '<span>' + lab + '</span><span class="r">' + p + '</span><b class="r' + (c || '') + '">' + a + '</b>';
+   const bn = Math.max(1, Math.round(r.bn || 0)), pAll = r.rows.reduce((s, x) => s + x.p, 0), f = r.fun || [r.n, r.n, r.n, r.n];
+-  const how = '<div class="hmhow" id="hm-how">' + HMD_B + ' Random Baskets of ' + money(P.cap) + ' · About ' + bn + ' Slab' + (bn === 1 ? '' : 's') + ' Each</div><div class="hmhow" id="hm-paid">All Paid ' + pctS(P.disc, P.disc * 100 % 1 > 0.001 ? 1 : 0) + ' Under CL ' + ((doc.cands[r.mi][0] || []).length > 13 ? 'Value' : 'Price') + ' That Month</div>';
++  const how = '<div class="hmhow" id="hm-how">' + HMD_B + ' Random Baskets of ' + money(P.cap) + ' · About ' + bn + ' Slab' + (bn === 1 ? '' : 's') + ' Each</div><div class="hmhow" id="hm-paid">All Paid ' + pctS(P.disc, P.disc * 100 % 1 > 0.001 ? 1 : 0) + ' Under ' + (P.nr > 1 ? 'Avg of ' + P.nr : (doc.cands[r.mi][0] || []).length > 13 && P.nr ? 'CL Value' : 'CL Price') + ' That Month</div>';
+   const tab = '<div class="htab hmt" id="hm-tab"><span></span><span class="r hh">Predicted</span><span class="r hh">Actual</span>' +
+     line('Net Profit', signed(r.exp), done ? signed(r.act) : '-', done ? col(r.act) : '') +
+     line('Chance the Plan Profits', r.p == null ? '-' : Math.round(r.p * 100) + '%', done && r.won != null ? Math.round(r.won * 100) + '%' : '-') +
+@@ -5148,16 +5175,19 @@ function dtRoiPage() {
+       ex('Example: Slab 1, You Get Back ' + dtUsd(a.back)) + dtRec([[0, 'Break Even'], [0.05, '5% Min ROI'], [0.1, '10% Min ROI'], [0.2, '20% Min ROI']].map(q => [q[1], '$' + Math.floor(a.back / (1 + q[0]) - I.ship)])) +
+       '<p>It follows Min ROI and Hold on Show. Switching sales on or off, or typing the vendor’s price, only moves You Pay.</p>' +
+       '<p><b class="up">Green</b> means You Pay is at or under it. <b class="dn">Red</b> means it is over.</p>' +
++      '<p><b>Treat it as a last resort.</b> Here are the same past slabs, bought at two prices:</p>' + dtThree('', ['You Paid', 'Your Ask', 'The Most'], [['Typical ROI', dtCol(27.2), dtCol(7.8)], ['Made Money', '88%', '65%']]) + '<p class="dtnote">Your Ask is 10% under CL Value. The Most is at Min ROI 10%. 664 slabs of 3 kinds, with CL Value 10%+ under CL Price and a 2-month hold.</p>' +
+       '<p class="dtnote">It only checks ROI. To be in your buys, a slab also has to pass your kinds, sales minimums and Most for One Slab.</p>') +
+     part('The Correction', 'When CL Value is lower, we expect a slab to sell a little under CL Price.') +
+     dtSec('dt-g', 'How It Is Applied', 'Math', '<div class="dtform sm"><span>Expected</span><span>=</span><span>CL Price ×</span><span class="dtroot">( <span class="frac"><i>CL Value</i><i>CL Price</i></span> )<sup>¼</sup></span></div>' +
+       '<p class="dtnote dtc">The ¼ moves the price a quarter of the way to CL Value. A slab’s page shows it as Expected to Sell For.</p>' + ex('Example: CL Price $125, CL Value $100') + dtScale(94, 131, [[100, 'CL Value', 'cv'], [125, 'CL Price', 'cp']], [[c.go, 'Expected', 'ce']]) +
+       step(1, '$100 ÷ $125 = 0.80') + step(2, '0.80 to the power of ¼ = ' + Math.pow(0.8, 0.25).toFixed(4)) + step(3, '$125 × ' + Math.pow(0.8, 0.25).toFixed(4) + ' = <b>' + dtUsd(c.go) + '</b>') +
++      '<p><b>25% of the gap, not of the price.</b> The gap here is 20%, so about 5% comes off.</p><p class="dtnote">In dollars, a quarter of the $25 gap would leave $118.75. The app works in percent, so cheap and dear slabs are treated the same.</p>' +
+       dtThree('gapup', ['', 'Without', 'With'], [['Expected Price', '$125.00', dtUsd(c.go)], ['Total ROI', dtCol(c.plain), dtCol(c.roi)]]) + '<p class="dtnote dtc">Bought at $90, same kind and hold as above.</p>') +
+     dtSec('dt-g', 'Why We Use It', '2-Month Hold', '<p>CL Value is usually just the latest sale. A low one is mostly luck. But part of it is news: the price really has slipped a little.</p>' + ex('What the Price Did 2 Months Later') +
+       dtThree('', ['CL Value Under by', 'Price Later', 'We Take Off'], [['3-10%', -1.3, -1.6], ['10-20%', -2.6, -3.7], ['20-30%', -4.2, -6.5], ['30% or More', -5.8, -10.9]].map(q => [q[0], dtPct(q[1]), dtPct(q[2])])) +
+       '<p class="dtnote">30,909 past cases since 2022. Price Later is compared with slabs whose CL Price and CL Value were level that month.</p>' +
+       '<p><b>What it means:</b> most of the gap is real profit, and we count about three quarters of it. We take off a little more than the past did, to be careful.</p>' +
++      '<p><b>Why not take off less?</b> We tested 18% of the gap. It picked almost the same slabs, but let you pay about 1% more. Slabs bought right at Most You Can Pay then did worse:</p>' + dtThree('', ['Paid the Most', '25%', '18%'], [['Typical ROI', dtCol(7.8), dtCol(6.4)], ['Made Money', '65%', '63%'], ['Lost 20% or More', '10%', '11%']]) + '<p class="dtnote">The same 664 past slabs.</p>' +
+       '<p>When CL Value is higher, we add nothing. Those slabs did gain 1 to 4% later, but we would rather be too low.</p>') +
+     dtSec('dt-g', 'With a Price Warning', '', '<p>When the Price Check finds odd sales, we expect even less.</p>' + dtThree('', ['Warning', 'Moves', 'Then'], [['None', '¼', '-'], ['Recent Sales Lower', '¼', '8% Off'], ['A Few High Sales', '½', '5% Off']]) +
+       '<p>On the $125 slab, that is ' + dtUsd(c.go) + ', ' + dtUsd(w) + ' and ' + dtUsd(z) + '.</p>' + '<p class="dtnote">With a few high sales and a CL Value under 40% of CL Price, it moves ¾. Two warnings still keep a slab out of your buys: cheap copies that sit unsold on eBay, and the same slab sold again for less.</p>') +
+@@ -5238,12 +5268,13 @@ function dtMix() {
+    DTP.mo = four of its months at the base. They stand still: nothing here is worked out on the phone. IF THE REPLAY'S RULES CHANGE (200 plans, what
+    counts as profited, the capital filled to the end, the gate), CHANGE THE PAGE TOO; the figures: site/g136_run.js; recent (g77): card-data research E187. */
+ const DTP = {
++  ask: [['CL Value', 21.5, 23, 26, 90], ['Avg of 5', 18.2, 21, 26, 81], ['CL Price', 14.7, 12, 19, 68]],   // g80: card-data research E188 (his kinds)
+   you: {n: 40, k: 23, pend: 7, red: 10, h: 6}, base: '$20,000, 20 slabs, 10% under CL Value, a 2-month hold, Min ROI 5%, 3 sales a month and 48 a year, every kind', k: 27, plan: 112,
+   mo: [['Jun 26', 14.1, -6.1, 41.2, 16.7], ['Aug 25', 14.7, -6.2, 49.1, -2.7], ['Sep 25', 15.2, -5.9, 55.4, -8.8]],
+   set: {
+     hold: ['Hold', [['1 Month', 14.6, 27, 28, 96], ['2 Months', 17.8, 25, 27, 92, 1], ['3 Months', 22, 24, 26, 92], ['6 Months', 39.7, 23, 23, 99]], 'A longer hold makes more on each plan, but less for each month you wait: 14.6% in 1 month, against about 6% a month over 6.'],
+     ask: ['Ask', [['0%', 18.4, 24, 27, 88], ['10%', 17.8, 25, 27, 92, 1], ['14.1%', 19.6, 25, 27, 93], ['20%', 24.4, 26, 27, 95]], 'Paying less mostly lets more slabs pass: 244 a month at 0%, 656 at 10% and 930 at 14.1%. ROI moves little, because Min ROI already drops the ones that cost too much.'],
+-    recent: ['Sales Used', [['CL Value', 17.8, 25, 27, 92, 1], ['Avg of 2', 14.3, 24, 27, 89], ['Avg of 3', 12.2, 24, 27, 87], ['Avg of 5', 10.9, 23, 27, 82]], 'What your ask is under: Recent Sales to Use on Show. CL Value is usually one sale, so it can sit far under CL Price. An average sits closer to it, so there is less to gain. 656 slabs a month pass with CL Value, 531 with the average of 5.'],
++    recent: ['Sales Used', [['CL Value', 17.8, 25, 27, 92, 1], ['Avg of 2', 14.3, 24, 27, 89], ['Avg of 3', 12.2, 24, 27, 87], ['Avg of 5', 10.9, 23, 27, 82], ['CL Price', 13.6, 22, 27, 77]], 'What your ask is under: Recent Sales to Use on Show, or the switch on History. CL Value is usually one sale, so it can sit far under CL Price. An average sits closer to it, so there is less to gain. 656 slabs a month pass with CL Value, 531 with the average of 5.'],
+     roi: ['Min ROI', [['0%', 13.9, 25, 27, 90], ['5%', 17.8, 25, 27, 92, 1], ['10%', 22.6, 26, 27, 95], ['20%', 35.5, 27, 27, 100]], 'The strongest setting. A higher bar earns more and loses less often, but fewer slabs pass: 946 a month at 0%, 656 at 5%, 438 at 10% and 178 at 20%.'],
+     kinds: ['Kinds', [['Every Kind', 17.8, 25, 27, 92, 1], ['Passes', 15.8, 19, 22, 88], ['Vintage', 19.2, 22, 22, 100], ['Classic / Mid', 23.3, 24, 26, 92], ['New', 22.9, 21, 26, 81], ['CGC', 18.9, 22, 24, 92]], 'Vintage never had a losing month here. New slabs were the shakiest: only 60% of them made money. A month with no slab of the kind is not counted.'],
+     gate: ['Market', [['On', 17.8, 25, 27, 92, 1], ['Off', 21.2, 54, 56, 96]], 'Off adds the 29 red months, nearly all from 2022 to early 2024. They did well here too, but only about 70 slabs passed a month, against 656.'],
+@@ -5280,7 +5311,7 @@ function dtPerf() {
+   const line = (lab, p, a, c) => '<span>' + lab + '</span><span class="r">' + p + '</span><b class="r' + (c || '') + '">' + a + '</b>', term = (t, v, p) => '<div class="mpt"><div class="spread"><b>' + t + '</b><b class="v">' + v + '</b></div><p>' + p + '</p></div>';
+   const lo = -12, hi = 60, X = v => ((v - lo) / (hi - lo) * 100).toFixed(1), row = q => { const [nm, p, a, b, r] = q, c = r > 0 ? 'gr' : r >= a ? 'am' : 'rd'; return '<div class="hmo"><span class="hname"><i class="hdot" style="background:var(--am)"></i>' + nm + '</span><span class="hn muted">' + dtPct(p) + '</span><span class="htrack"><i class="hzero" style="left:' + X(0) + '%"></i><i class="hband" style="left:' + X(a) + '%;width:' + (X(b) - X(a)).toFixed(1) + '%"></i><i class="hpred" style="left:' + X(p) + '%"></i><i class="hdot" style="left:' + X(r) + '%;background:var(--' + c + ')"></i></span><b class="hn ' + (r > 0 ? 'up' : 'dn') + '">' + dtPct(r) + '</b></div>'; };
+   return '<p class="dtlead">How The Model Performs, on the History tab, asks one question: if you had bought in past months with today’s settings, would you have made money?</p>' +
+-    dtSec('dt-o', 'How It Works', '', step(1, 'Go back to a past month.') + step(2, 'Keep the slabs that pass your settings on Show.') + step(3, 'Spend your capital on them, at your ask under CL Value. Do this 200 times, each time with other slabs.') + step(4, 'Hold them. Then sell at the price each slab really had, less eBay’s fee.') + step(5, 'Compare what the app predicted with what happened.') +
++    dtSec('dt-o', 'How It Works', '', step(1, 'Go back to a past month.') + step(2, 'Keep the slabs that pass your settings on Show.') + step(3, 'Spend your capital on them, at your ask. Do this 200 times, each time with other slabs.') + step(4, 'Hold them. Then sell at the price each slab really had, less eBay’s fee.') + step(5, 'Compare what the app predicted with what happened.') +
+       '<p><b>A plan</b> is one of those 200 tries: the slabs your capital could buy that month. It takes 200 because nobody knows which slabs the vendors will have.</p>') +
+     dtSec('dt-o', 'When It Buys', '', '<p>The month shown is when the model read the kind. It buys the next month, then holds.</p>' + ex('Example: Mar 26, a 2-Month Hold') + dtRec([['Kind Read', 'End of March'], ['Bought', 'April'], ['Sold', 'June']]) +
+       '<p>CL Value is the last sale of the month it buys. With 2 to 5 Recent Sales to Use, it pays under their average instead.</p><p class="dtnote">Tapping a slab shows its kind today, not its kind back then.</p>') +
+@@ -5304,8 +5335,11 @@ function dtPerf() {
+     dtSec('dt-o', 'How to Read a Month', '2-Month Hold', '<div class="mprows"><div class="hmo hh"><span>Month</span><span class="hn">Predicted</span><span style="text-align:center">Range</span><span class="hn">Actual</span></div>' + DTP.mo.map(row).join('') + '</div>' +
+       li([['Blue Band', 'The range we predicted for one plan.'], ['White Line', 'The ROI we predicted.'], ['Big Dot', 'What the average plan really made. Green is a profit. Yellow is a loss inside the range. Red is a loss below it.'], ['Small Dot', 'The market that month: green, amber or red.']]) + '<p>Tap a month to see its slabs, and why each one passed.</p>') +
+     part('Your Show Settings', 'History always uses what is on your Show tab now. Change a setting there, and every month is worked out again.') +
++    dtSec('dt-o', 'Your Ask Is Under', 'On History', '<p>The one setting you can switch on History itself, to compare. Show and your offers stay as they are.</p>' + li([['CL Value', 'What you ask under at a show. It can sit far under CL Price, and that gap is your profit.'], ['Avg of 5', 'What a vendor may count instead. It sits closer to CL Price, so there is less to gain.'], ['CL Price', 'How the app first worked. There is no gap, so only the kind can make you money.']]) +
++      ex('Example: Min ROI 10%, 2-Month Hold') + '<div class="dt4 mps">' + ['', 'Avg ROI', 'Months', 'Chance'].map(h => '<b>' + h + '</b>').join('') + DTP.ask.map((r, i) => { const on = i ? '' : ' on'; return '<span class="k' + on + '">' + r[0] + '</span><span class="' + on + '">' + dtCol(r[1]) + '</span><span class="' + on + '">' + r[2] + ' of ' + r[3] + '</span><span class="' + on + '">' + r[4] + '%</span>'; }).join('') + '</div>' +
++      '<p>Under CL Price, only 19 months had a slab that cleared 10%. In the other 7 there was nothing to buy.</p><p class="dtnote">$20,000, 10 slabs, 10% ask. Kinds: Passes, Busy and both Classic / Mid Era. January 2022 to November 2026, measured December 25.</p>') +
+     dtSec('dt-o', 'Change One Setting', 'Interactive', '<div class="mpc" role="group" aria-label="Setting">' + Object.keys(DTP.set).map(k => '<button data-a="mpset" data-v="' + k + '">' + DTP.set[k][0] + '</button>').join('') + '</div><div class="dtout" id="mp-set">' + dtSetHtml() + '</div>' +
+-      '<p class="dtnote">What really happened, with only that setting changed. Months is Months Profited, and Chance is Chance the Plan Profits. The highlighted row is the start: ' + DTP.base + '. January 2022 to November 2026, measured December 24. Your screen will differ.</p>') +
++      '<p class="dtnote">What really happened, with only that setting changed. Months is Months Profited, and Chance is Chance the Plan Profits. The highlighted row is the start: ' + DTP.base + '. January 2022 to November 2026, measured December 24 (CL Price: December 25). Your screen will differ.</p>') +
+     dtSec('dt-n', 'What Does Not Change It', '', li([['Buy First', 'The test buys slabs in a random order, not yours.'], ['eBay Shipping', 'It comes off your offer to the vendor, so ROI stays the same.'], ['eBay Check', 'Past months have no vendor listings to check.']])) +
+     dtSec('dt-n', 'How Much to Trust It', '', li([['Best Case', 'The app’s rules were built on these same months. Expect somewhat worse.'], ['Few Tests', 'Months overlap. With a 6-month hold, 23 months are more like 4 separate tests.'], ['Good Times', 'Since 2024, prices have mostly gone up.'], ['Big Plans', 'With $20,000, each test plan holds about 100 slabs. If you buy 20, luck plays a bigger part.'], ['Vendors', 'It assumes they sell at your ask. Many will not.'], ['CL Value', 'We only have it since October 2026. For older months, the last sale of the month stands in.']]) +
+       '<p>So 100% does not mean you cannot lose. Use it to compare settings, not as a promise.</p>') +
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 23bc684c..0cec7b6c 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -3,7 +3,7 @@
+    The card data (data.bin) and the slabs' own sales (certsales.bin): asked for with ?c=1 (the app's start, 2026-12-23) the
+    copy on the phone at once, when there is one; asked for plainly, the network when it answers within 6 seconds, else that
+    copy. An answer from the phone's copy says so (x-ssc-kept), so the app knows a newer file may still be out there. */
+-const CACHE = 'ssc-v100';
++const CACHE = 'ssc-v101';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ const DATA = ['data.bin', 'certsales.bin'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

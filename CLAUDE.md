@@ -7106,6 +7106,22 @@ and the site password once), and the old screen's two other jobs kept as small b
   at 5%, $497 at 10%, $455 at 20%). Page 1's Bargaining step 3 points at Most You Can Pay. The WEBSITE's Forecast page
   is unchanged: it still asks under CL Value only, has no Recent Sales to Use and no Most You Can Pay (offered).
 
+- **HISTORY'S OWN SWITCH: YOUR ASK IS UNDER (2026-12-25, g142; phone app g80, ssc-v101).** Brett: "a toggle for basing the model
+  off of CL values versus CL price ... I wouldn't use it in the field. But it would be nice to see and compare how the model
+  performs"; on where: "having the toggle on history would make sense" (on Show it would move the offers: his Mewtwo $582 ->
+  $692). PHONE ONLY. History > How The Model Performs has CL Value | Avg of N | CL Price (N = Show's Recent Sales to Use, else
+  5) and a table Side by Side (Avg ROI, Months, Chance: what really happened, the one on view marked). It starts at Show's own;
+  a tap changes History alone, nothing is saved, and it goes back to Show's when Recent Sales to Use changes or the app is
+  opened again (HMD.ask, HMD.askN, hmdAsk). P.nr: 1 value, 2-5 average, 0 CL price; the expected price (goingOf) is the same
+  under each. HMD.runs keeps the three runs until a setting changes (fam); the other two are worked out after the one on view
+  (hmdCmpNext). A month's "All Paid 10% Under ..." now names what was used (it said CL Value for an average too). His settings:
+  value 23 of 26 months, +21.5%, 90%; average of 5 21 of 26, +18.2%, 81%; CL price 12 of 19, +14.7%, 68%.
+  THE 25% STAYS (Brett: "Leave the 25% as it is"): 0.18 of the gap was tested (card-data research E188, notes/28) - the same
+  slabs qualify, Most You Can Pay goes up about 1%, and slabs bought at that limit did worse (+6.4% against +7.8%). NOTES:
+  Model Performance has a box Your Ask Is Under (DTP.ask) and a CL Price row under Sales Used; ROI Per Slab says 25% of the gap,
+  not of the price (dollars would give $118.75, percent $118.22), why not less, and that Most You Can Pay is a last resort (the
+  same 664 slabs: +27.2% and 88% at the ask, +7.8% and 65% at the limit).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
