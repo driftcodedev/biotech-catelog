@@ -1,0 +1,95 @@
+diff --git a/page/app/app.css b/page/app/app.css
+index 71cff99..1d2ee4f 100644
+--- a/page/app/app.css
++++ b/page/app/app.css
+@@ -601,6 +601,7 @@ select.input{padding:0 8px;min-width:0;flex:1}
+ .slrow.on .slsw{background:var(--gr)}.slrow.on .slsw::after{left:14px;background:#0D1117}
+ .slrow:not(.on) b,.slrow:not(.on) .sld{color:#7F8B99}.slrow.bad .slg{color:var(--rdt);font-weight:600}
+ .sec-last .kup{color:var(--grt)}.sec-last .kv:first-child{padding-top:2px}.sec-last .kv.one{padding:8px 0}
++.slbtns{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.slbtns .btn{padding:0 6px;white-space:nowrap;text-decoration:none}@media (max-width:365px){.slbtns .btn{font-size:12px;padding:0 3px}}@media (max-width:330px){.slbtns .btn{font-size:11.5px;letter-spacing:-.01em}}
+ .btn.slon{border-color:var(--gr);background:rgba(61,214,140,.12);color:var(--grt)}
+ .btn.slon svg{width:16px;height:16px;vertical-align:-3px}
+ @media (max-width:389px){.slrow{grid-template-columns:32px 50px 78px 54px minmax(0,1fr);font-size:13.5px;gap:0 5px}.slrow b{font-size:14px}}
+diff --git a/page/app/app.js b/page/app/app.js
+index f507127..3e58028 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -1417,7 +1417,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g82';
++const APP_VERSION = 'g83';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -3141,7 +3141,7 @@ function chipsHtml(x) {
+    the % on the basis of the most recent sale. They may reject when they see the 5 most recent sales ... I'll be given the
+    opportunity to select multiple ... and then provide them with a more reasonable %").
+    A row a sale: on or off, its day, its price, the grade its own name says (red: another grade, off from the start) and the start of
+-   the name; See the Full Names lays the five out sideways over the whole screen. On to start with: as many as Show's Recent Sales to
++   the name; See the Full Names lays the five out sideways over the whole screen, See on Card Ladder opens the card's page there. On to start with: as many as Show's Recent Sales to
+    Use (1: the latest one). Under
+    them the average of the ones left on, how far the CL value is under it, what you would pay at your % under it and the Total ROI then
+    (what the slab sells for stays the CL price: bargaining does not change that). Use for the Vendor's Price: sl.basis 'sales'.
+@@ -3184,6 +3184,15 @@ function salesFigs(sl, x) {                                 // the figures under
+       kv('You Pay at ' + (y.db * 100).toFixed(1) + '% Under', money(y.pay), 'sl-pay') + kv('Total ROI', '<b class="' + c + '">' + sPct(y.roi) + '</b>', 'sl-roi') + '</div>' +
+     '<button class="btn' + (on ? ' slon' : '') + '" data-a="saleuse" id="sl-use" aria-pressed="' + on + '">' + (on ? ICON.check + ' Used for the Vendor’s Price' : 'Use for the Vendor’s Price') + '</button>';
+ }
++// ONE LINK TO THE CARD'S CARD LADDER PAGE (g83, 2026-12-26; Brett: "not for each of the 5 sales, but rather the link that kind of brings
++// up the page and it shows the 5 sales for that card"): the page this card's prices come from, the one the website's Review opens. No page
++// on file, no link. The Vendor's Price stands above this section since then, on a slab's page and a card's.
++const clPage = x => { const p = String((x.card && x.card[5]) || ''); return /^[a-z]+(-[a-z]+)?-\d+$/.test(p) ? 'https://app.cardladder.com/profiles/' + p : ''; };
++function slBtns(x, N) {
++  const u = clPage(x), b = (N && N.some(Boolean) ? '<button class="btn sm" data-a="salenames" id="sl-names">See the Full Names</button>' : '') +
++    (u ? '<a class="btn sm" id="sl-cl" href="' + esc(u) + '" target="_blank" rel="noopener">See on Card Ladder</a>' : '');
++  return b && '<div class="slbtns">' + b + '</div>';
++}
+ function salesCard(sl, x) {
+   if (!withSales(sl, x).L5) return '';
+   const N = saleNames(x), rd = readDay(x), yr = rd.slice(0, 4), G = gkLabel(x.down || x.gk);
+@@ -3192,7 +3201,7 @@ function salesCard(sl, x) {
+       return '<button class="slrow' + (q.on ? ' on' : '') + (q.bad ? ' bad' : '') + '" data-a="saletog" data-i="' + i + '" role="switch" aria-checked="' + q.on + '" aria-label="' + esc(money(q.p) + ' on ' + dayShort(q.d, 1)) + '"><i class="slsw"></i><span class="sld">' + (q.d ? dayShort(q.d) + (q.d.slice(0, 4) !== yr ? ' ’' + q.d.slice(2, 4) : '') : '-') + '</span><b>' + salePrice(q.p) + '</b><span class="slg">' +
+         (q.bad ? esc(g || 'Wrong Grade') : N ? esc(g || (nm ? 'No Grade' : '-')) : '') + '</span><span class="sln">' + esc(nm ? nameShort(nm) : N ? '' : SNAMES[sl.cid % 128] === 'wait' ? '…' : '') + '</span></button>'; }).join('') + '</div>' +
+     (x.L5.some(q => q.bad) ? '<p class="note" style="margin:0">Red: its name says another grade, not ' + esc(G) + '. It starts off.</p>' : '') +
+-    (N && N.some(Boolean) ? '<button class="btn sm" data-a="salenames" id="sl-names">See the Full Names</button>' : '') + salesFigs(sl, x) + '</div>';
++    slBtns(x, N) + salesFigs(sl, x) + '</div>';
+ }
+ // the five names in full, one line each: laid sideways over the whole screen on an upright phone, as the Trend chart's
+ function salesZoom() {
+@@ -3286,9 +3295,9 @@ function slabHtml(sl, x) {
+     idbox += '<div class="small muted" id="sh-nu" style="margin:-2px 2px 0">' + (sl.nu === 1 ? '✓ The name and ' + esc(G) + '’s own card number both point to this card.'
+       : '✓ Matched by ' + esc(G) + '’s own card number for this card.') + '</div>';
+   }
+-  return picHtml(sl, x) + idbox + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' + ebBox(sl) + salesCard(sl, x) +
++  return picHtml(sl, x) + idbox + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' + ebBox(sl) +
+     priceCard(sl, x, '<div class="status" role="group" aria-label="Status">' + status + '</div>' +
+-      stripHtml(planCut(sl, x))) +
++      stripHtml(planCut(sl, x))) + salesCard(sl, x) +
+     pricesCard(sl, x) + sellCard(sl, x) +
+     (!sl.demo && identified(sl) ? nativeReviewHtml(sl, x) : '') +   // (Review itself is at the top of the sheet, beside Trend: rtBarHtml)
+     pkCard(sl, x) + csCard(sl, x) +
+@@ -4684,8 +4693,8 @@ function cardSheetHtml(sl, x) {
+     : '<button class="btn primary" data-a="cardpick" id="card-add">Add to a Table</button>';
+   return picHtml(sl, x) + '<div class="stack" style="gap:6px"><span class="label">Grade · ✓ Could Be Bought at Your Ask</span><div class="gradepick" id="card-gks">' +
+       ((o && o.gs) || []).map(g => '<button class="' + (g.gk === sl.gk ? 'on' : '') + '" data-a="cardgk" data-v="' + g.gk + '">' + esc(gkLabel(g.gk)) + (g.ok ? ' ✓' : '') + '</button>').join('') + '</div></div>' +
+-    rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' + salesCard(sl, x) +
+-    priceCard(sl, x, stripHtml(v)) +
++    rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
++    priceCard(sl, x, stripHtml(v)) + salesCard(sl, x) +
+     add + pricesCard(sl, x) + sellCard(sl, x) + pkCard(sl, x);
+ }
+ function cardAddTo(id) {                                   // the slab on the table: no cert, so no scans.csv, no cert page and no eBay check
+diff --git a/page/app/sw.js b/page/app/sw.js
+index c1ae1c3..7d55f17 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -3,7 +3,7 @@
+    The card data (data.bin) and the slabs' own sales (certsales.bin): asked for with ?c=1 (the app's start, 2026-12-23) the
+    copy on the phone at once, when there is one; asked for plainly, the network when it answers within 6 seconds, else that
+    copy. An answer from the phone's copy says so (x-ssc-kept), so the app knows a newer file may still be out there. */
+-const CACHE = 'ssc-v103';
++const CACHE = 'ssc-v104';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ const DATA = ['data.bin', 'certsales.bin'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

@@ -7143,6 +7143,12 @@ and the site password once), and the old screen's two other jobs kept as small b
   (those slabs still rose, about 3% less than Passes in the same month), Group Ran Up is the strong one (-3.3%, 33% made money).
   THE KINDS STAY BUILT ON SALE PRICES (each month's middle sale, close to the CL price), not on CL values: "I wanted it to be built
   on CL price ... we can keep that as is".
+- **THE VENDOR'S PRICE ABOVE LAST 5 SALES, ONE LINK TO CARD LADDER (2026-12-26, patch g145; phone app g83, sw.js ssc-v104; the phone only).** Brett: "move it so
+  that the vendor's price section is above the last 5 sales section"; "not for each of the 5 sales, but rather the link that kind of brings up the page and it shows
+  the 5 sales for that card". On a slab's page and a card's (slabHtml, cardSheetHtml): priceCard, then salesCard; nothing else moved, no figure changed. In Last 5
+  Sales, beside See the Full Names: See on Card Ladder (slBtns / clPage) = https://app.cardladder.com/profiles/<the card's page on file, data.bin card [5]>, the
+  website's own link (grClUrl). The address names the CARD, not a grade: no way to open it on one grade is known. No page on file = no link. A "Market Check"
+  line on Show (share of slabs sold 5%+ under their CL price, card-data research E191) was offered and Brett said no: do not build it. Test t19.js (28).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
