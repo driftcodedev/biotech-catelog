@@ -7183,6 +7183,18 @@ and the site password once), and the old screen's two other jobs kept as small b
   (3) SPECIFICATIONS stays as it is ("let's just keep specifications as it is") less CL Price vs Value and Total ROI; Kind ROI says "(At 10% Under)".
   Details: The 13 Kinds, ROI Per Slab (a box ROI Step by Step, the offer, the limit, the correction), Model Performance (its average and median rows measured again). Test g147_t1.js.
 
+- SALES FAR FROM THE CL PRICE, OUT OF THE FORECAST ALONE (2026-12-26, patch g148, phone g86, ssc-v107). Brett saw Show predict +$3,678
+  under Median of 5 and +$3,305 under the CL Value, while History has the CL Value ahead. Cause: Still to Find uses the average of every slab
+  that passes, and one line (Charizard #11 Evolutions PSA 9: CL price $176.25, last sales $204, $12, $12, $8, $8; 138 sold last month) stood
+  there at +624%; without it the median's average is 15.0%, not 20.1% (the CL Value's 19.3%). His word: "I would only like it applied to the
+  history as well as the predicted net in the shows tab. I do not want it applied to the [to-]buys and the cards themselves, because I
+  still may be able to purchase them at the card show for a good deal". So a sale under a quarter of the CL price or over 4 times it
+  (FAR, farSale) is passed over, the next one taking its place (fewer than two left: the CL value), in rowRho (Kinds' counts, Still to Find,
+  Investing; there a CL value under a quarter of the price is no gap either) and in hmdMid (History; its CL value had that guard already,
+  graded_forecast VALUE_JUNK). calc() - a slab's page, the Cards list, tables, buys, recorded shows - is unchanged, and a FOUND slab counts in
+  Predicted Net at its own figures. History, his kinds: Avg of 5 +17.8 -> +16.8%, Median +19.7 -> +18.0%, CL Value +21.5% as before
+  (DTP.ask / DTP.set.recent re-measured). The website is unchanged. Test: site/g148_t1.js; the full pool: e190/full_pred.py.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
