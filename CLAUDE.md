@@ -7195,6 +7195,16 @@ and the site password once), and the old screen's two other jobs kept as small b
   Predicted Net at its own figures. History, his kinds: Avg of 5 +17.8 -> +16.8%, Median +19.7 -> +18.0%, CL Value +21.5% as before
   (DTP.ask / DTP.set.recent re-measured). The website is unchanged. Test: site/g148_t1.js; the full pool: e190/full_pred.py.
 
+- **14.1% AS THE LAST QUICK BUTTON; HOW MANY SALES THE CL PRICE NEEDS; WHAT CARD LADDER'S INDEX IS (2026-12-26, patch g149; phone app g87, sw.js ssc-v108; the
+  phone only).** Brett: "The 14 should be, I believe, 14.1%"; "I'm not sure what the index means or how that number is gathered. Is it specific to set or era or what, or
+  the market?"; "How many sales does Hodges require? ... there should be like a table showing like the one that that has been chosen is enough". (1) chipsHtml: 6, 8, 10,
+  12, 14.1 - eBay's 13.25% taken on the buyer's 6.5% sales tax too (FEE); at 14.1% under, a sale at the same price breaks even. He calls it "state tax and eBay tax". (2)
+  Details page 1, two new boxes: How Many Sales It Needs (DT_NEED, card-data research E194, notes/33: 1 / 2 / 3 / 4 / 5 / 10 / 20 sales miss by 7.7 / 5.7 / 4.7 / 4.0 / 3.6 / 2.4
+  / 1.4%, off by 20%+ in 16.5 / 8.9 / 5.2 / 2.9 / 1.9 / 0.4 / 0.1%; the row of 3 marked Minimum; one odd sale still pulls a 3-sale price, not a 4-sale one; live: dtRest, the
+  share of his pool resting on 5+ / 3 sales, about 84% / 7%), in place of How the Number of Sales Matters; and What the Index Is (one per Pokemon, all its cards of every set,
+  era and grade; Card Ladder's white paper in our words; DT_IX: three Charizards and a Pikachu valued on Dec 20 off sales of Nov 30). THE CL PRICE'S RULE IS UNCHANGED (3
+  sales; 30, 60, 90 days): IF IT EVER CHANGES, CHANGE THE PAGE TOO. The first box's 0.3% became 0.4% (the larger run). Test t20.js (42).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
