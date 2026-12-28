@@ -1869,8 +1869,16 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     except Exception as e:                                   # noqa: BLE001
         print("scan index failed:", f"{type(e).__name__}: {e}")
     # the phone app's own small file (2026-11-09, Brett: "proceed to build app"): what a scanned slab needs, nothing more
+    spikes, spk = None, None
+    try:                                                    # THE SPIKE CHECK (2026-12-28): each row's level; a failure leaves the rows without it
+        spikes, spk, sres = spike_fields(doc, clk, prof_page, today_no)
+        print(f"spike check: {sres['n']['lines']:,} lines of {sres['n']['pages']:,} Card Ladder pages judged ({sres['n']['spikes']:,} spikes; {sres['n']['err']} failed) - "
+              f"the phone's rows: {spk['n'][2]:,} red, {spk['n'][1]:,} amber, {spk['n'][0]:,} clear; wave: {spk['wave']['red']:,} of {spk['wave']['n']:,} freshly read lines "
+              f"red for a spike reason ({100 * (spk['wave']['share'] or 0):.1f}%) -> {'ON (a red slab is no buy)' if spk['wave']['on'] else 'off'}")
+    except Exception as e:                                   # noqa: BLE001
+        print(f"spike check failed ({type(e).__name__}: {str(e)[:200]}); the phone's rows carry no level")
     try:
-        ad = app_doc(doc, pc, recent)
+        ad = app_doc(doc, pc, recent, spikes, spk)
         na = write_enc(os.path.join(out_dir, "app", "data.bin"), ad, key)
         nn = write_names(out_dir, recent, key)
         print(f"app: the last {cl_sales.RECENT_N} sales of {len(recent):,} slabs, {sum(1 for r_ in recent.values() for q in r_['l'] if q[2]):,} of them named, "
@@ -2124,7 +2132,7 @@ def sale_index(IX, name, L5, end, own=None):
     return [int(round(v * 100000)) for v in f] if any(v != 1.0 for v in f) else None
 
 
-def app_doc(doc, pc, recent=None):
+def app_doc(doc, pc, recent=None, spikes=None, spk=None):
     """The phone app's data (public/app/data.bin, the page's key): Slab Show Scanner looks a scanned slab up here.
     cards {pc id: [PC name, PC set, PC card number, PSA spec, CGC id, CL page, CL label, CL image, CL status, answer,
     PriceCharting's release date]} (answer: 1 Same card / 0 Not the same card / null; the release date, 2026-12-19: the
@@ -2133,7 +2141,9 @@ def app_doc(doc, pc, recent=None):
     the price check [tier, signs] or null, the eBay copies [at or under the price, up to 1.3x, the cheapest] or null, the
     slab's last 5 sales [days before the page's read, price, ...] newest first - a minus price: its name says another grade -
     or null (2026-12-25; the names themselves: app/names/n<card id % 128>.bin), nothing (kept for a phone record's own), what Card Ladder's index has done to
-    each of those sales by the read x 100000 - 0: not known; no field at all: nothing to move (every sale 14 days old or less) or no index]], a card's 12th field: the day its Card Ladder page was read,
+    each of those sales by the read x 100000 - 0: not known; no field at all: nothing to move (every sale 14 days old or less) or no index,
+    THE SPIKE CHECK (2026-12-28, spike_check.py app_row): [level 0 clear / 1 amber / 2 red, why, the run x100, ...] - no field at all: the line was not judged]],
+    spk: {t, wave {n, red, share, on}, n [clear, amber, red rows]} (on: spikes are widespread - a red slab is no buy at any price), a card's 12th field: the day its Card Ladder page was read,
     fc: the Forecast's odds tables ({"hold|level|cell": [mean, q, the range's low grid, its high grid, cases, months]}),
     lines, the market's level, month, model, the Chance's cap and each line's cell, flags and tie-breaker today (sig) -
     the same figures the website's Recording page uses (regime and an empty pct stay for an app still on the phone from
@@ -2156,13 +2166,17 @@ def app_doc(doc, pc, recent=None):
         at = lambda i: x[i] if len(x) > i else None
         cs = at(24) if c.get("cls") == "read" and not ns else None
         pcp = at(2) if at(2) is not None else ((at(18) or [None])[0] if at(18) else None)
-        rows.append([cid, x[1], cs[0] if cs else None, cs[1] if cs else None, cs[2] if cs else None,
-                     None if ns else at(25), None if ns else at(26), None if ns else at(8), pcp,
-                     at(4) if at(4) is not None else at(21), None if ns else at(6),
-                     at(27)[:2] if (cs and at(27)) else None,    # 11: the price check [tier, signs] (cl_sales.py PRICE CHECKS)
-                     at(28)[:3] if (cs and at(28)) else None,   # 12: eBay copies [at or under the price, up to 1.3x, the cheapest] (2026-12-19)
-                     [v for q in rc["l"] for v in (q[0], -q[1] if q[3] else q[1])] if (cs and rc.get("l")) else None]   # 13: the last 5 sales
-                    + ([None, rc["x"]] if (cs and rc.get("x")) else []))   # 15: what the index has done to each since (14: a phone record's own)
+        row = ([cid, x[1], cs[0] if cs else None, cs[1] if cs else None, cs[2] if cs else None,
+                None if ns else at(25), None if ns else at(26), None if ns else at(8), pcp,
+                at(4) if at(4) is not None else at(21), None if ns else at(6),
+                at(27)[:2] if (cs and at(27)) else None,    # 11: the price check [tier, signs] (cl_sales.py PRICE CHECKS)
+                at(28)[:3] if (cs and at(28)) else None,   # 12: eBay copies [at or under the price, up to 1.3x, the cheapest] (2026-12-19)
+                [v for q in rc["l"] for v in (q[0], -q[1] if q[3] else q[1])] if (cs and rc.get("l")) else None]   # 13: the last 5 sales
+               + ([None, rc["x"]] if (cs and rc.get("x")) else []))   # 15: what the index has done to each since (14: a phone record's own)
+        sp_ = (spikes or {}).get((cid, int(x[1]))) if cs else None
+        if sp_ is not None:                                 # 16: the spike check (spike_check.app_row)
+            row += [None] * (16 - len(row)) + [sp_]
+        rows.append(row)
         if str(cid) not in cards:
             nm, st, rel = names.get(cid, ("", "", ""))
             cl = c.get("cl") or [None] * 7
@@ -2171,10 +2185,41 @@ def app_doc(doc, pc, recent=None):
                                (c.get("ma") or {}).get("v"), rel, rc.get("rd") or ""]
         elif rc.get("rd") and not cards[str(cid)][11]:
             cards[str(cid)][11] = rc["rd"]
-    return {"v": 1, "built": doc.get("built"), "lastm": doc.get("lastm"), "gk": doc.get("gk"), "cards": cards, "rows": rows,
+    return {"v": 1, "built": doc.get("built"), "lastm": doc.get("lastm"), "gk": doc.get("gk"), "cards": cards, "rows": rows, "spk": spk,
             "fc": {"model": fc.get("model"), "v": fc.get("v"), "month": fc.get("month"), "qs": fc.get("qs"), "lines": fc.get("lines"),
                    "regime": fc.get("regime"), "level": fc.get("level"), "cells": fc.get("cells"), "cap": fc.get("cap"),
                    "tables": tabs, "sig": fc.get("sig") or {}, "pct": fc.get("pct") or {}, "st": fc.get("st"), "wk": fc.get("wk")} if tabs else None}
+
+
+def spike_fields(doc, pages, prof_page, today_no):
+    """THE SPIKE CHECK for the phone (2026-12-28, spike_check.py: is a slab's CL price standing on a spike that may not hold?).
+    pages: every Card Ladder page's sales ({page: cl_sales.load()'s page}, keyed as cl_page), prof_page: the profile summaries
+    by page (set, card name, year). -> ({(card id, grade index): the row's field 16}, the app doc's "spk", the module's own
+    result). The set rule is red only in the newer eras' kinds, so a row's level is settled here with its kind (doc.fc.sig)."""
+    import spike_check
+    cards, fc = doc.get("cards") or {}, doc.get("fc") or {}
+    eras = {}
+    for c in cards.values():                                # the site's own era of the card on the Card Ladder side, by page
+        e_ = str((c.get("era") or ["", ""])[1] or "")
+        if c.get("pid") and e_:
+            eras.setdefault(cl_page(c["pid"]), e_)
+    res = spike_check.run(pages, spike_check.page_meta(prof_page, eras), today_no)
+    li = {l: str(i) for i, l in enumerate(fc.get("lines") or [])}
+    cells, sig = fc.get("cells") or [], fc.get("sig") or {}
+    out, n = {}, [0, 0, 0]
+    for x in doc.get("rows") or []:
+        cid, gi = int(x[0]), int(x[1])
+        c = cards.get(str(cid)) or {}
+        if c.get("cls") != "read" or (c.get("ma") or {}).get("v") == 0 or len(x) <= 24 or not x[24] or x[24][0] is None:
+            continue                                        # only a row with a Card Ladder price of its own
+        rec = res["lines"].get((cl_page(c.get("pid")), GK[gi]))
+        if rec is None:
+            continue
+        code = (sig.get(str(cid)) or {}).get(li.get(GK[gi], ""))
+        k_ = (int(code) >> 10) & 15 if code is not None else -1
+        out[(cid, gi)] = spike_check.app_row(rec, cells[k_] if 0 <= k_ < len(cells) else None)
+        n[out[(cid, gi)][0]] += 1
+    return out, {"t": doc.get("built"), "wave": res["wave"], "n": n}, res
 
 
 NAME_FILES = 128                                            # the sale names, a file for every card id % 128 (the phone fetches one when a slab is opened)

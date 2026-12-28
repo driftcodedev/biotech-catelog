@@ -7224,6 +7224,40 @@ and the site password once), and the old screen's two other jobs kept as small b
   out; not on a sample, not in a recorded show. Details > Detecting Fraud: Deep Discounts. Tests: site/g150_t1.js; measurements
   site/e194_marks.js, e195_bases.js, e195_slope.js, e195_weights.js (card-data research scripts).
 
+- **THE SPIKE CHECK, PART 1: THE CALCULATION IN THE SITE BUILD (2026-12-28; spike_check.py, graded_site.py; the phone's screens come as g151 / g89).**
+  Brett, over a Lapras EX #99 PSA 9 (Most You Can Pay $1,757, last sale $1,325): "I thought we were protecting against this ... We need a
+  protective measure, not just against Lapras, but all cards"; he wants spikes caught on the way up and down, and not too much blocked.
+  Researched in four passes (card-data research E196 - E201, notes 35 - 40), explained to him as three questions and three lights; then:
+  "That makes sense please integrate this change into the build and details. Will opus be able to carry this build out? As to save data."
+  Answered: partly - the calculation (this entry) by Fable, the screens and the Details page from a written brief (/home/claude/brief-g151).
+  spike_check.py (its docstring has the rules, number for number note 40's): for every PSA / CGC line of every Card Ladder page, AS OF THE
+  PAGE'S READ DAY and at eight weekly looks before it: (1) DID THE PRICE JUMP - run = the CL price over the middle of its sales of 3 - 6
+  months before; 1.5x = a spike; (2) DID ITS PEERS JUMP TOO - the card's other grades, its set, its Pokemon, its era (each "last 60 days
+  against 3 - 6 months before"; the middle of the four = its peers); (3) IS IT PROVEN - 3+ sales at 1.4x the old level, the first over 30
+  days ago, the newest 3 sales at 90%+ of the CL price, not priced at or above the next grade up. RED: 2x its other grades, or 2x its
+  peers, or doubled with the newest 3 sales under 95%, or 3+ warning signs, or not proven and 1.5x beyond its peers; and the SET RULE in the
+  newer eras' kinds (up 1.3x while the other cards of its set fell 5%+ last month). AMBER: 1.5x beyond its peers or other grades, not
+  proven and 1.25x beyond, newest 3 sales under 90%; WAS RED at one of its last eight weekly looks; an EARLY JUMP (25%+ on the month before
+  and beyond its peers' month, a high sale under 30 days old); the set rule in the older eras' kinds. The Pokemon is the card's name on its
+  Card Ladder page (cl_sales.poke_name; the research had Card Ladder's index id for under half the pages - measured: 1% of past line-dates
+  change level, the results are the same). graded_site.spike_fields (inside try / except, about a minute) settles the set rule with each
+  row's kind (doc.fc.sig) and app_doc writes it into app/data.bin: ROW FIELD 16 = [level 0 / 1 / 2, why (bits: spike_check.WHY), the run
+  x100, its peers' run x100, other grades, set, Pokemon, era (x100), the newest 3 sales over the CL price x100, high sales in 90 days,
+  days since the first, the CL price over the month before x100, its set's last month x100, weeks since it was last red, halfway back to
+  its peers over the CL price x1000, the average of its last 4 sales over the CL price x1000] (a clear line that is no spike: the first
+  three; no field: not judged), and the doc's "spk" = {t, wave {n, red, share, on}, n [clear, amber, red rows]}. THE WAVE: of the priced
+  lines ($50 - 5,000) on pages read in the last 21 days, the share red for a spike reason; 9%+ (1,000+ lines) = on. Build log: "spike
+  check: ...". CHECKED: on the weekly grid the module gives the research panel's level on all 15,173 comparable lines (plus 95 more
+  "was red" ambers the panel's sampling could not see); on card-data of 23 Dec at his minimums 236 red and 711 amber of 4,718 lines read
+  since 3 Dec (the research: 233 / 691 of 4,783); the wave reads 12.5% - ON, as on every weekly date since October. THE PHONE (page/app,
+  not published yet): spikeGo lowers what a slab is expected to sell for - amber 10%; red the lowest of 15% lower, halfway back to its
+  peers and the average of its last 4 sales with the kind's rise taken out - so the Chance, Total ROI and Most You Can Pay follow (the
+  Lapras: about $1,210 at a 10% Min ROI); in a wave a red slab is no buy at any price unless "Count It at the Lower Limit" is tapped on it
+  (sl.spOk). WHAT THE RESEARCH MEASURED (34,587 past would-be buys): at his ask red made money 37%, amber 56%, clear 69%; at each
+  level's own limit 70 / 65 / 61%; forward test (dates nothing was tuned on): red 69% fell 25%+ in a month, amber 29%, clear 7.5%; 93%
+  of collapses were flagged at or before their peak, 15% of the spikes that held were ever red. NOT DONE: History's replay does not use
+  the levels (the replay file holds none); the website's Forecast page is unchanged. A phone app from before g89 ignores the new field.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
