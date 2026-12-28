@@ -7322,6 +7322,15 @@ and the site password once), and the old screen's two other jobs kept as small b
   reader leaves its results was asked and is open. The nightly run in his Chrome keeps its own list (make_refresh.py) and
   does not read cl.csv. The research before it (the funnel, staleness, the kinds over a 2-month hold on CL value and CL
   price, why Min ROI should not steer collection): card-data data/cardladder/priority/README.md.
+  THE SAME EVENING THE LIST'S MINIMUM PRICE BECAME $100 (Brett, to bring a day's reading under 2,000 pages: "I say we raise
+  minimum to $100"; he had first asked about leaving out negative-ROI slabs - about 1,850 pages would stay, but a negative
+  page has a positive slab within a week 52% of the time -, about dropping the kinds that lose at 10% under CL price - New and
+  CGC Newer, 2,428 pages left, since only 3 pages hold CGC Newer alone -, and about $75 - 2,228). All 13 kinds stay: 1,963
+  pages by the phone's count, 2,043 by the list's own (cl_daily.py BAND 100 - 5,000; the flag's and the net's lower ends 90
+  and 80). The phone's Show range is its own setting and was not touched. Because the list runs a little over 2,000 rows a
+  day (2,603 that evening with weeks-old reads; about 2,100 once read daily), its rows are in this order: pool pages with a
+  new PriceCharting sale since their read (most first), "pricecharting", "new", "near", and LAST the pool pages with no
+  PriceCharting sale since their read (oldest read first, so they take turns). card-data priority README sections 10 and 11.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
