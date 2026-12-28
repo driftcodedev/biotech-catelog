@@ -7224,7 +7224,7 @@ and the site password once), and the old screen's two other jobs kept as small b
   out; not on a sample, not in a recorded show. Details > Detecting Fraud: Deep Discounts. Tests: site/g150_t1.js; measurements
   site/e194_marks.js, e195_bases.js, e195_slope.js, e195_weights.js (card-data research scripts).
 
-- **THE SPIKE CHECK, PART 1: THE CALCULATION IN THE SITE BUILD (2026-12-28; spike_check.py, graded_site.py; the phone's screens come as g151 / g89).**
+- **THE SPIKE CHECK, PART 1: THE CALCULATION IN THE SITE BUILD (2026-12-28; spike_check.py, graded_site.py; the phone's screens came as g152 / g90, next entry but one).**
   Brett, over a Lapras EX #99 PSA 9 (Most You Can Pay $1,757, last sale $1,325): "I thought we were protecting against this ... We need a
   protective measure, not just against Lapras, but all cards"; he wants spikes caught on the way up and down, and not too much blocked.
   Researched in four passes (card-data research E196 - E201, notes 35 - 40), explained to him as three questions and three lights; then:
@@ -7256,7 +7256,7 @@ and the site password once), and the old screen's two other jobs kept as small b
   (sl.spOk). WHAT THE RESEARCH MEASURED (34,587 past would-be buys): at his ask red made money 37%, amber 56%, clear 69%; at each
   level's own limit 70 / 65 / 61%; forward test (dates nothing was tuned on): red 69% fell 25%+ in a month, amber 29%, clear 7.5%; 93%
   of collapses were flagged at or before their peak, 15% of the spikes that held were ever red. NOT DONE: History's replay does not use
-  the levels (the replay file holds none); the website's Forecast page is unchanged. A phone app from before g89 ignores the new field.
+  the levels (the replay file holds none); the website's Forecast page is unchanged. A phone app from before g90 ignores the new field.
 
 - **DETAILS > THE 13 KINDS: BEYOND HISTORY (g151, phone g89 / ssc-v110, 2026-12-27).** Brett asked what "Not Beyond History" is and why it is there,
   had the rule measured (card-data research E202, note 41: keep it - his plan at 2 months +19.0% with it, +18.5% without; at 3 months +27.0 / +30.7%;
@@ -7265,6 +7265,37 @@ and the site password once), and the old screen's two other jobs kept as small b
   and in History, the eras beyond history today (fc.level.beyond, live), why, October as the example, what it cost. DTK4 stands still: re-score
   October 2026 once January 2027's sales are in (E202's scripts) and change it there. The rule itself is unchanged; a narrower one ("the era about
   doubled") would have kept only October out, but that is one case - not built.
+- **THE SPIKE CHECK, PART 2: THE SCREENS AND THE DETAILS PAGE (2026-12-28, patch g152; phone app g90, sw.js ssc-v111; the phone only).**
+  Built by Opus from /home/claude/brief-g151/BRIEF.md (Brett: "build from the brief"; another chat had taken g151 / g89 meanwhile). As
+  briefed: red is no buy while spikes are widespread, with the button. app.js THE SPIKE CHECK block (spOf, spLevel, spWave, spikeGo, spOk,
+  spOut, SP_AMBER 0.90, SP_RED 0.85; calc: x.sp, x.spl, x.go0 = the expected sale before the check, x.spK = the kind's middle rise, x.go
+  lowered) and its screens: spFacts (the field read out; for red which of the three prices won: a 15% lower, b halfway back, c its last 4
+  with the rise taken out), spStep, spHow (the plain-words explanation, one sentence per reason bit set), spCard = the section "Spike Check"
+  (.sec-sp, coral; only amber and red, not on invented sample prices): tag Amber / Red / Red · No Buy Now / You Counted It; tiles CL Price
+  Jump and Expected to Sell For; three boxes - Did the Price Jump? (Yes / A Little / No + the multiple; CL Price Now, 3-6 Months Ago), Did
+  Similar Cards Jump Too? (No / Partly / Yes / In Step; Beyond Similar Cards or Beyond Its Other Grades, then This Grade, Its Other Grades,
+  Its Set, Its Pokemon, Its Era, Similar Cards (Middle) - a figure not known is left out), Is the New Price Proven? (Newest 3 Sales · Needs
+  90%+, High Sales in 90 Days · Needs 3+, First High Sale · Needs 30+, Next Grade Up when priced at or above it); Other Warnings (was red N
+  weeks ago, jumped X% on the month before, up 1.3x while its set fell); Effect on Your Buys; "Judged as of <day> · N Days Ago" when the
+  card's page was read 14+ days ago; What Does This Mean? (UI.spHow); Count It at the Lower Limit / Undo (sl.spOk, only red in a wave,
+  never on a card's page from Cards). spRow = Specifications' line for a clear slab ("Not Judged · Too Few Sales", "Clear · 1.10x in 3-6
+  Months", "Clear · 1.98x, With Similar Cards", "Clear · 1.83x, Proven"; none when the card data predates the check). Also: Price Check's
+  tile and explanation name the spike cut apart from its own; ROI Step by Step has a step "Spike Check (Red | Amber)" (the steps still add
+  to the cent); a row on Tables / Buys says "Spike · Red | Amber" (a red one in a wave: "Kept Out", dimmed); the Cards list's grade tags a
+  "Spike"; Buys "N Slabs Kept Out · Red Spike"; the strip "Not in Your Buys · Red Spike"; records keep spOk (REC_KEYS) and 'spok' works on
+  a recorded slab. DETAILS, page 3 "Price Spikes" (dtSpike, after Detecting Fraud): The Problem (the Lapras), The Three Questions, The
+  Three Lights, What Red Does to the Price (the Lapras's real field through goingOf / spikeGo with no rise: $2,102.71 expected before,
+  15% lower $1,787.30, halfway back $1,900.80, last 4 $1,557.43 -> Most You Can Pay $1,210, DTS_EX), How It Did on Past Buys, Tested on New
+  Dates, Caught Before the Fall, When Spikes Are Widespread (LIVE: D.spk.wave and dtSpNow - your pool by light, each card x grade once,
+  $50-5,000, your sales minimums), What It Cannot Do. Corrections elsewhere: Detecting Fraud (a row "Price Lifted by High Sales · Spike
+  Check" and a link to the page), ROI Per Slab (one sentence: the Spike Check lowers the expected price first), Model Performance (What Does
+  Not Change It: past months have no lights). NOT CHANGED, as briefed: the CL price's rule, the 25%, History's replay, the website. "What
+  the Index Is" (page 1) still says one index per Pokemon - Card Ladder has ~190; still open. IF spike_check.py's RULES OR spikeGo's CUTS
+  CHANGE, CHANGE spHow, spCard's answers AND THE DETAILS PAGE TOO. TESTS (stand-in data and door, nothing sent): /home/claude/work/g89t
+  t_core.js (19: the arithmetic; without the field every figure as g89) and t_scr.js (70: without the field every slab page, tab and
+  Details page as g89 word for word but for the three corrections; every light and bit on real fields; the wave, the button, the strip,
+  Buys; ROI steps to the cent; Details' figures from the app's own code and the live lines at two settings; one-line rows, the strip and
+  the Details page at 440 / 412 / 393 / 360 / 320 px; capitals). Screenshots there: sp_*.png, b_*.png, dts_*.png.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
