@@ -500,7 +500,7 @@ select.input{padding:0 8px;min-width:0;flex:1}
 @media (max-width:340px){.dt .label{letter-spacing:.02em}.dth{font-size:14px}.dttab>*{font-size:12.5px;padding:9px 3px}.dtgrid{font-size:11.5px;gap:3px}.dtform{font-size:14px;gap:4px 6px}.dt-v .dtform{font-size:11px;gap:4px}.dt-v .frac{font-size:10.5px}.dt-p .dth,.dt-v .dth{font-size:13px}.dtconf span{font-size:10px}.dtsplit{gap:6px;font-size:12px}}
 /* Details, page 2: Detecting Fraud (g69) - the sections in the colours the app gives the same things on a slab's page */
 .dt-s{--sc:167,139,250}.dt-e{--sc:226,126,176}
-.dt-sp{--sc:238,128,98}
+.dt-sp{--sc:238,128,98}.dt-cl{--sc:244,190,84}.dt-cl .dtrec>:nth-child(odd){white-space:normal}
 .dtqs{display:flex;flex-direction:column;gap:0}.dtq{padding:10px 0;border-bottom:1px solid #222A35;display:flex;flex-direction:column;gap:3px}.dtq:first-child{padding-top:2px}.dtq:last-child{border-bottom:0;padding-bottom:2px}
 .dtq>b{font:600 14.5px 'Space Grotesk',Inter,sans-serif;color:var(--tx)}.dt .dtq .dtqa{font-size:13px;color:var(--mu)}.dtq .dtqa span{font-weight:600}
 .dtli>b.up{color:var(--grt);filter:none}.dtli>b.am{color:#F3CF85;filter:none}.dtli>b.dn{color:var(--rdt);filter:none}.dt .dtli p b.am{color:#F3CF85}
