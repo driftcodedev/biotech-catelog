@@ -7297,6 +7297,32 @@ and the site password once), and the old screen's two other jobs kept as small b
   Buys; ROI steps to the cent; Details' figures from the app's own code and the live lines at two settings; one-line rows, the strip and
   the Details page at 440 / 412 / 393 / 360 / 320 px; capitals). Screenshots there: sp_*.png, b_*.png, dts_*.png.
 
+- **CL.CSV, THE CARD LADDER PAGES TO READ EVERY DAY (2026-12-28; card-data only, nothing on the site or the phone).** Brett
+  is getting a reader of his own from another chat (about 3,000 pages a day) and decided: "we don't even need the card ladder
+  prioritization button ... We can simply have it evaluate all 13 kinds. Every day. All 13 kinds that meet our 50 to 5,000
+  range and our sold last month, sold last year range. So please update the CSV to include links to those ... reference price
+  charting ... new cards that reach our sales minimum ... go into that CSV automatically". card-data data/cl/cl.csv is that
+  list (3,216 pages that day), first column exactly scans.csv's ("Cert ID", one =HYPERLINK cell to
+  app.cardladder.com/profiles/<pid>), then card, pricecharting_id, why, slabs, sales_12m, last_read, pc_sales_since_read; rows
+  in READING ORDER: why "pool" 2,648 (a PSA / CGC grade with CL price $50 - 5,000, 48+ sales in the 12 months to the page's
+  last read, 3+ "last month" read three ways - no kind, market or ROI rule; most new PriceCharting sales since the read
+  first), "pricecharting" 154 (not in the pool at its last read, but Card Ladder's count + 1.5 x PriceCharting's PSA / CGC
+  sales since >= 44 a year, a new sale needed), "near" 414 (the net: a grade with 36+ a year, page read 14+ days ago; ~900
+  pages, each back every 14 days), "new" 0 (a card never read, or with no page but a known PSA number -> /profiles/psa-<spec>;
+  PriceCharting alone, 3+ last month, 24+ a year). MADE ONCE A DAY BY ITSELF: card-data tools/cl/cl_daily.py maybe(), called at
+  the end of tools/clingest/build_ids.py in every Card Ladder ingest, first run from 11:00 UTC; it stages data/cl itself on
+  Actions (no workflow change); data/cl/cl_made.json = the day and the counts. THE TEST (card-data
+  data/cardladder/priority/newrule_test*.py, README section 9): PriceCharting alone finds 55 - 70% of the pages that newly meet
+  the rule with one flag in eight right (its record holds about a third of Card Ladder's yearly sales of a slab); the built
+  rule 70 - 86% with a third right; nearly all it misses are "near" pages. data/cl/cl_all.csv = every page on file (15,969;
+  it was cl.csv for a day; tools/cl/cl_links.py, by hand, needs data/cardladder/sales/); cl_public_key.csv = Card Ladder's
+  public ids (about one in six on our sales is another card's - read its check column). WHAT TO KNOW: a page's last_read
+  moves only when a read of it is filed in card-data data/cardladder/lines/ (today only the nightly run through card-inbox
+  and the ingest) - reads that do not reach card-data leave the list and the app's prices as they are; where Brett's new
+  reader leaves its results was asked and is open. The nightly run in his Chrome keeps its own list (make_refresh.py) and
+  does not read cl.csv. The research before it (the funnel, staleness, the kinds over a 2-month hold on CL value and CL
+  price, why Min ROI should not steer collection): card-data data/cardladder/priority/README.md.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
