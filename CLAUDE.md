@@ -7258,6 +7258,14 @@ and the site password once), and the old screen's two other jobs kept as small b
   of collapses were flagged at or before their peak, 15% of the spikes that held were ever red. NOT DONE: History's replay does not use
   the levels (the replay file holds none); the website's Forecast page is unchanged. A phone app from before g89 ignores the new field.
 
+- **DETAILS > THE 13 KINDS: BEYOND HISTORY (g151, phone g89 / ssc-v110, 2026-12-27).** Brett asked what "Not Beyond History" is and why it is there,
+  had the rule measured (card-data research E202, note 41: keep it - his plan at 2 months +19.0% with it, +18.5% without; at 3 months +27.0 / +30.7%;
+  October 2026, the one top: 158 slabs left out, -13.8% so far against -3.2% for the kept), then: "add this in the details to the 13 Kinds section.
+  Explaining what not beyond history means and why it should be included". A box before How ROI Is Worked Out (dtKinds): the rule, what it does on a slab
+  and in History, the eras beyond history today (fc.level.beyond, live), why, October as the example, what it cost. DTK4 stands still: re-score
+  October 2026 once January 2027's sales are in (E202's scripts) and change it there. The rule itself is unchanged; a narrower one ("the era about
+  doubled") would have kept only October out, but that is one case - not built.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
