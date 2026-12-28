@@ -7338,6 +7338,20 @@ and the site password once), and the old screen's two other jobs kept as small b
   populations, values and sales. Only 29 cards keep their CGC slabs on a page not read (20 of them on PSA-only psa-<spec>
   pages), none with a CGC grade near the rule. Nothing to add to the list for CGC.
 
+- **DETAILS > CARD LADDER COLLECTOR (g153, 2026-12-28; phone app g91, ssc-v112).** Brett: "In the details section of the app,
+  please create a new page called Card Ladder Collector. In there, specify what range we're collecting, say how we're collecting
+  on all of the different kinds, estimate how many pages we have to scan ... every page has all of the CGC and PSA recent sales
+  for all grades ... card ladder current parameters ... like the time that we collect and then how quickly we collect ... where
+  we're going to put our links at, the file and the folder path". Page 10 of DETAILS (key clc, app.js dtCollector): What We
+  Collect, What One Page Holds, How Many Pages, All 13 Kinds (counted on the phone, dtClcKinds), Why Read Them Every Day
+  (card-data priority README section 2, every kind), How New Cards Get In, The Reading Order, How We Collect Now, Card Ladder's
+  Limit, Where the Links Are, What to Know. ITS FIGURES ARE LIVE: card-data tools/cl/cl_daily.py collector() writes
+  data/cardladder/collector.json with the daily list (the run's settings are read off tools/clingest/browser's own code),
+  graded_site.py load_collector() puts it into app/data.bin as "clc". The limit section's rows and text are in cl_daily.py
+  LIMIT, in the private repo, because page/app is public: CHANGE THEM THERE, and keep them out of this file. Without D.clc the
+  counts say they come with the next update; locked, that the app must be unlocked. Changing the list's price range or minimums
+  in cl_daily.py changes the page by itself.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get

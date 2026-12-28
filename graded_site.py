@@ -1878,7 +1878,7 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     except Exception as e:                                   # noqa: BLE001
         print(f"spike check failed ({type(e).__name__}: {str(e)[:200]}); the phone's rows carry no level")
     try:
-        ad = app_doc(doc, pc, recent, spikes, spk)
+        ad = app_doc(doc, pc, recent, spikes, spk, load_collector(cd))
         na = write_enc(os.path.join(out_dir, "app", "data.bin"), ad, key)
         nn = write_names(out_dir, recent, key)
         print(f"app: the last {cl_sales.RECENT_N} sales of {len(recent):,} slabs, {sum(1 for r_ in recent.values() for q in r_['l'] if q[2]):,} of them named, "
@@ -2132,7 +2132,7 @@ def sale_index(IX, name, L5, end, own=None):
     return [int(round(v * 100000)) for v in f] if any(v != 1.0 for v in f) else None
 
 
-def app_doc(doc, pc, recent=None, spikes=None, spk=None):
+def app_doc(doc, pc, recent=None, spikes=None, spk=None, clc=None):
     """The phone app's data (public/app/data.bin, the page's key): Slab Show Scanner looks a scanned slab up here.
     cards {pc id: [PC name, PC set, PC card number, PSA spec, CGC id, CL page, CL label, CL image, CL status, answer,
     PriceCharting's release date]} (answer: 1 Same card / 0 Not the same card / null; the release date, 2026-12-19: the
@@ -2144,6 +2144,8 @@ def app_doc(doc, pc, recent=None, spikes=None, spk=None):
     each of those sales by the read x 100000 - 0: not known; no field at all: nothing to move (every sale 14 days old or less) or no index,
     THE SPIKE CHECK (2026-12-28, spike_check.py app_row): [level 0 clear / 1 amber / 2 red, why, the run x100, ...] - no field at all: the line was not judged]],
     spk: {t, wave {n, red, share, on}, n [clear, amber, red rows]} (on: spikes are widespread - a red slab is no buy at any price), a card's 12th field: the day its Card Ladder page was read,
+    clc: card-data cardladder/collector.json (tools/cl/cl_daily.py: the daily list of Card Ladder pages, the run's settings, the
+    account limit; Details > Card Ladder Collector, 2026-12-28) - in here, not in the app's code, because that code is public,
     fc: the Forecast's odds tables ({"hold|level|cell": [mean, q, the range's low grid, its high grid, cases, months]}),
     lines, the market's level, month, model, the Chance's cap and each line's cell, flags and tie-breaker today (sig) -
     the same figures the website's Recording page uses (regime and an empty pct stay for an app still on the phone from
@@ -2185,10 +2187,20 @@ def app_doc(doc, pc, recent=None, spikes=None, spk=None):
                                (c.get("ma") or {}).get("v"), rel, rc.get("rd") or ""]
         elif rc.get("rd") and not cards[str(cid)][11]:
             cards[str(cid)][11] = rc["rd"]
-    return {"v": 1, "built": doc.get("built"), "lastm": doc.get("lastm"), "gk": doc.get("gk"), "cards": cards, "rows": rows, "spk": spk,
+    return {"v": 1, "built": doc.get("built"), "lastm": doc.get("lastm"), "gk": doc.get("gk"), "cards": cards, "rows": rows, "spk": spk, "clc": clc,
             "fc": {"model": fc.get("model"), "v": fc.get("v"), "month": fc.get("month"), "qs": fc.get("qs"), "lines": fc.get("lines"),
                    "regime": fc.get("regime"), "level": fc.get("level"), "cells": fc.get("cells"), "cap": fc.get("cap"),
                    "tables": tabs, "sig": fc.get("sig") or {}, "pct": fc.get("pct") or {}, "st": fc.get("st"), "wk": fc.get("wk")} if tabs else None}
+
+
+def load_collector(cd):
+    """card-data cardladder/collector.json (what Details > Card Ladder Collector shows on the phone), or None."""
+    try:
+        with open(os.path.join(cd, "cardladder", "collector.json"), encoding="utf-8") as f:
+            o = json.load(f)
+        return o if isinstance(o, dict) and o.get("day") else None
+    except (OSError, ValueError):
+        return None
 
 
 def spike_fields(doc, pages, prof_page, today_no):
