@@ -7361,6 +7361,11 @@ and the site password once), and the old screen's two other jobs kept as small b
   keep:<name>, re-reads of a card as changes from the read before (checked before use); no Clear button. open_reads.py opens
   reads outside Chrome; a page opens as cl_ingest.py's "profile_raw". Nothing takes its records into card-data yet.
 
+- **THE NIGHTLY CARD LADDER RUN IN THE BROWSER IS PAUSED SINCE 2026-12-28.** Brett: "let's just not run our card ladder through
+  browser at this moment anymore. We'll just put it on pause. Don't remove the files." He is collecting another way now. No
+  evening / night / morning checks, no restarts of the two tabs until he asks. All the code stays (card-data tools/clingest);
+  the hourly ingest keeps running, because it also makes data/cl/cl.csv every morning.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
