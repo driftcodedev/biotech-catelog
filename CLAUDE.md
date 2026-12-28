@@ -7360,6 +7360,13 @@ and the site password once), and the old screen's two other jobs kept as small b
   read it); opens nothing, requests nothing. records = {name: record}, always whole; a copy of every read for good under
   keep:<name>, re-reads of a card as changes from the read before (checked before use); no Clear button. open_reads.py opens
   reads outside Chrome; a page opens as cl_ingest.py's "profile_raw". Nothing takes its records into card-data yet.
+  FIRST TEST (2026-12-28 23:17 UTC): another chat of Brett's opens the pages and uploads each record as one file to
+  driftcodedev/scan-results, folder cl/ (<record name>_<upload ms>.json, 42-747 KB). Five of five were good reads (right cards,
+  sales to that day, 30 s apart) and went through card-data's cl_lines.add on a scratch copy: last read Dec 7/9 -> Dec 28,
+  2,293 new PSA / CGC sales. Card Ladder's cut-off now lands just under 10,000 sales (9,893, 9,851), so "capped" (>= 10,000)
+  says false on a cut-off page - the ingest guards itself; fix it with the intake. The intake itself (scan-results/cl ->
+  card-data, daily) is not built and needs Brett's OK to read cl/ regularly. The copy of the extension in
+  driftcodedev/results-links (top-level cl-reader, his one-time yes) is updated only after asking him again.
 
 - **THE NIGHTLY CARD LADDER RUN IN THE BROWSER IS PAUSED SINCE 2026-12-28.** Brett: "let's just not run our card ladder through
   browser at this moment anymore. We'll just put it on pause. Don't remove the files." He is collecting another way now. No
