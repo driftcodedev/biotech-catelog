@@ -411,6 +411,14 @@ select.input{padding:0 8px;min-width:0;flex:1}
 
 /* the Price Check, a section like the three above (2026-12-24, g60): amber, each sign a small box of facts */
 .sec-pk{--sc:242,184,75;--sl:#F3CF85}
+/* THE SPIKE CHECK (g90): a coral of its own, between Price Check's amber and eBay's rose; its answers bad (coral) or good (green); the stale-page line amber */
+.sec-sp{--sc:238,128,98;--sl:#F5B09C}
+.spans{flex:none;font:600 11px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;padding-left:8px}.spans.bad{color:#F5A08A}.spans.ok{color:var(--grt)}
+.sec-sp .kv .small{font-size:.87em}.sec-sp .kpi .s{white-space:nowrap}.sec-sp .kpis.two .v{margin-bottom:1px}.sec-sp .pksign .kv:only-of-type .k{color:#CBD4DE}
+.spstale{font-size:12.5px;color:#F7CB72;background:rgba(242,184,75,.08);border:1px solid #5A4520;border-radius:10px;padding:7px 10px}
+.rsp{font-weight:600}.rsp.sp1{color:#F7CB72}.rsp.sp2{color:#F5A08A}
+.gsp{font-style:normal;font-weight:700;margin-left:2px}.gsp.sp1{color:#F7CB72}.gsp.sp2{color:#F5A08A}
+@media (max-width:340px){.sec-sp .kpis.two .kpi{padding:10px 6px}.sec-sp .kpis.two .label{letter-spacing:-.035em}.sec-sp .pkname{font-size:12px}.spans{font-size:10px;letter-spacing:.02em;padding-left:6px}.sec-sp .kv{gap:6px}.sec-sp .kv .small{letter-spacing:-.01em}}
 .warnbox.deep{display:flex;flex-direction:column;gap:6px}.warnbox.deep p{margin:0}.warnbox.deep>b{font-size:14px;color:#FBD98E}.warnbox.deep .btn{align-self:flex-start}.warnbox.deep .sellexp{color:#E9D3A4}#sh-deep:empty{display:none}
 .pksign{border:1px solid var(--ln2);border-radius:12px;padding:4px 12px 2px;background:rgba(255,255,255,.015)}
 .pkhead{align-items:center;padding:8px 0 7px;border-bottom:1px solid #222A35}
@@ -492,6 +500,12 @@ select.input{padding:0 8px;min-width:0;flex:1}
 @media (max-width:340px){.dt .label{letter-spacing:.02em}.dth{font-size:14px}.dttab>*{font-size:12.5px;padding:9px 3px}.dtgrid{font-size:11.5px;gap:3px}.dtform{font-size:14px;gap:4px 6px}.dt-v .dtform{font-size:11px;gap:4px}.dt-v .frac{font-size:10.5px}.dt-p .dth,.dt-v .dth{font-size:13px}.dtconf span{font-size:10px}.dtsplit{gap:6px;font-size:12px}}
 /* Details, page 2: Detecting Fraud (g69) - the sections in the colours the app gives the same things on a slab's page */
 .dt-s{--sc:167,139,250}.dt-e{--sc:226,126,176}
+.dt-sp{--sc:238,128,98}
+.dtqs{display:flex;flex-direction:column;gap:0}.dtq{padding:10px 0;border-bottom:1px solid #222A35;display:flex;flex-direction:column;gap:3px}.dtq:first-child{padding-top:2px}.dtq:last-child{border-bottom:0;padding-bottom:2px}
+.dtq>b{font:600 14.5px 'Space Grotesk',Inter,sans-serif;color:var(--tx)}.dt .dtq .dtqa{font-size:13px;color:var(--mu)}.dtq .dtqa span{font-weight:600}
+.dtli>b.up{color:var(--grt);filter:none}.dtli>b.am{color:#F3CF85;filter:none}.dtli>b.dn{color:var(--rdt);filter:none}.dt .dtli p b.am{color:#F3CF85}
+.dtt .k.dn{color:var(--rdt);font-weight:600}.dtt .k.am{color:#F3CF85;font-weight:600}.dtt .k.up{color:var(--grt);font-weight:600}
+.dtlink{background:none;border:0;padding:0;margin:0;color:var(--blt);font:inherit;text-decoration:underline;cursor:pointer}
 .dt p b{color:var(--tx);font-weight:600}.dt .dtnote a{color:var(--blt)}
 .dtwho{display:grid;grid-template-columns:minmax(0,1fr) auto auto;font-size:13.5px}
 .dtwho>*{padding:8px 0;border-bottom:1px solid #222A35;white-space:nowrap;display:flex;align-items:center}.dtwho>:nth-last-child(-n+3){border-bottom:0;padding-bottom:2px}

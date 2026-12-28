@@ -514,7 +514,7 @@ const roiLow = x => roiTest() && !(x.roi != null && x.roi >= minRoiOf() - 1e-9);
 // a row's going price over its value (the app's goingOf, with no "price looks fine" of a slab's own): Total ROI = this x (1 + Kind ROI) - 1
 // (for the forecast only: without the sales far from the CL price, and a CL value under a quarter of it is no gap - SALES FAR FROM THE CL PRICE)
 const rowMark = pk => !pk ? '' : pk[1].some(q => PK_HI.has(q[0])) ? 'hi' : pk[1].some(q => PK_LO.has(q[0])) ? 'lo' : '';
-const rowRho = r => { const std = r[2], val = r[10] > 0 && !(r[10] < std / FAR) ? r[10] : std, q = rowAvg(r, recentN(), recentMed(), recentIdx(), std); return goingOf(std, q && cut2() ? q[0] : val, rowMark(r[11])) / (q ? q[0] : val); };   // its going price over what your ask is under
+const rowRho = (r, K) => { const std = r[2], val = r[10] > 0 && !(r[10] < std / FAR) ? r[10] : std, q = rowAvg(r, recentN(), recentMed(), recentIdx(), std); return spikeGo(goingOf(std, q && cut2() ? q[0] : val, rowMark(r[11])), spOf(r), std, K) / (q ? q[0] : val); };   // its going price (after the spike check's cut; K: its kind's middle move over the hold) over what your ask is under
 let KPEND_ON = false;
 const kMask = () => {                                     // the ticked kinds (a phone that came from By minimums: ticked from them first, once the odds are here)
   const s = S.settings;
@@ -522,9 +522,9 @@ const kMask = () => {                                     // the ticked kinds (a
   return (+s.kinds || 0) & 8191;
 };
 function kindCount() {                                    // the pool and each kind's slabs sold last month (kept until the minimums or the data change)
-  const s = S.settings, fc = D.fc, minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0), key = [minS, minS12, D.built, fc.month, D.rows.length, recentN(), recentMed(), recentIdx(), S.settings.cut].join('|');
+  const s = S.settings, fc = D.fc, minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0), key = [minS, minS12, D.built, fc.month, D.rows.length, recentN(), recentMed(), recentIdx(), S.settings.cut, s.hold, spWave() ? 1 : 0].join('|');
   if (KST.key === key && KST.cnt) return KST.cnt;
-  const seen = new Set(), by = {};
+  const seen = new Set(), by = {}, KM = {}, kOf = g => g in KM ? KM[g] : (KM[g] = midOf(fc, tabFor(fc, s.hold, g)) || 0), wave = spWave();
   let all = 0, band = 0, pool = 0;
   for (const r of D.rows) {
     const c = D.cards[String(r[0])]; if (!c || c[8] !== 'read') continue;
@@ -532,12 +532,12 @@ function kindCount() {                                    // the pool and each k
     const n = +r[7] || 0; all += n;
     const std = r[2]; if (std == null || std < KBAND[0] || std > KBAND[1]) continue;
     band += n;
-    if (n < minS || (minS12 > 0 && (r[5] || 0) < minS12) || pkOut(r[11])) continue;   // your sales minimums; not kept out for its price
+    if (n < minS || (minS12 > 0 && (r[5] || 0) < minS12) || pkOut(r[11]) || (wave && spLevel(r) === 2)) continue;   // your sales minimums; not kept out for its price, nor a red spike in a wave
     pool += n;
     const li = IDX.lines.indexOf(D.gk[r[1]]), sv = li >= 0 ? (fc.sig[String(r[0])] || {})[li] : null; if (sv == null) continue;
     const g = (sv >> 10) & 15, b = by[g] || (by[g] = {n: 0, s: 0, sb: 0, L: []});
     b.n++; b.s += n; if ((sv >> 14) & 256) b.sb += n;      // beyond the history: no chance, not counted
-    else if (n > 0) b.L.push([rowRho(r), n]);              // its going price over its value (or its last sales' average), and its slabs
+    else if (n > 0) b.L.push([rowRho(r, kOf(g)), n]);              // its going price over its value (or its last sales' average), and its slabs
   }
   // each kind's lines from the lowest going-price-over-value up, with the slabs (cw) and slabs x ratio (cr) added up so far:
   // what clears a minimum ROI, and how those slabs stand on average, is then one look-up (kindPass)
@@ -679,6 +679,9 @@ function calc(sl) {
   // SINCE g85 (Brett: "the CL price versus CL median only consider the 356 and the 388"): it moves toward what the CL box shows (x.tw) - the
   // average or the median picked, else the value - whichever box is green. settings.cut 2; a show recorded before keeps the value.
   x.tw = cut2() && x.sel === 'sales' ? x.mid : val; x.mark = markOf(sl, x); x.go = std != null ? goingOf(std, x.tw, x.mark) : null;
+  // THE SPIKE CHECK (g89): the row's level lowers what the slab is expected to sell for (x.go0: before it) - amber 10%, red further
+  x.sp = inv ? null : spOf(x.row); x.spl = x.sp ? x.sp[0] : 0; x.go0 = x.go;
+  if (x.spl && x.go != null) { const fc0 = D && D.fc, t0 = fc0 && x.cell != null && !(x.flags & 256) ? tabFor(fc0, h, x.cell) : null; x.spK = t0 ? midOf(fc0, t0) || 0 : 0; x.go = spikeGo(x.go, x.sp, std, x.spK); }
   x.dg = x.go == null || x.go === std || !(x.go > 0) || x.pay == null ? x.d : 1 - (x.pay + ship) / x.go;
   x.hasVendor = sl.vp != null || sl.vd != null;
   if (std == null) { x.chance = x.net = x.roi = null; return x; }
@@ -737,6 +740,32 @@ function goingOf(std, val, mark) {
   return std * (vs < 1 ? Math.pow(vs, goWay(vs, mark)) : 1) * (1 - goOff(mark));
 }
 const goCut = x => x.go != null && x.std > 0 && x.go < x.std * 0.9995;                           // assumed to sell under its CL price
+/* THE SPIKE CHECK (g89, 2026-12-28; the site build's spike_check.py; card-data research E196 - E201, notes 35 - 40). Brett, over a Lapras EX
+   whose Most You Can Pay read $1,757 with a last sale of $1,325: "We need a protective measure, not just against Lapras, but all cards".
+   A row's field 16 = [level 0 clear / 1 amber / 2 red, why (bits), the run x100, its peers' run x100, other grades, set, Pokemon, era (x100),
+   the newest 3 sales over the CL price x100, high sales in 90 days, days since the first, the CL price over the month before x100, its set's
+   last month x100, weeks since it was last red, halfway back to its peers over the CL price x1000, the average of its last 4 sales over the
+   CL price x1000]; a clear line that is no spike carries the first three; no field: not judged. D.spk.wave.on: spikes are widespread.
+   - spikeGo: what the slab is expected to sell for after the level's cut. AMBER: 10% lower. RED: the lowest of 15% lower, halfway back to
+     where its peers put it, and the average of its last 4 sales with the kind's rise taken out (K: the kind's middle move over the hold) -
+     so the Chance, Total ROI and Most You Can Pay follow, and at an ask under the average of its last sales a red slab is no buy.
+   - spOut: in a wave a red slab is no buy at any price (the forward test: bought at red's own limit in October 2026's wave, none of 57
+     made money) - unless "Count It at the Lower Limit" was tapped on that slab (sl.spOk = {s: the CL price then, l: its level then}; it
+     lapses when the level changes or the price has moved 15%). */
+const SP_AMBER = 0.90, SP_RED = 0.85;
+const spOf = r => r && Array.isArray(r[16]) ? r[16] : null;
+const spLevel = r => { const p = spOf(r); return p ? p[0] : 0; };
+const spWave = () => !!(D && D.spk && D.spk.wave && D.spk.wave.on);
+function spikeGo(go, sp, std, K) {
+  if (!sp || !sp[0] || !(go > 0)) return go;
+  if (sp[0] === 1) return go * SP_AMBER;
+  let g = go * SP_RED;
+  if (sp[14] > 0 && std > 0) g = Math.min(g, std * sp[14] / 1000);                                  // halfway back to its peers
+  if (sp[15] > 0 && std > 0) g = Math.min(g, Math.min(std * sp[15] / 1000, go) / (1 + Math.max(-0.9, K || 0)));   // its last 4 sales, with no rise added
+  return g;
+}
+const spOk = (sl, x) => { const o = sl && sl.spOk; return !!(o && x.sp && o.l === x.spl && (!o.s || !x.std || Math.abs(x.std / o.s - 1) <= 0.15)); };
+const spOut = (sl, x) => x.spl === 2 && spWave() && !spOk(sl, x);                               // a red spike while spikes are widespread: no buy at any price
 // the plan: what you already bought first, then the best predicted return on the money (net / the price plus the shipping, to
 // 0.1% - the website's graded_fc.js fcgOrderMoney, 2026-12-08, Brett: "sorted by what's going to make the most money"), then
 // best chance (to the whole percent), the tie-breaker, dearer slab; no slab over twice the average
@@ -759,7 +788,7 @@ function plan(free) {
   const offOf = o => !hand ? '' : !o.x.inv && !(o.x.cell != null && (mask >> o.x.cell) & 1) ? 'kind' : !v2 && o.x.dv != null && o.x.dv < ask - 5e-4 ? 'price' : '';
   const offk = {};
   const lowOf = roiLow;
-  const picks = {}, chosen = [], missed = [], few = {}, few12 = {}, low = {}, blocked = [], sus = {};
+  const picks = {}, chosen = [], missed = [], few = {}, few12 = {}, low = {}, blocked = [], sus = {}, spk = {};
   const ret = x => x.net != null && x.std > 0 && x.d < 1 ? Math.round(x.net / (x.std * (1 - x.d)) * 1000) : -1e9;   // std x (1 - % under) = the price plus the shipping
   // BUY FIRST (2026-12-10, as the website's Your plan): Most money = the return on the money first; Best chance of profit = the chance first
   const byChance = (a, b) => (Math.round(b.x.chance * 100) - Math.round(a.x.chance * 100)) || ((b.x.pct || 0) - (a.x.pct || 0)) || ((b.x.std || 0) - (a.x.std || 0));
@@ -767,6 +796,7 @@ function plan(free) {
   all.filter(o => (free || o.sl.st !== 'bought') && o.sl.st !== 'declined' && o.x.pay > 0 && o.x.chance != null && o.x.chance >= bar && confirmed(o.sl))
     .sort(order).forEach(o => {
       if (susOf(o.sl, o.x)) return;                         // kept out for its price (a sign the history cannot test): on its table, never in your buys
+      if (spOut(o.sl, o.x)) return;                         // a red spike in a wave (THE SPIKE CHECK)
       if ((o.x.sold || 0) < minS) { few[o.sl.id] = 1; return; }
       if (!o.x.inv && minS12 > 0 && (o.x.n12 || 0) < minS12) { few12[o.sl.id] = 1; return; }   // under your min sales a year (2026-12-19; an invented sample has no year)
       if (offOf(o)) return;                                 // its kind is not ticked (before g59, by hand: or its price is over your ask)
@@ -774,8 +804,8 @@ function plan(free) {
       if (gated && !o.x.inv) { blocked.push(o); return; }
       if (o.x.pay <= per && o.x.pay <= left) { picks[o.sl.id] = 1; left -= o.x.pay; chosen.push(o); } else missed.push(o);
     });
-  all.forEach(o => { if ((o.x.sold || 0) < minS && o.x.std != null) few[o.sl.id] = 1; if (!o.x.inv && minS12 > 0 && (o.x.n12 || 0) < minS12 && o.x.std != null && !few[o.sl.id]) few12[o.sl.id] = 1; if (o.x.chance != null && lowOf(o.x)) low[o.sl.id] = 1; if (o.sl.st !== 'bought' && susOf(o.sl, o.x)) sus[o.sl.id] = 1; if (hand && o.x.chance != null && o.sl.st !== 'bought' && offOf(o)) offk[o.sl.id] = offOf(o); });
-  return {all, picks, chosen, missed, few, few12, low, sus, offk, hand, blocked, gated, spent, left, cap, per, minS, minS12, minR};
+  all.forEach(o => { if ((o.x.sold || 0) < minS && o.x.std != null) few[o.sl.id] = 1; if (!o.x.inv && minS12 > 0 && (o.x.n12 || 0) < minS12 && o.x.std != null && !few[o.sl.id]) few12[o.sl.id] = 1; if (o.x.chance != null && lowOf(o.x)) low[o.sl.id] = 1; if (o.sl.st !== 'bought' && susOf(o.sl, o.x)) sus[o.sl.id] = 1; if (o.sl.st !== 'bought' && spOut(o.sl, o.x)) spk[o.sl.id] = 1; if (hand && o.x.chance != null && o.sl.st !== 'bought' && offOf(o)) offk[o.sl.id] = offOf(o); });
+  return {all, picks, chosen, missed, few, few12, low, sus, spk, offk, hand, blocked, gated, spent, left, cap, per, minS, minS12, minR};
 }
 
 /* ---------------- the collector's channel (app.js alChannel / alSend: the collector's door, HMAC-signed with the key) ---------------- */
@@ -1055,7 +1085,7 @@ async function recordShow(name) {                          // -> true once this 
   for (const sl of real) if (sl.cert) { const k = (sl.grader === 'cgc' ? 'c' : 'p') + sl.cert, c = CS && CS.certs[k], rd = READS.map.get(sl.grader + ':' + sl.cert); if (c) certs[k] = c; if (rd) reads[sl.grader + ':' + sl.cert] = rd; }
   const fcKey = fcKeyOf(D);
   const rec = JSON.parse(JSON.stringify({id, name: nm, day, t: now, settings: s, tables: S.tables.filter(t => !String(t.id).startsWith('d') || real.some(sl => sl.t === t.id)), slabs: Object.fromEntries(real.map(sl => [sl.id, sl])), marks: pick(S.marks, [...cids].map(String)),
-    d: {v: D.v, built: D.built, lastm: D.lastm, gk: D.gk, rows: D.rows.filter(r => cids.has(r[0])), cards: pick(D.cards, [...cids].map(String)), sig: pick(D.fc && D.fc.sig, [...cids].map(String)), fcKey}, cs: CS ? {gk: CS.gk, certs} : null, reads,
+    d: {v: D.v, built: D.built, lastm: D.lastm, gk: D.gk, rows: D.rows.filter(r => cids.has(r[0])), cards: pick(D.cards, [...cids].map(String)), sig: pick(D.fc && D.fc.sig, [...cids].map(String)), fcKey, spk: D.spk || null}, cs: CS ? {gk: CS.gk, certs} : null, reads,
     out: {spot: O.spot, plan: O.plan, del: !O.plan && !!(old && old.plan)}, rev: now}));
   let kept = '';
   try {
@@ -1139,7 +1169,7 @@ function recFlush() {
    A CHANGE on the sheet (the price, the status) goes into the record: its figures at once, the phone's store within half a
    second, the website a few seconds after the last one (the same id: it replaces the record there). When it is the show still
    on the Tables tab, the same slab there gets the same change - or the next Record Show would put the old price back. */
-const REC_DEMO = 'ssc-rec-demo', REC_KEYS = ['st', 'vd', 'vp', 'vpTxt', 'mode', 'pkOk', 'basis', 'soff', 'nr', 'smed', 'sidx', 'imp'];
+const REC_DEMO = 'ssc-rec-demo', REC_KEYS = ['st', 'vd', 'vp', 'vpTxt', 'mode', 'pkOk', 'spOk', 'basis', 'soff', 'nr', 'smed', 'sidx', 'imp'];
 const RW = new Map(), RWQ = new Map();
 let RW_ON = null, RW_LIVE = null;                          // the record standing in now; what it stands in for
 function inRec(w, fn) {
@@ -1211,6 +1241,7 @@ function recAct(R, a, ds) {
     else if (a === 'resetask') { sl.vd = null; sl.vp = null; sl.vpTxt = null; }
     else if (a === 'st') stSet(sl, ds.v);
     else if (a === 'pkok') { const x = calc(sl); if (x.pk && !pkOk(sl, x)) sl.pkOk = {s: x.std, c: x.pk[1].map(q => q[0]).join(','), t: Date.now()}; else delete sl.pkOk; }
+    else if (a === 'spok') { const x = calc(sl); if (x.spl === 2 && !spOk(sl, x)) sl.spOk = {s: x.std, l: x.spl, t: Date.now()}; else delete sl.spOk; }
   });
   recEdited(R, was);
 }
@@ -1221,7 +1252,7 @@ function recType(R, k, v) {                                // the % or the price
   if (sl.st === 'new') sl.st = 'asked';
   recEdited(R, was); paintSheetNumbers();
 }
-const REC_ACT = new Set(['mode', 'pct', 'pctstep', 'resetask', 'st', 'pkok', 'basis']);
+const REC_ACT = new Set(['mode', 'pct', 'pctstep', 'resetask', 'st', 'pkok', 'spok', 'basis']);
 const recSnap = sl => REC_KEYS.map(k => JSON.stringify(sl[k]));
 function recEdited(R, was) {
   const {w, sl} = R, now = recSnap(sl), ch = REC_KEYS.filter((k, i) => now[i] !== was[i]); if (!ch.length) return;
@@ -1451,7 +1482,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
 function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
 UI.tpol = planPol();
 function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
-const APP_VERSION = 'g89';
+const APP_VERSION = 'g90';
 // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
 // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
 const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
@@ -2410,22 +2441,23 @@ const roiPill = roi => { const n = roi == null || !isFinite(roi) ? null : Math.r
 const badge = x => '<span class="badge ' + (x.grader === 'PSA' ? 'psa' : x.grader === 'CGC' ? 'cgc' : 'unk') + '"><small>' + esc(x.grader || '?') + '</small>' + esc(x.gk ? gkShort(x.gk) : '?') + '</span>';
 function rowHtml(o, P, withTable) {
   const sl = o.sl, x = o.x, inPlan = !!P.picks[sl.id], isSus = !!(P.sus && P.sus[sl.id]), few = !!P.few[sl.id] || !!(P.few12 && P.few12[sl.id]) || !!(P.low && P.low[sl.id]) || !!(P.offk && P.offk[sl.id]) || isSus;
+  const isSpk = !!(P.spk && P.spk[sl.id]), spT = x.spl ? '<span class="rsp sp' + x.spl + '">Spike · ' + (x.spl === 2 ? 'Red' : 'Amber') + '</span>' : '', hint = sl.byName ? 'Added by Name' : soldHint(sl) || '';   // (THE SPIKE CHECK)
   const tagMap = {new: 'Not asked', asked: 'Asked', declined: 'No deal', agreed: 'Agreed', bought: 'Bought'};
   let tag = tagMap[sl.st], tc = 't-' + sl.st;
   if (sl.st === 'new' && inPlan) { tag = 'Buy'; tc = 't-buy'; }
   if (!sl.demo && (sl.look === 'queued' || sl.look === 'looking')) { tag = 'Looking up'; tc = 't-look'; }
   else if (!sl.demo && sl.look === 'check') { tag = 'Check it'; tc = 't-check'; }
   else if (!sl.demo && sl.look === 'manual') { tag = 'Find card'; tc = 't-check'; }
-  else if (isSus && sl.st !== 'declined') { tag = 'Kept out'; tc = 't-check'; }
+  else if ((isSus || isSpk) && sl.st !== 'declined') { tag = 'Kept out'; tc = 't-check'; }
   const mk = !isSus && susMark(sl, x);                     // a suspect price that still counts, at a lower selling price (g44)
   const t = withTable ? tableOf(sl.t) || {} : null, s = S.settings;
   const onP = x.basis === 'sales' ? ' ' + selWord(x) : x.onVal && x.basis === 'price' ? ' Price' : '';   // this slab's % is under the average of its last sales, or the CL price (its CL Price box is green)
   const ask = sl.vp != null ? 'Vendor ' + money(sl.vp) : sl.vd != null ? 'Vendor ' + sl.vd.toFixed(1) + '% Under' + onP : 'At Your ' + s.under.toFixed(1) + '%' + (onP ? ' Under' + onP : '');
   const line2 = x.std == null ? (dataWait() ? '' : identified(sl) ? 'No Card Ladder Price' + (x.pc != null ? ' · PC ' + money(x.pc) : '') : x.known || sl.auth ? (sl.grader || '').toUpperCase() + (sl.cert ? ' ' + sl.cert : '') : '')
     : (withTable ? 'Table ' + (t.n || '?') + ' · ' : '') + ask + ' · Pay ' + money(x.pay) + (x.down ? ' · Priced as ' + gkLabel(x.down) + ' ↓' : '');
-  return '<button class="row' + (inPlan ? ' buy' : '') + (sl.st === 'declined' ? ' gone' : '') + (few && !inPlan ? ' few' : '') + '" data-a="open" data-id="' + esc(sl.id) + '">' +
+  return '<button class="row' + (inPlan ? ' buy' : '') + (sl.st === 'declined' ? ' gone' : '') + ((few || isSpk) && !inPlan ? ' few' : '') + '" data-a="open" data-id="' + esc(sl.id) + '">' +
     badge(x) + '<span class="rmain"><span class="rname">' + esc(x.name) + '</span><span class="rsub">' + esc(x.sub) + '</span><span class="rsub">' + esc(line2) +
-    (isSus ? ' · Suspect Price' : (mk ? ' · Suspect Price' : '') + (few && x.std != null ? ' · ' + (x.sold || 0) + ' Sold Last Mo' : '')) + '</span>' + (sl.byName ? '<span class="rsub">Added by Name</span>' : soldHint(sl) ? '<span class="rsub">' + esc(soldHint(sl)) + '</span>' : '') + '</span>' +
+    (isSus ? ' · Suspect Price' : (mk ? ' · Suspect Price' : '') + (few && x.std != null ? ' · ' + (x.sold || 0) + ' Sold Last Mo' : '')) + '</span>' + (spT || hint ? '<span class="rsub">' + spT + (spT && hint ? ' · ' : '') + esc(hint) + '</span>' : '') + '</span>' +
     '<span class="rside">' + roiPill(x.roi) +
     '<span style="font-weight:600">' + (x.std == null ? '' : money(x.std)) + '</span><span style="display:flex;gap:4px;justify-content:flex-end">' + (ebFound(sl) ? '<span class="tag" style="background:rgba(66,133,244,.2);color:var(--blt)">eBay</span>' : '') + '<span class="tag ' + tc + '">' + esc(tag) + '</span></span></span></button>';
 }
@@ -2778,7 +2810,7 @@ const recMsgHtml = () => !UI.recMsg ? '' : UI.recMsg[0] === 'warn' ? '<div class
 function planHtml() {
   const h1 = '<h1 class="h1">Your Buys</h1>';   // BUYS IN CAPITALS (g54, Brett: "in the buys tab... every first letter of each word is capitalized"): short lines, as on Show
   if (dataWait()) return '<div class="stack" style="gap:14px">' + h1 + '<div class="card"><span class="muted" id="buys-wait">Loading Card Data…</span></div></div>';
-  const P = plan(), bought = P.all.filter(o => o.sl.st === 'bought'), nsus = Object.keys(P.sus || {}).length;
+  const P = plan(), bought = P.all.filter(o => o.sl.st === 'bought'), nsus = Object.keys(P.sus || {}).length, nspk = Object.keys(P.spk || {}).length;
   const groups = tablesSorted().map(t => {
     const rows = P.chosen.filter(o => o.sl.t === t.id).sort((a, b) => b.x.chance - a.x.chance);
     if (!rows.length) return '';
@@ -2790,7 +2822,8 @@ function planHtml() {
     '<div class="stack" style="gap:8px"><button class="btn green" data-a="record" id="rec-show">Record Show</button>' + recMsgHtml() + '</div>' +
     (bought.length ? '<div class="group"><div class="ghead"><span class="h2">Bought</span><span class="small muted">' + bought.length + ' · ' + money(P.spent) + '</span></div>' + bought.map(o => rowHtml(o, P, true)).join('') + '</div>' : '') +
     (P.missed.length ? '<div class="group"><div class="ghead"><span class="h2">Just Missed</span><span class="small muted">Over the Money Left or the Most for One Slab</span></div>' + P.missed.slice(0, 4).map(o => rowHtml(o, P, true)).join('') + '</div>' : '') +
-    (nsus ? '<div class="warnbox" id="buys-sus"><b>' + nsus + ' Slab' + (nsus > 1 ? 's' : '') + ' Kept Out for a Suspect Price</b><br><span class="small">Open ' + (nsus > 1 ? 'One' : 'It') + ' on Its Table to See Why, or to Count It Anyway</span></div>' : '') + '</div>';
+    (nsus ? '<div class="warnbox" id="buys-sus"><b>' + nsus + ' Slab' + (nsus > 1 ? 's' : '') + ' Kept Out for a Suspect Price</b><br><span class="small">Open ' + (nsus > 1 ? 'One' : 'It') + ' on Its Table to See Why, or to Count It Anyway</span></div>' : '') +
+    (nspk ? '<div class="warnbox" id="buys-spk"><b>' + nspk + ' Slab' + (nspk > 1 ? 's' : '') + ' Kept Out · Red Spike</b><br><span class="small">Spikes Are Widespread · Open ' + (nspk > 1 ? 'One' : 'It') + ' on Its Table to See Why</span></div>' : '') + '</div>';
 }
 // a box you can type in between its − and + (Show's steppers; the Kinds pop-up's two minimums)
 function miniBox(k, lab) {
@@ -3145,6 +3178,7 @@ function cutWord(k, x) {                                   // why it is not a bu
     case 'odds': return 'No Odds for This Grade';
     case 'chance': { const c = pctS(x.chance), b = Math.min(capOf(D && D.fc), s.bar / 100); return 'Chance ' + (c === pctS(b) ? pctS(x.chance, 1) : c) + ' (Min ' + s.bar + '%)'; }
     case 'sus': return 'Suspect Price (See Below)';
+    case 'spike': return 'Red Spike';
     case 'few': return sales(x.sold) + ' Last Month (Min ' + s.minSales + ')';
     case 'few12': return sales(x.n12) + ' Last Year (Min ' + s.minSales12 + ')';
     case 'kind': return capW(cellWord(x.cell) || 'its kind') + ' Is Off in Kinds';
@@ -3166,6 +3200,7 @@ function planCut(sl, x) {                                  // -> [colour, the wo
   if (x.std == null) return no('std');
   if (P.picks[sl.id]) return ['ok', 'In Your Buys', ''];
   if (P.sus && P.sus[sl.id]) return no('sus');
+  if (P.spk && P.spk[sl.id]) return no('spike');
   if (P.few[sl.id]) return no('few');
   if (P.few12 && P.few12[sl.id]) return no('few12');
   if (!x.inv && (x.flags || 0) & 256) return no('beyond');
@@ -3320,10 +3355,10 @@ function pricesCard(sl, x) {
   return '<div class="card sec sec-spec"><div class="sechead"><span class="label">Specifications</span></div>' + certRow(sl) +
     '<div class="kv one"><span class="k">Card Ladder Price</span><span class="v">' + money(x.std) + (x.std != null ? ' <span class="muted small">(' + (x.n || '?') + ' Sales, ' + esc(capW(x.win || '30 days')) + ')</span>' : '') + '</span></div>' +
     '<div class="kv one"><span class="k">Card Ladder Value</span><span class="v">' + money(x.clv) + (x.conf ? ' (Confidence ' + x.conf + '/5)' : '') + (Math.abs(gap) >= 0.25 ? '<span class="flag">≠ CLV</span>' : '') + '</span></div>' +
-    (x.std != null && x.go != null ? '<div class="kv one"><span class="k">Expected to Sell For</span><span class="v">' + money(x.go) + (goCut(x) ? '' : ' <span class="muted small">(CL Price)</span>') + '</span></div>' : '') +
+    (x.std != null && x.go != null ? '<div class="kv one"><span class="k">Expected to Sell For</span><span class="v">' + money(x.go) + (x.go0 != null && x.go < x.go0 - 0.005 ? ' <span class="muted small">(After Spike Check)</span>' : goCut(x) ? '' : ' <span class="muted small">(CL Price)</span>') + '</span></div>' : '') +
     '<div class="kv one"><span class="k">PriceCharting (Reference)</span><span class="v">' + money(x.pc) + '</span></div>' +
     '<div class="kv one"><span class="k">Sold Last Month</span><span class="v">CL ' + (x.sold == null ? '-' : x.sold) + ' · PC ' + (x.soldPC == null ? '-' : x.soldPC) + '</span></div>' +
-    (x.n12 != null ? '<div class="kv one"><span class="k">Card Ladder Sales a Year</span><span class="v">' + x.n12 + '</span></div>' : '') + lineRows(sl, x) + '</div>';
+    (x.n12 != null ? '<div class="kv one"><span class="k">Card Ladder Sales a Year</span><span class="v">' + x.n12 + '</span></div>' : '') + lineRows(sl, x) + spRow(x) + '</div>';
 }
 // THE LINE, IN SPECIFICATIONS (g51, 2026-12-23; Brett: "We can remove the line part of each pokemon card and just show the line name
 // in specifications. Along with line chance and roi"): the kind's own chance and ROI at Show's % under and hold - the Kinds
@@ -3374,6 +3409,7 @@ function stepsCard(sl, x) {
   const row = (t, v, c) => '<div class="stp w ' + c + '"><span><b>' + t + '</b></span><span class="d">' + v + '</span></div>', part = (t, b) => '<h3>' + t + '</h3><div class="stbox">' + b + '</div>';
   const net = back - pay, out = pay + ship, fee = sale * 0.1325;
   return box(part('What You Get Back', top() + step('Correction', pctW(goWay(vs, x.mark)) + ' Toward ' + w(x.tw), q) + step('Warning Cut', pctW(off) + ', ' + (x.mark === 'hi' ? 'A Few High Sales' : nl ? 'Latest Sales Low' : 'Recent Sales Low'), q * (1 - off)) +
+      (x.spl && x.go < x.go0 - 0.005 ? step('Spike Check (' + (x.spl === 2 ? 'Red' : 'Amber') + ')', spStep(x, spFacts(x)), x.go) : '') +
       step('Kind’s Price Move', w(x.go) + ' to ' + w(sale) + (h && !tight ? ' in ' + h + ' Mo' : ''), sale) + step('eBay Fee', '13.25% of ' + w(sale), sale - fee) + step('Fee on State Tax', '13.25% of a 6.5% Tax', back + ship) + step('Shipping', 'Mailing It to Your Buyer', back) + row('You Get Back', (back < 0 ? '−' : '') + f(back), 'eq')) +
     part('What You Pay', top() + step((x.basis === 'price' ? '' : pick) + ' Is ' + (x.base < P ? 'Lower' : 'Higher'), w(P) + ' to ' + w(x.base), x.base, 1) +
       step('Your ' + pctW(x.db) + (x.db < -5e-4 ? ' Over' : ' Under'), Math.abs(under) < 0.005 ? (ship ? cents(ship) + ' Shipping' : '') : !ship ? f(under) + (under < 0 ? ' Over ' : ' Under ') + w(x.base) : tight || under <= -1000 ? (under < 0 ? 'Less ' : 'Plus ') + cents(ship) + ' Shipping' : (under < 0 ? '+' : '') + f(under) + (under < 0 ? ' − ' : ' + ') + cents(ship) + ' Shipping', pay, 1) + row('You Pay the Vendor', f(pay), 'eq')) +
@@ -3386,7 +3422,7 @@ function recSlabHtml(sl, x) {
   const status = [['asked', 'Asked'], ['declined', 'No Deal'], ['agreed', 'Agreed'], ['bought', 'Bought']].map(q => '<button class="' + (sl.st === q[0] ? 's-' + q[0] : '') + '" data-a="st" data-v="' + q[0] + '">' + q[1] + '</button>').join('');
   return picHtml(sl, x) + '<div class="card stack" style="gap:8px" id="sh-rec">' + recBoxHtml(sl, x) + '</div>' + rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
     priceCard(sl, x, '<div class="status" role="group" aria-label="Status">' + status + '</div>' + stripHtml(planCut(sl, x))) +
-    stepsCard(sl, x) + pricesCard(sl, x) + sellCard(sl, x) + pkCard(sl, x) + csCard(sl, x);
+    stepsCard(sl, x) + pricesCard(sl, x) + sellCard(sl, x) + pkCard(sl, x) + spCard(sl, x) + csCard(sl, x);
 }
 function recBoxHtml(sl, x) {                               // Predicted (as of the show) and So far (today) for this one slab
   const w = RW_ON, ship = numSet('ship'), it = recItem(x), n = x.std == null ? null : outRec(() => itemNow({ship, demo: w.demo}, it)), d = new Date(w.demo ? w.rec.t : w.rec.id), up = v => v > 0 ? 'kup' : 'kdn';
@@ -3418,7 +3454,7 @@ function slabHtml(sl, x) {
       stripHtml(planCut(sl, x))) + salesCard(sl, x) + stepsCard(sl, x) +
     pricesCard(sl, x) + sellCard(sl, x) +
     (!sl.demo && identified(sl) ? nativeReviewHtml(sl, x) : '') +   // (Review itself is at the top of the sheet, beside Trend: rtBarHtml)
-    pkCard(sl, x) + csCard(sl, x) +
+    pkCard(sl, x) + spCard(sl, x) + csCard(sl, x) +
     sheetFoot(sl);
 }
 // WILL IT SELL? A BUYER WITHIN A WEEK, WITHIN A MONTH (g45, 2026-12-22; Brett: "what I'm really looking for ... is like a sale
@@ -3521,32 +3557,115 @@ function pkFacts(x) {                        // each sign -> [code, its name, [[
         q[1] + ' copies from ' + q[2] + ' sellers have been listed on eBay for a week or more at ' + rng(q[3], q[4]) + ', 25% or more under the price. Copies that cheap would have been bought if the price were real.']
       : [c, 'Price Sign', [], '']; });
 }
-function pkHow(sl, x, F) {                   // the section's explanation, in plain words
+function pkHow(sl, x, F) {                   // the section's explanation, in plain words (its own part of the lowering: x.go0; the Spike Check's, below it, is named apart)
   const ok = pkOk(sl, x), out = susOf(sl, x), sus = susMark(sl, x), mk = markOf(sl, x), one = F.length === 1, news = x.pk[1].every(q => q[0] === 'ak' || q[0] === 'aw');
+  const go0 = x.go0 == null ? x.go : x.go0, low0 = go0 != null && x.std > 0 && go0 < x.std * 0.9995, spk = x.go != null && go0 != null && x.go < go0 - 0.005;
   return F.map(f => f[3]).filter(Boolean).concat([
     ok ? 'You said the price looks fine, so it counts as it is. It is marked again by itself if a new sign appears or the price moves 15%.'
       : out ? (news ? 'This sign is new and not tested on past sales yet' : 'One of these signs could not be tested on past sales') + ', so the slab is kept out of your buys until you say the price looks fine.'
-      : sus ? 'Slabs with signs like ' + (one ? 'this' : 'these') + ' fell 25% or more within 2 to 4 months in about 1 case in 5, against 1 in 20 for the rest. It still counts' + (mk ? ', but it is expected to sell for ' + money(x.go) + ', not ' + money(x.std) + '.' : '.')
-      : (news ? 'This is a weaker sign, too new to be tested on past sales. ' : 'This is a weaker sign: slabs with one did a little worse than the rest. ') + (mk ? 'It still counts, at a slightly lower selling price (' + money(x.go) + ').' : 'One weaker sign changes nothing in your buys.') + ' A second sign would mark the price as suspect.',
-    !mk && goCut(x) ? 'It is expected to sell for ' + money(x.go) + ', a little under the ' + money(x.std) + ' price, because ' + (x.tw === x.val ? 'Card Ladder’s value' : x.mn === 1 ? 'the sale you picked' : 'the ' + (x.med ? 'median' : 'average') + ' of its last ' + x.mn + ' sales') + ' is lower - not because of ' + (one ? 'this sign.' : 'these signs.') : '',
+      : sus ? 'Slabs with signs like ' + (one ? 'this' : 'these') + ' fell 25% or more within 2 to 4 months in about 1 case in 5, against 1 in 20 for the rest. It still counts' + (mk ? ', but it is expected to sell for ' + money(go0) + ', not ' + money(x.std) + '.' : '.')
+      : (news ? 'This is a weaker sign, too new to be tested on past sales. ' : 'This is a weaker sign: slabs with one did a little worse than the rest. ') + (mk ? 'It still counts, at a slightly lower selling price (' + money(go0) + ').' : 'One weaker sign changes nothing in your buys.') + ' A second sign would mark the price as suspect.',
+    !mk && low0 ? 'It is expected to sell for ' + money(go0) + ', a little under the ' + money(x.std) + ' price, because ' + (x.tw === x.val ? 'Card Ladder’s value' : x.mn === 1 ? 'the sale you picked' : 'the ' + (x.med ? 'median' : 'average') + ' of its last ' + x.mn + ' sales') + ' is lower - not because of ' + (one ? 'this sign.' : 'these signs.') : '',
+    spk ? 'The Spike Check below lowers that further, to ' + money(x.go) + '.' : '',
     'A suspicion, not proof. Check the recent sales on Card Ladder before paying near the CL price.']).filter(Boolean).map(t => '<p>' + esc(t) + '</p>').join('');
 }
 // why its price is suspect (or only worth a look), what that does, and the way to count it as it is
 function pkCard(sl, x) {
   if (!x.pk) return '';
-  const ok = pkOk(sl, x), out = susOf(sl, x), sus = susMark(sl, x), mk = markOf(sl, x), F = pkFacts(x), low = goCut(x), cut = low && !!mk;   // low without a mark: only the CL value pulls it
+  const ok = pkOk(sl, x), out = susOf(sl, x), sus = susMark(sl, x), mk = markOf(sl, x), F = pkFacts(x), go0 = x.go0 == null ? x.go : x.go0, low = go0 != null && x.std > 0 && go0 < x.std * 0.9995, cut = low && !!mk, spk = x.go < go0 - 0.005;   // low without a mark: only the CL value pulls it; spk: the Spike Check lowers it further
   const ns = F.filter(f => PK_STRONG.has(f[0])).length, nw = F.length - ns;
   const tag = ok ? ['You Counted It', 't-agreed'] : out ? ['Kept Out', 't-declined'] : sus ? ['Suspect', 't-declined'] : ['Mild', 't-asked'];
   const kv = (k, v, sub) => '<div class="kv one"><span class="k">' + esc(k) + '</span><span class="v">' + esc(String(v)) + (sub ? ' <span class="small muted">· ' + esc(sub) + '</span>' : '') + '</span></div>';
   const tile = (id, k, v, s) => '<div class="kpi"><div class="label one">' + k + '</div><div class="v" id="' + id + '">' + v + '</div><div class="s one">' + s + '</div></div>';
   return '<div class="card stack sec sec-pk" style="gap:10px" id="sh-pk"><div class="spread sechead"><span class="label">Price Check</span><span class="tag ' + tag[1] + '" id="sh-pk-tag">' + tag[0] + '</span></div>' +
     '<div class="kpis two">' + tile('sh-pk-n', 'Warning Signs', F.length, ns && nw ? ns + ' Strong · ' + nw + ' Weaker' : ns ? 'Strong' : 'Weaker') +
-      tile('sh-pk-go', 'Expected to Sell For', money(x.go), cut ? 'Lowered From ' + money(x.std) : low ? (x.tw === x.val ? 'CL Value' : askWord(x.mn, x.med) === 'CL Value' ? 'The Sale' : askWord(x.mn, x.med)) + ' Is Lower' : 'Not Lowered') + '</div>' +
+      tile('sh-pk-go', 'Expected to Sell For', money(x.go), cut ? 'Lowered From ' + money(x.std) : low ? (x.tw === x.val ? 'CL Value' : askWord(x.mn, x.med) === 'CL Value' ? 'The Sale' : askWord(x.mn, x.med)) + ' Is Lower' : spk ? 'Spike Check Lowers It' : 'Not Lowered') + '</div>' +
     '<div>' + kv('Effect on Your Buys', ok ? 'None' : out ? 'Kept Out' : cut ? 'Counts at the Lower Price' : 'None', ok ? 'You Counted It' : out ? 'Until You Count It' : cut ? '' : 'Still Counts') + '</div>' +
     F.map(f => '<div class="pksign"><div class="spread pkhead"><span class="pkname one">' + esc(f[1]) + '</span><span class="pkw">' + (PK_STRONG.has(f[0]) ? 'Strong' : 'Weaker') + '</span></div>' + f[2].map(r => kv(r[0], r[1], r[2])).join('') + '</div>').join('') +
     '<button class="btn sm" data-a="pkhow" id="sh-pk-how" aria-expanded="' + !!UI.pkHow + '">' + (UI.pkHow ? 'Hide the Explanation' : 'What Does This Mean?') + '</button>' +
     '<div class="sellexp" id="sh-pk-exp"' + (UI.pkHow ? '' : ' hidden') + '>' + pkHow(sl, x, F) + '</div>' +
     (!sl.virt && (ok || out || mk) ? '<button class="btn" data-a="pkok">' + (ok ? 'Undo - Mark It Again' : out ? 'Price Looks Fine - Count It' : 'Price Looks Fine - Count It as It Is') + '</button>' : '') + '</div>';
+}
+/* THE SPIKE CHECK, ITS SECTION (g90, 2026-12-28; the rules and the arithmetic: THE SPIKE CHECK beside goingOf). Brett, of the plan:
+   "That makes sense please integrate this change into the build and details". Three questions and three lights, in his words: "similar
+   cards", "spikes are widespread" - never the research's names. An amber or red slab gets a section after Price Check (its name on a
+   tinted bar with the light; the jump and what it is expected to sell for now; one small box a question with its answer and the figures
+   behind it; the other reasons; what it does to your buys; a line when the card's page was read 14+ days ago; What Does This Mean?; and,
+   on a red slab while spikes are widespread, "Count It at the Lower Limit" = sl.spOk). A clear slab, or one with too few sales to judge,
+   has a row in Specifications instead (spRow). The figures are the row's field 16, x100 / x1000 as spike_check.app_row writes them. */
+const spX = v => v == null ? '-' : (v / 100).toFixed(2) + 'x';
+const spAge = x => { const t = Date.parse(readDay(x) + 'T12:00:00Z'); return isFinite(t) ? Math.max(0, Math.round((Date.now() - t) / 864e5)) : null; };
+const spCounted = (sl, x) => x.spl === 2 && spWave() && spOk(sl, x);
+function spFacts(x) {                        // the field read out: the three answers and which of red's three lower prices won
+  const p = x.sp || [], g = i => p[i] == null ? null : p[i], f = {why: p[1] || 0, run: g(2), peer: g(3), og: g(4), set: g(5), mon: g(6), era: g(7), q3: g(8), nhi: g(9) || 0, hiage: g(10), m1: g(11), set1: g(12), memk: g(13) || 0, half: g(14), b4: g(15)};
+  f.bp = f.run && f.peer ? f.run / f.peer : null; f.bo = f.run && f.og ? f.run / f.og : null; f.inv = !!(f.why & 16384);
+  f.proven = f.why & 4096 ? !!(f.why & 8192) : f.nhi >= 3 && f.hiage != null && f.hiage > 30 && !f.inv && f.q3 != null && f.q3 >= 90;   // (spike_check's PROVEN)
+  if (x.spl === 2 && x.go0 > 0 && x.std > 0) {
+    const a = x.go0 * SP_RED, b = f.half > 0 ? x.std * f.half / 1000 : Infinity, c = f.b4 > 0 ? Math.min(x.std * f.b4 / 1000, x.go0) / (1 + Math.max(-0.9, x.spK || 0)) : Infinity;
+    f.a = a; f.b = b; f.c = c; f.last4 = f.b4 > 0 ? x.std * f.b4 / 1000 : null; f.which = c <= a && c <= b ? 'c' : b <= a ? 'b' : 'a';
+  }
+  return f;
+}
+const spStep = (x, f) => x.spl === 1 ? '10% Lower' : f.which === 'c' ? 'Its Last 4 Sales, No Rise' : f.which === 'b' ? 'Halfway Back to Similar Cards' : '15% Lower';
+function spHow(sl, x, f) {                   // the section's explanation, in plain words
+  const red = x.spl === 2, wave = spWave(), most = mostPay(x), mx = v => (v / 100).toFixed(2), why = f.why, out = [];
+  out.push('A spike is a CL price that jumped 1.5 times or more above where this slab sold 3 to 6 months ago. A few high sales can lift the CL price for weeks after buyers have stopped paying it.');
+  const signs = [f.bp >= 1.5 && 'it rose 1.5 times as far as similar cards', f.bp >= 2 && 'twice as far', f.nhi <= 2 && 'only ' + f.nhi + ' high sale' + (f.nhi === 1 ? '' : 's'), f.hiage != null && f.hiage <= 30 && 'the first under 30 days ago', f.inv && 'priced at or above the next grade up', f.q3 != null && f.q3 < 90 && 'newest sales under 90% of the CL price'].filter(Boolean);
+  const S = red ? [[1, 'It rose ' + mx(f.run) + ' times while this card’s other grades rose ' + mx(f.og) + ' times: more than twice as far.'], [2, 'It rose ' + mx(f.run) + ' times while similar cards rose ' + mx(f.peer) + ' times: more than twice as far.'],
+      [4, 'It more than doubled, and its newest 3 sales are at ' + f.q3 + '% of the CL price, under 95%: buyers are already paying less.'], [8, 'It shows 3 or more of 6 warning signs: ' + signs.join('; ') + '.'],
+      [16, 'The new price is not proven, and it rose ' + (f.bp || 0).toFixed(2) + ' times as far as similar cards (1.5 or more is red when not proven).']]
+    : [[32, 'It rose ' + (f.bp || 0).toFixed(2) + ' times as far as similar cards (1.5 or more is amber).'], [64, 'It rose ' + (f.bo || 0).toFixed(2) + ' times as far as this card’s other grades (1.5 or more is amber).'],
+      [128, 'The new price is not proven, and it rose ' + (f.bp || 0).toFixed(2) + ' times as far as similar cards (1.25 or more is amber when not proven).'], [256, 'Its newest 3 sales are at ' + f.q3 + '% of the CL price, under 90%.']];
+  S.concat([[512, 'It was red ' + f.memk + ' week' + (f.memk === 1 ? '' : 's') + ' ago. A slab stays amber for 2 months after its last red: those did worse than the rest.'],
+    [1024, f.m1 != null && 'It jumped ' + (f.m1 - 100) + '% on the month before, more than similar cards did, with a high sale under 30 days old.'],
+    [2048, f.run != null && f.set1 != null && 'It rose ' + mx(f.run) + ' times while the other cards of its set fell ' + (100 - f.set1) + '% last month. ' + (red ? 'For newer cards that is red.' : 'For older cards that is amber.')]])
+    .forEach(q => { if (why & q[0] && q[1]) out.push(q[1]); });
+  out.push('A high sale is one at 1.4 times the slab’s old level or more. The new price is proven when there are 3 or more over more than a month, the newest 3 sales are at 90% of the CL price or more, and it is not priced above the next grade up.');
+  out.push(red ? 'So the app expects less. Red takes the lowest of three: 15% under what it expected (' + money(f.a) + '), halfway back to where similar cards put it (' + (isFinite(f.b) ? money(f.b) : 'not known') + '), and its last 4 sales' + (f.last4 ? ' (' + money(f.last4) + ')' : '') + ' with no rise over your hold. ' +
+      (f.which === 'c' ? 'The last one is lowest: it is expected to sell for ' + money(x.go) + ' today, and ' + money(Math.min(f.last4, x.go0)) + ' after your hold.' : 'The ' + (f.which === 'b' ? 'second' : 'first') + ' is lowest: it is expected to sell for ' + money(x.go) + ', not ' + money(x.go0) + '.') + ' Most You Can Pay follows: ' + money(most) + '.'
+    : 'So the app expects it to sell for 10% less: ' + money(x.go0) + ' becomes ' + money(x.go) + '. Most You Can Pay follows: ' + money(most) + '.');
+  out.push(red ? 'Past slabs like this made money 37% of the time at the usual offer, against 69% for clear ones. Bought at the lower limit shown here, 70%.' : 'Past slabs like this made money 56% of the time at the usual offer, against 69% for clear ones. Bought at the lower limit shown here, 65%.');
+  if (red && wave) out.push(spCounted(sl, x) ? 'You counted it at the lower limit, so it is in your buys if it clears your Min ROI. It is left out again by itself if its light changes or the CL price moves 15%.'
+    : 'Right now red spikes are on ' + pctS(D.spk.wave.share, 1) + ' of freshly read slabs, against about 5% in normal times. In October 2026, when they were this widespread, 57 red slabs bought even at their lower limit all lost money a month later. So the app leaves this one out.' + (sl.virt ? '' : ' If you have checked its sales yourself, Count It at the Lower Limit puts it back.'));
+  const age = spAge(x);
+  out.push('A warning, not proof. It cannot see the slab, and it only knows the sales on the card’s page as of the day it was read' + (age != null && age >= 14 ? ' - ' + age + ' days ago, so the newest sales may be missing.' : '.'));
+  return out.map(t => '<p>' + esc(t) + '</p>').join('');
+}
+function spCard(sl, x) {
+  if (!(x.spl > 0) || x.inv || x.std == null || x.go == null) return '';
+  const f = spFacts(x), red = x.spl === 2, wave = spWave(), counted = spCounted(sl, x);
+  const tag = counted ? ['You Counted It', 't-agreed'] : red && wave ? ['Red · No Buy Now', 't-declined'] : red ? ['Red', 't-declined'] : ['Amber', 't-asked'];
+  const kv = (k, v, sub, cls) => '<div class="kv one"' + (cls ? ' ' + cls : '') + '><span class="k">' + esc(k) + '</span><span class="v">' + v + (sub ? ' <span class="small muted">· ' + esc(sub) + '</span>' : '') + '</span></div>';
+  const tile = (id, k, v, s) => '<div class="kpi"><div class="label one">' + k + '</div><div class="v" id="' + id + '">' + v + '</div><div class="s one">' + s + '</div></div>';
+  const ans = (w, bad) => '<span class="spans ' + (bad ? 'bad' : 'ok') + '">' + esc(w) + '</span>';
+  const box = (id, q, a, rows) => '<div class="pksign" id="' + id + '"><div class="spread pkhead"><span class="pkname one">' + q + '</span>' + a + '</div>' + rows + '</div>';
+  const r1 = f.run == null ? ans('Not Known', false) : f.run >= 150 ? ans('Yes · ' + spX(f.run), true) : f.run >= 125 ? ans('A Little · ' + spX(f.run), true) : ans('No · ' + spX(f.run), false);
+  const r2 = f.peer == null && f.og == null ? ans('Not Known', false) : f.bp != null && f.bp >= 1.25 ? ans('No', true) : f.bo != null && f.bo >= 1.5 ? ans('Partly', true) : ans(f.run != null && f.run >= 125 ? 'Yes' : 'In Step', false);
+  const beyond = f.bp != null && f.bp >= 1.05 ? kv('Beyond Similar Cards', f.bp.toFixed(2) + 'x') : f.bo != null && f.bo >= 1.5 ? kv('Beyond Its Other Grades', f.bo.toFixed(2) + 'x') : '';
+  const grp = beyond + [['This Grade', f.run], ['Its Other Grades', f.og], ['Its Set', f.set], ['Its Pokémon', f.mon], ['Its Era', f.era], ['Similar Cards (Middle)', f.peer]].filter(q => q[1] != null).map(q => kv(q[0], spX(q[1]))).join('');
+  const other = [f.why & 512 && 'Was Red ' + f.memk + ' Week' + (f.memk === 1 ? '' : 's') + ' Ago', f.why & 1024 && f.m1 != null && 'Jumped ' + (f.m1 - 100) + '% on the Month Before', f.why & 2048 && f.set1 != null && 'Up 1.3x+ While Its Set Fell ' + (100 - f.set1) + '% Last Month'].filter(Boolean);
+  const age = spAge(x), rd = readDay(x);
+  const eff = counted ? kv('Effect on Your Buys', 'You Counted It', 'At the Lower Limit') : red && wave ? kv('Effect on Your Buys', 'Not a Buy Now') + kv('Red Slabs Right Now', pctS(D.spk.wave.share, 1), 'Widespread')
+    : kv('Effect on Your Buys', red ? 'Counts at the Lower Limit' : 'Expected to Sell for 10% Less');
+  return '<div class="card stack sec sec-sp" style="gap:10px" id="sh-sp"><div class="spread sechead"><span class="label">Spike Check</span><span class="tag ' + tag[1] + '" id="sh-sp-tag">' + tag[0] + '</span></div>' +
+    '<div class="kpis two">' + tile('sh-sp-run', 'CL Price Jump', spX(f.run), 'In 3-6 Months') + tile('sh-sp-go', 'Expected to Sell For', money(x.go), x.go < x.go0 - 0.005 ? 'Lowered From ' + money(x.go0) : 'Not Lowered') + '</div>' +
+    box('sh-sp-q1', 'Did the Price Jump?', r1, kv('CL Price Now', money(x.std)) + kv('3-6 Months Ago', f.run ? money(x.std * 100 / f.run) : 'Too Few Sales')) +
+    box('sh-sp-q2', 'Did Similar Cards Jump Too?', r2, grp || kv('Similar Cards', 'Not Known')) +
+    box('sh-sp-q3', 'Is the New Price Proven?', ans(f.proven ? 'Yes' : 'No', !f.proven), kv('Newest 3 Sales', f.q3 == null ? '-' : f.q3 + '% of CL Price', 'Needs 90%+') +
+      kv('High Sales in 90 Days', String(f.nhi), 'Needs 3+') + (f.nhi && f.hiage != null ? kv('First High Sale', f.hiage + ' Day' + (f.hiage === 1 ? '' : 's') + ' Ago', 'Needs 30+') : '') + (f.inv ? kv('Next Grade Up', 'Priced At or Above It') : '')) +
+    (other.length ? '<div class="pksign" id="sh-sp-also"><div class="spread pkhead"><span class="pkname one">Other Warnings</span></div>' + other.map(t => '<div class="kv one"><span class="k">' + esc(t) + '</span></div>').join('') + '</div>' : '') +
+    '<div>' + eff + '</div>' +
+    (age != null && age >= 14 ? '<div class="spstale one" id="sh-sp-age">Judged as of ' + dayShort(rd) + ' · ' + age + ' Days Ago</div>' : '') +
+    '<button class="btn sm" data-a="sphow" id="sh-sp-how" aria-expanded="' + !!UI.spHow + '">' + (UI.spHow ? 'Hide the Explanation' : 'What Does This Mean?') + '</button>' +
+    '<div class="sellexp" id="sh-sp-exp"' + (UI.spHow ? '' : ' hidden') + '>' + spHow(sl, x, f) + '</div>' +
+    (!sl.virt && red && wave ? '<button class="btn" data-a="spok" id="sh-sp-ok">' + (counted ? 'Undo - Leave It Out' : 'Count It at the Lower Limit') + '</button>' : '') + '</div>';
+}
+// a clear slab's line in Specifications (an amber or red one has the section above); none when the card data predates the check
+function spRow(x) {
+  if (!D || !D.spk || x.inv || x.std == null) return '';
+  const p = x.sp; if (p && p[0]) return '';
+  const v = !p ? 'Not Judged · Too Few Sales' : 'Clear' + (p[2] == null ? '' : ' · ' + spX(p[2]) + (p[1] & 4096 ? (p[3] && p[2] / p[3] < 1.25 ? ', With Similar Cards' : p[1] & 8192 ? ', Proven' : '') : ' in 3-6 Months'));
+  return '<div class="kv one" id="sh-sprow"><span class="k">Spike Check</span><span class="v">' + v + '</span></div>';
 }
 // inside the iPhone app: the website's own Review button (its look, its same / not-the-same colours), and beside it the two
 // jobs the old Review screen did that the website's cannot - confirming PSA's best guess, and picking another card
@@ -3821,6 +3940,7 @@ async function act(a, ds, el) {
     case 'pct': if (sl) { setPct(sl, parseFloat(ds.v)); save(); } break;
     case 'resetask': if (sl) { sl.vd = null; sl.vp = null; sl.vpTxt = null; save(); } break;
     case 'pkok': if (sl) { const x = calc(sl); if (x.pk && !pkOk(sl, x)) sl.pkOk = {s: x.std, c: x.pk[1].map(q => q[0]).join(','), t: Date.now()}; else delete sl.pkOk; save(); } break;   // a marked price counted as it is / marked again
+    case 'spok': if (sl) { const x = calc(sl); if (x.spl === 2 && !spOk(sl, x)) sl.spOk = {s: x.std, l: x.spl, t: Date.now()}; else delete sl.spOk; save(); } break;   // a red spike counted at its lower limit while spikes are widespread / left out again
     case 'st': if (sl) { stSet(sl, ds.v); save(); } break;
     case 'remove': {
       if (!sl) break;
@@ -3833,6 +3953,7 @@ async function act(a, ds, el) {
       delete S.slabs[sl.id]; UI.sheet = null; save(); break;
     }
     case 'deephow': { UI.deepHow = !UI.deepHow; const b = $('sh-deep-exp'), q = $('sh-deep-how'); if (b) b.hidden = !UI.deepHow; if (q) { q.textContent = UI.deepHow ? 'Hide the Checks' : 'How to Check the Slab'; q.setAttribute('aria-expanded', String(!!UI.deepHow)); } return; }
+    case 'sphow': { UI.spHow = !UI.spHow; const b = $('sh-sp-exp'), q = $('sh-sp-how'); if (b) b.hidden = !UI.spHow; if (q) { q.textContent = UI.spHow ? 'Hide the Explanation' : 'What Does This Mean?'; q.setAttribute('aria-expanded', String(!!UI.spHow)); } return; }
     case 'pkhow': { UI.pkHow = !UI.pkHow; const b = $('sh-pk-exp'), q = $('sh-pk-how'); if (b) b.hidden = !UI.pkHow; if (q) { q.textContent = UI.pkHow ? 'Hide the Explanation' : 'What Does This Mean?'; q.setAttribute('aria-expanded', String(!!UI.pkHow)); } return; }
     case 'sellhow': { UI.sellHow = !UI.sellHow; const b = $('sh-sell-exp'), q = $('sh-sell-how'); if (b) b.hidden = !UI.sellHow; if (q) { q.textContent = UI.sellHow ? 'Hide the Explanation' : 'How Is This Worked Out?'; q.setAttribute('aria-expanded', String(!!UI.sellHow)); } return; }
     case 'review': UI.view = 'review'; break;
@@ -4687,6 +4808,7 @@ function whyNot(x) {
   if (x.chance == null) return cutWord((x.flags || 0) & 256 ? 'beyond' : 'odds', x);
   if (x.chance < bar) return cutWord('chance', x);
   if (susOf(x.sl, x)) return cutWord('sus', x);
+  if (spOut(x.sl, x)) return cutWord('spike', x);
   if ((x.sold || 0) < minS) return cutWord('few', x);
   if (minS12 > 0 && (x.n12 || 0) < minS12) return cutWord('few12', x);
   if (hand && !(x.cell != null && (kMask() >> x.cell) & 1)) return cutWord('kind', x);
@@ -4704,7 +4826,7 @@ const cardSlab = (cid, gk) => ({id: '~card', virt: 1, cid, gk, grader: String(gk
 // the plain reasons, read off the row itself: most grades stop here and are never priced (a half grade may be priced one grade down, so never here)
 function rowOut(r, gk, minS, minS12) {
   if (lowerGk(gk)) return false;
-  if (r[2] < KBAND[0] || r[2] > KBAND[1] || (r[7] || 0) < minS || (minS12 > 0 && (r[5] || 0) < minS12) || pkOut(r[11])) return true;
+  if (r[2] < KBAND[0] || r[2] > KBAND[1] || (r[7] || 0) < minS || (minS12 > 0 && (r[5] || 0) < minS12) || pkOut(r[11]) || (spLevel(r) === 2 && spWave())) return true;
   const fc = D.fc, li = fc && fc.sig ? IDX.lines.indexOf(gk) : -1;
   return li < 0 || (fc.sig[String(r[0])] || {})[li] == null;
 }
@@ -4736,9 +4858,9 @@ function cardsBuild() {
   }
   const s = S.settings, minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0);
   for (const o of CARDS.list) o.gs = o.rows.map(r => {
-    const gk = D.gk[r[1]]; if (rowOut(r, gk, minS, minS12)) return {gk, ok: false};
-    const x = calc(cardSlab(o.cid, gk)); if (whyNot(x) || offBand(x)) return {gk, ok: false};
-    return {gk, ok: true, ch: x.chance, roi: x.roi, pay: x.pay, std: x.std, pct: x.pct, ret: x.net != null && x.std > 0 && x.d < 1 ? Math.round(x.net / (x.std * (1 - x.d)) * 1000) : -1e9};
+    const gk = D.gk[r[1]], sp = spLevel(r); if (rowOut(r, gk, minS, minS12)) return {gk, ok: false, sp};
+    const x = calc(cardSlab(o.cid, gk)); if (whyNot(x) || offBand(x)) return {gk, ok: false, sp};
+    return {gk, ok: true, sp, ch: x.chance, roi: x.roi, pay: x.pay, std: x.std, pct: x.pct, ret: x.net != null && x.std > 0 && x.d < 1 ? Math.round(x.net / (x.std * (1 - x.d)) * 1000) : -1e9};
   });
   CARDS.key = key; CARDS.res = null; CARDS.ms = Math.round(performance.now() - t0);
 }
@@ -4770,7 +4892,7 @@ const cardSub = c => c[1] + (c[2] && !/\/none$/.test(c[2]) ? ' · ' + c[2] : '')
 function cardRow(q) {
   const c = D.cards[String(q.o.cid)], u = clImg(c[7], 225), tags = q.gs.filter(g => g.ok).concat(q.gs.filter(g => !g.ok)), n = q.buys.length;
   return '<button class="row crow' + (n ? '' : ' few') + '" data-a="card" data-cid="' + q.o.cid + '"><span class="cthumb">' + (picOk(u) ? '<img data-src="' + esc(u) + '" alt="" referrerpolicy="no-referrer" onerror="picBad(this)">' : '') + '</span>' +
-    '<span class="rmain"><span class="rname">' + esc(c[0]) + '</span><span class="rsub">' + esc(cardSub(c)) + '</span><span class="gtags">' + tags.slice(0, 6).map(g => '<span class="gtag' + (g.ok ? ' ok' : '') + '">' + esc(gkLabel(g.gk)) + '</span>').join('') + (tags.length > 6 ? '<span class="gtag">+' + (tags.length - 6) + '</span>' : '') + '</span></span>' +
+    '<span class="rmain"><span class="rname">' + esc(c[0]) + '</span><span class="rsub">' + esc(cardSub(c)) + '</span><span class="gtags">' + tags.slice(0, 6).map(g => '<span class="gtag' + (g.ok ? ' ok' : '') + '">' + esc(gkLabel(g.gk)) + (g.sp ? ' <i class="gsp sp' + g.sp + '">Spike</i>' : '') + '</span>').join('') + (tags.length > 6 ? '<span class="gtag">+' + (tags.length - 6) + '</span>' : '') + '</span></span>' +
     '<span class="rside">' + (n ? roiPill(Math.max(...q.buys.map(g => g.roi == null ? -Infinity : g.roi))) + '<span class="small">from ' + money(Math.min(...q.buys.map(g => g.pay))) + '</span>' : '<span class="small muted">not a buy</span>') + '</span></button>';
 }
 const cardsMoreBtn = (n, all) => n < all ? '<button class="btn" data-a="cmore" id="cards-more">Show ' + Math.min(60, all - n) + ' more (' + (all - n).toLocaleString('en-US') + ' left)</button>' : '';
@@ -4843,7 +4965,7 @@ function cardSheetHtml(sl, x) {
       ((o && o.gs) || []).map(g => '<button class="' + (g.gk === sl.gk ? 'on' : '') + '" data-a="cardgk" data-v="' + g.gk + '">' + esc(gkLabel(g.gk)) + (g.ok ? ' ✓' : '') + '</button>').join('') + '</div></div>' +
     rtBarHtml(sl, x) + '<div class="kpis" id="sh-kpis">' + kpisHtml(x) + '</div>' +
     priceCard(sl, x, stripHtml(v)) + salesCard(sl, x) +
-    add + stepsCard(sl, x) + pricesCard(sl, x) + sellCard(sl, x) + pkCard(sl, x);
+    add + stepsCard(sl, x) + pricesCard(sl, x) + sellCard(sl, x) + pkCard(sl, x) + spCard(sl, x);
 }
 function cardAddTo(id) {                                   // the slab on the table: no cert, so no scans.csv, no cert page and no eBay check
   const c = UI.cardSl, back = !!UI.cardAdd; if (!UI.card || !c) return;
@@ -5026,7 +5148,7 @@ function dtGapNow() {                                      // the pool today by 
   DTG.key = key; DTG.v = {all, mine: mine[0] + mine[1] + mine[2] > 0 ? mine : null};
   return DTG.v;
 }
-const detSig = () => UI.det === 'price' || UI.det === 'fraud' || UI.det === 'kinds' ? '|' + ((D && D.built) || '') + (UI.det === 'kinds' ? [S.settings.hold, S.settings.under, S.settings.rng, S.settings.kinds].join() : '') : UI.det === 'mix' ? '|' + [numSet('capital'), slabsN()] : UI.det === 'sell' ? '|' + [(D && D.built) || '', S.settings.minSales, S.settings.minSales12] : UI.det === 'invest' ? '|' + [DSTATE, (D && D.built) || ''].concat(['hold', 'under', 'recent', 'minRoi', 'kinds', 'minSales', 'minSales12', 'capital', 'slabs', 'gate'].map(k => S.settings[k])) : '';   // the pages with a live count are drawn again when new card data arrives
+const detSig = () => UI.det === 'price' || UI.det === 'fraud' || UI.det === 'kinds' ? '|' + ((D && D.built) || '') + (UI.det === 'kinds' ? [S.settings.hold, S.settings.under, S.settings.rng, S.settings.kinds].join() : '') : UI.det === 'mix' ? '|' + [numSet('capital'), slabsN()] : UI.det === 'sell' || UI.det === 'spike' ? '|' + [(D && D.built) || '', S.settings.minSales, S.settings.minSales12] : UI.det === 'invest' ? '|' + [DSTATE, (D && D.built) || ''].concat(['hold', 'under', 'recent', 'minRoi', 'kinds', 'minSales', 'minSales12', 'capital', 'slabs', 'gate'].map(k => S.settings[k])) : '';   // the pages with a live count are drawn again when new card data arrives
 function dtUse() {
   const pc = (v, d) => { if (d === 0) v = Math.round(v) || 0; return (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toFixed(d == null ? 1 : d) + '%'; }, sg = (v, d) => { const q = d === 0 ? Math.round(v) || 0 : v; return '<span class="' + (q > 0 ? 'up' : q < 0 ? 'dn' : '') + '">' + pc(v, d) + '</span>'; };
   const usd = v => (v < 0 ? '-' : '') + '$' + Math.abs(v).toFixed(2), nf = v => Math.round(v).toLocaleString('en-US');
@@ -5134,7 +5256,7 @@ function dtFraud() {
   const nf = v => Math.round(v).toLocaleString('en-US'), usd = v => '$' + nf(v), link = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>';
   const li = rows => '<div class="dtli">' + rows.map(r => '<b>' + r[0] + '</b><p>' + r[1] + '</p>').join('') + '</div>', step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>';
   const part = (t, p) => '<div class="dtpart"><h2>' + t + '</h2><p>' + p + '</p></div>', ex = t => '<span class="label dtex">' + t + '</span>';
-  const who = [['Copied Cert Number', 'Grader’s Photo', 0], ['Case Glued Shut Again', 'Edges and Flex', 0], ['Fake Label', 'Light Test', 0], ['Price Pushed Up', 'Price Check', 1], ['Shady Seller', 'Store Lookups', 1], ['Same Slab Elsewhere', 'Cert Lookup', 1]];
+  const who = [['Copied Cert Number', 'Grader’s Photo', 0], ['Case Glued Shut Again', 'Edges and Flex', 0], ['Fake Label', 'Light Test', 0], ['Price Pushed Up', 'Price Check', 1], ['Price Lifted by High Sales', 'Spike Check', 1], ['Shady Seller', 'Store Lookups', 1], ['Same Slab Elsewhere', 'Cert Lookup', 1]];
   // the example: the CL Price of the five sales (every pair, the middle one) and what the check counts
   const P = []; DTF_SALES.forEach((a, i) => DTF_SALES.slice(i).forEach(b => P.push((a + b) / 2))); P.sort((a, b) => a - b);
   const cl = P[(P.length - 1) / 2], hi = DTF_SALES.filter(v => v >= 1.3 * cl).length, lo = DTF_SALES.filter(v => v <= 0.7 * cl).length, n = DTF_SALES.length;
@@ -5171,7 +5293,8 @@ function dtFraud() {
       ex('Example: 3 Real Sales, Then 2 Fake Ones') + '<div class="dtchips">' + DTF_SALES.map((v, i) => '<span' + (i > 2 ? ' class="on"' : '') + '>' + usd(v) + '</span>').join('') + '</div>' +
       '<p>CL Price now says <b>' + usd(cl) + '</b>, twice what the card is worth. The check sees ' + hi + ' of ' + n + ' sales 30%+ above that price and ' + lo + ' of ' + n + ' sales 30%+ under it, and marks it <b>Suspect</b>.</p>' +
       ex('What Each Result Means') + li([['Mild', 'One weaker sign. It stays in your buys, sometimes at a lower selling price.'], ['Suspect', 'One strong sign, or two weaker ones. It stays in your buys, but the app expects a lower selling price.'], ['Kept Out', 'Suspect, and copies sit unsold or the same slab sold again for less. It is out of your buys until you count it.']]) +
-      '<p class="dtnote">How much lower: 8% when sales are dropping. When a few high sales hold the price up, it moves at least halfway to CL Value, then 5% off.</p>' + today) +
+      '<p class="dtnote">How much lower: 8% when sales are dropping. When a few high sales hold the price up, it moves at least halfway to CL Value, then 5% off.</p>' + today +
+      '<p class="dtnote">A CL Price that jumped on a few high sales has a check of its own: <button class="dtlink" data-a="detpage" data-v="spike">Price Spikes</button>.</p>') +
     dtSec('dt-v', 'The Signs and Their Limits', '', '<p>The number is how often the price was 25% or more lower 2 to 4 months later, when that was its only sign.</p>' +
       '<div class="dtsig"><span class="k"><b>No Sign</b></span><span>6%</span>' + sig('Strong: One Is Enough', strong) + sig('Weaker: It Takes Two', weak) + '</div>' +
       '<p class="dtnote">Low and high sales are counted over the sales behind CL Price: the last 30, 60 or 90 days. Rose Alone is rare: 164 cases.</p>') +
@@ -5203,6 +5326,77 @@ function dtFraud() {
         ['Resold', 'When a seller sells one slab again within 60 days, the first sale is left out of CL Price.'], ['Removed', 'When Card Ladder takes a sale back, the app drops it too.'], ['Odd Sale', 'CL Price is the middle of the recent sales. With 4 or more, one fake sale barely moves it.'], ['Raw Cards', 'On the website, raw eBay listings get a scam score. Suspects are hidden.']])) +
     dtSec('dt-g', 'At the Table', '', step(1, '<b>Match</b> the label with the app: card, grade and cert.') + step(2, '<b>Compare</b> the grader’s photo with the card.') + step(3, '<b>Feel</b> the edges and the case, and hold the label to a light.') + step(4, '<b>Look up</b> the vendor’s store.') + step(5, '<b>Read</b> the Price Check. If it says Suspect, open the recent sales before you pay near CL Price.') + step(6, '<b>Pay by card</b> on big buys. You can dispute it if the slab is fake.') +
       '<p class="dtnote">The app reads the barcode, not the plastic. It cannot tell a good fake case from a real one. Steps 1 to 3 are the only check on that.</p>');
+}
+/* 2b. PRICE SPIKES (g90, 2026-12-28). Brett, of the spike check: "That makes sense please integrate this change into the build and details".
+   WHERE IT COMES FROM. The rules: spike_check.py (its docstring is note 40's design, number for number). The figures: card-data research
+   notes 39 and 40 - past buys (34,587 would-be buys at his minimums, January 2023 on, sold 2 months later; note 40 section 4: red 3.7% /
+   37% / 70% at its own limit, amber 8.6% / 56% / 65%, clear 87.7% / 69% / 61%), the forward test (15 Oct - 8 Nov 2026, one month on:
+   fell 25%+ red 68.8%, amber 29.0%, clear 7.5%), spike by spike (619 collapses: 93% flagged at or before the peak, 73% red, 62% before
+   the peak date; 3,462 that held: 15% ever red), October's wave (57 red at their lower limit, none made money), the lines red for a spike
+   reason on a middle date 4.6%, the clear lines' 77% of the 20%+ losses (note 39). The worked example is the Lapras EX #99 PSA 9 as
+   Brett saw it (8 December read): its real field 16 and the app's own goingOf / spikeGo, so it cannot drift from the code. Today's
+   figures: D.spk (the site build's wave) and dtSpNow (your pool). IF A RULE OR A CUT CHANGES IN spike_check.py OR spikeGo, CHANGE THE PAGE TOO. */
+const DTS = {key: '', v: null}, DTS_EX = {std: 2452.64, val: 1325, old: 739, sp: [2, 4596, 332, 199, 204, 217, 121, 195, 65, 20, 83, 89, 90, 2, 775, 635]};
+function dtSpNow() {                                       // your pool by light: each card at each grade once, $50-5,000, your sales minimums -> [clear or not judged, amber, red]
+  if (!D || !D.rows || !D.spk) return null;
+  const s = S.settings, minS = Math.max(0, +s.minSales || 0), minS12 = Math.max(0, +s.minSales12 || 0), key = [minS, minS12, D.built, D.rows.length].join('|');
+  if (DTS.key === key) return DTS.v;
+  const seen = new Set(), n = [0, 0, 0];
+  for (const r of D.rows) {
+    const c = D.cards[String(r[0])], std = r[2]; if (!c || c[8] !== 'read' || std == null || std < KBAND[0] || std > KBAND[1]) continue;
+    if ((+r[7] || 0) < minS || (minS12 > 0 && (r[5] || 0) < minS12)) continue;
+    const lk = (c[5] ? String(c[5]).replace(/^(matched|psa)-/, 'psa-') : 'pc-' + r[0]) + '|' + r[1]; if (seen.has(lk)) continue; seen.add(lk);
+    n[spLevel(r)]++;
+  }
+  DTS.key = key; DTS.v = n; return n;
+}
+function dtSpike() {
+  const nf = v => Math.round(v).toLocaleString('en-US'), ex = t => '<span class="label dtex">' + t + '</span>', step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>';
+  const li = rows => '<div class="dtli">' + rows.map(r => '<b' + (r[2] ? ' class="' + r[2] + '"' : '') + '>' + r[0] + '</b><p>' + r[1] + '</p>').join('') + '</div>';
+  const bars = rows => '<div class="dtbars">' + rows.map(q => '<span class="k">' + q[0] + '</span><span><span class="dtbar ' + q[2] + '"><i style="width:calc(var(--bw,.62)*' + q[1] + '%)"></i><em>' + q[1] + '%' + (q[3] ? ' <small>' + q[3] + '</small>' : '') + '</em></span></span>').join('') + '</div>';
+  // the worked example, through the app's own arithmetic (no rise over the hold, Min ROI 10%, $5.20 shipping)
+  const E = DTS_EX, go0 = goingOf(E.std, E.val, ''), cA = go0 * SP_RED, cB = E.std * E.sp[14] / 1000, cC = E.std * E.sp[15] / 1000, go = spikeGo(go0, E.sp, E.std, 0);
+  const lim = g => Math.floor(g * (1 - FEE) / 1.10 - 5.20), x2 = v => (v / 100).toFixed(2) + 'x';
+  // today
+  const W = D && D.spk && D.spk.wave, now = dtSpNow(), t = now ? now[0] + now[1] + now[2] : 0;
+  const today = !W ? '<p class="dtnote">' + (D ? 'The card data on this phone is older than the Spike Check. It comes with the next update.' : 'Unlock the app on Show to see today’s figures.') + '</p>'
+    : '<div class="dtrec" id="dt-sp-now"><span>Red Slabs Right Now</span><span class="' + (W.on ? 'dn' : '') + '">' + pctS(W.share, 1) + '</span><span>Widespread (9%+)</span><span class="' + (W.on ? 'dn' : '') + '">' + (W.on ? 'Yes' : 'No') + '</span>' +
+      (t ? '<span>Your Pool: Red</span><span>' + nf(now[2]) + '</span><span>Your Pool: Amber</span><span>' + nf(now[1]) + '</span><span>Your Pool: All Slabs</span><span>' + nf(t) + '</span>' : '') + '</div>' +
+      '<p class="dtnote">Red slabs right now: of slabs whose Card Ladder page was read in the last ' + (W.days || 21) + ' days, $50 to $5,000. Your pool: each card at each grade once, $50 to $5,000, with your sales minimums.</p>';
+  return '<p class="dtlead">A few high sales can lift a CL Price for weeks after buyers stop paying it. The Spike Check asks three questions of every slab and gives it a light.</p>' +
+    dtSec('dt-sp', 'The Problem', 'Example', ex('Lapras EX #99, PSA 9') + dtRec([['CL Price', '$2,452.64'], ['Its Level 3-6 Months Ago', '$' + E.old], ['Its Last Sale', '$' + nf(E.val)], ['Most You Can Pay Before', '$1,757'], ['Most You Can Pay Now', 'About $' + nf(lim(go)), 't']]) +
+      '<p>The CL Price tripled on a run of high sales. Buyers had already stopped paying that much, so the old limit let you pay more than the slab was selling for.</p>') +
+    dtSec('dt-sp', 'The Three Questions', '', '<div class="dtqs">' +
+      [['Did the Price Jump?', 'CL Price against the slab’s own sales 3 to 6 months ago. 1.5x or more is a spike.', 'Yes · ' + x2(E.sp[2]), 1],
+       ['Did Similar Cards Jump Too?', 'The middle of its other grades, its set, its Pokémon and its era, over the same months.', 'No · They Rose ' + x2(E.sp[3]) + ', So It Is ' + (E.sp[2] / E.sp[3]).toFixed(2) + 'x Beyond Them', 1],
+       ['Is the New Price Proven?', '3 or more high sales over more than a month, the newest 3 sales at 90% of CL Price or more, and not priced above the next grade up.', 'No · Its Newest 3 Sales Are at ' + E.sp[8] + '%', 1]]
+        .map((q, i) => '<div class="dtq"><b>' + (i + 1) + '. ' + q[0] + '</b><p>' + q[1] + '</p><p class="dtqa">Lapras: <span class="' + (q[3] ? 'dn' : 'up') + '">' + q[2] + '</span></p></div>').join('') + '</div>' +
+      '<p class="dtnote">A high sale is one at 1.4 times the old level or more. Each slab is judged on the sales on its card’s page, as of the day the page was read.</p>') +
+    dtSec('dt-sp', 'The Three Lights', '', li([['Clear', 'No spike, or one that similar cards made too and that is proven.<br><b class="up">Nothing changes.</b>', 'up'],
+      ['Amber', 'A spike 1.5x beyond similar cards or its other grades, or not proven and 1.25x beyond, or newest 3 sales under 90% of CL Price. Also: red in the last 2 months, a jump of 25%+ in one month, or an older card up 1.3x while its set fell 5%+.<br><b class="am">Expected to sell for 10% less.</b>', 'am'],
+      ['Red', 'A spike 2x beyond its other grades or similar cards, or doubled with newest 3 sales under 95%, or 3 or more warning signs, or not proven and 1.5x beyond similar cards. Also: a newer card up 1.3x while its set fell 5%+.<br><b class="dn">Expected to sell for much less.</b> While spikes are widespread, not a buy at any price.', 'dn']]) +
+      '<p class="dtnote">The 6 warning signs: 1.5x beyond similar cards, 2x beyond, only 1 or 2 high sales, the first under 30 days ago, priced at or above the next grade up, newest sales under 90%. Newer cards: Modern and Contemporary kinds, CGC of the newer eras, and cards under a year old.</p>') +
+    dtSec('dt-sp', 'What Red Does to the Price', 'Lapras', '<p>Red takes the lowest of three prices.</p>' +
+      dtRec([['Expected Before the Check', dtUsd(go0)], ['1. 15% Lower', dtUsd(cA)], ['2. Halfway Back to Similar Cards', dtUsd(cB)], ['3. Its Last 4 Sales, No Rise', dtUsd(cC)], ['Expected Now (the Lowest)', dtUsd(go), 't']]) +
+      ex('Most You Can Pay Follows') + dtRec([['Expected Now', dtUsd(go)], ['Less eBay’s Fee (14.1%)', dtUsd(go * (1 - FEE))], ['÷ 1.10 for a 10% Min ROI', dtUsd(go * (1 - FEE) / 1.10)], ['Less $5.20 Shipping', dtUsd(go * (1 - FEE) / 1.10 - 5.20)], ['Most You Can Pay', '$' + nf(lim(go)), 't']]) +
+      '<p class="dtnote">Expected Before: CL Price moved a quarter of the way to its $' + nf(E.val) + ' CL Value. Halfway back: about √($' + E.old + ' × ' + x2(E.sp[3]).slice(0, -1) + ' × $2,452.64). Shown with no rise over your hold: a rise lifts the first two, never the third.</p>' +
+      '<p>Amber is simpler: 10% off what the app expected. Either way the Chance, Total ROI and Most You Can Pay follow.</p>') +
+    dtSec('dt-sp', 'How It Did on Past Buys', '2-Month Hold', '<div class="dtt c4"><b>Light</b><b>Share</b><b>At Your Ask</b><b>At Its Limit</b>' +
+      [['Red', '3.7%', '37%', '70%', 'dn'], ['Amber', '8.6%', '56%', '65%', 'am'], ['Clear', '87.7%', '69%', '61%', 'up']].map(r => '<span class="k ' + r[4] + '">' + r[0] + '</span><span>' + r[1] + '</span><span>' + r[2] + '</span><span>' + r[3] + '</span>').join('') + '</div>' +
+      '<p>The share that made money. At your usual offer red made money 37% of the time, against 69% for clear slabs. Bought at red’s own lower limit, 70%: the limit is what makes a red slab worth buying.</p>' +
+      '<p class="dtnote">34,587 past buys at your minimums since January 2023, each sold 2 months later. At Its Limit: paid that light’s Most You Can Pay.</p>') +
+    dtSec('dt-sp', 'Tested on New Dates', 'One Month Later', '<p>15 October to 8 November 2026: dates no rule was tuned on. How often the price fell 25% or more a month later:</p>' +
+      bars([['Red', 69, 'r'], ['Amber', 29, 'v'], ['Clear', 7.5, 'n']]) + '<p class="dtnote">10,645 slabs at your minimums.</p>') +
+    dtSec('dt-sp', 'Caught Before the Fall', 'Spike by Spike', '<p>619 spikes later sold 40% or more under their peak. Before they fell:</p>' +
+      bars([['Amber or Red', 93, 'v'], ['Red', 73, 'r'], ['Before the Peak Day', 62, 'n']]) + '<p class="dtnote">The first two: flagged at or before the peak. The third: flagged before the day of the peak itself.</p>' +
+      '<p>Of 3,462 spikes that held, 15% were ever red. Those are the false alarms: a red slab can still be a good buy at its lower limit.</p>' +
+      '<p class="dtnote">At your minimums, January 2023 to November 2026. The peak is the day of its highest CL Price; nobody knows that day is the peak when it comes.</p>') +
+    dtSec('dt-sp', 'When Spikes Are Widespread', 'Live', '<p>In normal times about 5% of slabs are red. At 9% or more, a red slab is left out whatever the price.</p>' +
+      '<p>In October 2026, 57 red slabs bought even at their lower limit: none made money a month later.</p>' + ex('Today') + today +
+      step(1, '<b>Count It at the Lower Limit</b> is on a red slab’s page while spikes are widespread. Use it only after checking its sales yourself.') +
+      step(2, 'It is left out again by itself if its light changes or its CL Price moves 15%.')) +
+    dtSec('dt-n', 'What It Cannot Do', '', li([['Misses', 'About 7% of collapses got no amber or red first. They look exactly like spikes that held.'], ['The Market', 'Most losses (77% of the 20%+ ones) were on clear slabs. A spike check is not a market check.'],
+      ['Old Pages', 'It knows only the sales on the card’s page as of the day it was read. A slab’s page says so when that was 14+ days ago.'], ['Proof', 'A warning, not proof. Some spikes hold.'], ['History', 'Model Performance does not use it yet: past months have no lights.']]));
 }
 /* 3. THE 13 KINDS (g70, 2026-12-24). Brett: "do a new page for what the 13 kinds are and what roi and chance means and range and why
    roi is built on 14.1 percent tax and shipping, call the page The 13 Kinds".
@@ -5414,6 +5608,7 @@ function dtRoiPage() {
     dtSec('dt-g', 'Most You Can Pay', 'Beside You Pay', '<div class="dtform sm"><span>Most</span><span>=</span><span class="frac"><i>Money You Get Back</i><i>1 + Min ROI</i></span><span>− Shipping</span></div>' +
       ex('Example: Slab 1, You Get Back ' + dtUsd(a.back)) + dtRec([[0, 'Break Even'], [0.05, '5% Min ROI'], [0.1, '10% Min ROI'], [0.2, '20% Min ROI']].map(q => [q[1], '$' + Math.floor(a.back / (1 + q[0]) - I.ship)])) +
       '<p>It follows Min ROI and Hold on Show. Your pick under Last 5 Sales moves it too, because it changes the price we expect. Typing the vendor’s price only moves You Pay.</p>' +
+      '<p>An amber or red Spike Check lowers the price we expect first, so it lowers this too.</p>' +
       '<p><b class="up">Green</b> means You Pay is at or under it. <b class="dn">Red</b> means it is over.</p>' +
       '<p><b>Treat it as a last resort.</b> Here are the same past slabs, bought at two prices:</p>' + dtThree('', ['You Paid', 'Your Ask', 'The Most'], [['Typical ROI', dtCol(27.2), dtCol(7.8)], ['Made Money', '88%', '65%']]) + '<p class="dtnote">Your Ask is 10% under CL Value. The Most is at Min ROI 10%. 664 slabs of 3 kinds, with CL Value 10%+ under CL Price and a 2-month hold.</p>' +
       '<p class="dtnote">It only checks ROI. To be in your buys, a slab also has to pass your kinds, sales minimums and Most for One Slab.</p>') +
@@ -5581,7 +5776,7 @@ function dtPerf() {
       '<p>Under CL Price, only 19 months had a slab that cleared 10%. In the other 7 there was nothing to buy.</p><p>With Adjust Sales by Index on, the average made +14.2% and the median +15.8%.</p><p>The price we expect follows this pick too.</p><p class="dtnote">$20,000, 10 slabs, 10% ask. Kinds: Passes, Busy and both Classic / Mid Era. January 2022 to November 2026, measured December 26.</p>') +
     dtSec('dt-o', 'Change One Setting', 'Interactive', '<div class="mpc" role="group" aria-label="Setting">' + Object.keys(DTP.set).map(k => '<button data-a="mpset" data-v="' + k + '">' + DTP.set[k][0] + '</button>').join('') + '</div><div class="dtout" id="mp-set">' + dtSetHtml() + '</div>' +
       '<p class="dtnote">What really happened, with only that setting changed. Months is Months Profited, and Chance is Chance the Plan Profits. The highlighted row is the start: ' + DTP.base + '. January 2022 to November 2026, measured December 24 to 26. Your screen will differ.</p>') +
-    dtSec('dt-n', 'What Does Not Change It', '', li([['Buy First', 'The test buys slabs in a random order, not yours.'], ['eBay Shipping', 'It comes off your offer to the vendor, so ROI stays the same.'], ['eBay Check', 'Past months have no vendor listings to check.']])) +
+    dtSec('dt-n', 'What Does Not Change It', '', li([['Buy First', 'The test buys slabs in a random order, not yours.'], ['eBay Shipping', 'It comes off your offer to the vendor, so ROI stays the same.'], ['eBay Check', 'Past months have no vendor listings to check.'], ['Spike Check', 'Past months have no lights, so the test lowers no price and leaves no red slab out.']])) +
     dtSec('dt-n', 'How Much to Trust It', '', li([['Best Case', 'The app’s rules were built on these same months. Expect somewhat worse.'], ['Few Tests', 'Months overlap. With a 6-month hold, 23 months are more like 4 separate tests.'], ['Good Times', 'Since 2024, prices have mostly gone up.'], ['Big Plans', 'With $20,000, each test plan holds about 100 slabs. If you buy 20, luck plays a bigger part.'], ['Vendors', 'It assumes they sell at your ask. Many will not.'], ['CL Value', 'We only have it since October 2026. For older months, the last sale of the month stands in.']]) +
       '<p>So 100% does not mean you cannot lose. Use it to compare settings, not as a promise.</p>') +
     dtSec('dt-n', 'Records', 'Same Tab', '<p>Records, at the top of History, is something else: your own shows, not a test.</p>' + li([['Predicted', 'The ROI the app gave when you recorded the show.'], ['So Far', 'The ROI if you sold today.'], ['Net', 'The same, in dollars.']]));
@@ -5825,6 +6020,7 @@ function dtInvest() {
 const DETAILS = [
   {k: 'price', t: 'CL Price vs CL Value', s: 'What Each One Is and Which to Trust', c: '90,169,255', html: () => dtPrice() + dtUse()},
   {k: 'fraud', t: 'Detecting Fraud', s: 'Fake Slabs, Fake Prices and Bad Sellers', c: '240,112,112', html: () => dtFraud()},
+  {k: 'spike', t: 'Price Spikes', s: 'When a CL Price Jumps on a Few Sales', c: '238,128,98', html: () => dtSpike()},
   {k: 'kinds', t: 'The 13 Kinds', s: 'What They Are, and Chance, ROI and Range', c: '167,139,250', html: () => dtKinds()},
   {k: 'roi', t: 'ROI Per Slab', s: 'What It Depends On, With Two Real Slabs', c: '61,214,140', html: () => { setTimeout(dtKnobs, 0); return dtRoiPage(); }},
   {k: 'mix', t: 'Diversifying Portfolio', s: 'How Many Slabs, Which Ones and When', c: '79,201,196', html: () => dtMix()},
