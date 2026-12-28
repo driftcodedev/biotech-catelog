@@ -7352,6 +7352,15 @@ and the site password once), and the old screen's two other jobs kept as small b
   counts say they come with the next update; locked, that the app must be unlocked. Changing the list's price range or minimums
   in cl_daily.py changes the page by itself.
 
+- **CL-READER, A CHROME EXTENSION (2026-12-28; card-data data/cl/cl-reader/, its README has everything).** Brett: "build a An
+  extension folder named cl-reader that reads the new site's pages. It keeps its reads the same way cert-reader does: one
+  record per page under "records" in the extension's local storage. Each record needs: name ... read_at ... If a page fills in
+  later, update the same record. If a page has nothing to read, still leave a record that says so. Let's make sure that we
+  keep all reads, no matter what." It keeps everything an open Card Ladder card page holds (the page's own data, as cl_tab.js
+  read it); opens nothing, requests nothing. records = {name: record}, always whole; a copy of every read for good under
+  keep:<name>, re-reads of a card as changes from the read before (checked before use); no Clear button. open_reads.py opens
+  reads outside Chrome; a page opens as cl_ingest.py's "profile_raw". Nothing takes its records into card-data yet.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
