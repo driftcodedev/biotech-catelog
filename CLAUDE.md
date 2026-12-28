@@ -7331,6 +7331,12 @@ and the site password once), and the old screen's two other jobs kept as small b
   day (2,603 that evening with weeks-old reads; about 2,100 once read daily), its rows are in this order: pool pages with a
   new PriceCharting sale since their read (most first), "pricecharting", "new", "near", and LAST the pool pages with no
   PriceCharting sale since their read (oldest read first, so they take turns). card-data priority README sections 10 and 11.
+  A CARD'S CGC ID IS NOT A SECOND PAGE (settled the same night; I had told Brett the cards' cl_cgc_profile_id were "5,604
+  CGC-only side pages, never read" - wrong). A matched-<spec> page is Card Ladder's ONE page of the card for PSA, CGC,
+  Beckett and SGC, and its CGC section carries that CGC id (5,772 of the 5,800 cards with both ids); /profiles/cgc-<n> opens
+  the same page - Brett opened both for Blastoise Shadowless #2 (matched-702181, cgc-470772) and sent screenshots: the same
+  populations, values and sales. Only 29 cards keep their CGC slabs on a page not read (20 of them on PSA-only psa-<spec>
+  pages), none with a CGC grade near the rule. Nothing to add to the list for CGC.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
