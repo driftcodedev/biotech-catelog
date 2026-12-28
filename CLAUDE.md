@@ -7352,7 +7352,7 @@ and the site password once), and the old screen's two other jobs kept as small b
   counts say they come with the next update; locked, that the app must be unlocked. Changing the list's price range or minimums
   in cl_daily.py changes the page by itself.
 
-- **CL-READER, A CHROME EXTENSION (2026-12-28; card-data data/cl/cl-reader/, its README has everything).** Brett: "build a An
+- **CL-READER, A CHROME EXTENSION (2026-12-28; card-data data/cl/cl-reader/, no README in it - Brett had it removed; see data/cl/README.md).** Brett: "build a An
   extension folder named cl-reader that reads the new site's pages. It keeps its reads the same way cert-reader does: one
   record per page under "records" in the extension's local storage. Each record needs: name ... read_at ... If a page fills in
   later, update the same record. If a page has nothing to read, still leave a record that says so. Let's make sure that we
