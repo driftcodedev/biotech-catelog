@@ -501,6 +501,11 @@ select.input{padding:0 8px;min-width:0;flex:1}
 /* Details, page 2: Detecting Fraud (g69) - the sections in the colours the app gives the same things on a slab's page */
 .dt-s{--sc:167,139,250}.dt-e{--sc:226,126,176}
 .dt-sp{--sc:238,128,98}.dt-cl{--sc:244,190,84}.dt-cl .dtrec>:nth-child(odd){white-space:normal}
+/* Card Ladder Collector, what is on the list (g92): two tiles, the rule step by step, the kinds, the two checks as counts */
+.dtk2 .v{margin-bottom:2px}.dtk2 .label{white-space:nowrap}
+.dtfun .k{white-space:normal;line-height:1.3;align-self:center}.dtfun .r{align-self:center}.dtfun .r.up{color:var(--grt)}
+.dtfun .t{color:var(--tx);font-weight:600;border-top:1px solid #2B3440}.dtfun .dim{color:var(--mu);font-weight:400}
+.dtstk.dtcnt>div{height:30px}.dtstk.dtcnt i{font-size:12.5px;min-width:34px;padding:0 4px}
 .dtqs{display:flex;flex-direction:column;gap:0}.dtq{padding:10px 0;border-bottom:1px solid #222A35;display:flex;flex-direction:column;gap:3px}.dtq:first-child{padding-top:2px}.dtq:last-child{border-bottom:0;padding-bottom:2px}
 .dtq>b{font:600 14.5px 'Space Grotesk',Inter,sans-serif;color:var(--tx)}.dt .dtq .dtqa{font-size:13px;color:var(--mu)}.dtq .dtqa span{font-weight:600}
 .dtli>b.up{color:var(--grt);filter:none}.dtli>b.am{color:#F3CF85;filter:none}.dtli>b.dn{color:var(--rdt);filter:none}.dt .dtli p b.am{color:#F3CF85}
