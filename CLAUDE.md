@@ -7364,14 +7364,45 @@ and the site password once), and the old screen's two other jobs kept as small b
   driftcodedev/scan-results, folder cl/ (<record name>_<upload ms>.json, 42-747 KB). Five of five were good reads (right cards,
   sales to that day, 30 s apart) and went through card-data's cl_lines.add on a scratch copy: last read Dec 7/9 -> Dec 28,
   2,293 new PSA / CGC sales. Card Ladder's cut-off now lands just under 10,000 sales (9,893, 9,851), so "capped" (>= 10,000)
-  says false on a cut-off page - the ingest guards itself; fix it with the intake. The intake itself (scan-results/cl ->
-  card-data, daily) is not built and needs Brett's OK to read cl/ regularly. The copy of the extension in
+  says false on a cut-off page - fixed with the intake (next note but one). The copy of the extension in
   driftcodedev/results-links (top-level cl-reader, his one-time yes) is updated only after asking him again.
 
 - **THE NIGHTLY CARD LADDER RUN IN THE BROWSER IS PAUSED SINCE 2026-12-28.** Brett: "let's just not run our card ladder through
   browser at this moment anymore. We'll just put it on pause. Don't remove the files." He is collecting another way now. No
   evening / night / morning checks, no restarts of the two tabs until he asks. All the code stays (card-data tools/clingest);
   the hourly ingest keeps running, because it also makes data/cl/cl.csv every morning.
+
+- **THE CL-READER READS REACH CARD-DATA BY THEMSELVES (2026-12-29).** Brett, asked whether to build "the daily step that
+  takes the reads from scan-results -> cl/ into card-data, so the app's prices update. That means reading that folder
+  regularly, which needs your OK": "yes please proceed with all that". So scan-results/cl/ may be read regularly, for this
+  only, and it is never written (the key is read-only; nothing here deletes there).
+  THE WAY IN, with nothing for Brett to do: (1) clreads.py (new; collector.py's fast tick calls clreads.tick(v), its own
+  thread, a pass every 10 minutes): scan-results' cl/ ALONE is fetched (scans.sr_repo / sr_folder / sr_get: its own bare,
+  tree-less clone, data/scan-results-cl), each new file's bytes go into a small bare repository (data/clreads/box.git)
+  and the box's one commit - README.md + reads/<every file waiting> - is force-pushed to CARD-DATA'S BRANCH cl-inbox with
+  card-data's deploy key (only the droplet writes that branch; a push sends only the files it did not hold). (2) card-data
+  tools/clingest/cl_reads.py, called at the end of cl_ingest.py's main() inside try/except (no workflow change): fetches
+  the branch (--no-filter: the checkout is a partial clone), takes every file with no row yet, oldest read first, and
+  files each page through cl_ingest.file_pages - the page filing of the nightly run, now a function (lines/, sales/,
+  photos/, titles/, recent/, a summary in profiles/ per PriceCharting card of the page) - 5 minutes a run at most. (3)
+  Every file taken gets a row in card-data data/cardladder/reads/<YYYY-MM>/reads_<run>.csv (a new file each run): the
+  receipt. clreads.py reads the receipts (a bare, tree-less clone of card-data, the five folder listings and the new
+  receipts fetched by id) and drops a file from the branch only on its receipt - card-data offline or the ingest failing
+  for days loses nothing. Statuses: read / nothing (with the record's reason) / bad (kept whole in reads/bad/) / again.
+  A page's card: card_ids.csv cl_profile_id (matched-<n> = psa-<n>: the spelling on file is kept), else the one card
+  with that psa_spec; a page of no card is filed without a summary. CAPPED FROM 9,500 SALES (cl_reads.CAP_FROM; cl-reader
+  1.1.1 says so too - the results-links copy is still 1.1.0 until Brett says to update it).
+  The droplet keeps its notes in data/clreads/state.json (not in the collector's state); the scan-results clone is made
+  anew past 300 MB (a partial clone's fetched files are never pruned), the box stops fetching at 1.5 GB. Log lines
+  "CL reads: N new read(s) ... passed on ...; M taken there since the last look; K waiting" - counts only, a failure
+  said once an hour. THE PRICES FOLLOW at the next site build (10:00 UTC) after the hourly ingest, which GitHub runs
+  late at times. Tested on stand-ins (a scan-results whose one commit is replaced, a card-data copy): the five real
+  reads + a nothing record + a broken file, new files, lost notes, a lost box, either repository unreachable, 40 files
+  in parts, files deleted from scan-results while waiting, a full box; 150 pages filed in 17 s, 262 MB.
+  KNOWN: after a gap of weeks a page can show over 3% of its sales on file as taken back, and cl_lines.gone_of then
+  drops none ("too many ... none dropped") until new sales bring the share under 3% - seen on 2 of the 5 first reads.
+  scan-results/cl/ GROWS by ~150-200 MB a day at 2,000 pages and its listing is fetched whole on every change: the other
+  chat should delete files there once they are a few days old (a file with a row in card-data's reads/ is safe to delete).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect

@@ -55,6 +55,7 @@ import account
 import pchist                                                # PriceCharting's own monthly history, off each card's page
 import scans                                                 # Slab Show Scanner's slabs -> card-data data/scans/scans.csv
 import clcerts                                               # scan-results/cardladder -> card-data cert_pages, once a day (2026-11-17)
+import clreads                                               # scan-results/cl (the cl-reader extension's reads) -> card-data's cl-inbox branch (2026-12-28)
 import pp_pop                                                # PSA's population history from PokemonPrice.com -> card-data data/graded (2026-11-20)
 import gasks                                                 # eBay's open graded listings, the asks, for the price checks (2026-12-09)
 import cert_ebay                                             # is this slab on eBay? the phone's check by cert number (2026-12-22)
@@ -2254,6 +2255,10 @@ def fast_tick(state, cat, counters):
         pp_pop.tick(v)                                       # PSA's population history for the graded model: a one-time backfill (pp_pop.py)
     except Exception as e:
         log(f"PSA pop history: {str(e)[:200]}")
+    try:
+        clreads.tick(v)                                      # the cl-reader reads, passed on every ten minutes (clreads.py)
+    except Exception as e:
+        log(f"CL reads: {str(e)[:200]}")
     reads = v.get("scan_reads") or {}
     if changed:
         v["sr_rev"] = v.get("sr_rev", 0) + 1
