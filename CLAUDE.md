@@ -7475,6 +7475,27 @@ and the site password once), and the old screen's two other jobs kept as small b
   minutes after the push. THE HOURLY INGEST ALSO MAKES A SHALLOW CLONE OF ALL OF card-inbox's main each run and
   clean_inbox removes only the batches/ and certs/ files it took - nothing large may be left to pile up there.
 
+- **THE LIST IS LONGER THAN A NIGHT, ON PURPOSE (g155, phone app g93, sw.js ssc-v114; card-data f340b33; 2026-12-29).** Brett,
+  reading the new Card Ladder Collector page: "it says that there's 2,612 pages on the list ... I didn't know like which ones
+  would be a good ones to remove. To get down to get below 2,000 pages because we can only read 2,000 per day", and of the By
+  Kind line ("The list does not pick kinds. Whichever ones you turn on in Show, it covers them"): "previously I thought that the
+  shows tab didn't have control over which ones are on there". ANSWERED: nothing is removed. 2,612 = 2,043 pages that fit the
+  rule (the "about 2,000" from the $100 minimum) + 172 PriceCharting's new sales flag + 397 near the rule and due a re-read. The
+  list is in order of need and a night (about 1,900) reads it from the top: that night rows 1 - 1,722 were pool pages with a new
+  PriceCharting sale since their read, 1,723 - 1,894 the flagged ones, 1,895 - 2,291 the near ones, 2,292 - 2,612 pool pages
+  with no new sale. The 172 and 397 are a backlog of the two weeks nothing was read; once read the list settles near 2,100
+  (EXPECT). MEASURED: on a day of Dec 1 - 20 a median 965 of the 2,043 pool pages had a PriceCharting PSA / CGC sale (830 to
+  1,235), 1,333 over two days - so a night reads every page that sold and most of the rest, and a quiet page waits one extra
+  night at worst. Dropping pages would leave them stale for good (the alternative told to him if he ever wants every page
+  every night: a higher minimum price, to be measured first). Show has no control over the list - he had it right.
+  THE PAGE: the By Kind line reads "The list covers all 13 kinds, always. Show's settings do not change what is on it."; a
+  note under the two tiles ("A night reads about 1,900 of them, starting with the pages that sold. The rest move up the next
+  night, so nothing has to come off the list."); How Many Pages ends with Tonight's Order (1. Sold Since Last Read, 2. Newly
+  Qualifying and Brand-New, 3. Close to Qualifying, 4. No New Sale Since Last Read, A Night Reads) and says the list settles
+  near 2,100. The night's number comes from collector.json "night" (cl_daily.NIGHT = 1900), "moved" was there already; the
+  number is not in page/app (the test checks). "Every page at least every other night" is only said while the list is at
+  most 1.4 nights long. Test: site/g155_t1.js (data without night / moved, a list shorter than a night, one far longer).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
