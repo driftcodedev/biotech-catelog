@@ -7572,6 +7572,29 @@ and the site password once), and the old screen's two other jobs kept as small b
   IF BRETT LATER WANTS A LIT SLAB COUNTED IN SHOW'S ESTIMATE: item() in slabsStats is the one place. Test folders:
   /home/claude/work/g156 (e204, h7, h7old, h7none, g93: `python3 -m http.server 8769` there).
 
+- **A "CHANCE + ROI" BUY FIRST BUTTON WOULD NOT HELP; THE BUTTONS DO NOT STEER HISTORY (2026-12-29, research E205 - nothing
+  built).** Brett: "Should we some how include roi and chance as a weight ... I want to corroborate with you that these
+  buttons work on history ... another button ... Chance plus ROI ... only if it improves our model ... It may only work
+  when we have the button set to CL value ... Please don't do anything to the build." card-data data/graded/research
+  notes/44, results/E205_*, scripts/chance_plus_roi/. (A) History's baskets are bought in a random order whatever Buy First
+  says (hmdCell; hmdRows sorts by the button "for the list only"): the same slabs qualify in 59 of 59 months, his plan
+  +19.79% against +19.75%, 25 of 29 both - the hundredths differ only because the 200 baskets are shuffled, with a fixed
+  seed, from a list that arrives sorted by the button (noise, no preference; do not "fix" it without being asked). In Your
+  Buys and on Cards the buttons do decide who gets the money when it runs out (54 slabs, $3,000: 15 against 14 slabs, 13
+  in both). (B) 13 orders against Most Money on every slab History would buy (the app's own hmdRows; his kinds and every
+  kind; under the CL value, the median and average of 5, the CL price; 1 to 3 months): the two buttons, Chance then ROI,
+  the Chance without its 85% cap, Chance x ROI, rank blends at 25 / 50 / 75%, ROI at the kind's 25% and 10% outcome, at its
+  mean, log growth, ROI over spread. THE TEST THAT COUNTS is a show where the money is the limit (300 shows a month, 40
+  qualifying slabs found, $5,000, at most $1,000 a slab): over 16 settings the edge on Most Money was Chance x ROI -0.07
+  points of ROI, blend 25% -0.05, Chance then ROI -0.34, Best Chance -0.47, as found -1.22; no blend clearly ahead
+  anywhere, nor safer (shows that made money, the worst show in ten: equal to about a point); under the CL value, where he
+  thought it might work, the blends were level or a little behind. WHY: the app's Chance and its predicted ROI come from
+  the same two things - the kind's table and the slab's discount - so inside a kind they are one order (rank correlation
+  1.00), across a month 0.86-0.99; under the CL value 55-84% of his qualifying slabs sit at the Chance's 85% cap, so Best
+  Chance cannot tell them apart (its first ten made +30% where Most Money's made +44%). A Chance requirement beside Min
+  ROI did no better than a slightly higher Min ROI. So: NO NEW BUTTON; Most Money is the better of the two; a second
+  opinion on a slab would need something its ROI does not know (the tie-breaker, the sales count and the price were tried:
+  nothing). Whether to keep Best Chance is Brett's call - not asked, nothing changed.
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
