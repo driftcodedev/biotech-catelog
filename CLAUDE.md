@@ -7444,6 +7444,23 @@ and the site password once), and the old screen's two other jobs kept as small b
   but for the button, the steps only narrow, kinds + beyond = the slabs that fit = each bar's total, Show's settings change
   nothing, both ways in and out, 430 / 390 / 360 / 320 px.
 
+- **THE NAMES OF THE READS ON FILE, FOR THE CLEAN-UP OF scan-results cl/ (2026-12-29, card-data 0b9ec43).** The reader's chat
+  will delete filed reads from scan-results cl/ (about 350 MB a night at 1,900 pages) and asked, through Brett: how does a
+  filed read show up in card-data data/cardladder/reads/ - "Only names can be looked at there, not contents" - and after how
+  many days may it go. The receipts are list files (reads_<run>.csv, column file), so cl_reads.py now ALSO leaves each read's
+  NAME: an empty file named exactly as the file in cl/, in data/cardladder/reads/taken/<the UTC day it was filed>/, written
+  with the receipt row (status read / nothing / bad; never "again") - the same commit as the filed sales, so a name there
+  means the read is on file. cl_reads.marks(now), at the start of every run: any name the receipts of the last KEEP_D = 30
+  days list is put back, older day folders are removed. ANSWERED: delete a file from cl/ when its name sits under a day
+  folder 3 or more days old; a file with no name there stays; a day can pass 1,000 names, so list with the Git Trees API.
+  Measured: 57,000 empty names = 0.3 s to stage, 11 MB of trees. The relay (clreads.py) takes only month folders (_MONTH)
+  and cl_daily globs reads/*/reads_*.csv, so neither sees taken/. Test: /home/claude/work/clr/t_marks.py on the scratch copy.
+  BRETT'S TWO DECISIONS (his, not built here): (1) letting the reader's run list names in card-data - a GitHub key is for a
+  whole repo, so "names only" is that run's own rule; (2) the reader also saves every CL read in card-inbox, which keeps its
+  history - advice given: stop that copy. Nothing of ours reads CL reads there, cl_ingest.clean_inbox removes only the
+  batches/ and certs/ files it took, and the hourly ingest makes a shallow clone of ALL of card-inbox's main each run, so a
+  copy growing 350 MB a night would slow the ingest and then break it (15-minute limit).
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
