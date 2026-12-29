@@ -7595,6 +7595,27 @@ and the site password once), and the old screen's two other jobs kept as small b
   ROI did no better than a slightly higher Min ROI. So: NO NEW BUTTON; Most Money is the better of the two; a second
   opinion on a slab would need something its ROI does not know (the tie-breaker, the sales count and the price were tried:
   nothing). Whether to keep Best Chance is Brett's call - not asked, nothing changed.
+- **AUGUST 2026, THE FIRST GREEN MONTH THAT LOST - A DIAGNOSIS, NOTHING BUILT (2026-12-29, research E206).** Brett, over
+  History's "Aug 26" (predicted +19.2%, real -0.9%, 1,723 slabs passed): "Does the 1,723 slabs mean like different cards and
+  different grades? ... why did this month not perform well? The market was green and we had 1,723 available options. It
+  makes me think something is off in the model." card-data data/graded/research notes/45, results/E206_*,
+  scripts/aug_2026_green_month/, backlog B36. A SLAB = a card at a grade (1,307 slabs on the local copy were 957 cards).
+  NO BUG - the month rebuilds the same way (his screen: 20 slabs, 3+ / 48+ sales, every kind but new and newer CGC, median
+  of 5 with the index; the local copy fits its odds on every linked card, the site on the listed ones, so its last funnel
+  line reads 1,307 and -3.6% where his reads 1,723 and -0.9%) - BUT A BLIND SPOT: THE MODEL CANNOT SEE A TOP. 88% of the
+  slabs that passed were Modern / Contemporary PSA; at a 10% ask they were ~12% under the CL price and needed +2% of price
+  to break even (had prices stood still: -1.4%); green's table said +20% in 2 months; they fell 5-8% (33% made money; the
+  older eras +7%, 71%). Modern had run ~+50% February -> June 2026 and slipped every month but one since. WHY THEY WERE
+  LET IN: "its segment ran 22%+ in 3 months" (nf_b / nf_t) held every modern line out in May and June; it looks back 3
+  months; in August all ~2,000 came back at once, which lifted the share passing 19% -> 43.2% (green from 40%; September
+  39.8%) - one lapse both released the lines and made the month green. Record at those settings: green 8 of 9 months up,
+  amber 16 of 18; the three losers (2025-08, 2025-09, 2026-08) were all bought near the top of a modern run. TRIED, all on
+  every month: the green months with the amber odds known then (August 2026 still -4.6%; more per dollar, less money to
+  work); a falling segment as a warning (no - in green months it did better: the dip to buy); a longer memory for "ran"
+  (August 2026 -> +11.0%, but 27 months +14.4% -> +15.9% with the months up unchanged and the dollars -7% to +5%: not
+  enough to build on one month). A large count in a green month is one bet, not many: 30-160 slabs pass in an amber
+  month, 800-1,700 in a green one. If Brett asks for a guard, start from B36 (the model's own segment run over 4-6
+  months; a green by under 5 points of share as amber; a warning on Show) and test it on every month first.
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
