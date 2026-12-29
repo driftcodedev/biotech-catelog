@@ -30,6 +30,14 @@ WHAT A PASS DOES (its own thread, started by tick() from collector.py's fast tic
   they outgrow FRESH_MB / ACKS_MB (git never prunes a partial clone's fetched objects), and BOX stops taking new files
   at BOX_MB (they stay in scan-results until card-data has taken what the box holds).
 
+THE BRANCH IS ALSO THIS MACHINE'S SIGN OF LIFE (2026-12-29). The reader's chat deletes a file from scan-results/cl 7
+days after it was written, filed or not, and pauses that when card-data's cl.csv has not been made again for 3 nights -
+so cl.csv must only be made again while the reads are getting through. card-data cannot see scan-results; it can see
+this branch. So a pass that went through whole (scan-results listed, the receipts read, the new files in the box) makes
+the branch's commit anew at least every HEART_S, also when nothing changed: the commit's date says "the relay ran and
+could push". card-data's list maker (tools/cl/cl_daily.py filing()) leaves cl.csv as it is when that date is over a day
+old or a file has sat on the branch too long. A pass that fails makes no commit.
+
 NOTHING IS DROPPED UNTAKEN: a file leaves the branch only on its receipt. card-data offline, the ingest failing for
 days: the files wait (in BOX and on the branch). This machine's notes lost (STATE): every file still in scan-results/cl
 is passed on again, and card-data says "again" for the ones it has a row for.
@@ -69,6 +77,7 @@ MAX_FILE = 8e6                   # a record is 0.75 MB at most (a page of 10,000
 FRESH_RUNS = 144                 # a fresh clone of scan-results once a day (its one commit is replaced on every save) ...
 FRESH_MB = 300                   # ... and whenever the files fetched into it pass this
 ACKS_MB = 100
+HEART_S = 6 * 3600               # the branch's commit is made anew this often though nothing changed (the sign of life)
 BOX_MB = 1500                    # the box at this size (card-data has taken nothing for days): no new file is fetched until it has
 _FILE = re.compile(r"^[A-Za-z0-9_-]{1,200}\.json$")
 _MONTH = re.compile(r"^\d{4}-\d{2}$")
@@ -265,7 +274,8 @@ def _receipts(st):
 
 
 def _push(st):
-    """Step 3: the branch = README.md + reads/<every file waiting>. -> True when a commit went out."""
+    """Step 3: the branch = README.md + reads/<every file waiting>. -> True when a commit went out (the files changed, or
+    the last commit is HEART_S old: the same files under a new date - the sign of life, see the top)."""
     waiting = sorted(st["wait"].items())
     readme = _box("hash-object", "-w", "--stdin", inp=README)
     lines = f"100644 blob {readme}\tREADME.md\n"
@@ -273,14 +283,14 @@ def _push(st):
         sub = _box("mktree", inp="".join(f"100644 blob {b}\t{n}\n" for n, b in waiting).encode())
         lines += f"040000 tree {sub}\treads\n"
     root = _box("mktree", inp=lines.encode())
-    if root == st.get("tree") and st.get("tip"):
-        return False                                         # the branch is this already
+    if root == st.get("tree") and st.get("tip") and time.time() - (st.get("beat") or 0) < HEART_S:
+        return False                                         # the branch is this already, and its commit is young enough
     commit = _box("commit-tree", root, "-m", f"cl-reader reads waiting to be taken: {len(waiting)}")
     _box("update-ref", "refs/heads/next", commit)            # (kept from a prune should one run meanwhile)
     _cd(["push", "-q", "--force", scans.REMOTE, f"{commit}:refs/heads/{BRANCH}"], BOX, timeout=900)
     _box("update-ref", "refs/heads/tip", commit)
     _box("update-ref", "-d", "refs/heads/next")
-    st["tip"], st["tree"] = commit, root
+    st["tip"], st["tree"], st["beat"] = commit, root, int(time.time())
     _box("prune", "--expire=now")                            # what the branch no longer holds goes from this disk
     return True
 
