@@ -1912,13 +1912,21 @@ def build(cd, pc_csv, snap_dir, out_dir, pw, today=None, tcg_path="tcg_facts.jso
     # its best-ranked lines with what they did next (graded_forecast.build_hist) - its own file, read when the page opens
     try:
         import graded_forecast
-        gh = graded_forecast.build_hist(cd, keep, today, P=FP, index=(clx, clpoke)) if FP is not None else {"err": "no Card Ladder sales for the listed cards yet"}
+        past = None
+        try:                                                # THE SPIKE CHECK AS OF PAST MONTHS (2026-12-29, spike_past.py): History leaves a lit slab out
+            import spike_past
+            past = spike_past.Past(os.path.join(cd, spike_past.DIR), clk, spike_past.meta_of(doc, prof_page, cl_page), today_no)
+        except Exception as e:                               # noqa: BLE001 - the replay then carries no lights, and History says so
+            print(f"graded replay: no past spike lights ({type(e).__name__}: {str(e)[:200]})")
+        gh = graded_forecast.build_hist(cd, keep, today, P=FP, index=(clx, clpoke), spikes=past) if FP is not None else {"err": "no Card Ladder sales for the listed cards yet"}
         if gh.get("err"):
             print("graded replay:", gh["err"])
         else:
             nh = write_enc(os.path.join(out_dir, "graded_hist.bin"), gh, key)
             print(f"graded replay: {len(gh['months'])} months ({gh['months'][0]} to {gh['months'][-1]}), {sum(len(c) for c in gh['cands']):,} candidate lines, "
                   f"levels {dict(collections.Counter(gh.get('lv') or []))}, {sum(gh.get('first') or [])} months on the whole period's odds -> graded_hist.bin ({nh / 1e3:.0f} KB gzip)")
+            if past is not None and gh.get("spk"):
+                print(f"graded replay: spike lights as of the 15th of each buy month - {past.done()}; {sum(gh['spk']['lit']):,} candidates carry a light (left out of History)")
     except Exception as e:                                   # noqa: BLE001
         print("graded replay failed:", f"{type(e).__name__}: {e}")
     shards = {}

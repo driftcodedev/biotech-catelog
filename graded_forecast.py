@@ -933,7 +933,7 @@ def _recent_each(sale, m, price, IX, name):
     return [int(round(p / price * 1000)) for _, p in q] + pad + [int(round(v * 1000)) for v in f] + pad
 
 
-def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None, index=None):
+def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None, index=None, spikes=None):
     """graded_hist.bin: for every month from 2022-01 to the last complete month, what the model of 2026-11-23 would have
     read at that month's end. lv: the market's level then (up: 1 unless red; vs12: the index against the average of its 12
     months before, a fraction). tab[month][hold - 1][cell]: the odds of that cell at that level from the decisions whose
@@ -951,7 +951,11 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None, ind
     the price check's mark on the buy month's sales (0 none, 1 recent sales lower, 2 a few high sales; both 2026-12-25: the
     replay pays under the VALUE and predicts from the going price, as the phone app does), the average of its last 2, 3, 4 and 5
     sales as the buy month ended over that price x 1000 (_recent_ratios, the same evening: what the phone's ask can be under), those
-    sales one by one and what the index had done to each (_recent_each, 2026-12-26; index: (cl_sales.fit_index, {page: Pokemon}))].
+    sales one by one and what the index had done to each (_recent_each, 2026-12-26; index: (cl_sales.fit_index, {page: Pokemon})),
+    and - with spikes (a spike_past.Past, 2026-12-29: History leaves a lit slab out) - THE SPIKE CHECK'S LIGHT as of the 15th of the
+    month it is bought in, the set rule settled with the kind it had that month: 0 clear (or not judged), 1 amber, 2 red; null: no
+    lights on file for that month]. doc["spk"] = {"v": 1, "day": 15, "asof": [the day each month's lights were read as of, or
+    null], "final": [0 / 1], "lit": [candidates with a light, a month]} - absent without spikes.
     Card Ladder's sales only."""
     P = P or _prep(cd, keep_ids, today, pages, link)
     if P is None:
@@ -987,7 +991,7 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None, ind
             s_ = at & (C != C_NEW) & (C != C_CGC) & (C != C_CGO)
             if enough(J[s_]):
                 whole[(h, name, "all")] = grid(Y[s_])
-    months, lvs, ups, vs, firsts, tabs, cands = [], [], [], [], [], [], []
+    months, lvs, ups, vs, firsts, tabs, cands, lkeys = [], [], [], [], [], [], [], []
     for j in range(a, jl + 1):
         name = str(level[j])
         tab, first = [], 0
@@ -1013,7 +1017,7 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None, ind
         with np.errstate(invalid="ignore"):
             ok = uniq & (Pm[:, j] >= UNI_PRICE) & (entry >= HIST_BAND[0]) & (entry <= HIST_BAND[1]) & (cell[:, j] >= 0)
         key = np.where(np.isfinite(tb), tb, -1.0)
-        out = []
+        out, lk = [], []
         for c in range(nC):
             for li in range(len(LINES)):
                 idx = np.where(ok & (cell[:, j] == c) & (lix == li))[0]
@@ -1030,12 +1034,34 @@ def build_hist(cd, keep_ids=None, today=None, pages=None, link=None, P=None, ind
                                + [int(Nz[i, j]), int(np.nan_to_num(P["n12"][i, j])), _first_buyer(MXz, jr, i, j, entry[i], last, T),
                                   _value_ratio(VL[i, je], entry[i]), int(MK[i, je])] + _recent_ratios(P["sales"][i], m0 + je, float(entry[i]))
                                + _recent_each(P["sales"][i], m0 + je, float(entry[i]), IX, pokes.get(_page(P["page"][i]))))
+                    lk.append((_page(P["page"][i]), LINES[li], CELLS[c]))
         months.append(_ym(m0 + j)); lvs.append(name); ups.append(0 if name == "red" else 1)
         vs.append(None if not np.isfinite(M["vs12"][j]) else round(float(np.exp(M["vs12"][j]) - 1), 4))
-        firsts.append(first); tabs.append(tab); cands.append(out)
-    return {"model": VERSION, "v": 3, "src": "cl", "t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "qs": HIST_QS, "lines": LINES,
+        firsts.append(first); tabs.append(tab); cands.append(out); lkeys.append(lk)
+    spk = None
+    if spikes is not None:                                   # the newest month first: the months still to be worked out are the newest
+        try:                                                 # (a failure here must not cost the replay: it then carries no lights)
+            import spike_past
+            got = {"v": 1, "day": spike_past.ASOF_DAY, "asof": [None] * len(months), "final": [0] * len(months), "lit": [0] * len(months)}
+            add = []
+            for mi in range(len(months) - 1, -1, -1):
+                o = spikes.month(months[mi])
+                lit = (o or {}).get("lit") or {}
+                if o is not None:
+                    got["asof"][mi], got["final"][mi] = o.get("asof"), 1 if o.get("final") else 0
+                lv = [None if o is None else spike_past.level((lit.get(pg) or {}).get(gk), kind) for pg, gk, kind in lkeys[mi]]
+                got["lit"][mi] = sum(1 for v in lv if v)
+                add.append((mi, lv))
+            for mi, lv in add:
+                for c_, v in zip(cands[mi], lv):
+                    c_.append(v)
+            spk = got
+        except Exception as e:                               # noqa: BLE001
+            print(f"graded replay: the past spike lights failed ({type(e).__name__}: {str(e)[:200]}) - the replay carries none")
+    return dict({"model": VERSION, "v": 3, "src": "cl", "t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "qs": HIST_QS, "lines": LINES,
             "cells": list(CELLS), "groups": nC, "horizons": list(HORIZONS), "band": list(HIST_BAND), "k": HIST_K, "yscale": 1000, "last": _ym(m0 + jl),
-            "months": months, "lv": lvs, "up": ups, "vs12": vs, "first": firsts, "tab": tabs, "cands": cands, "cap": P_CAP, "floor": PRICE_MIN_N}
+            "months": months, "lv": lvs, "up": ups, "vs12": vs, "first": firsts, "tab": tabs, "cands": cands, "cap": P_CAP, "floor": PRICE_MIN_N},
+                **({"spk": spk} if spk is not None else {}))
 
 
 if __name__ == "__main__":

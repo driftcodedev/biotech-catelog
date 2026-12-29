@@ -7497,7 +7497,7 @@ and the site password once), and the old screen's two other jobs kept as small b
   most 1.4 nights long. Test: site/g155_t1.js (data without night / moved, a list shorter than a night, one far longer).
 
 - **FLAGGED SLABS IN HISTORY AND IN SHOW'S ESTIMATE: SPIKE LIGHTS OUT, PRICE MARKS KEEP THEIR CUT (2026-12-29; card-data research
-  E204, notes/43; RESEARCH ONLY - NOTHING BUILT).** Brett: "For history should we include or omit cards with penalty suppositions:
+  E204, notes/43; the research - what was built of it the same day is the next entry).** Brett: "For history should we include or omit cards with penalty suppositions:
   fraud suspects and peak suspects ... the penalties that we impose are unlikely to be agreed by the dealer", then "do whatever
   you think is best, whatever is most representative of the history ... run as many tests ... do it offline. We don't have to
   change the build or the app yet." FIRST, WHAT IS TRUE TODAY: neither Show's estimate nor History assumes a dealer gives extra - a
@@ -7518,11 +7518,59 @@ and the site password once), and the old screen's two other jobs kept as small b
   HIM: spike lights (amber AND red) out of Buys, Show's estimate and History, with the slab's "Count It at the Lower Limit" as
   the way back (today that is red in a wave only: spOut); price marks as now; History needs the past lights. A quick look given
   to him before the run (a third of the cards, 22 marked slabs, "59% against 82%") pointed the wrong way for the marks - told.
-  IF HE SAYS BUILD: (1) the replay file needs each candidate's light as of its buy month (spike_check.run on truncated pages: 10 -
-  45 s a date here - too slow to redo 59 months in every site build, so keep past months on file and work out only the newest);
-  (2) plan(): spOut for any light unless spOk; (3) hmdRows: skip a lit candidate; (4) Details > Price Spikes says "Model
-  Performance does not use it yet" - and the Collector / Spike pages' wording. Harness: /home/claude/work/flags (spikes_past.py,
+  Harness: /home/claude/work/flags (spikes_past.py,
   flags_build.py, flags_run.js + serve/ with a test key, an_*.py), copied to card-data research scripts/flags_in_history/.
+
+- **HISTORY AND SHOW'S ESTIMATE LEAVE SPIKE-FLAGGED SLABS OUT; YOUR BUYS KEEPS THEM (2026-12-29, g156; phone app g94, ssc-v115).**
+  Brett, on the verdict above: "I like all your suggestions, but as for the spike rules, or as for spike flag slabs, I would like
+  to leave them in buys. When I click on the listing, I'll be able to see that it was flagged anyways. But yes, I'm okay with the
+  other things. Please do that and then update the history notes accordingly. Also, please update the history page in the details
+  section." SO: Your Buys is untouched (plan(): the light's cut, spOut for a red one in a wave), the Price Check is untouched,
+  and three things were built.
+  (1) THE PAST LIGHTS ON FILE - spike_past.py (new, repo root; spike_check.py itself is NOT changed, only called). The replay
+  decides in month m and buys in m + 1; a candidate's light is the module's own AS OF THE 15TH OF THE BUY MONTH (the build day
+  while that is ahead): compute() cuts every page's sales at that day, takes every page as read that day and runs
+  spike_check.run. One file a decision month in card-data, data/cardladder/spike_past/<YYYY-MM>.json.gz {v, month, asof, made,
+  final, n, counts, wave, lit: {page: {grade key: [level before the set rule, set rule 0/1, why]}}} (only the lit lines; gzip
+  without a time stamp, so the same record gives the same bytes). final = made 10+ days after the 15th (FINAL_AFTER_D): never
+  worked out again - History stays as it was measured, though a page read later can bring older sales; to make a month again,
+  delete its file. Past(store, pages, meta, today).month(m) reads a final month, works out a missing or not final one (the newest
+  first, MAX_NEW 3 a build - in the ordinary run the newest month alone, 10 - 45 s), and done() stages what it wrote with `git
+  add`, so THE SITE WORKFLOW'S OWN SAVE STEP COMMITS IT (its `git commit` takes whatever is staged; the folder is inside the
+  build's sparse checkout of data/cardladder/; no workflow change). The 59 months 2022-01..2026-11 were made on 2026-12-29 with
+  `python spike_past.py /home/claude/card-data/data 2026-12-29` (two processes, ~12 min) and committed by hand (card-data
+  b57e7ce, 964 KB): line for line the research's "B" runs (181,799 lit lines, none differs). The CLI takes the pages' eras from
+  the data kit, the site build from its own cards (spike_past.meta_of, as spike_fields): on a part build 0.5 - 0.8% of a
+  month's lit lines differed. IN JANUARY the site build makes 2026-12 for the first time (as of the build day until Jan 15, final
+  from Jan 25): look for "graded replay: spike lights as of the 15th of each buy month - N months on file, 1 worked out now" in
+  the build log, and for the file in card-data.
+  (2) THE REPLAY: graded_forecast.build_hist(..., spikes=Past) appends to every candidate field 29 = its light with the set rule
+  settled by the kind it had that month (spike_past.level: 0 clear or not judged, 1 amber, 2 red; null: no lights on file for
+  that month) and doc.spk {v, day 15, asof [a month], final, lit}. Without spikes (a run of the file on its own): 29 fields as
+  before. A failure in that step is caught: the replay then carries no lights (never no replay). graded_site.py hands it the
+  store, the pages (clk) and the meta. The website's own History (graded_fh.js) reads by position and is unchanged.
+  (3) THE PHONE (page/app/app.js): hmdRows skips a candidate with c[29] > 0 after the kinds test (fun has a fifth count; a
+  month opened lists "No Spike Light"; "No Spike Lights on File for This Month" where a month has none; the top note adds
+  "Spike-flagged slabs are left out."); hmdHasSpk(). slabsStats: item() returns false for a real slab with x.spl > 0 (o.lit; the
+  line "N Spike-Flagged Slab(s) Not Counted", id sb-lit) - bought or in the buys -, and the slabs still to find come from
+  kindStats(true) -> kindCount(true): the same counts without the rows with a light (its own cache, KST.key2 / cnt2); the
+  recommended number of slabs still reads kindStats(). ivRoi (Details > Investment) takes its ROI from kindStats(true) too, its
+  slab count from kindStats(). A lit slab's Spike Check card: "Show's Estimate and History · Not Counted" (#sh-sp-est). Details >
+  Model Performance: step 3, a Flagged Slabs box (DTP.flag: E204's shares - clear 75%, amber 57%, red 40%, amber after a 10% cut
+  44%; no warning 75%, warning with the price lowered 72%), "What Does Not Change It" lost its Spike Check row; Price Spikes: a
+  Buys, Estimate and History box, its "History: not yet" row gone. ALL OF DTP.set / ask / mo / two WERE MEASURED AGAIN with the
+  new rule on the replay of 2026-12-29 (card-data research scripts/flags_in_history/dtp_jobs.py + dtp_run.js; base: +17.8%, 25
+  of 27, chance 93%, 571 slabs passing a month - 656 before; run without the lights the same jobs give the page's old figures,
+  so the jobs are the old ones and what moved is the rule), DTK4.cost too (+19.8% / +19.3% at 2 months, +27.7% / +30.8% at 3;
+  DTK4.after is still E202's, to be redone with the re-score). DTP.you is still his screen of 2026-12-24.
+  CHECKED: the built app's History on the research replay with the STORED lights = E204's "marks cut, spike lights out" month by
+  month, 59 of 59 in all twelve combinations of plan, ask and hold (e204_check.js); on today's replay his plan reads +19.8% and
+  25 of 29 at 2 months. g156_t1.js (37 checks: History with lights / without / a month without; Show's figures against the build
+  before; Your Buys word for word as before; the Kinds pop-up's counts as before; the Details pages at 320 - 430), t_spike_past.py
+  (23), t_hist_spk.py (6), a part site build with the two newest months taken out of a copy of the store (worked out by the build,
+  70 s). NOT CHECKABLE FROM HERE: the live replay file (encrypted with the real key) - the build log's line above is the sign.
+  IF BRETT LATER WANTS A LIT SLAB COUNTED IN SHOW'S ESTIMATE: item() in slabsStats is the one place. Test folders:
+  /home/claude/work/g156 (e204, h7, h7old, h7none, g93: `python3 -m http.server 8769` there).
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
