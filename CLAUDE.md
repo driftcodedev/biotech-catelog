@@ -7616,6 +7616,28 @@ and the site password once), and the old screen's two other jobs kept as small b
   enough to build on one month). A large count in a green month is one bet, not many: 30-160 slabs pass in an amber
   month, 800-1,700 in a green one. If Brett asks for a guard, start from B36 (the model's own segment run over 4-6
   months; a green by under 5 points of share as amber; a warning on Show) and test it on every month first.
+- **A GUARD FOR TOPS? NONE EARNS A BUILD (2026-12-29, research E207 - nothing built).** Brett's "Yes, please." to researching
+  a guard before any build. card-data data/graded/research notes/46, results/E207_*, scripts/top_guards/ (a research copy
+  of graded_forecast.py with ONE hook - the segment's run as the rule sees it; hook off = the site's replay to the last
+  figure; the repo's file is untouched), backlog B36 done, B37 open. (1) THE EVIDENCE, the model's own segments: in the
+  month right AFTER a Modern / Contemporary segment stops running its lines did as badly as during the run (2 months on:
+  +0.7% at the middle, 42% of segment-months above the +2% break-even, against +0.5% / 45% during it; 12 segment-months,
+  4 run endings); from the second month on the dip was the one to buy (+8%, +20%, +27%). The older eras show nothing of
+  the kind (during a run +10.9%, 95%). A falling segment is no warning (down 10%+: +17%). (2) THIRTEEN GUARDS THROUGH THE
+  WHOLE MODEL (cells, share, level, odds tables rebuilt; the phone app's own History; four plans, holds 1-3): memory +1
+  month = steadier-looking months (July 2024 and August 2026 turn amber, 1,307 -> 214 slabs) but the same dollars (-6% to
+  +15% by plan and hold) and August 2026 still loses (-4.5%: the slabs that fell most were two months past their run);
+  memory +2 turns August 2026 to +11.9% but its second month rests on that month alone (section 1 says +8%, 88% there)
+  and it costs 8-10% of the dollars at 3 months; memory +3, green from 45-50% passing, a 6-month run, the rule for
+  Contemporary alone: worse. None moves the 2025 losses (they hit every era). (3) No reading of the market marks a top;
+  the one tendency: months with the index 25%+ above its 12-month average made +9.7% against +18.1%. (4) What fell in
+  August 2026 was the CONTEMPORARY era: 62% of the slabs that passed, ROI -11.1%, 26% made money (Modern -0.7%, the
+  older eras up); Contemporary alone is up in 17 of 23 months, the other eras 22-25 of 24-27; the app has no era switch.
+  (5) THE GUARD THAT WORKS IS THE ASK: 15% under the median of 5 instead of 10% -> 25 of 27 months up, worst -10.3%,
+  dollars +52%, August 2026 +3.2%; 20% -> 26 of 27, worst -5.4%. Raising Min ROI instead does nothing. IF BRETT ASKS TO
+  BUILD: memory +1 is the only defensible rule change (one line in _model: the segment "ran" this month or last) and it
+  needs every Details figure re-measured; before that, score the months decided 2026-09 to 2026-11 under it (B37, from
+  February 2027). Ideas not tested: "if prices stand still" beside the predicted profit; an era switch among the kinds.
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
