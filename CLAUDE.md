@@ -7444,22 +7444,36 @@ and the site password once), and the old screen's two other jobs kept as small b
   but for the button, the steps only narrow, kinds + beyond = the slabs that fit = each bar's total, Show's settings change
   nothing, both ways in and out, 430 / 390 / 360 / 320 px.
 
-- **THE NAMES OF THE READS ON FILE, FOR THE CLEAN-UP OF scan-results cl/ (2026-12-29, card-data 0b9ec43).** The reader's chat
-  will delete filed reads from scan-results cl/ (about 350 MB a night at 1,900 pages) and asked, through Brett: how does a
-  filed read show up in card-data data/cardladder/reads/ - "Only names can be looked at there, not contents" - and after how
-  many days may it go. The receipts are list files (reads_<run>.csv, column file), so cl_reads.py now ALSO leaves each read's
-  NAME: an empty file named exactly as the file in cl/, in data/cardladder/reads/taken/<the UTC day it was filed>/, written
-  with the receipt row (status read / nothing / bad; never "again") - the same commit as the filed sales, so a name there
-  means the read is on file. cl_reads.marks(now), at the start of every run: any name the receipts of the last KEEP_D = 30
-  days list is put back, older day folders are removed. ANSWERED: delete a file from cl/ when its name sits under a day
-  folder 3 or more days old; a file with no name there stays; a day can pass 1,000 names, so list with the Git Trees API.
-  Measured: 57,000 empty names = 0.3 s to stage, 11 MB of trees. The relay (clreads.py) takes only month folders (_MONTH)
-  and cl_daily globs reads/*/reads_*.csv, so neither sees taken/. Test: /home/claude/work/clr/t_marks.py on the scratch copy.
-  BRETT'S TWO DECISIONS (his, not built here): (1) letting the reader's run list names in card-data - a GitHub key is for a
-  whole repo, so "names only" is that run's own rule; (2) the reader also saves every CL read in card-inbox, which keeps its
-  history - advice given: stop that copy. Nothing of ours reads CL reads there, cl_ingest.clean_inbox removes only the
-  batches/ and certs/ files it took, and the hourly ingest makes a shallow clone of ALL of card-inbox's main each run, so a
-  copy growing 350 MB a night would slow the ingest and then break it (15-minute limit).
+- **THE CLEAN-UP OF scan-results cl/ GOES BY AGE, SO cl.csv IS ONLY MADE AGAIN WHILE THE READS GET THROUGH (2026-12-29;
+  biotech-catelog b83e252f, card-data b519519).** The reader's chat, through Brett: "The clean-up of cl/ will go by age,
+  without looking at taken/: a file is deleted from cl/ 7 days after it was written. Deletion pauses whenever cl.csv has not
+  been re-made for 3 nights. A read that was never filed is deleted after 7 days too, so its page should stay due on the list
+  until a read of it is filed." And: new reads go to scan-results cl/ only; nothing new goes to card-inbox cl/ (10 test reads
+  of Dec 28 are left there - copies of reads we hold; Brett was asked whether to delete them).
+  WHAT THAT ASKS OF US: (1) a page stays due until a read of it is FILED - already so (the list goes by lines/ and the
+  receipts, never by what was opened). (2) "cl.csv re-made" must MEAN the reads reach card-data. It did not: the list was
+  made every day by the clock, also with the droplet's relay down and every read stuck in scan-results - after 3 quiet-
+  looking nights nothing would have paused and unfiled reads would have been deleted at 7 days (Brett: "Let's make sure that
+  we keep all reads, no matter what"). card-data cannot see scan-results; it can see the cl-inbox branch. So:
+  - clreads.py HEART_S = 6 h: a pass that went through whole (scan-results listed, receipts read, new files boxed) makes
+    the branch's commit ANEW at least every 6 hours though nothing changed (st["beat"]); a failed pass makes none. The
+    commit's date is the relay's sign of life.
+  - card-data cl_reads.fetch() leaves the branch as it found it in the local ref refs/cl-inbox/seen (never pushed);
+    cl_daily.filing(now), asked in maybe() before EACH making (the daily one and the one after new reads): that ref exists
+    (this job's reads step reached the branch), its commit is under RELAY_MAX_H 24 hours old, and no read on the branch
+    was made over STUCK_H 30 hours ago and still has no receipt. If one fails, cl.csv / cl_made.json / collector.json stay
+    byte for byte ("cl.csv: NOT made again - the reads are not getting through (why)" in the ingest's log) and the next run
+    asks again. Worst case from the first unfiled read: bad at 30 h, the reader pauses 3 nights later - before day 7.
+    A frozen list costs nothing extra: a list made without the reads would put the same pages on top.
+  NOT BUILT: nothing tells Brett's phone when the list freezes (offered). cl_reads.run still stops at a chunk that fails
+  to file (it waits for the next run): a page that can never be filed would freeze the list until someone looks.
+  THE NAMES FOLDER: card-data data/cardladder/reads/taken/<day>/<same name as in cl/> (empty files; 0b9ec43) was built the
+  same day for a clean-up by file name and taken out again in b519519 when the clean-up went by age - nothing reads it.
+  Tests: /home/claude/work/clr/t_filing.py (filing() and the gate on a throw-away repository), e2e/run_pass.py with the
+  beat set back (new commit at 7 h, none at 5.9 h, none when scan-results cannot be reached), a checkout made as the
+  workflow makes it (shallow, blob:none, sparse). On the droplet: the branch's commit went from 01:42 to 02:48 UTC a few
+  minutes after the push. THE HOURLY INGEST ALSO MAKES A SHALLOW CLONE OF ALL OF card-inbox's main each run and
+  clean_inbox removes only the batches/ and certs/ files it took - nothing large may be left to pile up there.
 
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
