@@ -7404,6 +7404,46 @@ and the site password once), and the old screen's two other jobs kept as small b
   scan-results/cl/ GROWS by ~150-200 MB a day at 2,000 pages and its listing is fetched whole on every change: the other
   chat should delete files there once they are a few days old (a file with a row in card-data's reads/ is safe to delete).
 
+- **SHOW'S CARD LADDER COLLECTOR BUTTON; THE PAGE OPENS ON WHAT IS ON THE LIST (g154, phone app g92, sw.js ssc-v113; 2026-12-29).**
+  Brett, over the mock of 2026-12-28 (a button under Details; "Use Current Show Settings"; his Show's 551 pages first): "Even
+  though I previously had different intentions for the card ladder collector button. I think we should still include it. I
+  don't want it to reference the parameters that I have set on the shows tab. But I would like to be able to see the number of
+  card ladder pages, the number of them in our price range, the number of them in our sales volume range, the not beyond
+  history, how many are in the kinds, and then the spike check and price check ... so I know exactly what's being scanned and
+  collected." BUILT: Show has a "Card Ladder Collector" button between Details and Sync From Website (data-a "clc", id clc-open)
+  that opens the Details page of that name straight from Show - DET.direct: its Back and the phone's Back go to Show and to the
+  button, not to the Details list (opened from the list it goes back to the list). No switch, nothing of Show's settings. The
+  page now STARTS with: two tiles (Pages on the List = collector.json pages; Slabs That Fit), "What Is on the List" (Step |
+  Slabs | Pages: All Card Ladder Pages, Price $100 to $5,000, 3+ a Month 48+ a Year in green = the rule, Not Beyond History),
+  "By Kind" (the 13 kinds as Show's Kinds counts them - a slab beyond the history is in no kind - then a Beyond History row and
+  All That Fit), "Spike Check" and "Price Check" as one bar each with COUNTS (he asked for slabs, not percents). dtClcNow(band,
+  mn) counts on the phone by the list's own rule (collector.json band / min): each card at each grade once, "3+ a month" = last
+  calendar month OR the 30 days before the page's read (a row priced on a 30-day window with 3+ sales) - with that the phone's
+  pages were 670 of the list's 678 in a third of the cards (646 before), none besides. The old "All 13 Kinds" section went into
+  By Kind (dtClcKinds is gone).
+  HOW WE COLLECT NOW was the paused browser run (8 PM - 7 AM, 900 a day, "in Chrome on your Mac"): it shows collector.json's
+  "how" (rows + text, written in card-data cl_daily.HOW - the public code names no accounts) and "last_run" (cl_daily.last_run():
+  the newest run measured from the reads' receipts - from, to, pages read, nothing to read by reason, new sales; runs are told
+  apart by a gap of 3 hours), times in Eastern. LIMIT there now says two accounts read, 925 to 950 each.
+  FROM THE OTHER CHAT (through Brett, 2026-12-28): about 1,900 pages a night; the list is split in two, a link always belongs to
+  the same account, each account reads its half from the top; the run reads down the list until the night's number and stops
+  when the list ends; a no-card page leaves a record in cl/, a page that gave nothing or a stop (limit, sign-in, warning) leaves
+  none; no link is opened twice within 12 hours; after two pages in a row that gave nothing it stops, saves the two links in
+  scan-results cl-stops/ (NOT read by us), mails Brett and leaves them alone for 3 days. Brett plans 2 AM - 10:30 AM Eastern.
+  ANSWERED: every row of cl.csv is a page we want read and the rows are in order of need - nothing on it is "not due"; with
+  ~2,600 rows and ~1,900 a night the run never gets past the wanted pages, so the list stays whole. card-data: cl_daily.maybe()
+  makes the list again after every ingest that filed reads (a page read last night goes to the bottom; replayed on December's
+  sales, 0% of a 950-page night read twice in a row against up to 93% with the once-a-day list), a no-card page is left off 14
+  days (3 when we have its sales), cl_reads.MAX_S 480 s (the rest of the ingest takes about 3 of its 15 minutes).
+  WHEN CARD LADDER UPDATES (asked 2026-12-28): continuously - of 9,407 PSA grades with a sale in the 48 h before a saved read,
+  lastSold was the newest sale on 99%; a sale shows 1-3 h after it happens; 40% of a day's sales fall 9 PM - midnight Eastern.
+  THE SITE BUILD IS SET FOR 10:00 UTC BUT LANDS 10:30 AM - 3:30 PM EASTERN (every day Dec 16-28), and the "hourly" ingest 2-5
+  times a day: a night's reads reach the app the same day about 3 in 4 times at 950 pages, a bit over half at 1,900. Brett
+  turned down a change to the site build for it ("No, I'll just change the time that it runs").
+  Tests (site/g154_t1.js, Playwright on a third of the cards with a test key): the nine other Details pages and Show unchanged
+  but for the button, the steps only narrow, kinds + beyond = the slabs that fit = each bar's total, Show's settings change
+  nothing, both ways in and out, 430 / 390 / 360 / 320 px.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get

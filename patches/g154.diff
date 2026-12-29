@@ -1,0 +1,225 @@
+diff --git a/page/app/app.css b/page/app/app.css
+index a2e05f41..cbe0a032 100644
+--- a/page/app/app.css
++++ b/page/app/app.css
+@@ -501,6 +501,11 @@ select.input{padding:0 8px;min-width:0;flex:1}
+ /* Details, page 2: Detecting Fraud (g69) - the sections in the colours the app gives the same things on a slab's page */
+ .dt-s{--sc:167,139,250}.dt-e{--sc:226,126,176}
+ .dt-sp{--sc:238,128,98}.dt-cl{--sc:244,190,84}.dt-cl .dtrec>:nth-child(odd){white-space:normal}
++/* Card Ladder Collector, what is on the list (g92): two tiles, the rule step by step, the kinds, the two checks as counts */
++.dtk2 .v{margin-bottom:2px}.dtk2 .label{white-space:nowrap}
++.dtfun .k{white-space:normal;line-height:1.3;align-self:center}.dtfun .r{align-self:center}.dtfun .r.up{color:var(--grt)}
++.dtfun .t{color:var(--tx);font-weight:600;border-top:1px solid #2B3440}.dtfun .dim{color:var(--mu);font-weight:400}
++.dtstk.dtcnt>div{height:30px}.dtstk.dtcnt i{font-size:12.5px;min-width:34px;padding:0 4px}
+ .dtqs{display:flex;flex-direction:column;gap:0}.dtq{padding:10px 0;border-bottom:1px solid #222A35;display:flex;flex-direction:column;gap:3px}.dtq:first-child{padding-top:2px}.dtq:last-child{border-bottom:0;padding-bottom:2px}
+ .dtq>b{font:600 14.5px 'Space Grotesk',Inter,sans-serif;color:var(--tx)}.dt .dtq .dtqa{font-size:13px;color:var(--mu)}.dtq .dtqa span{font-weight:600}
+ .dtli>b.up{color:var(--grt);filter:none}.dtli>b.am{color:#F3CF85;filter:none}.dtli>b.dn{color:var(--rdt);filter:none}.dt .dtli p b.am{color:#F3CF85}
+diff --git a/page/app/app.js b/page/app/app.js
+index f0f59475..30c057f2 100644
+--- a/page/app/app.js
++++ b/page/app/app.js
+@@ -1482,7 +1482,7 @@ let TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, +LS.get('ssc-test-ste
+ function testStep(by) { TEST_STEP = Math.min(TEST_PLAN.length - 1, Math.max(0, TEST_STEP + by)); LS.set('ssc-test-step14', TEST_STEP); UI.tpol = planPol(); UI.tdist = ''; UI.tnote = ''; }
+ UI.tpol = planPol();
+ function testClear() { Object.assign(TEST, testFresh()); TEST.reads.clear(); SCAN.seen.clear(); }
+-const APP_VERSION = 'g91';
++const APP_VERSION = 'g92';
+ // Test mode's switches (g14): the video of a whole test (on unless switched off), and FAST READING - two reader threads
+ // and the pick of the sharp frames (scanFrame) - which is how the scanner reads at a show too; off = exactly as g13b read.
+ const optVideo = () => S.settings.tvideo !== false, setFast = () => S.settings.fast !== false, optFast = () => setFast() && !(UI.test && TEST.old);   // (TEST.old: the plan's one test read the old way)
+@@ -3045,6 +3045,7 @@ function showHtml() {
+     ebShowHtml() +
+     '<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">' +
+     '<button class="btn" data-a="details" id="det-open">Details</button>' +
++    '<button class="btn" data-a="clc" id="clc-open">Card Ladder Collector</button>' +
+     '<button class="btn" data-a="syncweb">Sync From Website</button>' +
+     (UI.syncMsg ? '<div class="' + (UI.syncMsg[0] === 'ok' ? 'okbox' : UI.syncMsg[0] === 'warn' ? 'warnbox' : 'note') + ' one" id="sync-msg">' + esc(UI.syncMsg[1]) + '</div>' : '') +
+     '<button class="btn" data-a="test">Test Mode</button>' +
+@@ -3986,6 +3987,7 @@ async function act(a, ds, el) {
+     }
+     case 'modalbg': if (el && el.closest && el.closest('.modal')) return; UI.modal = null; break;
+     case 'details': return detGo('list');
++    case 'clc': return detGo('clc');                         // Show's own button for that page (g92): Back goes to Show
+     case 'detpage': return detGo(ds.v);
+     case 'detback': return detBack();
+     case 'mpdot': case 'mppre': case 'mpset': return dtPerfTap(a, ds);   // Details > Model Performance
+@@ -5006,28 +5008,32 @@ function namedOut() { const n = slabsArr().filter(sl => sl.byName && sl.st !== '
+    detail and too much fluff." DETAILS is the list of pages, in order: {k key, t title, s one line under it, c colour, html()}.
+    A NEW PAGE = ONE MORE ENTRY. UI.det: null (Show itself) | 'list' | a page's key.
+    Android's Back goes page -> list -> Show: each step in puts an entry in the browser's history (DET.n of them); leaving by a
+-   tab takes them out again. */
+-const DET = {n: 0};
++   tab takes them out again.
++   A PAGE WITH ITS OWN BUTTON ON SHOW (g92: Card Ladder Collector) opens straight from Show (DET.direct = its key): its Back, and
++   Android's, go to Show and to that button (DET.btn), not to the list. Opened from the list, the same page goes back to the list. */
++const DET = {n: 0, direct: null, btn: 'det-open'};
+ function detGo(v) {
+   if (v !== 'list' && !DETAILS.some(p => p.k === v)) return;
++  if (!UI.det) { DET.direct = v === 'list' ? null : v; DET.btn = v === 'list' ? 'det-open' : v + '-open'; }
+   UI.det = v; try { history.pushState({ssc: 'det', v}, ''); DET.n++; } catch (e) {}
+   render(); $('main').scrollTop = 0;
+ }
+ function detBack() {                                       // the page's own back button; the history follows (its popstate finds nothing left to do)
+   if (!UI.det) return;
+-  const to = UI.det === 'list' ? null : 'list'; UI.det = to;
++  const to = UI.det === 'list' || UI.det === DET.direct ? null : 'list'; UI.det = to; if (!to) DET.direct = null;
+   if (DET.n > 0) { DET.n--; try { history.back(); } catch (e) {} }
+   render(); detPlace();
+ }
+-function detDrop() { UI.det = null; const n = DET.n; DET.n = 0; if (n) { try { history.go(-n); } catch (e) {} } }
+-function detPlace() { if (UI.det) { $('main').scrollTop = 0; return; } const b = $('det-open'); if (b) b.scrollIntoView({block: 'center'}); }   // back on Show: where the button is
++function detDrop() { UI.det = null; DET.direct = null; const n = DET.n; DET.n = 0; if (n) { try { history.go(-n); } catch (e) {} } }
++function detPlace() { if (UI.det) { $('main').scrollTop = 0; return; } const b = $(DET.btn) || $('det-open'); if (b) b.scrollIntoView({block: 'center'}); }   // back on Show: where the button is
+ window.addEventListener('popstate', e => {
+   if (!UI.det) return;
+   const v = e.state && e.state.ssc === 'det' ? e.state.v : null; if (v === UI.det) return;
+-  DET.n = v === 'list' ? 1 : v ? 2 : 0; UI.det = v; render(); detPlace();
++  if (!v || v === 'list') DET.direct = null;
++  DET.n = v === 'list' || (v && v === DET.direct) ? 1 : v ? 2 : 0; UI.det = v; render(); detPlace();
+ });
+ function detHtml() {
+-  const p = DETAILS.find(q => q.k === UI.det), back = '<button class="dtback" data-a="detback">' + ICON.back + '<span>' + (p ? 'Details' : 'Show') + '</span></button>';
++  const p = DETAILS.find(q => q.k === UI.det), back = '<button class="dtback" data-a="detback">' + ICON.back + '<span>' + (p && UI.det !== DET.direct ? 'Details' : 'Show') + '</span></button>';
+   if (p) return '<div class="stack dt" id="det">' + back + '<h1 class="h1">' + esc(p.t) + '</h1>' + p.html() + '</div>';
+   return '<div class="stack dt" id="det">' + back + '<h1 class="h1">Details</h1><div class="dtpages">' +
+     DETAILS.map((q, i) => '<button class="dtpage" data-a="detpage" data-v="' + q.k + '" style="--sc:' + q.c + '"><span class="dtno">' + (i + 1) + '</span><span class="rmain"><span class="dtname">' + esc(q.t) + '</span><span class="rsub">' + esc(q.s) + '</span></span><span class="dtgo">' + ICON.back + '</span></button>').join('') + '</div></div>';
+@@ -6022,58 +6028,99 @@ function dtInvest() {
+    many pages we have to scan ... every page has all of the CGC and PSA recent sales for all grades of that particular card ...
+    card ladder current parameters that we are using to collect, like the time that we collect and then how quickly we collect ...
+    limit ... where we're going to put our links at, the file and the folder path". Its figures are D.clc = card-data
+-   data/cardladder/collector.json (tools/cl/cl_daily.py collector(), made with the daily list, the run's settings read off the run's
+-   own code); the account limit's section is written there too (LIMIT) and only shown here: THIS CODE IS PUBLIC, the data file is
+-   locked. Worked out on the phone: the slabs of each kind (dtClcKinds). Standing still: what one page holds (the 2,043 pages of
+-   2026-12-28: 17 grades and 1,090 sales at the middle) and Why Read Them Every Day (card-data data/cardladder/priority, section 2:
+-   4,717 slabs of every kind, each day from September 15 to November 30, 2026). */
++   data/cardladder/collector.json (tools/cl/cl_daily.py collector(), made with the daily list); the account limit's section and how
++   the pages are read are written there too (LIMIT, HOW) and only shown here: THIS CODE IS PUBLIC, the data file is locked.
++   Standing still: what one page holds (the 2,043 pages of 2026-12-28: 17 grades and 1,090 sales at the middle) and Why Read Them
++   Every Day (card-data data/cardladder/priority, section 2: 4,717 slabs of every kind, each day from September 15 to November 30,
++   2026).
++   g92 (2026-12-29): THE PAGE HAS ITS OWN BUTTON ON SHOW AND OPENS ON WHAT IS ON THE LIST. Brett: "I would like to be able to see the
++   number of card ladder pages, the number of them in our price range, the number of them in our sales volume range, the not
++   beyond history, how many are in the kinds, and then the spike check and price check ... so I know exactly what's being
++   scanned and collected"; "I don't want it to reference the parameters that I have set on the shows tab". dtClcNow counts them
++   on the phone by the LIST's own rule (collector.json band / min) and never by Show's settings: each card at each grade once;
++   "3+ a month" as the list reads it - the last calendar month, or the 30 days before the page was read (a row priced on a
++   30-day window holds 3+ sales in it) - which brought the phone's pages within about 1% of the list's own count (670 of its 678
++   in a third of the cards, none besides). The two checks are of every slab that fits; By Kind sorts those slabs as Show's Kinds
++   does - a slab beyond the history is in no kind there, so it has a row of its own and the table adds up to the slabs that fit.
++   The nightly run in Chrome is paused: How We Collect Now shows collector.json's "how" and "last_run" (what the last run really
++   did, measured from the receipts of its reads). */
+ const DTC = {key: '', v: null}, DTC_AGE = [['1 Day', 2, 21], ['3 Days', 6, 41], ['7 Days', 16, 57], ['14 Days', 30, 67], ['30 Days', 51, 73]];
+-function dtClcKinds(band, mn) {                            // the slabs that fit the list's rule by kind: each card at each grade once -> {n: all, by {kind's key: slabs}}
++function dtClcNow(band, mn) {                              // -> {S, P: slabs and pages [all, in the price range, selling enough too, not beyond the history], by {kind: [slabs, pages]}, bey, nok: [slabs, pages] beyond the history / of no kind yet, sp, pk}
+   if (!D || !D.rows || !D.fc || !D.fc.sig) return null;
+   const key = [band, mn, D.built, D.rows.length].join('|'); if (DTC.key === key) return DTC.v;
+-  const seen = new Set(), by = {}, keys = cellKeys(); let n = 0;
++  const seen = new Set(), keys = cellKeys(), LI = D.gk.map(g => IDX.lines.indexOf(g)), S = [0, 0, 0, 0], P = [0, 1, 2, 3].map(() => new Set()), by = {}, sp = [0, 0, 0], pk = [0, 0, 0];
++  const bey = [0, new Set()], nok = [0, new Set()];
+   for (const r of D.rows) {
+-    const c = D.cards[String(r[0])], std = r[2]; if (!c || c[8] !== 'read' || std == null || std < band[0] || std > band[1] || (+r[7] || 0) < mn[0] || (r[5] || 0) < mn[1]) continue;
+-    const lk = (c[5] ? String(c[5]).replace(/^(matched|psa)-/, 'psa-') : 'pc-' + r[0]) + '|' + r[1]; if (seen.has(lk)) continue; seen.add(lk);
+-    const li = IDX.lines.indexOf(D.gk[r[1]]), sv = li >= 0 ? (D.fc.sig[String(r[0])] || {})[li] : null; if (sv == null) continue;
+-    const k = keys[(sv >> 10) & 15]; by[k] = (by[k] || 0) + 1; n++;
++    const c = D.cards[String(r[0])]; if (!c || c[8] !== 'read') continue;
++    const pg = c[5] ? String(c[5]).replace(/^(matched|psa)-/, 'psa-') : 'pc-' + r[0], lk = pg + '|' + r[1]; if (seen.has(lk)) continue; seen.add(lk);   // one Card Ladder line once
++    S[0]++; P[0].add(pg);
++    const std = r[2]; if (std == null || std < band[0] || std > band[1]) continue;
++    S[1]++; P[1].add(pg);
++    if (Math.max(+r[7] || 0, r[3] === 30 ? +r[4] || 0 : 0) < mn[0] || (r[5] || 0) < mn[1]) continue;   // 3+ in a month (last month, or the 30 days to its read), 48+ in the year
++    S[2]++; P[2].add(pg); sp[spLevel(r)]++; pk[!r[11] ? 0 : r[11][0] >= 2 ? 2 : 1]++;
++    const li = LI[r[1]], sv = li >= 0 ? (D.fc.sig[String(r[0])] || {})[li] : null;
++    if (sv == null) { nok[0]++; nok[1].add(pg); continue; }
++    if ((sv >> 14) & 256) { bey[0]++; bey[1].add(pg); continue; }   // beyond the history
++    S[3]++; P[3].add(pg);
++    const k = keys[(sv >> 10) & 15], q = by[k] || (by[k] = [0, new Set()]); q[0]++; q[1].add(pg);
+   }
+-  DTC.key = key; DTC.v = {n, by}; return DTC.v;
++  for (const k in by) by[k][1] = by[k][1].size;
++  DTC.key = key; DTC.v = {S, P: P.map(q => q.size), by, bey: [bey[0], bey[1].size], nok: [nok[0], nok[1].size], sp, pk}; return DTC.v;
+ }
+ function dtCollector() {
+   const C = (D && D.clc) || null, nf = v => Math.round(v || 0).toLocaleString('en-US'), usd = v => '$' + nf(v), step = (i, t) => '<div class="dtstep"><span>' + i + '</span><p>' + t + '</p></div>';
+   const li = rows => '<div class="dtli">' + rows.map(r => '<b>' + r[0] + '</b><p>' + r[1] + '</p>').join('') + '</div>', note = t => '<p class="dtnote">' + t + '</p>', sec = (t, g, b) => dtSec('dt-cl', t, g, b);
+-  const band = (C && C.band) || [100, 5000], mn = (C && C.min) || [3, 48], R = (C && C.run) || {from: 20, to: 7, every: 15, ramp: 10, cap: 900}, W = (C && C.where) || {repo: 'card-data', folder: 'data/cl', file: 'cl.csv', all: 'cl_all.csv', hour: 11};
+-  const hr = h => (h % 12 || 12) + (h < 12 ? ' AM' : ' PM'), again = (C && C.again) || 14, need = note(D ? 'The card data on this phone is older than this page. Its counts come with the next update.' : 'Unlock the app on Show to see today’s counts.');
+-  const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5), late = C && C.last && days(C.last, C.day) > 2, K = dtClcKinds(band, mn);
++  const band = (C && C.band) || [100, 5000], mn = (C && C.min) || [3, 48], W = (C && C.where) || {repo: 'card-data', folder: 'data/cl', file: 'cl.csv', all: 'cl_all.csv', hour: 11};
++  const again = (C && C.again) || 14, need = note(D ? 'The card data on this phone is older than this page. Its counts come with the next update.' : 'Unlock the app on Show to see today’s counts.');
++  const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5), late = C && C.last && days(C.last, C.day) > 2, K = dtClcNow(band, mn), N = (C && C.last_run) || null, H = (C && C.how) || null;
+   const kinds = [].concat(...DTK.map(g => [].concat(...g[2].map(q => q[2].map((k, i) => [q[0].replace(' (Under 12 Months)', '') + (q[2].length > 1 ? (i ? ' (Thin)' : ' (Busy)') : ''), k])))));
+-  return '<p class="dtlead">Every CL Price and CL Value in this app comes from Card Ladder’s pages. Here is which pages we read, how many, and how fast.</p>' +
+-    sec('What We Collect', '', dtRec([['Slab Price', usd(band[0]) + ' to ' + usd(band[1])], ['Sold Last Month', mn[0] + ' or More'], ['Sold in 12 Months', mn[1] + ' or More'], ['Graders', 'PSA and CGC'], ['Kinds', 'All 13']]) +
++  const et = (t, o) => { try { return new Date(t).toLocaleString('en-US', Object.assign({timeZone: 'America/New_York'}, o)); } catch (e) { return ''; } };
++  const three = (head, rows) => '<div class="dtt c3 dtfun">' + head.map((h, i) => '<b' + (i ? ' class="r"' : '') + '>' + h + '</b>').join('') + rows.map(r => r.slice(0, 3).map((c, i) => '<span class="' + (i ? 'r' : 'k') + (r[3] ? ' ' + r[3] : '') + '">' + c + '</span>').join('')).join('') + '</div>';
++  const stk = (v, cls) => { const t = v[0] + v[1] + v[2]; return !t ? '' : '<div class="dtstk one1 dtcnt"><div>' + cls.map((c, i) => v[i] ? '<i class="' + c + '" style="flex-grow:' + Math.max(1, v[i] / t * 100).toFixed(1) + '">' + nf(v[i]) + '</i>' : '').join('') + '</div></div>'; };
++  const leg = (cls, names) => '<div class="dtleg l2">' + names.map((n, i) => '<span><i class="' + cls[i] + '"></i>' + n + '</span>').join('') + '</div>';
++  // what is on the list: the pages, the rule step by step, the kinds, the two checks
++  const known = Math.max(C ? C.known || 0 : 0, K ? K.P[0] : 0), range = usd(band[0]) + ' to ' + usd(band[1]);
++  const tiles = !K && !C ? '' : '<div class="kpis two dtk2"><div class="kpi"><span class="label">Pages on the List</span><div class="v">' + nf(C ? C.pages : K.P[2]) + '</div><div class="s">Of ' + nf(known) + ' Pages</div></div>' +
++    '<div class="kpi"><span class="label">Slabs That Fit</span><div class="v">' + (K ? nf(K.S[2]) : '–') + '</div><div class="s">PSA and CGC</div></div></div>';
++  const top = tiles + sec('What Is on the List', K && D.built ? dayShort(D.built) : '', !K ? need :
++      three(['Step', 'Slabs', 'Pages'], [['All Card Ladder Pages', nf(K.S[0]), nf(known)], ['Price ' + range, nf(K.S[1]), nf(K.P[1])], [mn[0] + '+ a Month, ' + mn[1] + '+ a Year', nf(K.S[2]), nf(K.P[2]), 'up'], ['Not Beyond History', nf(K.S[3]), nf(K.P[3])]]) +
++      '<p>A slab is one card at one PSA or CGC grade. The green row is the rule: a page with one such slab is on the list, and every grade on it is read.</p>' +
++      note('Beyond history: the slab’s era has run up further than ever before, so it gets no odds. Its page is still read.' +
++        (C && Math.abs(K.P[2] - C.pool) > 2 ? ' The list itself counts ' + nf(C.pool) + ' pages that fit, as of each page’s last read.' : ''))) +
++    (!K ? '' : sec('By Kind', nf(K.S[2]) + ' Slabs', '<p>The list does not pick kinds. Whichever ones you turn on in Show, it covers them.</p>' +
++        three(['Kind', 'Slabs', 'Pages'], kinds.map(q => [q[0], nf((K.by[q[1]] || [0])[0]), nf((K.by[q[1]] || [0, 0])[1])]).concat(K.bey[0] ? [['Beyond History', nf(K.bey[0]), nf(K.bey[1]), 'dim']] : [], K.nok[0] ? [['No Kind Yet', nf(K.nok[0]), nf(K.nok[1]), 'dim']] : [],
++          [['All That Fit', nf(K.S[2]), nf(K.P[2]), 't']])) +
++        note('A slab beyond history is in no kind until its era settles. A page often holds slabs of several kinds, so the pages add up to more than their total.')) +
++      sec('Spike Check', nf(K.S[2]) + ' Slabs', stk(K.sp, ['n', 'v', 'r']) + leg(['n', 'v', 'r'], ['Clear', 'Amber', 'Red']) + note('A CL Price lifted by a few high sales. Amber and red slabs stay on the list: reading their pages is how a spike is seen to hold or fade.')) +
++      sec('Price Check', nf(K.S[2]) + ' Slabs', stk(K.pk, ['n', 'v', 'r']) + leg(['n', 'v', 'r'], ['No Sign', 'Mild', 'Suspect']) + note('Signs that a CL Price may not be real. These stay on the list too.')));
++  // the last run, as the receipts of its reads show it (collector.json last_run)
++  const sameDay = N && et(N.from, {month: 'short', day: 'numeric'}) === et(N.to, {month: 'short', day: 'numeric'}), hm = {hour: 'numeric', minute: '2-digit'};
++  const hrs = N ? Math.max(0, (Date.parse(N.to) - Date.parse(N.from)) / 36e5) : 0, why = {'no-card': 'No Card at the Link', 'not-loaded': 'Did Not Load', 'limit': 'Daily Limit Reached', 'sign-in': 'Asked to Sign In', 'warning': 'A Warning From Card Ladder', 'left': 'Page Was Left', 'error': 'Page Error'};
++  const run = !N ? note('No run has been saved yet.') : '<span class="label dtex">The Last Run</span>' + dtRec([['Started', et(N.from, {month: 'short', day: 'numeric'}) + ', ' + et(N.from, hm) + ' Eastern'], ['Ended', (sameDay ? '' : et(N.to, {month: 'short', day: 'numeric'}) + ', ') + et(N.to, hm)],
++      ['Pages Read', nf(N.read)]].concat(hrs >= 0.5 ? [['Pace', nf(N.read / hrs) + ' Pages an Hour']] : [], [['New Sales Found', nf(N.sales)]], Object.keys(N.why || {}).map(k => [why[k] || 'Nothing to Read', nf(N.why[k]), k === 'limit' || k === 'sign-in' || k === 'warning' ? 'dn' : ''])));
++  return '<p class="dtlead">Every CL Price and CL Value in this app comes from Card Ladder’s pages. Here is what is on the list we read, and how it is read.</p>' + top +
++    sec('What We Collect', '', dtRec([['Slab Price', range], ['Sold Last Month', mn[0] + ' or More'], ['Sold in 12 Months', mn[1] + ' or More'], ['Graders', 'PSA and CGC'], ['Kinds', 'All 13']]) +
+       '<p>A page is on the list when at least one slab on it fits. Warning lights and ROI keep nothing off: a red or suspect slab today can be a good buy next week.</p>' +
+       note('Show’s own price range starts at $' + KBAND[0] + (band[0] > KBAND[0] ? '. Slabs from $' + KBAND[0] + ' to ' + usd(band[0]) + ' still show in the app, but with older prices, unless a higher-priced grade of the card puts its page on the list.' : '.'))) +
+     sec('What One Page Holds', '', '<p>One page is one card, with all of its PSA and CGC grades and their recent sales. One read refreshes them all.</p>' +
+       li([['Grades', 'Every PSA and CGC grade of the card: about 17 on a typical page. There is no separate CGC page.'], ['Sales', 'Every sale Card Ladder has for it: about 1,090 on a typical page, back to 2021.'], ['Each Sale', 'Price, date, grade, where it sold, and whether it was an auction, a fixed price or a best offer.']])) +
+     sec('How Many Pages', C ? dayShort(C.day) : '', !C ? need : dtRec([['Fit the Rule', nf(C.pool)], ['Newly Qualifying', nf(C.flagged)], ['Close to Qualifying, Re-Read Due', nf(C.near)], ['Brand-New Cards', nf(C.new)], ['Pages on the List', nf(C.pages), 't']]) +
+       '<p>Read every day, expect about <b>' + nf(C.expect) + ' pages a day</b>.' + (C.pages > C.expect * 1.1 ? ' The list is longer now because many pages are overdue.' : '') + '</p>' + note('Of ' + nf(C.known) + ' Card Ladder pages we know. The rest have no slab that fits.')) +
+-    sec('All 13 Kinds', K ? 'Live' : '', '<p>The list does not pick kinds. Whichever ones you turn on in Show, it covers them.</p>' +
+-      (K ? dtRec([['<b>Kind</b>', '<b>Slabs That Fit</b>']].concat(kinds.map(q => [q[0], nf(K.by[q[1]])]), [['All 13', nf(K.n), 't']])) + note('Each card at each grade once. A page often holds slabs of several kinds.') : need)) +
+     sec('Why Read Them Every Day', '', '<p>Prices move while a page waits. How many slabs were off by 10% or more:</p><div class="dtt c3"><b>Page Last Read</b><b class="r">CL Price</b><b class="r">CL Value</b>' +
+       DTC_AGE.map(q => '<span class="k">' + q[0] + ' Ago</span><span class="r">' + q[1] + '%</span><span class="r">' + q[2] + '%</span>').join('') + '</div>' + note('4,717 slabs of all kinds, every day from September 15 to November 30, 2026. CL Value moves more because it follows the last sale.')) +
+     sec('How New Cards Get In', 'Automatic', step(1, 'PriceCharting’s PSA and CGC sales are read every day. That uses no Card Ladder pages.') + step(2, 'When new sales there suggest a slab has reached the price range and the sales minimums, its page joins the list.') +
+       step(3, 'Once the page is read, Card Ladder’s own sales decide whether it stays.') + step(4, 'Cards just under the minimums are re-read every ' + again + ' days, in case PriceCharting missed one.') +
+       note('Tested on past pages, step 2 caught 70% to 86% of the cards that newly qualified. Step 4 is there for most of the rest.')) +
+     sec('The Reading Order', '', step(1, 'Pages with new sales since their last read, most sales first.') + step(2, 'Newly qualifying and brand-new cards.') + step(3, 'Cards close to qualifying, oldest read first.') + step(4, 'Pages with no new sale, oldest read first.') +
+-      note('If a day stops early, what is left is mostly pages where nothing has changed.')) +
+-    sec('How We Collect Now', 'Nightly Run', dtRec([['Hours', hr(R.from) + ' to ' + hr(R.to) + ' Eastern'], ['Speed', '1 Page Every ' + R.every + ' Seconds'], ['First ' + R.ramp + ' Pages', '1 Every ' + R.every * 2 + ' Seconds'], ['Stops At', nf(R.cap) + ' Pages a Day'], [nf(R.cap) + ' Pages Take', 'About ' + Math.round(R.cap * R.every / 3600) + ' Hours']]) +
+-      '<p>It runs in Chrome on your Mac, signed in to Card Ladder, so the Mac has to be awake with Chrome open. It stops by itself at a warning, a sign-in page, or two pages in a row that do not load.</p>' +
+-      (C ? dtRec([['Last Page Read', dayShort(C.last), late ? 'dn' : ''], ['Pages Read in 7 Days', nf(C.week)], ['Typical Page Was Read', C.age == null ? '–' : C.age === 1 ? '1 Day Ago' : C.age + ' Days Ago']]) : '') +
+-      note('This run still picks its own pages' + (C ? '. At ' + nf(R.cap) + ' a day, the whole list would take about ' + Math.ceil(C.pages / R.cap) + ' days' : '') + '. The list is made for the new, faster reader.')) +
+-    sec('Card Ladder’s Limit', C && C.limit ? 'The Plan' : '', C && C.limit ? dtRec(C.limit.rows.map(q => [esc(q[0]), esc(q[1])])) + C.limit.text.map(t => '<p>' + esc(t) + '</p>').join('') + (C.limit.note ? note(esc(C.limit.note)) : '') : need) +
+-    sec('Where the Links Are', '', dtRec([['Repo', W.repo + ' (Private)'], ['Folder', W.folder], ['File', W.file], ['Every Page We Know', W.all], ['Remade', 'Every Morning']].map(q => [q[0], esc(q[1])])) +
++      note('A page read last night drops to the bottom until it sells again. If a night stops early, what is left is mostly pages where nothing has changed.')) +
++    sec('How We Collect Now', H ? 'Every Night' : '', (H ? dtRec(H.rows.map(q => [esc(q[0]), esc(q[1])])) + H.text.map(t => '<p>' + esc(t) + '</p>').join('') : !C ? need : '<p>The list’s links are opened one by one each night and every page is saved.</p>') + (C ? run : '') +
++      (C ? '<span class="label dtex">All Reads</span>' + dtRec([['Last Page Read', dayShort(C.last), late ? 'dn' : ''], ['Pages Read in 7 Days', nf(C.week)], ['Typical Page Was Read', C.age == null ? '–' : C.age === 1 ? '1 Day Ago' : C.age + ' Days Ago']]) : '')) +
++    sec('Card Ladder’s Limit', '', C && C.limit ? dtRec(C.limit.rows.map(q => [esc(q[0]), esc(q[1])])) + C.limit.text.map(t => '<p>' + esc(t) + '</p>').join('') + (C.limit.note ? note(esc(C.limit.note)) : '') : need) +
++    sec('Where the Links Are', '', dtRec([['Repo', W.repo + ' (Private)'], ['Folder', W.folder], ['File', W.file], ['Every Page We Know', W.all], ['Remade', 'Daily, and After Each Night']].map(q => [q[0], esc(q[1])])) +
+       '<p>One link per row, in the reading order above, in the same form as scans.csv. Beside each link: the card, why it is on the list, when it was last read, and its new sales since.</p>' +
+       (W.url ? '<a class="btn sm" href="' + esc(W.url) + '" target="_blank" rel="noopener">Open ' + esc(W.file) + '</a>' : '')) +
+     dtSec('dt-n', 'What to Know', '', li([['Saved Reads', 'A price here changes only when the page’s read is saved back to ' + esc(W.repo) + '. A read kept anywhere else never reaches the app.'],
+-      ['Updates', 'The app gets it with the next site update, early each morning.'], ['New Cards', 'A brand-new card needs its PSA number before it can have a link.' + (C && C.nolink ? ' ' + C.nolink + (C.nolink === 1 ? ' is' : ' are') + ' waiting for one.' : '')]]));
++      ['Updates', 'The app gets a night’s reads with the next site update, once a day, usually around midday Eastern.'], ['New Cards', 'A brand-new card needs its PSA number before it can have a link.' + (C && C.nolink ? ' ' + C.nolink + (C.nolink === 1 ? ' is' : ' are') + ' waiting for one.' : '')]]));
+ }
+ 
+ const DETAILS = [
+diff --git a/page/app/sw.js b/page/app/sw.js
+index 6a3890dd..afe99f3a 100644
+--- a/page/app/sw.js
++++ b/page/app/sw.js
+@@ -3,7 +3,7 @@
+    The card data (data.bin) and the slabs' own sales (certsales.bin): asked for with ?c=1 (the app's start, 2026-12-23) the
+    copy on the phone at once, when there is one; asked for plainly, the network when it answers within 6 seconds, else that
+    copy. An answer from the phone's copy says so (x-ssc-kept), so the app knows a newer file may still be out there. */
+-const CACHE = 'ssc-v112';
++const CACHE = 'ssc-v113';
+ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'scan-worker.js', 'finder.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing/reader.js', 'zxing/zxing_reader.wasm'];
+ const DATA = ['data.bin', 'certsales.bin'];
+ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
