@@ -7496,6 +7496,34 @@ and the site password once), and the old screen's two other jobs kept as small b
   number is not in page/app (the test checks). "Every page at least every other night" is only said while the list is at
   most 1.4 nights long. Test: site/g155_t1.js (data without night / moved, a list shorter than a night, one far longer).
 
+- **FLAGGED SLABS IN HISTORY AND IN SHOW'S ESTIMATE: SPIKE LIGHTS OUT, PRICE MARKS KEEP THEIR CUT (2026-12-29; card-data research
+  E204, notes/43; RESEARCH ONLY - NOTHING BUILT).** Brett: "For history should we include or omit cards with penalty suppositions:
+  fraud suspects and peak suspects ... the penalties that we impose are unlikely to be agreed by the dealer", then "do whatever
+  you think is best, whatever is most representative of the history ... run as many tests ... do it offline. We don't have to
+  change the build or the app yet." FIRST, WHAT IS TRUE TODAY: neither Show's estimate nor History assumes a dealer gives extra - a
+  flagged slab is costed at the same ask (x.pay; hmdBuy's out), the penalty lowers what it is expected to SELL for (x.go) and it
+  counts only if its Total ROI still clears Min ROI; History applies the price check's mark (replay field 14) and NO spike check
+  (the replay holds no lights). MEASURED with the app's own History code (hmdBuy / hmdRows patched, as E202) on the full replay
+  /home/claude/work/hist6.json (59 months, 142,096 slab-months), every candidate given the price check's tier on the buy month's
+  sales and the spike check's level from spike_check.py run AS OF 119 past dates (the day before the buy month, its 15th - used -
+  and its last day): at his ask (every kind, 30,064 slabs) clear 64.5% made money, amber 53.7%, red 41.6%; no mark 63.0%, recent
+  sales lower 58.0%, a few high sales 68.0%. PRICE MARKS: after their own cut the marked slabs still a buy did as well as clean
+  ones (his plan 106 slabs: 71.7%, typical +13.5%, against 74.9%, +13.3%); leaving them out costs (ask under the CL value +33.8%
+  -> +25.8%; Min ROI 15% +22.4 -> +20.9). SPIKE LIGHTS: no cut mends them - his plan, amber after a 10% cut 43.8% made money (32
+  slabs), 15% 44.4%; at 3 months amber cut 20 / 25 / 30%: 44 / 33 / 25% against 90.3% clean - for a lit slab the predicted ROI
+  means nothing (under the median of 5 the ask itself is at the spike's level). The wave month (October 2026's buys, one month
+  on): red 0 of 10 made money, typical -39.7%. HIS HISTORY ($20,000, 10 slabs, 10% under the median of 5, 3+ / 48+, Min ROI 10%,
+  np_b cm_b cm_t): 2 months as now +19.0% (23 of 29 months up) -> marks cut, spike lights out +19.8% (25 of 29); 1 month worst
+  -17.2% -> -8.1%; 3 months +27.0 -> +27.7%; every flagged slab out +19.6%; both cut as Buys does today +19.8%. VERDICT TOLD TO
+  HIM: spike lights (amber AND red) out of Buys, Show's estimate and History, with the slab's "Count It at the Lower Limit" as
+  the way back (today that is red in a wave only: spOut); price marks as now; History needs the past lights. A quick look given
+  to him before the run (a third of the cards, 22 marked slabs, "59% against 82%") pointed the wrong way for the marks - told.
+  IF HE SAYS BUILD: (1) the replay file needs each candidate's light as of its buy month (spike_check.run on truncated pages: 10 -
+  45 s a date here - too slow to redo 59 months in every site build, so keep past months on file and work out only the newest);
+  (2) plan(): spOut for any light unless spOk; (3) hmdRows: skip a lit candidate; (4) Details > Price Spikes says "Model
+  Performance does not use it yet" - and the Collector / Spike pages' wording. Harness: /home/claude/work/flags (spikes_past.py,
+  flags_build.py, flags_run.js + serve/ with a test key, an_*.py), copied to card-data research scripts/flags_in_history/.
+
 ## THE ANDROID APP - "Slab Scanner" for the Pixel (2026-12-16, a0 / a1; android/)
 Brett bought a Pixel 11 Pro (Dec 15) and asked what a native app could record that the web link cannot ("if we can collect
 the most data as we possibly can, it may assist in our building of the barcode scanner"), then: "YES PLEASE build ... get
